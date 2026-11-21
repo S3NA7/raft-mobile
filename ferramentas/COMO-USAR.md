@@ -10,6 +10,11 @@ O Hub deste PC é um app empacotado do Windows e guarda a licença numa pasta s�
 | Compilar e ver erros/avisos em português | `powershell -ExecutionPolicy Bypass -File ferramentas\compilar.ps1` |
 | Gerar o APK de teste (`Builds\jogo-teste.apk`) | `powershell -ExecutionPolicy Bypass -File ferramentas\gerar-apk.ps1` |
 | Instalar no celular e abrir o jogo | `powershell -ExecutionPolicy Bypass -File ferramentas\instalar.ps1` |
+| APK só com a cena de estresse (`Builds\jogo-estresse.apk`) | `powershell -ExecutionPolicy Bypass -File ferramentas\gerar-apk.ps1 -Estresse` |
+| Medir o desempenho no celular (5 minutos) | `powershell -ExecutionPolicy Bypass -File ferramentas\desempenho.ps1 -Minutos 5` |
+| Rodar os testes automáticos | `powershell -ExecutionPolicy Bypass -File ferramentas\testar.ps1` |
+| Tirar os prints das 6 vistas (`Capturas\ultimas\`) | `powershell -ExecutionPolicy Bypass -File ferramentas\fotografar.ps1` |
+| Rodar uma função de editor | `powershell -ExecutionPolicy Bypass -File ferramentas\rodar-no-unity.ps1 -Metodo Jogo.Ferramentas.Classe.Metodo` |
 
 Códigos de saída: `0` deu certo · `1` erro · `2` só avisos (compilar) · `3` não deu para saber · `4` falta algo no celular (instalar).
 
