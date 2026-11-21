@@ -114,3 +114,9 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
   - subir da água não atravessa parede.
 - Confirmado (fica para a C0-17): a HUD reconstrói a mochila a cada mudança, só com a mochila aberta.
 - Problema: o Unity não tem licença ativada no PC, então o batchmode não abre. Pré-checagem feita com `dotnet build` do `Assembly-CSharp.csproj`: compila sem erros. Falta a compilação pelo Unity quando o Arthur ativar a licença Personal no Unity Hub.
+
+## 2026-11-21 — Claude (terminal) — C0-01 compilar pelo terminal
+- Causa do "sem licença": o Unity Hub 4.0.1 do site se instala como app empacotado do Windows (assinatura "Developer", não é da Store) e guarda a licença numa pasta só dele. Com o Hub aberto o Unity usa a licença dele; com o Hub fechado o batchmode falha (código 198). **Deixar o Unity Hub aberto (pode minimizar) enquanto o terminal usa o Unity.**
+- Feito: `ferramentas/compilar.ps1` + `ferramentas/_comum.ps1` (funções para os próximos scripts) + `Editor/VerificarShaders.cs`. Uso: `powershell -ExecutionPolicy Bypass -File ferramentas\compilar.ps1`. Saída 0 limpo · 1 erros · 2 avisos · 3 não deu para saber. Com o editor aberto, lê o log dele.
+- Testado: compila limpo (Android); erro e aviso de propósito aparecem em português; shader quebrado é pego em rodadas seguidas. Revisado pelo Codex (4 rodadas).
+- Limite: variações de shader para Android só são compiladas no build do APK (ler esse log na C0-02).
