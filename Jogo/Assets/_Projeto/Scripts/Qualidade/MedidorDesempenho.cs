@@ -133,6 +133,14 @@ namespace Jogo.Qualidade
             texto.Append(System.GC.CollectionCount(0) - coletasNoInicio).Append(" · calor ");
             texto.Append(SensoresAndroid.NomeEstadoTermico(estadoTermico));
             if (folgaTermica >= 0f) texto.Append(' ').Append(folgaTermica.ToString("0.00", CultureInfo.InvariantCulture));
+            GerenciadorQualidade qualidade = GerenciadorQualidade.Instancia;
+            if (qualidade != null)
+            {
+                texto.Append('\n').Append(QualitySettings.names[QualitySettings.GetQualityLevel()]);
+                texto.Append(' ').Append(qualidade.Escala.ToString("0.00", CultureInfo.InvariantCulture));
+                texto.Append(" · cpu ").Append(qualidade.MediaCpuMs.ToString("0.0", CultureInfo.InvariantCulture));
+                texto.Append(" · gpu ").Append(qualidade.MediaGpuMs.ToString("0.0", CultureInfo.InvariantCulture)).Append(" ms");
+            }
             rotulo.text = texto.ToString();
         }
 
@@ -141,15 +149,18 @@ namespace Jogo.Qualidade
             int nivel = QualitySettings.GetQualityLevel();
             string[] nomes = QualitySettings.names;
             string qualidade = nivel >= 0 && nivel < nomes.Length ? nomes[nivel].Replace(' ', '_') : "?";
+            GerenciadorQualidade gerenciador = GerenciadorQualidade.Instancia;
             Debug.Log(string.Format(CultureInfo.InvariantCulture,
                 "[Desempenho] t={0:0} fps_med={1:0.0} fps_min={2:0.0} ms_med={3:0.0} ms_pior={4:0.0} travadas={5} " +
                 "mem_mb={6:0} mono_mb={7:0} gc={8} termico={9} folga={10:0.00} bateria_c={11:0.0} alvo_fps={12} qualidade={13} " +
-                "quadros={14} seg={15:0.000}",
+                "quadros={14} seg={15:0.000} escala={16:0.00} cpu_ms={17:0.0} gpu_ms={18:0.0} trabalho_ms={19:0.0}",
                 tempoSessao, r.fpsMedio, r.fpsMinimo, r.msMedio, r.msPior, r.travadas,
                 Profiler.GetTotalAllocatedMemoryLong() / Megabyte, Profiler.GetMonoUsedSizeLong() / Megabyte,
                 System.GC.CollectionCount(0) - coletasNoInicio, estadoTermico, folgaTermica,
                 SensoresAndroid.TemperaturaBateria(), Application.targetFrameRate, qualidade,
-                r.quadros, r.segundos));
+                r.quadros, r.segundos,
+                gerenciador != null ? gerenciador.Escala : 0f, gerenciador != null ? gerenciador.MediaCpuMs : 0f,
+                gerenciador != null ? gerenciador.MediaGpuMs : 0f, gerenciador != null ? gerenciador.MediaTrabalhoMs : 0f));
         }
 
         private void MontarTela()
@@ -168,7 +179,7 @@ namespace Jogo.Qualidade
             var retFundo = (RectTransform)fundo.transform;
             retFundo.anchorMin = retFundo.anchorMax = retFundo.pivot = new Vector2(0.5f, 1f);
             retFundo.anchoredPosition = new Vector2(0f, -6f);
-            retFundo.sizeDelta = new Vector2(620f, 64f);
+            retFundo.sizeDelta = new Vector2(620f, 92f);
             var imagem = fundo.GetComponent<Image>();
             imagem.color = new Color(0f, 0f, 0f, 0.45f);
             imagem.raycastTarget = false;

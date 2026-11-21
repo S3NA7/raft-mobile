@@ -69,11 +69,12 @@ namespace Jogo.Ferramentas
             AtualizarNiveis(urps);
             GraphicsSettings.defaultRenderPipeline = urps[IndiceAlto];
             PlayerSettings.Android.optimizedFramePacing = true;
+            PlayerSettings.enableFrameTimingStats = true; // tempos de CPU e GPU para a qualidade automática (C0-06)
             CriarConfiguracaoSeFaltar();
             RemoverAssetsDoModelo();
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"{Marca} Perfis Baixo/Medio/Alto prontos; Alto é o padrão; Optimized Frame Pacing ligado.");
+            Debug.Log($"{Marca} Perfis Baixo/Medio/Alto prontos; Alto é o padrão; Optimized Frame Pacing e Frame Timing Stats ligados.");
         }
 
         private static UniversalRenderPipelineAsset CriarOuAtualizarUrp(Perfil perfil)

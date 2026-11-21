@@ -143,3 +143,9 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - Vulkan × OpenGL ES 3 (sem limite, 120): Vulkan 120,0 / pior segundo 119 / pior quadro 17 ms (duas rodadas); GLES3 119,7 / 110 / 92 ms. **Vulkan continua primeiro, GLES3 de reserva** para celulares fracos. Repetir na cena de estresse (C0-07), onde a diferença deve aparecer mais.
 - O S24 FE não oferece modo de tela fixo em 60 Hz para o app (testado): o ritmo fica com o Optimized Frame Pacing.
 - Pendente para a C0-06: FXAA no perfil Médio (a câmera é ajustada na troca de perfil).
+
+## 2026-11-21 — Claude (terminal) — C0-06 qualidade automática
+- Feito: `Qualidade/DecisorQualidade.cs` (regras em lógica pura: lento por 5 s ou aquecimento ≥ moderado → baixa a resolução em degraus de 5% e depois o perfil; frio e folgado por 30 s → sobe devagar; subida que falha dobra a folga exigida na próxima vez; calor baixa na hora mesmo logo depois de subir) e `Qualidade/GerenciadorQualidade.cs` (em todos os builds; tempo de trabalho = maior entre CPU principal, CPU de renderização e GPU pelo FrameTimingManager; ignora 5 s ao abrir/voltar do segundo plano; FXAA na câmera no perfil Médio; desligado no editor). Regras na `ConfiguracaoQualidade`. Frame Timing Stats ligado. Medidor mostra perfil, escala, cpu e gpu.
+- Testado no S24 FE com limite forçado: desceu Alto → 3 degraus → Médio → 3 degraus → Baixo → 3 degraus (mínimo 0,64), sempre a 60 fps; print no Médio com FXAA normal. Na cena atual a GPU trabalha só 3–5 ms por quadro no Alto.
+- Revisão do Codex: 4 problemas corrigidos (tempo de CPU contado errado — confirmado no celular, dava negativo; oscilação Médio/Alto; calor ignorado logo após subir; câmera "grudando" o pós-processamento). A conferência final dessas correções fica junto da revisão da próxima tarefa (o Codex está com pouco limite).
+- Problema conhecido: 1 travada de 117 ms no meio do jogo normal (provável coleta de lixo) → C0-12.
