@@ -51,7 +51,7 @@ namespace Jogo.Mundo
                 if (item.Preso || !item.Boiando) continue;
                 Vector3 distancia = item.transform.position - jangada.position;
                 distancia.y = 0f;
-                if (Vector3.Dot(distancia, direcao) < -28f || distancia.magnitude > 80f) Destroy(item.gameObject);
+                if (Vector3.Dot(distancia, direcao) < -28f || distancia.magnitude > 80f) item.Devolver(); // volta para o pool
             }
         }
 
@@ -66,8 +66,7 @@ namespace Jogo.Mundo
             ItemDefinicao definicao = BancoItens.Item(Sortear());
             if (definicao == null) return;
 
-            GameObject objeto = FabricaVisual.CriarItem(definicao, posicao);
-            objeto.AddComponent<ItemFlutuante>().Configurar(definicao, 1);
+            ItemFlutuante.Criar(definicao, posicao);
         }
 
         private static string Sortear()

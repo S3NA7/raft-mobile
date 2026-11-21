@@ -244,7 +244,7 @@ namespace Jogo.Inimigos
                 {
                     Vector3 posicao = transform.position + new Vector3(Random.Range(-0.6f, 0.6f), 0f, Random.Range(-0.6f, 0.6f));
                     posicao.y = 0f;
-                    FabricaVisual.CriarItem(carne, posicao).AddComponent<ItemFlutuante>().Configurar(carne, 1);
+                    ItemFlutuante.Criar(carne, posicao);
                 }
             }
 

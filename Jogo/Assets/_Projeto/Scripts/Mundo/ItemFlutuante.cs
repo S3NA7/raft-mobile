@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Jogo.Core;
 using Jogo.Itens;
 using UnityEngine;
 
@@ -27,14 +28,60 @@ namespace Jogo.Mundo
 
         private float fase;
 
+        /// <summary>Itens que saíram de cena ficam guardados aqui para voltar (sem criar e destruir).</summary>
+        private static PoolObjetos pool = new PoolObjetos("Pool de itens");
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Limpar() => Todos.Clear();
+        private static void Limpar()
+        {
+            Todos.Clear();
+            pool = new PoolObjetos("Pool de itens");
+        }
+
+        /// <summary>
+        /// Põe um item no mundo: reaproveita um guardado do mesmo tipo ou monta um novo.
+        /// Use sempre isto (e <see cref="Devolver"/>) em vez de criar/destruir.
+        /// </summary>
+        public static ItemFlutuante Criar(ItemDefinicao definicao, Vector3 posicao, int quantidade = 1)
+        {
+            GameObject objeto = pool.TentarPegar(definicao.id);
+            ItemFlutuante item;
+            if (objeto != null)
+            {
+                objeto.transform.SetPositionAndRotation(posicao, Quaternion.identity);
+                item = objeto.GetComponent<ItemFlutuante>();
+            }
+            else
+            {
+                objeto = FabricaVisual.CriarItem(definicao, posicao);
+                item = objeto.AddComponent<ItemFlutuante>();
+            }
+            item.Configurar(definicao, quantidade);
+            return item;
+        }
+
+        /// <summary>Tira o item do mundo e guarda para reaproveitar (no lugar de Destroy).</summary>
+        public void Devolver()
+        {
+            Preso = false;
+            Boiando = true;
+            IdIlha = null;
+            if (Definicao == null)
+            {
+                Destroy(gameObject); // sem tipo não dá para reaproveitar
+                return;
+            }
+            pool.Devolver(Definicao.id, gameObject);
+        }
 
         public void Configurar(ItemDefinicao definicao, int quantidade)
         {
             Definicao = definicao;
             Quantidade = Mathf.Max(1, quantidade);
             fase = Random.value * 10f;
+            Preso = false;
+            Boiando = true;
+            IdIlha = null;
         }
 
         private void OnEnable() => Todos.Add(this);

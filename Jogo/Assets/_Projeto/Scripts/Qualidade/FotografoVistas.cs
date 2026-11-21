@@ -13,17 +13,15 @@ namespace Jogo.Qualidade
     /// <summary>
     /// Tira os prints das 6 vistas de referência (seção 4.10 do plano) com o jogo rodando:
     /// posiciona a câmera, ajusta a hora do dia, liga/desliga a chuva e os andares provisórios
-    /// da cena de estresse, renderiza em 2340×1080 (tela do S24 FE deitada) e salva PNG.
-    /// Quem cria e chama é o Editor/FotografoAutomatico.cs. Os prints não têm a interface (HUD):
-    /// mostram só o mundo, para avaliar o visual.
+    /// da cena de estresse, renderiza em 2340×1080 (tela do S24 FE deitada) e salva PNG em
+    /// Capturas\AAAAMMDD-HHMMSS\ (e uma cópia em Capturas\ultimas\).
+    /// Roda pelo Editor/ExecutorNoPlay.cs (menu do FotografoAutomatico ou ferramentas\fotografar.ps1).
+    /// Os prints não têm a interface (HUD): mostram só o mundo, para avaliar o visual.
     /// </summary>
-    public class FotografoVistas : MonoBehaviour
+    public class FotografoVistas : TarefaDePlay
     {
         public const int Largura = 2340;
         public const int Altura = 1080;
-
-        private string pasta;
-        private Action<int, string> aoTerminar;
 
         private struct Vista
         {
@@ -44,15 +42,9 @@ namespace Jogo.Qualidade
             new Vista { arquivo = "06-jangada-de-fora", hora = 0.62f, andares = true },
         };
 
-        /// <summary>Define onde salvar e o que chamar no fim (quantos prints saíram, mensagem de erro ou null).</summary>
-        public void Configurar(string pastaSaida, Action<int, string> terminou)
-        {
-            pasta = pastaSaida;
-            aoTerminar = terminou;
-        }
-
         private IEnumerator Start()
         {
+            string pasta = Path.Combine(PastaCapturas, DateTime.Now.ToString("yyyyMMdd-HHmmss"));
             // Espera a cena de estresse se montar e a água assentar.
             yield return new WaitForSeconds(2f);
 
@@ -61,7 +53,7 @@ namespace Jogo.Qualidade
             Camera camera = Camera.main;
             if (partida == null || jangada == null || camera == null)
             {
-                aoTerminar?.Invoke(0, "faltou Partida, Jangada ou câmera na cena");
+                Terminar(false, "faltou Partida, Jangada ou câmera na cena");
                 yield break;
             }
 
@@ -97,7 +89,15 @@ namespace Jogo.Qualidade
 
             textura.Release();
             Destroy(textura);
-            aoTerminar?.Invoke(salvas, null);
+
+            // Cópia em "ultimas", para achar sempre no mesmo lugar.
+            string ultimas = Path.Combine(PastaCapturas, "ultimas");
+            if (Directory.Exists(ultimas)) Directory.Delete(ultimas, true);
+            Directory.CreateDirectory(ultimas);
+            foreach (string arquivo in Directory.GetFiles(pasta, "*.png")) File.Copy(arquivo, Path.Combine(ultimas, Path.GetFileName(arquivo)));
+
+            Debug.Log($"[FotografoVistas] {salvas} prints salvos em {pasta}");
+            Terminar(salvas == Vistas.Length, $"{salvas} prints em {pasta}");
         }
 
         /// <summary>Onde fica a câmera em cada vista, a partir do centro e da frente da jangada.</summary>

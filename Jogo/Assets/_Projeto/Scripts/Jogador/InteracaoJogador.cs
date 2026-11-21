@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Jogo.Construcao;
 using Jogo.Core;
 using Jogo.Mundo;
@@ -47,6 +48,19 @@ namespace Jogo.Jogador
             if (golpe) Atacar();
         }
 
+        // "Pegar Tábua" montado uma vez por item (montar todo quadro criaria lixo de memória).
+        private static readonly Dictionary<string, string> rotulosPegar = new Dictionary<string, string>();
+
+        private static string RotuloPegar(string nomeItem)
+        {
+            if (!rotulosPegar.TryGetValue(nomeItem, out string rotulo))
+            {
+                rotulo = "Pegar " + nomeItem;
+                rotulosPegar[nomeItem] = rotulo;
+            }
+            return rotulo;
+        }
+
         private void EncontrarAlvo()
         {
             alvoItem = null;
@@ -74,7 +88,7 @@ namespace Jogo.Jogador
             }
             if (alvoItem != null)
             {
-                Rotulo = "Pegar " + alvoItem.Definicao.nome;
+                Rotulo = RotuloPegar(alvoItem.Definicao.nome);
                 return;
             }
 
@@ -101,7 +115,7 @@ namespace Jogo.Jogador
             {
                 partida.Coletar(alvoItem.Definicao, alvoItem.Quantidade);
                 if (!string.IsNullOrEmpty(alvoItem.IdIlha)) partida.Estado.coletadosNaIlha.Add(alvoItem.IdIlha);
-                Destroy(alvoItem.gameObject);
+                alvoItem.Devolver(); // volta para o pool
                 alvoItem = null;
             }
             else if (alvoPeca != null)

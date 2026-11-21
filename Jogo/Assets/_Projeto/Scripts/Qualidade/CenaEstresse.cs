@@ -122,7 +122,7 @@ namespace Jogo.Qualidade
                 float distancia = Random.Range(12f, 45f);
                 Vector3 posicao = centro + new Vector3(Mathf.Cos(angulo), 0f, Mathf.Sin(angulo)) * distancia;
                 posicao.y = 0f;
-                FabricaVisual.CriarItem(item, posicao).AddComponent<ItemFlutuante>().Configurar(item, 1);
+                ItemFlutuante.Criar(item, posicao);
             }
         }
 

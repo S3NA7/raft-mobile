@@ -50,6 +50,13 @@ namespace Jogo.UI
         // Status
         private Image barraVida, barraFome, barraSede;
         private Text valorVida, valorFome, valorSede;
+
+        // Lixo zero por quadro (C0-12): só troca texto e sprite quando o valor muda.
+        private int numeroVida = int.MinValue, numeroFome = int.MinValue, numeroSede = int.MinValue;
+        private string ultimaFerramenta;
+        private string ultimaDirecaoAlerta;
+        private readonly List<string> ferramentasVisiveis = new List<string>();
+        private Sprite circuloEscolhido, circuloNormal, cartaoEscolhido, cartaoNormal;
         private Image iconeVida, iconeFome, iconeSede;
 
         // Centro e avisos
@@ -591,17 +598,22 @@ namespace Jogo.UI
         private void AtualizarStatus(EstadoJogo estado)
         {
             float aviso = Balanceamento.Atual.avisoAbaixoDe;
-            Encher(barraVida, valorVida, iconeVida, estado.vida, EstiloUI.CorVida, aviso);
-            Encher(barraFome, valorFome, iconeFome, estado.fome, EstiloUI.CorFome, aviso);
-            Encher(barraSede, valorSede, iconeSede, estado.sede, EstiloUI.CorSede, aviso);
+            Encher(barraVida, valorVida, ref numeroVida, iconeVida, estado.vida, EstiloUI.CorVida, aviso);
+            Encher(barraFome, valorFome, ref numeroFome, iconeFome, estado.fome, EstiloUI.CorFome, aviso);
+            Encher(barraSede, valorSede, ref numeroSede, iconeSede, estado.sede, EstiloUI.CorSede, aviso);
         }
 
-        private static void Encher(Image barra, Text valor, Image icone, float quantidade, Color cor, float aviso)
+        private static void Encher(Image barra, Text valor, ref int numeroMostrado, Image icone, float quantidade, Color cor, float aviso)
         {
             float fracao = Mathf.Clamp01(quantidade / 100f);
             barra.rectTransform.anchorMax = new Vector2(Mathf.Max(fracao, 0.001f), 1f);
             barra.enabled = fracao > 0.01f;
-            valor.text = Mathf.CeilToInt(Mathf.Max(0f, quantidade)).ToString();
+            int numero = Mathf.CeilToInt(Mathf.Max(0f, quantidade));
+            if (numero != numeroMostrado)
+            {
+                numeroMostrado = numero;
+                valor.text = numero.ToString(); // só quando muda (ToString cria texto novo)
+            }
 
             // Abaixo do aviso: a barra e o ícone pulsam.
             bool critico = quantidade < aviso;
@@ -620,7 +632,11 @@ namespace Jogo.UI
 
             // O botão principal mostra a ferramenta na mão.
             string ferramenta = ferramentas != null ? ferramentas.Selecionada : "gancho";
-            iconePrincipal.sprite = EstiloUI.Icone(ferramenta);
+            if (ferramenta != ultimaFerramenta)
+            {
+                ultimaFerramenta = ferramenta;
+                iconePrincipal.sprite = EstiloUI.Icone(ferramenta);
+            }
             rotuloPrincipal.text = ferramenta == "vara" ? "PESCAR" : ferramenta == "lanca" ? "ATACAR" : "GANCHO";
 
             if (pesca != null && pesca.Fisgado)
@@ -647,7 +663,13 @@ namespace Jogo.UI
             if (ferramentas == null) return;
 
             // Só aparecem as ferramentas que o jogador tem; com só o gancho, a barra some.
-            var visiveis = new List<string>();
+            List<string> visiveis = ferramentasVisiveis;
+            visiveis.Clear();
+            if (circuloEscolhido == null)
+            {
+                circuloEscolhido = EstiloUI.Circulo(EstiloUI.MadeiraEscura, EstiloUI.Ouro, 9);
+                circuloNormal = EstiloUI.Circulo(EstiloUI.MadeiraEscura, EstiloUI.MadeiraBorda, 6);
+            }
             foreach (string id in FerramentasJogador.Todas)
             {
                 if (ferramentas.Disponivel(id)) visiveis.Add(id);
@@ -664,9 +686,7 @@ namespace Jogo.UI
                 if (indice < 0) continue;
                 par.Value.rectTransform.anchoredPosition = new Vector2(inicio + indice * 110f, 0f);
                 bool escolhida = par.Key == ferramentas.Selecionada;
-                par.Value.sprite = escolhida
-                    ? EstiloUI.Circulo(EstiloUI.MadeiraEscura, EstiloUI.Ouro, 9)
-                    : EstiloUI.Circulo(EstiloUI.MadeiraEscura, EstiloUI.MadeiraBorda, 6);
+                par.Value.sprite = escolhida ? circuloEscolhido : circuloNormal;
             }
         }
 
@@ -674,8 +694,17 @@ namespace Jogo.UI
         {
             bool alerta = tubarao != null && tubarao.MordendoJangada;
             faixaAlerta.SetActive(alerta);
-            if (!alerta) return;
-            textoAlerta.text = "TUBARÃO ATACANDO " + DirecaoRelativa(tubarao.transform.position);
+            if (!alerta)
+            {
+                ultimaDirecaoAlerta = null;
+                return;
+            }
+            string direcao = DirecaoRelativa(tubarao.transform.position);
+            if (direcao != ultimaDirecaoAlerta)
+            {
+                ultimaDirecaoAlerta = direcao;
+                textoAlerta.text = "TUBARÃO ATACANDO " + direcao;
+            }
             float pulso = 1f + 0.04f * Mathf.Sin(Time.time * 10f);
             faixaAlerta.transform.localScale = new Vector3(pulso, pulso, 1f);
         }
@@ -683,12 +712,15 @@ namespace Jogo.UI
         private void AtualizarConstrucao()
         {
             textoCusto.text = construtor.TextoCusto;
+            if (cartaoEscolhido == null)
+            {
+                cartaoEscolhido = EstiloUI.Painel(EstiloUI.Pergaminho, EstiloUI.Ouro, 16, 7);
+                cartaoNormal = EstiloUI.Painel(EstiloUI.Pergaminho, EstiloUI.MadeiraBorda, 16, 4);
+            }
             foreach (KeyValuePair<string, Image> par in cartoes)
             {
                 bool escolhido = par.Key == construtor.Opcao;
-                par.Value.sprite = escolhido
-                    ? EstiloUI.Painel(EstiloUI.Pergaminho, EstiloUI.Ouro, 16, 7)
-                    : EstiloUI.Painel(EstiloUI.Pergaminho, EstiloUI.MadeiraBorda, 16, 4);
+                par.Value.sprite = escolhido ? cartaoEscolhido : cartaoNormal;
             }
         }
 

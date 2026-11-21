@@ -35,7 +35,7 @@ namespace Jogo.Mundo
             new Vector3(-7.2f, 0f, -3.3f), new Vector3(6.9f, 0f, 6.3f), new Vector3(-4.1f, 0f, 7.3f), new Vector3(9.1f, 0f, -0.4f), new Vector3(-9.1f, 0f, 3.7f),
         };
 
-        private readonly List<GameObject> recursos = new List<GameObject>();
+        private readonly List<ItemFlutuante> recursos = new List<ItemFlutuante>();
         private bool avistada;
 
         public void Posicionar(Vector3 posicao, List<string> coletados)
@@ -47,9 +47,11 @@ namespace Jogo.Mundo
 
         private void CriarRecursos(List<string> coletados)
         {
-            foreach (GameObject recurso in recursos)
+            // Só devolve o que ainda é desta ilha: um recurso já pego pode ter voltado ao mundo como
+            // entulho (o pool reaproveita), e aí ele não tem mais o IdIlha.
+            foreach (ItemFlutuante recurso in recursos)
             {
-                if (recurso != null) Destroy(recurso);
+                if (recurso != null && recurso.gameObject.activeSelf && !string.IsNullOrEmpty(recurso.IdIlha)) recurso.Devolver();
             }
             recursos.Clear();
 
@@ -65,12 +67,10 @@ namespace Jogo.Mundo
                 ItemDefinicao definicao = BancoItens.Item(TiposRecurso[i]);
                 if (definicao == null) continue;
 
-                GameObject objeto = FabricaVisual.CriarItem(definicao, chao.point + Vector3.up * 0.05f);
-                var item = objeto.AddComponent<ItemFlutuante>();
-                item.Configurar(definicao, 1);
+                ItemFlutuante item = ItemFlutuante.Criar(definicao, chao.point + Vector3.up * 0.05f);
                 item.Boiando = false;
                 item.IdIlha = id;
-                recursos.Add(objeto);
+                recursos.Add(item);
             }
         }
 

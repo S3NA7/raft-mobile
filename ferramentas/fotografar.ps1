@@ -24,7 +24,7 @@ try {
     $dica = Get-DicaFalhaUnity $r.Codigo $msgs.Linhas
     if ($r.Codigo -ne 0 -and $dica) { Write-Host "Não deu para saber: $dica" -ForegroundColor Red; exit 3 }
     Write-Mensagens $msgs.Erros 'ERRO' Red
-    $msgs.Linhas | Where-Object { $_.StartsWith('[FotografoAutomatico]') } | Select-Object -Unique | ForEach-Object { Write-Host "  $_" }
+    $msgs.Linhas | Where-Object { $_.StartsWith('[ExecutorNoPlay]') -or $_.StartsWith('[FotografoVistas]') } | Select-Object -Unique | ForEach-Object { Write-Host "  $_" }
 
     $ultimas = Join-Path $Raiz 'Capturas\ultimas'
     $prints = @(Get-ChildItem $ultimas -Filter '*.png' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $inicio.AddSeconds(-5) })

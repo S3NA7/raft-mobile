@@ -14,10 +14,31 @@ namespace Jogo.Core
         public List<DadosEstacao> estacoes = new List<DadosEstacao>();
         public List<DadosParede> paredes = new List<DadosParede>();
 
-        public CelulaJangada Celula(int x, int z) => celulas.Find(c => c.x == x && c.z == z);
+        // Laços simples em vez de Find(x => ...): a função anônima criava lixo de memória a cada
+        // chamada, e estas buscas rodam todo quadro (o jogador andando na jangada).
+        public CelulaJangada Celula(int x, int z)
+        {
+            for (int i = 0; i < celulas.Count; i++) if (celulas[i].x == x && celulas[i].z == z) return celulas[i];
+            return null;
+        }
+
         public bool Contem(int x, int z) => Celula(x, z) != null;
-        public DadosEstacao Estacao(int x, int z) => estacoes.Find(e => e.x == x && e.z == z);
-        public DadosParede Parede(int x, int z, int lado) => paredes.Find(p => p.x == x && p.z == z && p.lado == lado);
+
+        public DadosEstacao Estacao(int x, int z)
+        {
+            for (int i = 0; i < estacoes.Count; i++) if (estacoes[i].x == x && estacoes[i].z == z) return estacoes[i];
+            return null;
+        }
+
+        public DadosParede Parede(int x, int z, int lado)
+        {
+            for (int i = 0; i < paredes.Count; i++)
+            {
+                DadosParede p = paredes[i];
+                if (p.x == x && p.z == z && p.lado == lado) return p;
+            }
+            return null;
+        }
     }
 
     /// <summary>Uma fundação (piso) na grade da jangada.</summary>

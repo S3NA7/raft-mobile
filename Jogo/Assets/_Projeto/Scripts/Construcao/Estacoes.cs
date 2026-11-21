@@ -61,7 +61,7 @@ namespace Jogo.Construcao
 
                 item.Preso = true; // ninguém mais pega neste quadro
                 Guardar(rede, item.Definicao.id, item.Quantidade);
-                Object.Destroy(item.gameObject);
+                item.Devolver(); // volta para o pool
                 if (rede.TotalGuardado >= b.capacidadeRede) return;
             }
         }

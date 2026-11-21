@@ -188,7 +188,7 @@ namespace Jogo.Jogador
         {
             for (int i = presos.Count - 1; i >= 0; i--)
             {
-                if (presos[i] == null)
+                if (presos[i] == null || !presos[i].gameObject.activeInHierarchy)
                 {
                     presos.RemoveAt(i);
                     continue;
@@ -204,7 +204,7 @@ namespace Jogo.Jogador
             {
                 if (item == null) continue;
                 partida.Coletar(item.Definicao, item.Quantidade);
-                Destroy(item.gameObject);
+                item.Devolver(); // volta para o pool
             }
             presos.Clear();
             estado = Estado.Guardado;
