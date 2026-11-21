@@ -120,3 +120,9 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - Feito: `ferramentas/compilar.ps1` + `ferramentas/_comum.ps1` (funções para os próximos scripts) + `Editor/VerificarShaders.cs`. Uso: `powershell -ExecutionPolicy Bypass -File ferramentas\compilar.ps1`. Saída 0 limpo · 1 erros · 2 avisos · 3 não deu para saber. Com o editor aberto, lê o log dele.
 - Testado: compila limpo (Android); erro e aviso de propósito aparecem em português; shader quebrado é pego em rodadas seguidas. Revisado pelo Codex (4 rodadas).
 - Limite: variações de shader para Android só são compiladas no build do APK (ler esse log na C0-02).
+
+## 2026-11-21 — Claude (terminal) — C0-02 gerar APK por comando
+- Feito: `Editor/ConstrutorBuild.cs` (menu **Jogo > Gerar APK de teste** e `GerarApkTeste` para o terminal) + `ferramentas/gerar-apk.ps1`. Saída: `Builds/jogo-teste.apk` (fora do Git). IL2CPP, ARM64, ASTC, símbolo `JOGO_TESTE` (medidor e menu de depuração só no APK de teste). `-Desenvolvimento` gera build que conecta no Profiler.
+- Identificador do app **provisório**: `br.jogo.jangada` (o definitivo vem com o nome do jogo). SampleScene saiu da lista de cenas.
+- Testado: APK de 32,1 MB; primeiro build 4,5 min, os seguintes ~30-50 s. Corrigido o aviso CS0414 de `EntradaJogador.sensibilidadeMouse` que só aparecia no build. Revisado pelo Codex.
+- Ainda não instalado no celular (C0-03).

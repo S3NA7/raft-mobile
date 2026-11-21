@@ -245,7 +245,10 @@ namespace Jogo.Ferramentas
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            Debug.Log("Android: tela deitada, IL2CPP e ARM64 configurados. Para gerar o APK: File > Build Profiles > Android > Switch Platform > Build.");
+            // Identificador PROVISÓRIO: o definitivo vem junto com o nome do jogo (decisão do Arthur, seção 14 do plano).
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "br.jogo.jangada");
+            EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC; // texturas comprimidas em ASTC
+            Debug.Log("Android: tela deitada, IL2CPP, ARM64 e ASTC configurados. Para gerar o APK: Jogo > Gerar APK de teste.");
         }
 
         // ---------- Ilha ----------

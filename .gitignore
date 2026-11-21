@@ -12,6 +12,7 @@ Jogo/.vs/
 Jogo/.vscode/
 Jogo/.idea/
 Jogo/.gradle/
+Jogo/.utmp/
 
 # Arquivos de editor de código
 *.csproj
@@ -34,3 +35,6 @@ Jogo/.gradle/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# APKs de teste gerados pelo ferramentas/gerar-apk.ps1 (fora do Git)
+Builds/

@@ -15,7 +15,11 @@ namespace Jogo.Jogador
         [Tooltip("Graus por pixel ao arrastar o dedo.")]
         [SerializeField] private float sensibilidadeToque = 0.15f;
         [Tooltip("Graus por pixel ao mover o mouse.")]
+        // O mouse só é lido no editor (#if UNITY_EDITOR). No APK o campo sobra, mas não pode sumir:
+        // campo salvo na cena precisa existir nos dois, senão o Unity reclama de layout diferente.
+#pragma warning disable CS0414
         [SerializeField] private float sensibilidadeMouse = 0.12f;
+#pragma warning restore CS0414
 
         private void Update()
         {
