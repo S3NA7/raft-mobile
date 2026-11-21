@@ -4,6 +4,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Jogo.Ferramentas
 {
@@ -13,14 +14,16 @@ namespace Jogo.Ferramentas
     /// - No editor: menu Jogo > Gerar APK de teste.
     /// - Pelo terminal: ferramentas\gerar-apk.ps1, que chama
     ///   Unity.exe -batchmode -executeMethod Jogo.Ferramentas.ConstrutorBuild.GerarApkTeste
-    ///   (com "-desenvolvimento" gera um build que conecta no Profiler).
+    ///   Opções: "-desenvolvimento" (conecta no Profiler) e "-comparacaoApi vulkan|gles3"
+    ///   (APK só com aquela API gráfica e sem limite de 60 fps, em jogo-comparacao-API.apk).
     ///
     /// O APK de teste é compilado com o símbolo JOGO_TESTE: o medidor de fps e o menu de
-    /// depuração só existem nele.
+    /// depuração só existem nele. O de comparação também recebe JOGO_COMPARACAO.
     /// </summary>
     public static class ConstrutorBuild
     {
         public const string SimboloTeste = "JOGO_TESTE";
+        public const string SimboloComparacao = "JOGO_COMPARACAO";
         public const string Marca = "[ConstrutorBuild]";
 
         /// <summary>Pasta Builds na raiz do repositório (fora do Git).</summary>
@@ -41,13 +44,12 @@ namespace Jogo.Ferramentas
                 return;
             }
 
-            BuildReport relatorio = Construir(desenvolvimento: false);
-            bool deuCerto = relatorio != null && relatorio.summary.result == BuildResult.Succeeded;
-            string texto = deuCerto
-                ? $"APK gerado em:\n{CaminhoApkTeste}\n\n{DescreverTamanho(relatorio)}"
+            string caminho = Construir(desenvolvimento: false, apiComparacao: null);
+            string texto = caminho != null
+                ? $"APK gerado em:\n{caminho}\n\n{DescreverTamanho(caminho)}"
                 : "O APK não foi gerado. Veja os erros no Console.";
             EditorUtility.DisplayDialog("Gerar APK de teste", texto, "OK");
-            if (deuCerto) EditorUtility.RevealInFinder(CaminhoApkTeste);
+            if (caminho != null) EditorUtility.RevealInFinder(caminho);
         }
 
         /// <summary>Chamado pelo terminal. Fecha o Unity com código 0 (deu certo) ou 1 (falhou).</summary>
@@ -56,9 +58,11 @@ namespace Jogo.Ferramentas
             int codigo = 1;
             try
             {
-                bool desenvolvimento = Environment.GetCommandLineArgs().Contains("-desenvolvimento");
-                BuildReport relatorio = Construir(desenvolvimento);
-                codigo = relatorio != null && relatorio.summary.result == BuildResult.Succeeded ? 0 : 1;
+                string[] argumentos = Environment.GetCommandLineArgs();
+                bool desenvolvimento = argumentos.Contains("-desenvolvimento");
+                int posicao = Array.IndexOf(argumentos, "-comparacaoApi");
+                string api = posicao >= 0 && posicao + 1 < argumentos.Length ? argumentos[posicao + 1] : null;
+                codigo = Construir(desenvolvimento, api) != null ? 0 : 1;
             }
             catch (Exception erro)
             {
@@ -67,7 +71,8 @@ namespace Jogo.Ferramentas
             if (Application.isBatchMode) EditorApplication.Exit(codigo);
         }
 
-        private static BuildReport Construir(bool desenvolvimento)
+        /// <summary>Gera o APK. Devolve o caminho do APK pronto, ou null se falhou.</summary>
+        private static string Construir(bool desenvolvimento, string apiComparacao)
         {
             // No terminal, o "-buildTarget Android" já abre o Unity no Android. Trocar aqui não daria
             // tempo de recompilar os scripts antes do build.
@@ -76,6 +81,19 @@ namespace Jogo.Ferramentas
                 Debug.LogError($"{Marca} ERRO: a plataforma ativa não é Android. Pelo terminal, use -buildTarget Android.");
                 return null;
             }
+
+            GraphicsDeviceType apiUnica = GraphicsDeviceType.Null;
+            if (apiComparacao != null)
+            {
+                if (apiComparacao == "vulkan") apiUnica = GraphicsDeviceType.Vulkan;
+                else if (apiComparacao == "gles3") apiUnica = GraphicsDeviceType.OpenGLES3;
+                else
+                {
+                    Debug.LogError($"{Marca} ERRO: -comparacaoApi aceita só vulkan ou gles3 (veio \"{apiComparacao}\").");
+                    return null;
+                }
+            }
+
             MontarCena.PrepararAndroid();
             EditorUserBuildSettings.buildAppBundle = false;               // APK para instalar direto; o AAB da loja fica para a C12
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false; // gerar o APK, não um projeto do Android Studio
@@ -87,13 +105,16 @@ namespace Jogo.Ferramentas
                 return null;
             }
 
+            string nome = apiComparacao != null ? $"jogo-comparacao-{apiComparacao}" : "jogo-teste";
+            string final = Path.Combine(PastaBuilds, nome + ".apk");
             // Gera num arquivo temporário; o APK oficial só é trocado se o build der certo.
             Directory.CreateDirectory(PastaBuilds);
-            string temporario = Path.Combine(PastaBuilds, "jogo-teste.novo.apk");
+            string temporario = Path.Combine(PastaBuilds, nome + ".novo.apk");
             if (File.Exists(temporario)) File.Delete(temporario);
 
             BuildOptions opcoes = BuildOptions.None;
             if (desenvolvimento) opcoes |= BuildOptions.Development | BuildOptions.ConnectWithProfiler;
+            string[] simbolos = apiComparacao != null ? new[] { SimboloTeste, SimboloComparacao } : new[] { SimboloTeste };
 
             var configuracao = new BuildPlayerOptions
             {
@@ -102,27 +123,50 @@ namespace Jogo.Ferramentas
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
                 options = opcoes,
-                extraScriptingDefines = new[] { SimboloTeste },
+                extraScriptingDefines = simbolos,
             };
 
-            Debug.Log($"{Marca} Gerando APK de teste ({(desenvolvimento ? "desenvolvimento" : "normal")}) com as cenas: {string.Join(", ", cenas)}");
-            BuildReport relatorio = BuildPipeline.BuildPlayer(configuracao);
+            // APK de comparação: só a API pedida. As APIs do projeto voltam como estavam no fim.
+            bool apisAutomaticas = PlayerSettings.GetUseDefaultGraphicsAPIs(BuildTarget.Android);
+            GraphicsDeviceType[] apisAntes = PlayerSettings.GetGraphicsAPIs(BuildTarget.Android);
+            BuildReport relatorio;
+            try
+            {
+                if (apiUnica != GraphicsDeviceType.Null)
+                {
+                    PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+                    PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { apiUnica });
+                }
+                Debug.Log($"{Marca} Gerando {nome}.apk ({(desenvolvimento ? "desenvolvimento" : "normal")}, " +
+                          $"API {string.Join("/", PlayerSettings.GetGraphicsAPIs(BuildTarget.Android))}) com as cenas: {string.Join(", ", cenas)}");
+                relatorio = BuildPipeline.BuildPlayer(configuracao);
+            }
+            finally
+            {
+                if (apiUnica != GraphicsDeviceType.Null)
+                {
+                    PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, apisAntes);
+                    PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, apisAutomaticas);
+                }
+            }
+
             bool apkOk = File.Exists(temporario) && new FileInfo(temporario).Length > 0;
             if (relatorio.summary.result == BuildResult.Succeeded && !apkOk)
             {
                 Debug.Log($"{Marca} ERRO: o Unity disse que deu certo, mas o APK não foi criado em {temporario}.");
             }
-            if (relatorio.summary.result == BuildResult.Succeeded && apkOk)
+            bool deuCerto = relatorio.summary.result == BuildResult.Succeeded && apkOk;
+            if (deuCerto)
             {
-                if (File.Exists(CaminhoApkTeste)) File.Delete(CaminhoApkTeste);
-                File.Move(temporario, CaminhoApkTeste);
+                if (File.Exists(final)) File.Delete(final);
+                File.Move(temporario, final);
             }
-            Relatar(relatorio, apkOk);
-            return apkOk ? relatorio : null;
+            Relatar(relatorio, apkOk, final);
+            return deuCerto ? final : null;
         }
 
         /// <summary>Escreve no log um resumo que o gerar-apk.ps1 lê (linhas com a marca [ConstrutorBuild]).</summary>
-        private static void Relatar(BuildReport relatorio, bool apkOk)
+        private static void Relatar(BuildReport relatorio, bool apkOk, string final)
         {
             BuildSummary resumo = relatorio.summary;
             string resultado = resumo.result == BuildResult.Succeeded && !apkOk ? "SemApk" : resumo.result.ToString();
@@ -136,15 +180,14 @@ namespace Jogo.Ferramentas
                     }
                 }
             }
-            string tamanho = apkOk ? DescreverTamanho(relatorio) : "sem APK";
+            string tamanho = apkOk && resumo.result == BuildResult.Succeeded ? DescreverTamanho(final) : "sem APK";
             Debug.Log($"{Marca} Resultado: {resultado} · {tamanho} · " +
-                      $"{resumo.totalTime.TotalSeconds:0} s · {resumo.totalErrors} erros · {resumo.totalWarnings} avisos · {CaminhoApkTeste}");
+                      $"{resumo.totalTime.TotalSeconds:0} s · {resumo.totalErrors} erros · {resumo.totalWarnings} avisos · {final}");
         }
 
-        private static string DescreverTamanho(BuildReport relatorio)
+        private static string DescreverTamanho(string caminho)
         {
-            // O tamanho do relatório às vezes vem zerado no Android: usa o arquivo de verdade.
-            long bytes = File.Exists(CaminhoApkTeste) ? new FileInfo(CaminhoApkTeste).Length : (long)relatorio.summary.totalSize;
+            long bytes = File.Exists(caminho) ? new FileInfo(caminho).Length : 0;
             return $"{bytes / (1024f * 1024f):0.0} MB";
         }
     }

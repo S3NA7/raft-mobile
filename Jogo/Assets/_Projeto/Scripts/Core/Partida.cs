@@ -56,11 +56,8 @@ namespace Jogo.Core
         private void Awake()
         {
             Instancia = this;
-            if (Application.isMobilePlatform)
-            {
-                Application.targetFrameRate = 30; // meta do plano: 30 fps estáveis, menos aquecimento
-                Screen.sleepTimeout = SleepTimeout.NeverSleep;
-            }
+            // A taxa de quadros (60 fps) é aplicada pelo Qualidade/TaxaDeQuadros ao abrir o jogo.
+            if (Application.isMobilePlatform) Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
             EstadoJogo carregado = Carregar(out bool falhouAoCarregar);
             if (falhouAoCarregar) GuardarSaveComProblema();
