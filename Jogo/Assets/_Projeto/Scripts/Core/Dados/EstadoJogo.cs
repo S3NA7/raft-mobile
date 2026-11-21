@@ -11,7 +11,8 @@ namespace Jogo.Core
     [Serializable]
     public class EstadoJogo
     {
-        public int versao = 1;
+        /// <summary>Versão do formato do save (ver ArmazemSave.VersaoAtual e a migração lá).</summary>
+        public int versao = 2;
         public float tempoDeJogo;
         public float tempoOndas;
 

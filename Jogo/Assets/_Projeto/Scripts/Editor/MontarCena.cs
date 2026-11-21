@@ -212,10 +212,10 @@ namespace Jogo.Ferramentas
         [MenuItem("Jogo/Apagar save (começar do zero)", priority = 10)]
         public static void ApagarSave()
         {
-            string caminho = Partida.CaminhoSave;
-            if (System.IO.File.Exists(caminho)) System.IO.File.Delete(caminho);
-            if (System.IO.File.Exists(caminho + ".tmp")) System.IO.File.Delete(caminho + ".tmp");
-            Debug.Log("Save apagado. O próximo Play começa um jogo novo.");
+            string erro = new ArmazemSave(Partida.PastaSave).Apagar(Partida.EspacoAtual);
+            Debug.Log(erro == null
+                ? $"Save do espaço {Partida.EspacoAtual} apagado. O próximo Play começa um jogo novo."
+                : "Não consegui apagar o save: " + erro);
         }
 
         [MenuItem("Jogo/Teste: dar materiais e ferramentas (com o jogo rodando)", priority = 11)]

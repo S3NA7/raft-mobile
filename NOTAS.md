@@ -167,3 +167,9 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - `Jogo` (`Scripts/Jogo.asmdef`): o resto do jogo (Partida continua em `Core/`). `Jogo.Editor` (`Scripts/Editor/`). `Jogo.Testes` entra na C0-09.
 - Regra para as próximas IAs: código de dados/lógica pura que não depende de cena vai para `Jogo.Core` (ele não pode usar nada do `Jogo`).
 - Testado: compila sem avisos, Play (fotógrafo) e APK sem scripts perdidos. Sem revisão do Codex (limite).
+
+## 2026-11-21 — Claude (terminal) — C0-11 save v2
+- Feito: `Core/Dados/ArmazemSave.cs` (lógica pura): 3 espaços (`save1.json`…`save3.json` em `persistentDataPath`), grava no `.tmp`, confere se abre, guarda o anterior como `.bak` e troca; se o save estragar, carrega o `.bak` (ou o `.tmp`, se fechou no meio da troca) e o estragado vira `.problema-DATA` (nada é apagado); `versao` = 2 com função de migração; o `save.json` antigo (v1) vira o espaço 1 sozinho.
+- `Partida` usa o ArmazemSave (`Partida.EspacoAtual`, guardado em PlayerPrefs; a escolha do espaço vem com a tela inicial, C2-08) e avisa na tela quando recuperou o save. Save automático também ao chegar na ilha. Menu "Apagar save" apaga o espaço atual.
+- 11 testes novos (36 no total, todos passam): ida e volta, cópia `.bak`, recuperação pela cópia sem perder a cópia boa, recuperação pelo `.tmp`, tudo estragado, save sem jangada, migração do v1, espaços independentes, limites.
+- Falta conferir no S24 FE a migração do save antigo que está no celular (fim da C0). Sem revisão do Codex (limite).

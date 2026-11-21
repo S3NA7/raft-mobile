@@ -97,6 +97,7 @@ namespace Jogo.Mundo
             {
                 estado.chegouNaIlha = true;
                 partida.Avisar("Terra firme!");
+                partida.Salvar(); // save automático ao chegar num local (seção 7.8)
             }
 
             // A jangada passou direto (ou foi para longe com a vela): uma ilha nova aparece à frente.

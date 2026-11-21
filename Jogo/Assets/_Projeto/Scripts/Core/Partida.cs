@@ -38,9 +38,13 @@ namespace Jogo.Core
                  "para não estragar o save de verdade.")]
         [SerializeField] private bool usarSave = true;
 
+        private const string ChaveEspaco = "Jogo.EspacoSave";
+
         private float relogioSalvar;
         private bool naoSalvarMais;
         private bool jogoNovo;
+        private string avisoDoSave;
+        private ArmazemSave armazem;
 
         public EstadoJogo Estado { get; private set; }
         public Inventario Inventario { get; } = new Inventario();
@@ -55,7 +59,19 @@ namespace Jogo.Core
         /// <summary>Um item entrou na mochila (id, quantidade). A HUD mostra na lista lateral.</summary>
         public event Action<string, int> Coletou;
 
-        public static string CaminhoSave => Path.Combine(Application.persistentDataPath, "save.json");
+        /// <summary>Onde ficam os saves (save1.json, save2.json, save3.json e as cópias).</summary>
+        public static string PastaSave => Application.persistentDataPath;
+
+        /// <summary>Espaço de save em uso (1 a 3). A tela inicial (C2-08) vai deixar escolher.</summary>
+        public static int EspacoAtual
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(ChaveEspaco, 1), 1, ArmazemSave.QuantidadeEspacos);
+            set
+            {
+                PlayerPrefs.SetInt(ChaveEspaco, Mathf.Clamp(value, 1, ArmazemSave.QuantidadeEspacos));
+                PlayerPrefs.Save();
+            }
+        }
 
         private void Awake()
         {
@@ -63,11 +79,22 @@ namespace Jogo.Core
             // A taxa de quadros (60 fps) é aplicada pelo Qualidade/TaxaDeQuadros ao abrir o jogo.
             if (Application.isMobilePlatform) Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
+            armazem = new ArmazemSave(PastaSave);
             EstadoJogo carregado = null;
             if (usarSave)
             {
-                carregado = Carregar(out bool falhouAoCarregar);
-                if (falhouAoCarregar) GuardarSaveComProblema();
+                ResultadoCarregar resultado = armazem.Carregar(EspacoAtual);
+                carregado = resultado.estado;
+                if (!resultado.podeSalvar)
+                {
+                    naoSalvarMais = true; // não deu para tirar o arquivo estragado do caminho: não escreve por cima
+                    Debug.LogWarning("Save com problema e não consegui guardá-lo à parte: esta sessão não vai salvar.");
+                }
+                avisoDoSave = AvisoDoCarregamento(resultado.situacao);
+                if (resultado.situacao != SituacaoSave.Ok && resultado.situacao != SituacaoSave.Novo)
+                {
+                    Debug.LogWarning($"Save do espaço {EspacoAtual}: {resultado.situacao}");
+                }
             }
             else
             {
@@ -101,6 +128,9 @@ namespace Jogo.Core
             jogador.enabled = false;
             yield return null;
             Physics.SyncTransforms();
+
+            // A HUD já está ouvindo as mensagens: avisa se o save precisou ser recuperado.
+            if (avisoDoSave != null) Avisar(avisoDoSave);
 
             if (jogoNovo)
             {
@@ -298,73 +328,19 @@ namespace Jogo.Core
             Estado.posicaoJogadorMundo = jogador.transform.position;
             Estado.olharJogador = jogador.Yaw;
 
-            try
-            {
-                // Escreve num arquivo novo e só então troca, para nunca ficar com um save pela metade.
-                string temporario = CaminhoSave + ".tmp";
-                File.WriteAllText(temporario, JsonUtility.ToJson(Estado));
-                if (File.Exists(CaminhoSave)) File.Delete(CaminhoSave);
-                File.Move(temporario, CaminhoSave);
-            }
-            catch (Exception erro)
-            {
-                Debug.LogWarning("Não consegui salvar o jogo: " + erro.Message);
-            }
+            // Arquivo temporário, conferência, cópia do save anterior (.bak) e troca: ver ArmazemSave.
+            string erro = armazem.Salvar(EspacoAtual, Estado);
+            if (erro != null) Debug.LogWarning("Não consegui salvar o jogo: " + erro);
         }
 
-        /// <summary>
-        /// Lê o save. Devolve null quando não há save (jogo novo).
-        /// <paramref name="falhou"/> fica true quando existe um save mas ele não pôde ser lido.
-        /// </summary>
-        private static EstadoJogo Carregar(out bool falhou)
+        /// <summary>Aviso curto do próprio mundo quando o save precisou de ajuda (ou null).</summary>
+        private static string AvisoDoCarregamento(SituacaoSave situacao)
         {
-            falhou = false;
-            string caminho = CaminhoSave;
-            string temporario = caminho + ".tmp";
-            try
+            switch (situacao)
             {
-                // Se o programa fechou no meio da troca, o .tmp é o save mais novo e completo.
-                // Ele vira o save oficial já, para o próximo save não escrever por cima da única cópia.
-                if (!File.Exists(caminho) && File.Exists(temporario)) File.Move(temporario, caminho);
-                if (!File.Exists(caminho)) return null;
-
-                EstadoJogo estado = JsonUtility.FromJson<EstadoJogo>(File.ReadAllText(caminho));
-                if (estado == null || estado.jangada == null || estado.jangada.celulas.Count == 0)
-                {
-                    throw new InvalidDataException("o save não tem jangada");
-                }
-                return estado;
-            }
-            catch (Exception erro)
-            {
-                falhou = true;
-                Debug.LogWarning("Não consegui ler o save, começando um jogo novo: " + erro.Message);
-                return null;
-            }
-        }
-
-        /// <summary>
-        /// O save existe mas não abriu: guarda o arquivo com outro nome antes que o jogo novo
-        /// salve por cima. Se nem isso der certo, esta sessão não salva, para não apagar o progresso.
-        /// </summary>
-        private void GuardarSaveComProblema()
-        {
-            try
-            {
-                // O .tmp também: se ele não virou o save oficial, o próximo save escreveria por cima dele.
-                string data = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-                foreach (string arquivo in new[] { CaminhoSave, CaminhoSave + ".tmp" })
-                {
-                    if (!File.Exists(arquivo)) continue;
-                    string copia = arquivo + ".problema-" + data;
-                    File.Move(arquivo, copia);
-                    Debug.LogWarning("O save com problema foi guardado em: " + copia);
-                }
-            }
-            catch (Exception erro)
-            {
-                naoSalvarMais = true;
-                Debug.LogWarning("Não consegui guardar o save com problema; esta sessão não vai salvar: " + erro.Message);
+                case SituacaoSave.RecuperadoDaCopia: return "O save tinha um problema: voltei para o anterior";
+                case SituacaoSave.Corrompido: return "O save estava estragado: começando de novo";
+                default: return null; // jogo novo, normal ou recuperado sem perda (.tmp)
             }
         }
 
@@ -378,15 +354,8 @@ namespace Jogo.Core
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
                 return;
             }
-            try
-            {
-                if (File.Exists(CaminhoSave)) File.Delete(CaminhoSave);
-                if (File.Exists(CaminhoSave + ".tmp")) File.Delete(CaminhoSave + ".tmp");
-            }
-            catch (Exception erro)
-            {
-                Debug.LogWarning("Não consegui apagar o save: " + erro.Message);
-            }
+            string erro = armazem.Apagar(EspacoAtual);
+            if (erro != null) Debug.LogWarning("Não consegui apagar o save: " + erro);
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
     }
