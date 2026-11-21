@@ -14,6 +14,10 @@ $EditorLog  = Join-Path $env:LOCALAPPDATA 'Unity\Editor\Editor.log'
 # Só o Unity 6.3 LTS. O 6.6 também está instalado no PC, mas não é usado neste projeto.
 $UnityExe   = 'C:\Program Files\Unity\Hub\Editor\6000.3.29f1\Editor\Unity.exe'
 
+# adb (ponte com o celular) que vem junto com o Android Build Support do Unity 6.3.
+$AdbExe     = 'C:\Program Files\Unity\Hub\Editor\6000.3.29f1\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools\adb.exe'
+$ApkTeste   = Join-Path $Raiz 'Builds\jogo-teste.apk'
+
 function Write-Titulo([string]$texto) {
     Write-Host ''
     Write-Host "== $texto ==" -ForegroundColor Cyan
@@ -275,6 +279,110 @@ function Write-Mensagens([object[]]$itens, [string]$rotulo, [ConsoleColor]$cor) 
         if ($it.Dica) { Write-Host "      O que é: $($it.Dica) ($($it.Codigo))" }
         Write-Host "      Mensagem original: $($it.Mensagem)" -ForegroundColor DarkGray
     }
+}
+
+# ---------- Celular (adb) ----------
+
+# Roda um programa e devolve o código de saída e tudo que ele escreveu (saída normal + erros, juntos).
+function Invoke-Programa {
+    param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string[]]$Argumentos, [int]$SegundosLimite = 300)
+    if (-not (Test-Path $Exe)) { throw "Não achei o programa: $Exe" }
+    $info = New-Object Diagnostics.ProcessStartInfo
+    $info.FileName = $Exe
+    $info.Arguments = ($Argumentos | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join ' '
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $info.CreateNoWindow = $true
+    $p = [Diagnostics.Process]::Start($info)
+    $saida = $p.StandardOutput.ReadToEndAsync()
+    $erro = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($SegundosLimite * 1000)) {
+        try { $p.Kill() } catch {}
+        throw "O programa não respondeu em $SegundosLimite s ($([IO.Path]::GetFileName($Exe)) $($info.Arguments))."
+    }
+    $p.WaitForExit() # garante que a leitura da saída terminou
+    return [pscustomobject]@{ Codigo = $p.ExitCode; Texto = ($saida.Result + $erro.Result).Trim() }
+}
+
+function Invoke-Adb {
+    param([Parameter(Mandatory)][string[]]$Argumentos, [int]$SegundosLimite = 300)
+    return Invoke-Programa -Exe $AdbExe -Argumentos $Argumentos -SegundosLimite $SegundosLimite
+}
+
+# Identificador do app gravado dentro de um APK (lido com o aapt2 que vem com o Unity).
+function Get-PacoteDoApk([string]$CaminhoApk) {
+    $pasta = Join-Path (Split-Path -Parent (Split-Path -Parent $AdbExe)) 'build-tools'
+    $aapt2 = Get-ChildItem $pasta -Directory | Sort-Object { [version]($_.Name -replace '[^\d.]', '') } |
+        Select-Object -Last 1 | ForEach-Object { Join-Path $_.FullName 'aapt2.exe' }
+    if (-not $aapt2 -or -not (Test-Path $aapt2)) { throw "Não achei o aapt2 do Unity em: $pasta" }
+    $r = Invoke-Programa -Exe $aapt2 -Argumentos @('dump', 'packagename', $CaminhoApk) -SegundosLimite 60
+    $pacote = $r.Texto.Trim()
+    if ($r.Codigo -ne 0 -or $pacote -notmatch '^[A-Za-z][\w]*(\.[A-Za-z][\w]*)+$') {
+        throw "Não consegui ler o identificador de dentro do APK: $($r.Texto)"
+    }
+    return $pacote
+}
+
+# Lista os aparelhos que o adb enxerga: Serial, Estado (device / unauthorized / offline...) e Modelo.
+function Get-Celulares {
+    $s = Invoke-Adb @('start-server')
+    if ($s.Codigo -ne 0) { throw "O adb não conseguiu iniciar: $($s.Texto)" }
+    $r = Invoke-Adb @('devices', '-l')
+    if ($r.Codigo -ne 0) { throw "O adb não conseguiu listar os aparelhos: $($r.Texto)" }
+    $lista = New-Object System.Collections.Generic.List[object]
+    foreach ($linha in ($r.Texto -split "`r?`n")) {
+        $m = [regex]::Match($linha.Trim(), '^(?<serial>\S+)\s+(?<estado>device|unauthorized|offline|no permissions|recovery|sideload|bootloader)\b(?<resto>.*)$')
+        if (-not $m.Success) { continue }
+        $modelo = [regex]::Match($m.Groups['resto'].Value, 'model:(\S+)').Groups[1].Value
+        $lista.Add([pscustomobject]@{ Serial = $m.Groups['serial'].Value; Estado = $m.Groups['estado'].Value; Modelo = $modelo })
+    }
+    return $lista.ToArray()
+}
+
+# Identificador do app no Android (ex.: br.jogo.jangada), lido do ProjectSettings.asset.
+function Get-PacoteAndroid {
+    $arquivo = Join-Path $Projeto 'ProjectSettings\ProjectSettings.asset'
+    $linhas = Get-Content $arquivo -Encoding UTF8
+    for ($i = 0; $i -lt $linhas.Length; $i++) {
+        if ($linhas[$i] -match '^\s*applicationIdentifier:\s*$') {
+            for ($j = $i + 1; $j -lt [Math]::Min($linhas.Length, $i + 12); $j++) {
+                $m = [regex]::Match($linhas[$j], '^\s+Android:\s*(\S+)\s*$')
+                if ($m.Success) { return $m.Groups[1].Value }
+            }
+        }
+    }
+    throw 'Não achei o identificador do app Android no ProjectSettings.asset.'
+}
+
+# Escolhe o celular a usar. Devolve o serial ou explica o que fazer e devolve $null.
+function Select-Celular([string]$SerialPedido) {
+    $todos = @(Get-Celulares)
+    if ($SerialPedido) { $todos = @($todos | Where-Object { $_.Serial -eq $SerialPedido }) }
+    $prontos = @($todos | Where-Object { $_.Estado -eq 'device' })
+
+    if ($prontos.Count -eq 1) { return $prontos[0].Serial }
+    if ($prontos.Count -gt 1) {
+        Write-Host 'Há mais de um aparelho conectado. Rode de novo escolhendo um com -Serial:' -ForegroundColor Yellow
+        $prontos | ForEach-Object { Write-Host "  -Serial $($_.Serial)   ($($_.Modelo))" }
+        return $null
+    }
+    if (@($todos | Where-Object { $_.Estado -eq 'unauthorized' }).Count -gt 0) {
+        Write-Host 'O celular está conectado, mas ainda não autorizou este computador.' -ForegroundColor Yellow
+        Write-Host '  Desbloqueie a tela do celular. Deve aparecer "Permitir depuração USB?".'
+        Write-Host '  Marque "Sempre permitir neste computador" e toque em "Permitir". Depois rode de novo.'
+        return $null
+    }
+    if (@($todos | Where-Object { $_.Estado -eq 'offline' }).Count -gt 0) {
+        Write-Host 'O celular aparece como "offline". Tire o cabo, coloque de novo e rode de novo.' -ForegroundColor Yellow
+        return $null
+    }
+    Write-Host 'Nenhum celular encontrado.' -ForegroundColor Yellow
+    Write-Host '  1. Confira se o cabo é de dados (alguns cabos só carregam) e se está bem encaixado.'
+    Write-Host '  2. No celular: Configurações > Opções do desenvolvedor > Depuração USB ligada.'
+    Write-Host '  3. No S24 FE: Configurações > Segurança e privacidade > Proteção automática (Auto Blocker)'
+    Write-Host '     precisa estar DESLIGADA, senão ela bloqueia os comandos pelo cabo USB.'
+    return $null
 }
 
 # Explica em português as falhas conhecidas do Unity (ou $null se não reconhecer).

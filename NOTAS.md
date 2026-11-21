@@ -126,3 +126,7 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - Identificador do app **provisório**: `br.jogo.jangada` (o definitivo vem com o nome do jogo). SampleScene saiu da lista de cenas.
 - Testado: APK de 32,1 MB; primeiro build 4,5 min, os seguintes ~30-50 s. Corrigido o aviso CS0414 de `EntradaJogador.sensibilidadeMouse` que só aparecia no build. Revisado pelo Codex.
 - Ainda não instalado no celular (C0-03).
+
+## 2026-11-21 — Claude (terminal) — C0-03 instalar no celular (falta testar no S24 FE)
+- Feito: `ferramentas/instalar.ps1` (adb do Unity; lê o identificador de dentro do APK com o aapt2; `-Reinstalar`, `-Serial`, `-NaoAbrir`; falhas do Android explicadas em português) e `ferramentas/COMO-USAR.md` com os comandos e o passo a passo da Depuração USB no S24 FE (inclui desligar a Proteção automática). Revisado pelo Codex.
+- Falta: o Arthur preparar o celular e o primeiro teste de instalação. A caixinha da C0-03 só será marcada depois disso.
