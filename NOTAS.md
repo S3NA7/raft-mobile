@@ -149,3 +149,8 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - Testado no S24 FE com limite forçado: desceu Alto → 3 degraus → Médio → 3 degraus → Baixo → 3 degraus (mínimo 0,64), sempre a 60 fps; print no Médio com FXAA normal. Na cena atual a GPU trabalha só 3–5 ms por quadro no Alto.
 - Revisão do Codex: 4 problemas corrigidos (tempo de CPU contado errado — confirmado no celular, dava negativo; oscilação Médio/Alto; calor ignorado logo após subir; câmera "grudando" o pós-processamento). A conferência final dessas correções fica junto da revisão da próxima tarefa (o Codex está com pouco limite).
 - Problema conhecido: 1 travada de 117 ms no meio do jogo normal (provável coleta de lixo) → C0-12.
+
+## 2026-11-21 — Claude (terminal) — C0-07 cena de estresse (falta medir no S24 FE)
+- Feito: `Qualidade/CenaEstresse.cs` (ao abrir: jangada 10×10, 2 andares de blocos PROVISÓRIOS combinados numa malha por andar, 60 entulhos, ilha a 140 m) e `Editor/MontarCenaEstresse.cs` (menu **Jogo > Montar cena de estresse**: abre a Mar.unity, desliga o save, põe chuva PROVISÓRIA de partículas presa ao jogador e salva como `Cenas/Estresse.unity`). `Partida.usarSave`: cena de teste não carrega nem salva, e "Novo jogo" não apaga o save. APK: `ferramentas\gerar-apk.ps1 -Estresse` (33,2 MB, compila sem erros nem avisos).
+- Falta: medir no S24 FE e repetir a comparação Vulkan × OpenGL ES 3 nesta cena (fim da C0, com o celular).
+- **O limite do Codex acabou (volta às 23h18).** Sem revisão do Codex, a revisar depois: conferência das 4 correções da C0-06 e a C0-07 em diante.

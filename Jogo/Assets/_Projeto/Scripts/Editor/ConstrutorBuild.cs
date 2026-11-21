@@ -44,7 +44,7 @@ namespace Jogo.Ferramentas
                 return;
             }
 
-            string caminho = Construir(desenvolvimento: false, apiComparacao: null);
+            string caminho = Construir(desenvolvimento: false, apiComparacao: null, estresse: false);
             string texto = caminho != null
                 ? $"APK gerado em:\n{caminho}\n\n{DescreverTamanho(caminho)}"
                 : "O APK não foi gerado. Veja os erros no Console.";
@@ -62,7 +62,8 @@ namespace Jogo.Ferramentas
                 bool desenvolvimento = argumentos.Contains("-desenvolvimento");
                 int posicao = Array.IndexOf(argumentos, "-comparacaoApi");
                 string api = posicao >= 0 && posicao + 1 < argumentos.Length ? argumentos[posicao + 1] : null;
-                codigo = Construir(desenvolvimento, api) != null ? 0 : 1;
+                bool estresse = argumentos.Contains("-cenaEstresse");
+                codigo = Construir(desenvolvimento, api, estresse) != null ? 0 : 1;
             }
             catch (Exception erro)
             {
@@ -72,7 +73,7 @@ namespace Jogo.Ferramentas
         }
 
         /// <summary>Gera o APK. Devolve o caminho do APK pronto, ou null se falhou.</summary>
-        private static string Construir(bool desenvolvimento, string apiComparacao)
+        private static string Construir(bool desenvolvimento, string apiComparacao, bool estresse)
         {
             // No terminal, o "-buildTarget Android" já abre o Unity no Android. Trocar aqui não daria
             // tempo de recompilar os scripts antes do build.
@@ -98,14 +99,23 @@ namespace Jogo.Ferramentas
             EditorUserBuildSettings.buildAppBundle = false;               // APK para instalar direto; o AAB da loja fica para a C12
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false; // gerar o APK, não um projeto do Android Studio
 
-            string[] cenas = EditorBuildSettings.scenes.Where(c => c.enabled).Select(c => c.path).ToArray();
+            // APK de estresse: só a cena de estresse (C0-07), que não usa o save do jogador.
+            string[] cenas = estresse
+                ? new[] { MontarCenaEstresse.CaminhoCena }
+                : EditorBuildSettings.scenes.Where(c => c.enabled).Select(c => c.path).ToArray();
             if (cenas.Length == 0)
             {
                 Debug.LogError($"{Marca} ERRO: nenhuma cena marcada em File > Build Profiles.");
                 return null;
             }
+            if (estresse && AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null)
+            {
+                Debug.LogError($"{Marca} ERRO: falta a cena de estresse. Rode antes Jogo > Montar cena de estresse.");
+                return null;
+            }
 
-            string nome = apiComparacao != null ? $"jogo-comparacao-{apiComparacao}" : "jogo-teste";
+            string nome = estresse ? "jogo-estresse" : (apiComparacao != null ? "jogo-comparacao" : "jogo-teste");
+            if (apiComparacao != null) nome += "-" + apiComparacao;
             string final = Path.Combine(PastaBuilds, nome + ".apk");
             // Gera num arquivo temporário; o APK oficial só é trocado se o build der certo.
             Directory.CreateDirectory(PastaBuilds);

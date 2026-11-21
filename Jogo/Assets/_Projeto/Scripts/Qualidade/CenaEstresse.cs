@@ -1,0 +1,140 @@
+using System.Collections;
+using System.Collections.Generic;
+using Jogo.Construcao;
+using Jogo.Itens;
+using Jogo.Mundo;
+using UnityEngine;
+
+namespace Jogo.Qualidade
+{
+    /// <summary>
+    /// Monta, ao abrir a cena de estresse (C0-07), o pior caso previsto para medir desempenho:
+    /// jangada 10×10, dois andares de peças PROVISÓRIAS (blocos de madeira, combinados numa malha
+    /// por andar, como a construção final vai fazer — seção 7.4), 60 entulhos boiando e a ilha à vista.
+    /// O tubarão e a chuva já vêm na cena (Jogo > Montar cena de estresse).
+    ///
+    /// A cena de estresse não usa o save do jogador (Partida.usarSave desligado).
+    /// </summary>
+    public class CenaEstresse : MonoBehaviour
+    {
+        [SerializeField] private int ladoJangada = 10;
+        [SerializeField] private int andares = 2;
+        [SerializeField] private float alturaAndar = 2.6f;
+        [SerializeField] private int quantidadeEntulho = 60;
+        [SerializeField] private float distanciaIlha = 140f;
+
+        private static readonly string[] TiposEntulho = { "tabua", "plastico", "folha", "barril" };
+        private static readonly Color CorMadeira = new Color(0.74f, 0.52f, 0.31f);
+
+        private IEnumerator Start()
+        {
+            // Espera um quadro: a Partida e a Jangada terminam de montar o jogo novo primeiro.
+            yield return null;
+
+            Jangada jangada = FindAnyObjectByType<Jangada>();
+            if (jangada == null)
+            {
+                Debug.LogError("[Estresse] Não achei a jangada na cena.");
+                yield break;
+            }
+
+            AumentarJangada(jangada);
+            for (int andar = 1; andar <= andares; andar++) CriarAndar(jangada, andar);
+            SoltarEntulho(jangada);
+            PosicionarIlha(jangada);
+            Debug.Log($"[Estresse] Montada: jangada {ladoJangada}×{ladoJangada}, {andares} andares provisórios, " +
+                      $"{quantidadeEntulho} entulhos, ilha a {distanciaIlha:0} m.");
+        }
+
+        private void AumentarJangada(Jangada jangada)
+        {
+            int inicio = -ladoJangada / 2;
+            for (int x = inicio; x < inicio + ladoJangada; x++)
+            {
+                for (int z = inicio; z < inicio + ladoJangada; z++) jangada.AdicionarFundacao(new Vector2Int(x, z));
+            }
+        }
+
+        /// <summary>Um andar: piso em cada célula, paredes na borda e pilares a cada 2 células, numa malha só.</summary>
+        private void CriarAndar(Jangada jangada, int andar)
+        {
+            float lado = jangada.TamanhoCelula;
+            float y = andar * alturaAndar;
+            int inicio = -ladoJangada / 2;
+            int fim = inicio + ladoJangada - 1;
+            var pecas = new List<CombineInstance>();
+            Mesh cubo = MalhaCubo();
+
+            for (int x = inicio; x <= fim; x++)
+            {
+                for (int z = inicio; z <= fim; z++)
+                {
+                    Vector3 centro = jangada.PosicaoLocal(new Vector2Int(x, z));
+                    Adicionar(pecas, cubo, centro + new Vector3(0f, y, 0f), new Vector3(lado * 0.98f, 0.12f, lado * 0.98f));
+
+                    // Paredes nas bordas do andar.
+                    if (x == inicio) Adicionar(pecas, cubo, centro + new Vector3(-lado / 2f, y + 1.1f, 0f), new Vector3(0.1f, 2.2f, lado));
+                    if (x == fim) Adicionar(pecas, cubo, centro + new Vector3(lado / 2f, y + 1.1f, 0f), new Vector3(0.1f, 2.2f, lado));
+                    if (z == inicio) Adicionar(pecas, cubo, centro + new Vector3(0f, y + 1.1f, -lado / 2f), new Vector3(lado, 2.2f, 0.1f));
+                    if (z == fim) Adicionar(pecas, cubo, centro + new Vector3(0f, y + 1.1f, lado / 2f), new Vector3(lado, 2.2f, 0.1f));
+
+                    // Pilares (andar de baixo até este piso) a cada 2 células.
+                    if ((x - inicio) % 2 == 0 && (z - inicio) % 2 == 0)
+                    {
+                        Vector3 quina = centro + new Vector3(-lado / 2f, y - alturaAndar / 2f, -lado / 2f);
+                        Adicionar(pecas, cubo, quina, new Vector3(0.18f, alturaAndar, 0.18f));
+                    }
+                }
+            }
+
+            var malha = new Mesh { name = $"AndarProvisorio{andar}" };
+            malha.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            malha.CombineMeshes(pecas.ToArray(), true, true);
+            malha.RecalculateBounds();
+
+            var objeto = new GameObject($"Andar provisório {andar}");
+            objeto.transform.SetParent(jangada.transform, false);
+            objeto.AddComponent<MeshFilter>().sharedMesh = malha;
+            objeto.AddComponent<MeshRenderer>().sharedMaterial = FabricaVisual.Material(CorMadeira);
+        }
+
+        private static void Adicionar(List<CombineInstance> pecas, Mesh cubo, Vector3 posicao, Vector3 escala)
+        {
+            pecas.Add(new CombineInstance { mesh = cubo, transform = Matrix4x4.TRS(posicao, Quaternion.identity, escala) });
+        }
+
+        private static Mesh MalhaCubo()
+        {
+            GameObject temporario = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Mesh malha = temporario.GetComponent<MeshFilter>().sharedMesh;
+            Destroy(temporario);
+            return malha;
+        }
+
+        private void SoltarEntulho(Jangada jangada)
+        {
+            Vector3 centro = jangada.CentroMundo;
+            for (int i = 0; i < quantidadeEntulho; i++)
+            {
+                ItemDefinicao item = BancoItens.Item(TiposEntulho[i % TiposEntulho.Length]);
+                if (item == null) continue;
+                float angulo = Random.value * Mathf.PI * 2f;
+                float distancia = Random.Range(12f, 45f);
+                Vector3 posicao = centro + new Vector3(Mathf.Cos(angulo), 0f, Mathf.Sin(angulo)) * distancia;
+                posicao.y = 0f;
+                FabricaVisual.CriarItem(item, posicao).AddComponent<ItemFlutuante>().Configurar(item, 1);
+            }
+        }
+
+        private void PosicionarIlha(Jangada jangada)
+        {
+            Ilha ilha = FindAnyObjectByType<Ilha>();
+            if (ilha == null) return;
+            Vector3 frente = jangada.transform.forward;
+            frente.y = 0f;
+            Vector3 posicao = jangada.CentroMundo + frente.normalized * distanciaIlha;
+            posicao.y = 0f;
+            ilha.Posicionar(posicao, new List<string>());
+        }
+    }
+}

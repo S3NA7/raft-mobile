@@ -34,6 +34,10 @@ namespace Jogo.Core
         [Tooltip("Segundos entre cada save automático.")]
         [SerializeField] private float intervaloSalvar = 30f;
 
+        [Tooltip("Desligado em cenas de teste (ex.: cena de estresse): começa um jogo novo e nunca salva, " +
+                 "para não estragar o save de verdade.")]
+        [SerializeField] private bool usarSave = true;
+
         private float relogioSalvar;
         private bool naoSalvarMais;
         private bool jogoNovo;
@@ -59,8 +63,16 @@ namespace Jogo.Core
             // A taxa de quadros (60 fps) é aplicada pelo Qualidade/TaxaDeQuadros ao abrir o jogo.
             if (Application.isMobilePlatform) Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
-            EstadoJogo carregado = Carregar(out bool falhouAoCarregar);
-            if (falhouAoCarregar) GuardarSaveComProblema();
+            EstadoJogo carregado = null;
+            if (usarSave)
+            {
+                carregado = Carregar(out bool falhouAoCarregar);
+                if (falhouAoCarregar) GuardarSaveComProblema();
+            }
+            else
+            {
+                naoSalvarMais = true; // cena de teste: nunca escreve no save
+            }
             jogoNovo = carregado == null;
             Estado = carregado ?? new EstadoJogo();
 
@@ -360,6 +372,12 @@ namespace Jogo.Core
         public void NovoJogo()
         {
             naoSalvarMais = true;
+            if (!usarSave)
+            {
+                // Cena de teste: só recomeça, sem tocar no save de verdade.
+                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                return;
+            }
             try
             {
                 if (File.Exists(CaminhoSave)) File.Delete(CaminhoSave);
