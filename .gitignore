@@ -1,0 +1,36 @@
+# Arquivos que o Unity gera sozinho (não vão para o Git)
+Jogo/[Ll]ibrary/
+Jogo/[Tt]emp/
+Jogo/[Oo]bj/
+Jogo/[Bb]uild/
+Jogo/[Bb]uilds/
+Jogo/[Ll]ogs/
+Jogo/[Uu]ser[Ss]ettings/
+Jogo/[Mm]emoryCaptures/
+Jogo/[Rr]ecordings/
+Jogo/.vs/
+Jogo/.vscode/
+Jogo/.idea/
+Jogo/.gradle/
+
+# Arquivos de editor de código
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.unityproj
+*.pdb
+*.mdb
+*.svd
+
+# Builds do Android
+*.apk
+*.aab
+*.unitypackage
+
+# Sistema
+.DS_Store
+Thumbs.db
