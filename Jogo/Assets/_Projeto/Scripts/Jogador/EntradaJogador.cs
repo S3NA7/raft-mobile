@@ -1,0 +1,72 @@
+using Jogo.UI;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Jogo.Jogador
+{
+    /// <summary>
+    /// Lê os controles de toque da HUD e preenche <see cref="Entrada"/>.
+    /// Só no editor do Unity, para testar: WASD anda, botão direito + mouse olha,
+    /// Espaço pula, F (segurar) gancho, E usar, Q lança.
+    /// </summary>
+    [DefaultExecutionOrder(-150)]
+    public class EntradaJogador : MonoBehaviour
+    {
+        [Tooltip("Graus por pixel ao arrastar o dedo.")]
+        [SerializeField] private float sensibilidadeToque = 0.15f;
+        [Tooltip("Graus por pixel ao mover o mouse.")]
+        [SerializeField] private float sensibilidadeMouse = 0.12f;
+
+        private void Update()
+        {
+            bool segurandoAntes = Entrada.GanchoSegurando;
+
+            Vector2 mover = Vector2.zero;
+            Vector2 olhar = Vector2.zero;
+            bool pular = false, gancho = false, interagir = false, atacar = false;
+
+            // Toque
+            if (ControlesToque.Joystick != null) mover = ControlesToque.Joystick.Valor;
+            if (ControlesToque.Olhar != null) olhar = ControlesToque.Olhar.ConsumirMovimento() * sensibilidadeToque;
+            if (ControlesToque.Pular != null) pular = ControlesToque.Pular.ConsumirToque();
+            if (ControlesToque.Gancho != null) gancho = ControlesToque.Gancho.Segurando;
+            if (ControlesToque.Interagir != null) interagir = ControlesToque.Interagir.ConsumirToque();
+            if (ControlesToque.Atacar != null) atacar = ControlesToque.Atacar.ConsumirToque();
+
+#if UNITY_EDITOR
+            // Teclado e mouse: só para testar no editor (o jogo é para Android).
+            Keyboard teclado = Keyboard.current;
+            if (teclado != null)
+            {
+                var teclas = new Vector2(
+                    (teclado.dKey.isPressed ? 1f : 0f) - (teclado.aKey.isPressed ? 1f : 0f),
+                    (teclado.wKey.isPressed ? 1f : 0f) - (teclado.sKey.isPressed ? 1f : 0f));
+                if (teclas != Vector2.zero) mover = teclas.normalized;
+                pular |= teclado.spaceKey.wasPressedThisFrame;
+                gancho |= teclado.fKey.isPressed;
+                interagir |= teclado.eKey.wasPressedThisFrame;
+                atacar |= teclado.qKey.wasPressedThisFrame;
+            }
+
+            Mouse mouse = Mouse.current;
+            if (mouse != null && mouse.rightButton.isPressed) olhar += mouse.delta.ReadValue() * sensibilidadeMouse;
+#endif
+
+            if (Entrada.Bloqueado)
+            {
+                mover = Vector2.zero;
+                olhar = Vector2.zero;
+                pular = gancho = interagir = atacar = false;
+            }
+
+            Entrada.Mover = mover;
+            Entrada.Olhar = olhar;
+            Entrada.Pular = pular;
+            Entrada.GanchoSegurando = gancho;
+            Entrada.GanchoApertou = gancho && !segurandoAntes;
+            Entrada.GanchoSoltou = !gancho && segurandoAntes;
+            Entrada.Interagir = interagir;
+            Entrada.Atacar = atacar;
+        }
+    }
+}

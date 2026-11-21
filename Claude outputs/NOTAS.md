@@ -15,3 +15,6 @@ Cada IA anota aqui, em entradas curtas: data, quem fez, o que foi feito, o que f
 - Feito: instalado Unity 6.3 LTS (6000.3.29f1) com Android Build Support (OpenJDK, SDK, NDK) e Visual Studio Community 2026. Criado o projeto `C:\RAFT-MOBILE\Jogo` com o template 3D URP.
 - Falta (Codex, que tem terminal): `git init` em `C:\RAFT-MOBILE`, conferir o .gitignore e fazer o primeiro commit ("Cria projeto Unity 6.3 LTS com URP").
 - Próximo: etapa 1 — oceano + jangada 2×2 flutuando. Antes do primeiro build, trocar a plataforma para Android em File > Build Profiles.
+
+## 2026-11-21 — Arthur
+- Feito: `git init` e primeiro commit em C:\RAFT-MOBILE (pasta Library ficou fora, como previsto no .gitignore). Tarefa do Git concluída.

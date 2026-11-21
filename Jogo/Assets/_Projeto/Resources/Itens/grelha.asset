@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 728d2ce98928e214c9c67419561a3b4d, type: 3}
+  m_Name: grelha
+  m_EditorClassIdentifier: Assembly-CSharp::Jogo.Itens.ItemDefinicao
+  id: grelha
+  nome: Grelha
+  cor: {r: 0.36, g: 0.36, b: 0.4, a: 1}
+  forma: 10
+  fome: 0
+  sede: 0
+  sobraAoUsar: 

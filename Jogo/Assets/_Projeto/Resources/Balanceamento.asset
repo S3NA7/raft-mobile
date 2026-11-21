@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d8285560b311de47bf016726a5e0f95, type: 3}
+  m_Name: Balanceamento
+  m_EditorClassIdentifier: Assembly-CSharp::Jogo.Core.Balanceamento
+  fomePorMinuto: 5
+  sedePorMinuto: 7
+  danoSemComidaOuAgua: 1.5
+  regeneracao: 0.3
+  avisoAbaixoDe: 25
+  fundacaoTabuas: 2
+  fundacaoPlasticos: 1
+  consertoTabuas: 1
+  tempoPurificar: 20
+  tempoAssar: 15
+  intervaloEntulho: 2.2
+  maximoEntulho: 30
+  distanciaEntulho: 34
+  larguraEntulho: 11
+  velocidadeDeriva: 0.8
+  distanciaIlha: 300
+  desvioLateralIlha: 24
+  primeiroAtaque: 180
+  intervaloAtaqueMinimo: 90
+  intervaloAtaqueMaximo: 130
+  danoMordidaJangada: 12
+  danoMordidaJogador: 15
+  golpesParaEspantar: 3
+  tempoFugindo: 45

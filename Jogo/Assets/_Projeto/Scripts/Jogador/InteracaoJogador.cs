@@ -1,0 +1,123 @@
+using Jogo.Construcao;
+using Jogo.Core;
+using Jogo.Mundo;
+using UnityEngine;
+
+namespace Jogo.Jogador
+{
+    /// <summary>
+    /// Descobre com o que o jogador pode interagir (item perto, estação, fundação
+    /// danificada) e executa ao apertar Usar. Também cuida do golpe de lança.
+    /// </summary>
+    [DefaultExecutionOrder(70)]
+    public class InteracaoJogador : MonoBehaviour
+    {
+        [SerializeField] private JogadorControle jogador;
+        [SerializeField] private ConstrutorJogador construtor;
+        [SerializeField] private float alcance = 3f;
+        [SerializeField] private float alcanceLanca = 4.5f;
+
+        private ItemFlutuante alvoItem;
+        private PecaJangada alvoPeca;
+        private FerramentasJogador ferramentas;
+
+        private void Awake()
+        {
+            ferramentas = GetComponent<FerramentasJogador>();
+        }
+
+        /// <summary>Texto da ação disponível agora ("Pegar Tábua"...), ou null.</summary>
+        public string Rotulo { get; private set; }
+
+        public bool PodeAtacar => Partida.Instancia != null && Partida.Instancia.Inventario.Tem("lanca");
+
+        private void Update()
+        {
+            if (construtor != null && construtor.Ativo)
+            {
+                Rotulo = null;
+                return;
+            }
+
+            EncontrarAlvo();
+            if (Entrada.Interagir) Interagir();
+
+            // Com a lança na mão, o botão principal ataca.
+            bool golpe = Entrada.Atacar || (Entrada.GanchoApertou && ferramentas != null && ferramentas.Selecionada == "lanca");
+            if (golpe) Atacar();
+        }
+
+        private void EncontrarAlvo()
+        {
+            alvoItem = null;
+            alvoPeca = null;
+            Rotulo = null;
+
+            Transform cabeca = jogador.Cabeca;
+
+            // Itens soltos perto e na frente.
+            float melhorNota = float.MaxValue;
+            foreach (ItemFlutuante item in ItemFlutuante.Todos)
+            {
+                if (item.Preso) continue;
+                Vector3 paraItem = item.transform.position - cabeca.position;
+                float distancia = paraItem.magnitude;
+                if (distancia > alcance) continue;
+                float angulo = Vector3.Angle(cabeca.forward, paraItem);
+                if (angulo > 30f) continue;
+                float nota = angulo + distancia * 5f;
+                if (nota < melhorNota)
+                {
+                    melhorNota = nota;
+                    alvoItem = item;
+                }
+            }
+            if (alvoItem != null)
+            {
+                Rotulo = "Pegar " + alvoItem.Definicao.nome;
+                return;
+            }
+
+            // Peças da jangada na mira.
+            if (Physics.Raycast(cabeca.position, cabeca.forward, out RaycastHit acerto, alcance, ~0, QueryTriggerInteraction.Ignore))
+            {
+                PecaJangada peca = acerto.collider.GetComponentInParent<PecaJangada>();
+                if (peca != null)
+                {
+                    string rotulo = peca.Jangada.RotuloInteracao(peca.Celula, peca.EhEstacao);
+                    if (rotulo != null)
+                    {
+                        alvoPeca = peca;
+                        Rotulo = rotulo;
+                    }
+                }
+            }
+        }
+
+        private void Interagir()
+        {
+            Partida partida = Partida.Instancia;
+            if (alvoItem != null)
+            {
+                partida.Coletar(alvoItem.Definicao, alvoItem.Quantidade);
+                if (!string.IsNullOrEmpty(alvoItem.IdIlha)) partida.Estado.coletadosNaIlha.Add(alvoItem.IdIlha);
+                Destroy(alvoItem.gameObject);
+                alvoItem = null;
+            }
+            else if (alvoPeca != null)
+            {
+                alvoPeca.Jangada.Interagir(alvoPeca.Celula, alvoPeca.EhEstacao);
+            }
+        }
+
+        private void Atacar()
+        {
+            Partida partida = Partida.Instancia;
+            if (!PodeAtacar) return;
+            if (partida.Tubarao != null && partida.Tubarao.PodeSerAtingido(jogador.Cabeca, alcanceLanca))
+            {
+                partida.Tubarao.Atingir();
+            }
+        }
+    }
+}

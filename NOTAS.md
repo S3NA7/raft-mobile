@@ -10,3 +10,107 @@ Cada IA anota aqui, em entradas curtas: data, quem fez, o que foi feito, o que f
 - Situação: Unity ainda não instalado no PC do Arthur. Git já instalado.
 - Feito: arquivos de regras e .gitignore colocados em C:\RAFT-MOBILE. Definido que o projeto Unity fica na subpasta `Jogo` (template Universal 3D).
 - Próximo: Arthur instala Unity Hub + Unity 6 LTS com Android Build Support e cria o projeto `Jogo`. Depois: `git init` na raiz e primeiro commit.
+
+## 2026-11-21 — Claude
+- Feito: instalado Unity 6.3 LTS (6000.3.29f1) com Android Build Support (OpenJDK, SDK, NDK) e Visual Studio Community 2026. Criado o projeto `C:\RAFT-MOBILE\Jogo` com o template 3D URP.
+- Falta (Codex, que tem terminal): `git init` em `C:\RAFT-MOBILE`, conferir o .gitignore e fazer o primeiro commit ("Cria projeto Unity 6.3 LTS com URP").
+- Próximo: etapa 1 — oceano + jangada 2×2 flutuando. Antes do primeiro build, trocar a plataforma para Android em File > Build Profiles.
+
+## 2026-11-21 — Arthur
+- Feito: `git init` e primeiro commit em C:\RAFT-MOBILE (pasta Library ficou fora, como previsto no .gitignore). Tarefa do Git concluída.
+- Decisão: papéis trocados. Claude implementa, Codex revisa e faz os commits.
+
+## 2026-11-21 — Claude — Etapa 1 (oceano + jangada 2×2)
+- Arquivos novos em `Jogo/Assets/_Projeto/`:
+  - `Shaders/Oceano.shader` — água toon (URP): ondas no vértice, cores por altura, fresnel, reflexo em manchas, espuma nas cristas, neblina. Tem passo DepthOnly.
+  - `Scripts/Mundo/ConfiguracaoOndas.cs` (ScriptableObject, até 3 ondas), `Ondas.cs` (mesma fórmula do shader no C#, envia globais `_Onda0..2`), `OceanoMalha.cs` (grade 240 m, 120×120, segue a câmera em passos).
+  - `Scripts/Core/DadosJangada.cs` — estado puro da jangada (células + tipo "fundacao").
+  - `Scripts/Construcao/Jangada.cs` (grade de 1,5 m, 2×2 inicial centrada) e `FlutuacaoJangada.cs` (sem física: 5 amostras de altura, inclinação suavizada, deriva lenta).
+  - `Scripts/Teste/CameraTesteOrbita.cs` — câmera PROVISÓRIA (arrastar gira, rodinha aproxima). Sai na etapa 2.
+  - `Scripts/Editor/MontarCenaEtapa1.cs` — menu **Jogo > Montar cena da Etapa 1**: cria materiais, prefab Fundacao, asset de ondas e a cena `Cenas/Mar.unity`.
+- Para o Codex revisar: sincronia shader × C# das ondas, custo da malha no celular, sinais da inclinação na flutuação.
+- Testado no editor (Play): ondas animadas, jangada boia, inclina e deriva. Console: 0 erros, 0 avisos.
+- Bug corrigido: o menu criava o asset das ondas antes de `NewScene`, que descartava a referência (campo Configuracao ficava vazio e o mar parado). Agora recarrega os assets do disco depois da cena nova. O `Ondas.cs` avisa no Console se a configuração faltar.
+- Observações para ajuste fino: em cristas altas a água às vezes passa por cima da quina da jangada (`alturaSobreAgua` = 0,08 na cena; testar 0,15). Manchas de espuma grandes (`_InicioEspuma` = 0,82 no material Oceano; testar 0,88). Ainda não testado em celular.
+
+## 2026-11-21 — Claude — Etapas 2 a 10 (primeira fatia jogável)
+Roteiro definido e implementado:
+2. Jogador 1ª pessoa (joystick + arrastar à direita para olhar; PC: WASD, botão direito + mouse, Espaço). Nadar e subir na jangada (Pular perto da borda).
+3. Entulho parado à frente da jangada (tábua, plástico, folha, barril) + gancho: segurar carrega, soltar lança (mira assistida leve), segurar de novo recolhe. PC: F.
+4. Inventário (dados puros) + HUD feita por código (barras, mensagens, mochila, menu).
+5. Fome/sede/vida com aviso antes do dano; desmaiar = acorda na jangada sem perder nada.
+6. Mochila com receitas: corda, copo, lança, purificador, grelha (assets em `Resources/Receitas`).
+7. Construção (botão Construir / B): fantasma verde/vermelho, fundação custa 2 tábuas + 1 plástico; purificador e grelha vão em cima de fundações. Estações produzem com o tempo (copo de água, batata assada).
+8. Tubarão: circula; 1º ataque aos 3 min, morde fundação da borda com alerta na tela; 3 golpes de lança (Q) espantam; caça o jogador na água.
+9. Ilha a ~300 m no caminho da correnteza (~6 min), âncora (G), recursos no chão (2 peças de motor, pedras, batatas...). Se a jangada passar direto, outra ilha aparece à frente.
+10. Save JSON em `persistentDataPath/save.json`: automático a cada 30 s, ao pausar e ao fechar; escrita em arquivo temporário antes de trocar. Menu > Novo jogo apaga.
+
+Arquivos principais: `Core/Partida.cs` (estado, save, ações), `Core/Balanceamento.cs` (todos os números; asset em `Resources/Balanceamento`), `Jogador/*`, `Construcao/*`, `Inimigos/Tubarao.cs`, `Mundo/Ilha.cs`, `UI/HUD.cs`, `Editor/MontarCena.cs` (menu **Jogo > Montar cena do jogo**, **Apagar save**, **Preparar configurações do Android**).
+
+Testado no editor: compila sem erros nem avisos; jogador fica na jangada e vai junto; gancho pesca; mochila e fabricação funcionam; save carrega; tubarão morde quem está na água.
+Bug resolvido no caminho: o CharacterController afundava no piso móvel da jangada. Em cima da jangada o jogador agora anda nas coordenadas locais dela (CharacterController desligado); na água e na ilha volta a física normal.
+
+Para o Codex revisar / fazer:
+- Commitar (pastas novas: Itens, Jogador, Inimigos, UI, Sobrevivencia, Resources).
+- Apagar arquivos vazios: `Scripts/Editor/MontarCenaEtapa1.cs` e `Scripts/Teste/CameraTesteOrbita.cs` (com os .meta).
+- Revisar: `JogadorControle` (modo jangada × CharacterController), `Partida.Salvar/Carregar`, `Tubarao` (estados), custo da HUD (reconstrói a mochila a cada mudança de inventário).
+- Ainda não testado na prática: construção de fundação com materiais, ataque do tubarão à jangada (precisa esperar 3 min), chegada na ilha, controles de toque num celular de verdade.
+- Limitações conhecidas: na jangada o jogador atravessa as estações (não há colisão com elas); recursos da ilha não renascem; sem sons ainda.
+
+## 2026-11-21 — Claude — Interface no estilo sobrevivência (só Android)
+- Decisões do Arthur: o jogo é **só para Android**; **sem tutorial** (sem painel de objetivos nem dicas de "como jogar" nas mensagens).
+- `UI/EstiloUI.cs` (novo): paleta madeira/pergaminho, painéis com borda (9-slice), botões redondos e ícones desenhados por código (coração, comida, gota, gancho, mão, seta, lança, mochila, martelo, âncora, menu, fechar, alerta + um ícone por formato de item). Também `AreaSegura` (UI respeita o entalhe da câmera).
+- `UI/HUD.cs` (refeito): status com ícones e números (pulsa abaixo de 25), botões do topo redondos (Mochila, Construir, Âncora, Pausa), gancho com anel dourado mostrando a força, botão Usar brilha quando há o que fazer, faixa vermelha de alerta do tubarão com direção, avisos curtos no topo, lista lateral de itens coletados (agrupa repetidos), mochila em grade + receitas com ingredientes em verde/vermelho, painel de construção com cartões, pausa. CanvasScaler segue a altura (telas compridas).
+- `Partida`: novo evento `Coletou(id, qtd)` e método `Dar()`; mensagens encurtadas e sem tom de tutorial (Ilha, Tubarão, Status, Construtor também).
+- Teclado/mouse e a linha de ajuda só existem no editor (`#if UNITY_EDITOR`).
+- Testado no editor: compila sem erros; mochila, construção, alerta do tubarão conferidos visualmente.
+
+## 2026-11-21 — Claude — Expansão inspirada no Raft original
+Lista completa (✅ feito · ⏳ depois) está no fim desta entrada.
+- **Ferramentas** (`Jogador/FerramentasJogador.cs`): gancho, vara de pesca e lança. Barra acima do botão principal (só aparece com 2+ ferramentas); o botão principal muda de ícone/função (GANCHO / PESCAR / ATACAR). O botão separado da lança saiu. Modelo da ferramenta na mão.
+- **Pesca** (`Jogador/PescaJogador.cs`): segurar carrega, soltar lança a boia; mordida após 4–12 s (boia afunda, anel do botão pisca vermelho, celular vibra); tocar em até 1,6 s fisga um Peixe cru.
+- **Dia e noite** (`Mundo/CicloDia.cs` no objeto Sol): dia completo de 12 min; céu, neblina, ambiente e luz mudam; à noite a luz vira luar. Hora salva em `EstadoJogo.horaDoDia`.
+- **Estações novas** (lógica em `Construcao/Estacoes.cs`, animação em `EstacaoVisual.cs`): Rede de coleta (borda da jangada, pega entulho que passa até 12 itens), Horta (planta 1 batata → colhe 3 em 3 min), Vela (Usar iça/baixa; ao içar aponta para onde o jogador olha; empurra a jangada conforme o vento, bandeirinha mostra o vento), Cama (dormir só à noite → amanhece; vira ponto de renascer). Grelha agora assa carne de tubarão > peixe > batata.
+- **Paredes**: nas bordas da grade (guardadas só lados +Z/+X), custo 2 tábuas + 1 corda; bloqueiam o jogador (inclusive de cair pela borda).
+- **Tubarão**: 100 de vida, lança tira 25; 3 golpes espantam; vida zerada → morre, solta 2 Carnes de tubarão boiando, outro aparece após 150 s.
+- **Ilha**: 5 cocos (comida + água) ao pé das palmeiras. Ilha e entulho seguem a direção real da jangada (com vela ela pode mudar de rumo).
+- **Itens novos**: vara, peixe cru/assado, carne de tubarão crua/assada, coco, rede, horta, vela, cama (+ receitas). `BancoItens` agora completa os assets antigos com os padrões novos.
+- **HUD**: rolagem na mochila (itens e receitas) e no Construir (8 cartões com ícone próprio).
+- Editor: menu **Jogo > Teste: dar materiais e ferramentas** (só com o jogo rodando).
+- Testado no editor: compila sem erros; barra de ferramentas, lista de coletas, construção e içar da vela (jangada acelera), mochila com rolagem.
+- Atenção (processo): ao editar e enviar o mesmo arquivo na mesma leva, o envio pode sair antes da edição. Enviar sempre depois.
+
+Ainda não feito (⏳): baú e mochila limitada; telhado/escada/2º andar; motor, leme e combustível; machado, martelo, binóculo, arco; nadadeiras/oxigênio e mergulho com minérios; fundição e mesa de pesquisa; gaivotas, ursos, baiacus; tempestades; história (rádio, antena, locais) e mais ilhas; cooperativo.
+
+Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço — marcados como Preso antes), `JogadorControle.BloqueadoPorParede`, `Jangada.CalcularImpulsoVelas`, `CicloDia.Aplicar`, `Tubarao` (estado Morto/Renascer). Commitar tudo e apagar os dois arquivos vazios antigos.
+
+## 2026-11-21 — Claude — Novas decisões do Arthur (visual, 60 fps, jogo completo)
+- Aparelho de referência: **Samsung Galaxy S24 FE**. Meta agora é **60 fps** (antes 30), com perfis de qualidade e redução automática quando esquentar.
+- Visual: "mais ou menos" o clima do Raft de PC (céu/mar turquesa, névoa clara, texturas pintadas, formas arredondadas), com arte nossa. Regra: "não copiar é ótimo, mas fazer feio é errado" — nada de cubo/cilindro provisório na versão final.
+- Interface: layout limpo estilo Raft de PC adaptado ao toque (status pequeno em cima à esquerda, barra de itens embaixo no centro com martelo = construir e "..." = mochila, mira no meio, fabricação por categorias). Os botões redondos do topo saem. AGENTS.md atualizado com tudo isso.
+- Escopo: o Arthur quer o jogo **completo**. Roteiro em fases, cada uma termina com APK testado no S24 FE:
+  - A. Visual e interface novos: céu com nuvens, névoa, água com espuma em volta da jangada, correção de cor, texturas pintadas, mão do jogador, fonte nova, nova HUD com barra de itens, 60 fps + qualidade automática.
+  - B. Modelos 3D e sons: trocar as primitivas por modelos (pacotes gratuitos CC0 + modelos próprios), sons de mar, passos, gancho, tubarão, e música.
+  - C. Construção completa: piso, pilar, escada, 2º andar, telhado, cerca de corda, porta, decoração; baú e mochila limitada; martelo para construir e reparar.
+  - D. Progressão de ferramentas: machado, ferramentas de metal, nadadeiras e oxigênio, mergulho com minérios, fundição, mesa de pesquisa, motor e leme.
+  - E. Mundo vivo: ilhas variadas e recifes, tempestades, ave que bica a horta, criatura das ilhas, peixe venenoso (todos autorais).
+  - F. História autoral: rádio, bilhetes, locais grandes próprios e o final no Farol.
+- Processo: visual mostrado ao Arthur sempre por captura do jogo, não por esquema desenhado.
+
+## 2026-11-21 — Claude — Plano completo v2 e novo jeito de trabalhar
+- `Plano-do-jogo.md` reescrito (v2, substitui a v0.1): visão, regra de "pronto", orçamento de 60 fps no S24 FE, direção de arte, som, interface mobile, arquitetura, catálogo completo de conteúdo, progressão de 15 h, história em 7 capítulos e **camadas C0 a C13 com tarefas numeradas** (C0 = base de trabalho: compilar/testar/gerar APK/instalar pelo terminal, medidor de fps, fotógrafo automático, save v2, origem flutuante).
+- Novo arranjo (decisão do Arthur): Claude no terminal implementa e faz commits; ChatGPT/Codex via MCP implementa partes pesadas e revisa; Claude com controle do PC faz testes visuais e termina o que sobrar. AGENTS.md e CLAUDE.md atualizados.
+- O roteiro A–F da entrada anterior foi absorvido pelas camadas (A → C1/C2, B → C1/C3, C → C4, D → C5/C6, E → C8/C9, F → C10).
+- Próximo: começar pela C0.
+
+## 2026-11-21 — Claude (terminal) — Revisão do Codex e commit de base
+- O MCP do Codex foi removido na versão 0.154 do Codex CLI. Agora o Codex é chamado pelo **plugin oficial do Claude Code** (`codex-companion.mjs task`), com o modelo `gpt-6-astra` (o `gpt-6.2-sol` do `~/.codex/config.toml` não funciona com conta ChatGPT).
+- Codex revisou os pontos pedidos neste arquivo. OK: ondas shader × C#, malha do oceano (14.641 vértices, criada uma vez), sinais da flutuação, `ColetarComRede`, velas, `CicloDia`.
+- 6 bugs corrigidos (correções revisadas e aprovadas pelo Codex):
+  - save: o `.tmp` recuperado vira o save oficial; save que existe mas não abre é guardado como `save.json.problema-<data>` (ou a sessão não salva), em vez de ser apagado por um jogo novo;
+  - rede de coleta: cada barril guardado é aberto (antes só um);
+  - tubarão morto continua morto depois de reabrir o jogo (`EstadoJogo.tubaraoRenasceEm`);
+  - tubarão não fica preso mordendo a última fundação;
+  - subir da água não atravessa parede.
+- Confirmado (fica para a C0-17): a HUD reconstrói a mochila a cada mudança, só com a mochila aberta.
+- Problema: o Unity não tem licença ativada no PC, então o batchmode não abre. Pré-checagem feita com `dotnet build` do `Assembly-CSharp.csproj`: compila sem erros. Falta a compilação pelo Unity quando o Arthur ativar a licença Personal no Unity Hub.

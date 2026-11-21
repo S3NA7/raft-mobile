@@ -1,0 +1,419 @@
+using System;
+using System.Collections.Generic;
+using Jogo.Core;
+using Jogo.Itens;
+using Jogo.Mundo;
+using UnityEngine;
+
+namespace Jogo.Construcao
+{
+    /// <summary>
+    /// A jangada é uma grade de peças: fundações nas células, paredes nas bordas e
+    /// estações em cima das fundações. Cada peça fica em coordenadas locais e a jangada
+    /// inteira se move como um conjunto. Os dados ficam em <see cref="DadosJangada"/>.
+    /// </summary>
+    public class Jangada : MonoBehaviour
+    {
+        public const string TipoFundacao = "fundacao";
+
+        [Tooltip("Tamanho de cada quadrado da grade, em metros. Precisa bater com o tamanho do prefab da fundação.")]
+        [SerializeField, Min(0.5f)] private float tamanhoCelula = 1.5f;
+
+        [Tooltip("Peça de piso usada em cada célula.")]
+        [SerializeField] private GameObject prefabFundacao;
+
+        [Tooltip("Células da jangada. Se estiver vazio ao começar, cria a jangada inicial 2x2.")]
+        [SerializeField] private DadosJangada dados = new DadosJangada();
+
+        private readonly Dictionary<Vector2Int, GameObject> fundacoes = new Dictionary<Vector2Int, GameObject>();
+        private readonly Dictionary<Vector2Int, GameObject> estacoes = new Dictionary<Vector2Int, GameObject>();
+        private readonly Dictionary<Vector3Int, GameObject> paredes = new Dictionary<Vector3Int, GameObject>();
+        private bool iniciada;
+
+        public float TamanhoCelula => tamanhoCelula;
+        public DadosJangada Dados => dados;
+        public int QuantidadeFundacoes => dados.celulas.Count;
+
+        /// <summary>Retângulo ocupado pela jangada no espaço local (x = X, y = Z). Usado pela flutuação.</summary>
+        public Rect Limites { get; private set; }
+
+        /// <summary>Empurrão das velas içadas neste momento (m/s, no mundo).</summary>
+        public Vector3 ImpulsoVelas { get; private set; }
+
+        /// <summary>Avisa quando uma peça é colocada ou destruída.</summary>
+        public event Action Mudou;
+
+        /// <summary>Troca os dados (usado ao carregar o save). Chame antes do Start.</summary>
+        public void DefinirDados(DadosJangada novos)
+        {
+            dados = novos ?? new DadosJangada();
+            if (dados.paredes == null) dados.paredes = new List<DadosParede>();
+            if (iniciada) ReconstruirPecas();
+        }
+
+        private void Start()
+        {
+            if (dados.celulas.Count == 0) CriarJangadaInicial();
+            ReconstruirPecas();
+            iniciada = true;
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            foreach (DadosEstacao estacao in dados.estacoes) Estacoes.Atualizar(this, estacao, dt);
+            CalcularImpulsoVelas();
+        }
+
+        private void CalcularImpulsoVelas()
+        {
+            Partida partida = Partida.Instancia;
+            if (partida == null)
+            {
+                ImpulsoVelas = Vector3.zero;
+                return;
+            }
+
+            Balanceamento b = Balanceamento.Atual;
+            Vector3 vento = partida.Vento;
+            Vector3 total = Vector3.zero;
+            foreach (DadosEstacao estacao in dados.estacoes)
+            {
+                if (estacao.tipo != "vela" || !estacao.ativa) continue;
+                Vector3 direcao = Quaternion.Euler(0f, estacao.angulo, 0f) * Vector3.forward;
+                // Com o vento a favor anda bem; contra o vento, quase nada.
+                float aproveitamento = Mathf.Max(0.15f, Vector3.Dot(direcao, vento));
+                total += direcao * b.velocidadeVela * aproveitamento;
+            }
+            ImpulsoVelas = Vector3.ClampMagnitude(total, b.velocidadeVela * 1.5f);
+        }
+
+        // ---------- Consultas ----------
+
+        public bool Ocupada(Vector2Int celula) => dados.Contem(celula.x, celula.y);
+
+        public bool TemVizinha(Vector2Int celula)
+        {
+            return Ocupada(celula + Vector2Int.up) || Ocupada(celula + Vector2Int.down)
+                || Ocupada(celula + Vector2Int.left) || Ocupada(celula + Vector2Int.right);
+        }
+
+        public int QuantidadeVizinhas(Vector2Int celula)
+        {
+            int total = 0;
+            for (int lado = 0; lado < 4; lado++)
+            {
+                if (Ocupada(celula + Direcao(lado))) total++;
+            }
+            return total;
+        }
+
+        public bool PodeColocarFundacao(Vector2Int celula) => !Ocupada(celula) && TemVizinha(celula);
+
+        public bool PodeColocarEstacao(Vector2Int celula) => Ocupada(celula) && dados.Estacao(celula.x, celula.y) == null;
+
+        /// <summary>Centro de uma célula, em coordenadas locais da jangada.</summary>
+        public Vector3 PosicaoLocal(Vector2Int celula)
+        {
+            return new Vector3((celula.x + 0.5f) * tamanhoCelula, 0f, (celula.y + 0.5f) * tamanhoCelula);
+        }
+
+        public Vector3 PosicaoMundo(Vector2Int celula) => transform.TransformPoint(PosicaoLocal(celula));
+
+        public Vector2Int CelulaDaPosicaoLocal(Vector3 local)
+        {
+            return new Vector2Int(Mathf.FloorToInt(local.x / tamanhoCelula), Mathf.FloorToInt(local.z / tamanhoCelula));
+        }
+
+        /// <summary>Centro da jangada no mundo.</summary>
+        public Vector3 CentroMundo => transform.TransformPoint(new Vector3(Limites.center.x, 0f, Limites.center.y));
+
+        /// <summary>Lados: 0 = +Z, 1 = +X, 2 = -Z, 3 = -X.</summary>
+        public static Vector2Int Direcao(int lado)
+        {
+            switch (lado)
+            {
+                case 0: return Vector2Int.up;
+                case 1: return Vector2Int.right;
+                case 2: return Vector2Int.down;
+                default: return Vector2Int.left;
+            }
+        }
+
+        /// <summary>Ponto (no mundo) onde a rede de coleta recolhe o entulho.</summary>
+        public Vector3 PontoDaRede(DadosEstacao rede)
+        {
+            Vector3 local = PosicaoLocal(new Vector2Int(rede.x, rede.z))
+                + Quaternion.Euler(0f, rede.angulo, 0f) * Vector3.forward * (tamanhoCelula * 0.5f + 0.5f);
+            return transform.TransformPoint(local);
+        }
+
+        // ---------- Paredes ----------
+
+        /// <summary>Converte a borda para a forma guardada (só lados 0 e 1).</summary>
+        private static void Canonica(ref Vector2Int celula, ref int lado)
+        {
+            if (lado == 2)
+            {
+                celula += Vector2Int.down;
+                lado = 0;
+            }
+            else if (lado == 3)
+            {
+                celula += Vector2Int.left;
+                lado = 1;
+            }
+        }
+
+        public bool TemParede(Vector2Int celula, int lado)
+        {
+            Canonica(ref celula, ref lado);
+            return dados.Parede(celula.x, celula.y, lado) != null;
+        }
+
+        /// <summary>Há parede entre duas células vizinhas?</summary>
+        public bool ParedeEntre(Vector2Int de, Vector2Int para)
+        {
+            Vector2Int diferenca = para - de;
+            for (int lado = 0; lado < 4; lado++)
+            {
+                if (Direcao(lado) == diferenca) return TemParede(de, lado);
+            }
+            return false;
+        }
+
+        public bool PodeColocarParede(Vector2Int celula, int lado)
+        {
+            if (TemParede(celula, lado)) return false;
+            return Ocupada(celula) || Ocupada(celula + Direcao(lado));
+        }
+
+        public bool AdicionarParede(Vector2Int celula, int lado)
+        {
+            if (!PodeColocarParede(celula, lado)) return false;
+            Canonica(ref celula, ref lado);
+            var nova = new DadosParede(celula.x, celula.y, lado);
+            dados.paredes.Add(nova);
+            CriarParede(nova);
+            Mudou?.Invoke();
+            return true;
+        }
+
+        // ---------- Mudanças ----------
+
+        public bool AdicionarFundacao(Vector2Int celula)
+        {
+            if (Ocupada(celula)) return false;
+            var nova = new CelulaJangada(celula.x, celula.y, TipoFundacao);
+            dados.celulas.Add(nova);
+            CriarFundacao(nova);
+            AtualizarLimites();
+            Mudou?.Invoke();
+            return true;
+        }
+
+        public bool AdicionarEstacao(Vector2Int celula, string tipo, float angulo = 0f)
+        {
+            if (!PodeColocarEstacao(celula)) return false;
+            var nova = new DadosEstacao(celula.x, celula.y, tipo) { angulo = angulo };
+            dados.estacoes.Add(nova);
+            CriarEstacao(nova);
+            Mudou?.Invoke();
+            return true;
+        }
+
+        public void DanificarFundacao(Vector2Int celula, float dano)
+        {
+            CelulaJangada dadosCelula = dados.Celula(celula.x, celula.y);
+            if (dadosCelula == null) return;
+
+            dadosCelula.vida -= dano;
+            if (dadosCelula.vida > 0f) return;
+
+            if (dados.celulas.Count <= 1)
+            {
+                dadosCelula.vida = 1f; // a última fundação nunca some
+                return;
+            }
+            RemoverFundacao(celula);
+        }
+
+        public void RemoverFundacao(Vector2Int celula)
+        {
+            dados.celulas.RemoveAll(c => c.x == celula.x && c.z == celula.y);
+            if (fundacoes.TryGetValue(celula, out GameObject fundacao))
+            {
+                Destroy(fundacao);
+                fundacoes.Remove(celula);
+            }
+
+            DadosEstacao estacao = dados.Estacao(celula.x, celula.y);
+            if (estacao != null)
+            {
+                dados.estacoes.Remove(estacao);
+                if (estacoes.TryGetValue(celula, out GameObject objeto))
+                {
+                    Destroy(objeto);
+                    estacoes.Remove(celula);
+                }
+                Partida.Instancia?.Avisar("Você perdeu " + BancoItens.Nome(estacao.tipo));
+            }
+
+            // Paredes que ficaram soltas (sem fundação dos dois lados) caem junto.
+            for (int i = dados.paredes.Count - 1; i >= 0; i--)
+            {
+                DadosParede parede = dados.paredes[i];
+                var a = new Vector2Int(parede.x, parede.z);
+                if (Ocupada(a) || Ocupada(a + Direcao(parede.lado))) continue;
+                dados.paredes.RemoveAt(i);
+                var chave = new Vector3Int(parede.x, parede.z, parede.lado);
+                if (paredes.TryGetValue(chave, out GameObject objetoParede))
+                {
+                    Destroy(objetoParede);
+                    paredes.Remove(chave);
+                }
+            }
+
+            AtualizarLimites();
+            Mudou?.Invoke();
+        }
+
+        // ---------- Interação (botão Usar) ----------
+
+        /// <summary>Texto do botão Usar ao mirar nesta peça, ou null se não há o que fazer.</summary>
+        public string RotuloInteracao(Vector2Int celula, bool ehEstacao)
+        {
+            if (!ehEstacao)
+            {
+                CelulaJangada dadosCelula = dados.Celula(celula.x, celula.y);
+                if (dadosCelula == null || dadosCelula.vida >= 100f) return null;
+                return $"Consertar fundação ({dadosCelula.vida:0}%) — {Balanceamento.Atual.consertoTabuas} Tábua";
+            }
+
+            DadosEstacao estacao = dados.Estacao(celula.x, celula.y);
+            return estacao == null ? null : Estacoes.Rotulo(estacao, Partida.Instancia.Inventario);
+        }
+
+        public void Interagir(Vector2Int celula, bool ehEstacao)
+        {
+            Partida partida = Partida.Instancia;
+
+            if (!ehEstacao)
+            {
+                CelulaJangada dadosCelula = dados.Celula(celula.x, celula.y);
+                if (dadosCelula == null || dadosCelula.vida >= 100f) return;
+                int custo = Balanceamento.Atual.consertoTabuas;
+                if (!partida.Inventario.Remover("tabua", custo))
+                {
+                    partida.Avisar("Precisa de " + custo + " Tábua");
+                    return;
+                }
+                dadosCelula.vida = 100f;
+                partida.Avisar("Fundação consertada");
+                return;
+            }
+
+            DadosEstacao estacao = dados.Estacao(celula.x, celula.y);
+            if (estacao != null) Estacoes.Interagir(this, estacao, partida);
+        }
+
+        // ---------- Peças na cena ----------
+
+        private void CriarJangadaInicial()
+        {
+            // 2x2 centrada na origem da jangada: células -1 e 0 nos dois eixos.
+            for (int x = -1; x <= 0; x++)
+            {
+                for (int z = -1; z <= 0; z++)
+                {
+                    dados.celulas.Add(new CelulaJangada(x, z, TipoFundacao));
+                }
+            }
+        }
+
+        private void ReconstruirPecas()
+        {
+            foreach (GameObject peca in fundacoes.Values) if (peca != null) Destroy(peca);
+            foreach (GameObject peca in estacoes.Values) if (peca != null) Destroy(peca);
+            foreach (GameObject peca in paredes.Values) if (peca != null) Destroy(peca);
+            fundacoes.Clear();
+            estacoes.Clear();
+            paredes.Clear();
+
+            foreach (CelulaJangada celula in dados.celulas)
+            {
+                if (celula.vida <= 0f) celula.vida = 100f; // save antigo sem esse campo
+                CriarFundacao(celula);
+            }
+            foreach (DadosEstacao estacao in dados.estacoes)
+            {
+                if (estacao.guardado == null) estacao.guardado = new List<PilhaItem>();
+                CriarEstacao(estacao);
+            }
+            foreach (DadosParede parede in dados.paredes) CriarParede(parede);
+            AtualizarLimites();
+        }
+
+        private void CriarFundacao(CelulaJangada celula)
+        {
+            if (prefabFundacao == null)
+            {
+                Debug.LogError("Jangada: falta escolher o prefab da fundação no Inspector.", this);
+                return;
+            }
+
+            var posicao = new Vector2Int(celula.x, celula.z);
+            GameObject peca = Instantiate(prefabFundacao, transform);
+            peca.name = $"Fundacao ({celula.x}, {celula.z})";
+            peca.transform.localPosition = PosicaoLocal(posicao);
+            peca.transform.localRotation = Quaternion.identity;
+            peca.AddComponent<PecaJangada>().Configurar(this, posicao, false);
+            fundacoes[posicao] = peca;
+        }
+
+        private void CriarEstacao(DadosEstacao estacao)
+        {
+            var posicao = new Vector2Int(estacao.x, estacao.z);
+            GameObject objeto = FabricaVisual.CriarEstacao(estacao.tipo, transform);
+            objeto.transform.localPosition = PosicaoLocal(posicao);
+            // A rede aponta para fora da jangada; as outras estações ficam alinhadas à grade.
+            objeto.transform.localRotation = estacao.tipo == "rede" ? Quaternion.Euler(0f, estacao.angulo, 0f) : Quaternion.identity;
+            objeto.AddComponent<PecaJangada>().Configurar(this, posicao, true);
+            objeto.AddComponent<EstacaoVisual>().Configurar(estacao, this);
+            estacoes[posicao] = objeto;
+        }
+
+        private void CriarParede(DadosParede parede)
+        {
+            GameObject objeto = FabricaVisual.CriarParede(transform, tamanhoCelula);
+            Vector3 local = PosicaoLocal(new Vector2Int(parede.x, parede.z));
+            local += parede.lado == 0 ? new Vector3(0f, 0f, tamanhoCelula * 0.5f) : new Vector3(tamanhoCelula * 0.5f, 0f, 0f);
+            objeto.transform.localPosition = local;
+            objeto.transform.localRotation = parede.lado == 0 ? Quaternion.identity : Quaternion.Euler(0f, 90f, 0f);
+            paredes[new Vector3Int(parede.x, parede.z, parede.lado)] = objeto;
+        }
+
+        private void AtualizarLimites()
+        {
+            if (dados.celulas.Count == 0)
+            {
+                float meio = tamanhoCelula * 0.5f;
+                Limites = Rect.MinMaxRect(-meio, -meio, meio, meio);
+                return;
+            }
+
+            int minX = int.MaxValue, minZ = int.MaxValue, maxX = int.MinValue, maxZ = int.MinValue;
+            foreach (CelulaJangada c in dados.celulas)
+            {
+                minX = Mathf.Min(minX, c.x);
+                minZ = Mathf.Min(minZ, c.z);
+                maxX = Mathf.Max(maxX, c.x);
+                maxZ = Mathf.Max(maxZ, c.z);
+            }
+
+            Limites = Rect.MinMaxRect(
+                minX * tamanhoCelula, minZ * tamanhoCelula,
+                (maxX + 1) * tamanhoCelula, (maxZ + 1) * tamanhoCelula);
+        }
+    }
+}

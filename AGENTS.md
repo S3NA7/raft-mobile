@@ -14,47 +14,38 @@ Escreva tudo em **português**: o dono do projeto (Arthur) não entende inglês 
 Jogo de sobrevivência no mar para **Android**: o jogador está numa jangada em pleno oceano, coleta entulho que passa flutuando, sobrevive à fome e à sede, amplia a jangada, fabrica ferramentas, explora ilhas e se defende de um tubarão.
 
 - Inspiração de gameplay: Raft (PC/PS5). **Proibido** usar o nome, a logo, os personagens, os sons ou a arte do Raft. Nome, ilhas, criaturas e visual são **autorais**.
-- Estilo visual: **cartoon autoral**, cores vivas e formas simples, otimizado para celular.
+- Estilo visual: **cartoon autoral**, perto do clima do Raft de PC (céu e mar turquesa, luz suave, névoa clara no horizonte, objetos com formas arredondadas e texturas pintadas à mão), mas com arte nossa. Sem texturas realistas. Preferir shaders próprios em estilo toon (como o `Jogo/Oceano`). Otimizado para celular.
+- **Bonito é obrigatório.** Regra do Arthur: "não copiar é ótimo, mas fazer feio é errado". Nada de visual provisório feito de cubos e cilindros na versão final; cada coisa nova precisa ter acabamento (modelo, textura, som). Ao mostrar visual para o Arthur, usar captura de tela do jogo de verdade, não esquema desenhado.
+- Conteúdo: o Arthur quer o jogo **completo**, com conteúdo à altura do Raft de PC (construção, ferramentas, estações, ilhas, criaturas, clima e história), feito em fases que terminam jogáveis no celular.
 - Câmera: **primeira pessoa**.
 
 ## Decisões técnicas (não mudar sem combinar com o Arthur)
 
 - **Unity 6.3 LTS (6000.3.29f1)**, **C#**, **URP** (Universal Render Pipeline), criado com o template "3D URP". O Unity 6.6 também está instalado no PC, mas **não** usar no projeto.
-- Plataforma: Android (paisagem)
-- Meta de desempenho: **30 fps estáveis em Android médio**, com perfis de qualidade (baixo/médio/alto) e água simples no perfil baixo
-- Controles: joystick virtual (polegar esquerdo) para andar, arrastar (polegar direito) para olhar. **Gancho com botão próprio e mira assistida**
+- Plataforma: **somente Android** (paisagem). Teclado/mouse só para testar no editor (`#if UNITY_EDITOR`)
+- **Sem tutorial**: nada de painel de objetivos nem mensagens de "como jogar". Avisos curtos do próprio mundo (sede, tubarão, ilha à vista) podem
+- Interface no estilo sobrevivência (madeira, pergaminho, ícones), feita por código em `UI/HUD.cs` + `UI/EstiloUI.cs`. Layout limpo como o do Raft de PC, adaptado ao toque: status pequeno no canto de cima à esquerda, **barra de itens embaixo no centro** (ferramentas e itens; martelo = modo construção; botão "..." abre a mochila), mira pequena no meio, joystick embaixo à esquerda, botões de ação embaixo à direita. Fabricação com categorias à esquerda, receita no meio e mochila à direita. Fonte própria de traço grosso (gratuita, licença OFL)
+- Aparelho de referência: **Samsung Galaxy S24 FE** (celular do Arthur, tela de 120 Hz)
+- Meta de desempenho: **60 fps estáveis no aparelho de referência** (`Application.targetFrameRate = 60`), com perfis de qualidade (baixo/médio/alto) e redução automática de qualidade quando o celular esquentar
+- Controles: joystick virtual (polegar esquerdo) para andar, arrastar (polegar direito) para olhar. **Botão principal contextual** (vira gancho quando o gancho está na mão), com mira assistida ajustável
 - Construção em **grade** (módulos quadrados da jangada)
 - **Estado do jogo serializável e separado da cena** (classes de dados puras). Isso serve ao save e deixa o cooperativo possível no futuro
 - **Save automático** quando o app é interrompido ou minimizado (`OnApplicationPause` / `OnApplicationQuit`) e a intervalos regulares
 - **Cooperativo: fora da v1.** Não implementar agora, só não fazer nada que impeça depois
 
-## Primeira fatia jogável (meta: ~15 minutos de jogo)
+## Conteúdo, progressão e ordem de trabalho
 
-Jangada, coleta com gancho, fome e sede, crafting básico, ampliação da jangada, tubarão e primeira ilha.
+Tudo isso está no **Plano-do-jogo.md (versão 2)**:
+- catálogo de conteúdo: seção 8;
+- progressão do começo ao fim, com o objetivo final de religar o Farol: seção 9;
+- história: seção 10;
+- **camadas C0 a C13**, com tarefas numeradas e caixinhas: seção 11.
 
-## Progressão completa (do começo ao fim)
+Trabalhar sempre na ordem das camadas e marcar `[x]` ao terminar cada tarefa.
 
-1. Jangada 2×2 no meio do mar
-2. Coletar entulho com o gancho (madeira, plástico, folhas)
-3. Água e comida: purificador de água e grelha
-4. Ampliar a jangada e fabricar ferramentas (lança, rede de coleta)
-5. Ilha 1: explorar e achar peças de motor
-6. Tubarão passa a atacar a jangada (o jogador repele com a lança)
-7. Montar motor e navegar com direção
-8. Ilha 2
-9. **Objetivo final: chegar ao Farol**
-
-## Teste de aceite da primeira fatia
-
-Num Android médio, um jogador novo e **sem ajuda**, em até 15 minutos:
-- [ ] coleta 10 itens
-- [ ] fabrica a lança e o purificador
-- [ ] amplia a jangada em 4 módulos
-- [ ] repele o tubarão
-- [ ] pisa na ilha 1
-
-Desempenho e save:
-- [ ] 20 minutos jogando sem parar: média de **30 fps ou mais**, com queda por aquecimento **menor que 20%**
+Testes de aceite fixos:
+- [ ] Teste com 5 jogadores novos (tarefa C3-14 do plano)
+- [ ] 20 minutos jogando sem parar no S24 FE: média de **60 fps** (aceitável a partir de 55), sem cair abaixo de 45 por aquecimento
 - [ ] Fechar o app e reabrir: itens, jangada, fome e sede voltam **idênticos**
 
 ## Estrutura de pastas
@@ -78,11 +69,19 @@ Jogo/Assets/
     Audio/
 ```
 
+Pastas novas (Clima, Historia, Criaturas, Audio, Qualidade, Testes, `Arte/Fontes` e `ferramentas/` na raiz): ver a seção 7.10 do Plano-do-jogo.md.
+
 ## Como as IAs trabalham juntas
 
-- **Papéis:** o **Codex implementa** as tarefas. O **Claude planeja e revisa** (o Arthur pode trocar isso quando quiser).
-- **Uma tarefa por vez.** Nunca duas IAs mexendo no mesmo arquivo ao mesmo tempo.
-- Ao terminar cada tarefa que funciona: **commit no Git** com mensagem em português (ex.: `Adiciona coleta com gancho`).
+- **Papéis (desde 21/11/2026, decisão do Arthur):**
+  - **Claude no terminal:** organiza a fila, implementa, integra, compila, testa, gera build e faz os commits.
+  - **ChatGPT/Codex, chamado pelo terminal via MCP:** implementa as partes de código pesado que receber e **revisa tudo** que o Claude escreve.
+  - **Claude com controle do PC:** testes visuais no Unity e termina o que os outros não conseguirem.
+  - O Arthur pode trocar isso quando quiser. Detalhes na seção 12 do Plano-do-jogo.md.
+- **Quem escreve não revisa o próprio código.** A revisão aponta bugs, riscos de desempenho no celular e código feio ou provisório.
+- **Uma tarefa por vez por IA.** Nunca duas IAs mexendo no mesmo arquivo ao mesmo tempo.
+- **Unity fechado** enquanto o terminal usa o Unity em batchmode (compilar, testar, gerar APK). Com o editor aberto, ler o `Editor.log` em vez de abrir outra instância.
+- Ao terminar cada tarefa que funciona: **commit no Git** com o código da tarefa e mensagem em português (ex.: `C1-03: água v2`). No fim de cada camada, tag (ex.: `camada-1`) e APK pro Arthur testar no S24 FE.
 - Registre no **NOTAS.md**: o que foi feito, o que falta e problemas conhecidos (entradas curtas, com data).
 - Mudanças em decisões deste arquivo só com aprovação do Arthur.
 

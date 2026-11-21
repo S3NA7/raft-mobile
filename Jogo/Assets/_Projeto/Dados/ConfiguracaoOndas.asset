@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 224d624b034e6f24fa3ed557718fbf7a, type: 3}
+  m_Name: ConfiguracaoOndas
+  m_EditorClassIdentifier: Assembly-CSharp::Jogo.Mundo.ConfiguracaoOndas
+  ondas:
+  - direcao: {x: 1, y: 0.3}
+    amplitude: 0.35
+    comprimento: 18
+    velocidade: 3
+  - direcao: {x: -0.4, y: 1}
+    amplitude: 0.2
+    comprimento: 9
+    velocidade: 2.2
+  - direcao: {x: 0.7, y: -0.7}
+    amplitude: 0.08
+    comprimento: 4
+    velocidade: 1.5
