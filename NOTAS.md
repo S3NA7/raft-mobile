@@ -154,3 +154,9 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - Feito: `Qualidade/CenaEstresse.cs` (ao abrir: jangada 10×10, 2 andares de blocos PROVISÓRIOS combinados numa malha por andar, 60 entulhos, ilha a 140 m) e `Editor/MontarCenaEstresse.cs` (menu **Jogo > Montar cena de estresse**: abre a Mar.unity, desliga o save, põe chuva PROVISÓRIA de partículas presa ao jogador e salva como `Cenas/Estresse.unity`). `Partida.usarSave`: cena de teste não carrega nem salva, e "Novo jogo" não apaga o save. APK: `ferramentas\gerar-apk.ps1 -Estresse` (33,2 MB, compila sem erros nem avisos).
 - Falta: medir no S24 FE e repetir a comparação Vulkan × OpenGL ES 3 nesta cena (fim da C0, com o celular).
 - **O limite do Codex acabou (volta às 23h18).** Sem revisão do Codex, a revisar depois: conferência das 4 correções da C0-06 e a C0-07 em diante.
+
+## 2026-11-21 — Claude (terminal) — C0-08 fotógrafo automático
+- Feito: `Qualidade/FotografoVistas.cs` (posiciona a câmera nas 6 vistas da seção 4.10, ajusta hora/chuva/andares e salva PNG 2340×1080 sem a HUD) e `Editor/FotografoAutomatico.cs` (menu **Jogo > Tirar prints das vistas de referência**; pelo terminal `ferramentas\fotografar.ps1`, que entra no Play da cena de estresse e fecha sozinho, com limite de 5 min). Prints em `Capturas\AAAAMMDD-HHMMSS\` e cópia em `Capturas\ultimas\` (pasta fora do Git).
+- Testado: 6 prints em 18 s. Eles mostram o visual provisório de hoje (o "antes" da C1).
+- A investigar depois: na vista 02 (pôr do sol) a ilha não aparece; vista 04 (mergulho) e 05 (tempestade) dependem de sistemas que ainda não existem (C1-04, C9).
+- Sem revisão do Codex (limite).

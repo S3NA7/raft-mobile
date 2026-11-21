@@ -38,3 +38,6 @@ Thumbs.db
 
 # APKs de teste gerados pelo ferramentas/gerar-apk.ps1 (fora do Git)
 Builds/
+
+# Prints do fotógrafo automático (ferramentas/fotografar.ps1)
+Capturas/

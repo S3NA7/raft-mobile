@@ -640,7 +640,7 @@ Tamanho de cada camada: **P** (poucos dias), **M** (1 a 2 semanas) ou **G** (3 s
 - [x] **C0-05** Configuração de 60 fps: `targetFrameRate`, Optimized Frame Pacing, perfis Baixo/Médio/Alto no URP, comparação medida entre Vulkan e OpenGL ES 3.
 - [x] **C0-06** `GerenciadorQualidade` com perfil automático (seção 3).
 - [ ] **C0-07** Cena de estresse (`Jogo > Montar cena de estresse`): jangada 10×10 com 2 andares de peças provisórias, 60 entulhos, tubarão, ilha à vista e chuva.
-- [ ] **C0-08** Fotógrafo automático: as 6 vistas de referência (4.10) viram PNG em `Capturas/` (menu e batchmode), pras IAs avaliarem o visual.
+- [x] **C0-08** Fotógrafo automático: as 6 vistas de referência (4.10) viram PNG em `Capturas/` (menu e batchmode), pras IAs avaliarem o visual.
 - [ ] **C0-09** Testes automáticos (Unity Test Framework) + script `ferramentas/testar.ps1`. Primeiros testes: inventário, receitas e save.
 - [ ] **C0-10** Assembly definitions (7.10).
 - [ ] **C0-11** Save v2: versão, 3 espaços, `.bak`, recuperação (7.8).
