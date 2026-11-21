@@ -160,3 +160,10 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - Testado: 6 prints em 18 s. Eles mostram o visual provisório de hoje (o "antes" da C1).
 - A investigar depois: na vista 02 (pôr do sol) a ilha não aparece; vista 04 (mergulho) e 05 (tempestade) dependem de sistemas que ainda não existem (C1-04, C9).
 - Sem revisão do Codex (limite).
+
+## 2026-11-21 — Claude (terminal) — C0-10 assembly definitions (feita antes da C0-09)
+- Feita antes da C0-09 porque os testes do Unity precisam de assembly definition para enxergar o código.
+- `Jogo.Core` (dados puros, sem cena): `Scripts/Core/Dados/` (EstadoJogo, DadosJangada, Balanceamento — movidos de `Core/`), a pasta `Scripts/Itens/` (por `.asmref`) e `Scripts/Qualidade/Logica/` (AmostrasDesempenho, DecisorQualidade — movidos, por `.asmref`).
+- `Jogo` (`Scripts/Jogo.asmdef`): o resto do jogo (Partida continua em `Core/`). `Jogo.Editor` (`Scripts/Editor/`). `Jogo.Testes` entra na C0-09.
+- Regra para as próximas IAs: código de dados/lógica pura que não depende de cena vai para `Jogo.Core` (ele não pode usar nada do `Jogo`).
+- Testado: compila sem avisos, Play (fotógrafo) e APK sem scripts perdidos. Sem revisão do Codex (limite).
