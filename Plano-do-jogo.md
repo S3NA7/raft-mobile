@@ -635,8 +635,8 @@ Tamanho de cada camada: **P** (poucos dias), **M** (1 a 2 semanas) ou **G** (3 s
 
 - [x] **C0-01** Compilar pelo terminal: script `ferramentas/compilar.ps1` (Unity em batchmode, com o editor fechado) que mostra erros e avisos em português; com o editor aberto, ler o `Editor.log`.
 - [x] **C0-02** Gerar APK por comando: menu `Jogo > Gerar APK de teste` + método `ConstrutorBuild.GerarApkTeste` (IL2CPP, ARM64); saída em `Builds/` (fora do Git).
-- [ ] **C0-03** Instalar no celular: script `ferramentas/instalar.ps1` usando o `adb` que vem com o Unity. Passo a passo pro Arthur ativar a Depuração USB no S24 FE.
-- [ ] **C0-04** Medidor de desempenho no APK de teste: fps, ms, memória e estado térmico na tela; resumo no logcat a cada 10 s; script que lê o logcat e resume a sessão.
+- [x] **C0-03** Instalar no celular: script `ferramentas/instalar.ps1` usando o `adb` que vem com o Unity. Passo a passo pro Arthur ativar a Depuração USB no S24 FE.
+- [x] **C0-04** Medidor de desempenho no APK de teste: fps, ms, memória e estado térmico na tela; resumo no logcat a cada 10 s; script que lê o logcat e resume a sessão.
 - [ ] **C0-05** Configuração de 60 fps: `targetFrameRate`, Optimized Frame Pacing, perfis Baixo/Médio/Alto no URP, comparação medida entre Vulkan e OpenGL ES 3.
 - [ ] **C0-06** `GerenciadorQualidade` com perfil automático (seção 3).
 - [ ] **C0-07** Cena de estresse (`Jogo > Montar cena de estresse`): jangada 10×10 com 2 andares de peças provisórias, 60 entulhos, tubarão, ilha à vista e chuva.

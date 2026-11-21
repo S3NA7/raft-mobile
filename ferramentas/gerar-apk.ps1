@@ -3,11 +3,16 @@
 # Como usar (na pasta C:\RAFT-MOBILE):
 #   powershell -ExecutionPolicy Bypass -File ferramentas\gerar-apk.ps1
 #   powershell -ExecutionPolicy Bypass -File ferramentas\gerar-apk.ps1 -Desenvolvimento   (conecta no Profiler)
+#   powershell -ExecutionPolicy Bypass -File ferramentas\gerar-apk.ps1 -Comparacao vulkan  (ou gles3)
+#       APK de comparação de API gráfica: só aquela API, sem limite de 60 fps, em Builds\jogo-comparacao-<api>.apk
 #
 # Precisa: editor do Unity FECHADO e Unity Hub ABERTO (licença).
 # Código de saída: 0 = APK gerado · 1 = o build falhou · 3 = não deu para saber.
 
-param([switch]$Desenvolvimento)
+param(
+    [switch]$Desenvolvimento,
+    [ValidateSet('vulkan', 'gles3')][string]$Comparacao
+)
 
 . (Join-Path $PSScriptRoot '_comum.ps1')
 
@@ -20,10 +25,12 @@ function Stop-Resultado([int]$codigo, [string]$texto, [ConsoleColor]$cor) {
 try {
     Write-Titulo 'Gerar APK de teste'
     # O ConstrutorBuild gera num arquivo temporário e só troca este APK no fim, se deu certo.
-    $apk = Join-Path $Raiz 'Builds\jogo-teste.apk'
+    $nomeApk = if ($Comparacao) { "jogo-comparacao-$Comparacao.apk" } else { 'jogo-teste.apk' }
+    $apk = Join-Path $Raiz "Builds\$nomeApk"
 
     $argumentos = @('-quit', '-buildTarget', 'Android', '-executeMethod', 'Jogo.Ferramentas.ConstrutorBuild.GerarApkTeste')
     if ($Desenvolvimento) { $argumentos += '-desenvolvimento' }
+    if ($Comparacao) { $argumentos += @('-comparacaoApi', $Comparacao) }
     Write-Host 'Abrindo o Unity 6.3 sem janela para gerar o APK (o primeiro pode levar de 10 a 20 minutos)...'
     $r = Invoke-UnityBatch -NomeLog 'gerar-apk.log' -Argumentos $argumentos -ComGraficos
     Write-Host ("O Unity terminou em {0} min {1} s (código {2})." -f [int][Math]::Floor($r.Segundos / 60), ($r.Segundos % 60), $r.Codigo)

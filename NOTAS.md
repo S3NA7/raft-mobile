@@ -130,3 +130,9 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 ## 2026-11-21 — Claude (terminal) — C0-03 instalar no celular (falta testar no S24 FE)
 - Feito: `ferramentas/instalar.ps1` (adb do Unity; lê o identificador de dentro do APK com o aapt2; `-Reinstalar`, `-Serial`, `-NaoAbrir`; falhas do Android explicadas em português) e `ferramentas/COMO-USAR.md` com os comandos e o passo a passo da Depuração USB no S24 FE (inclui desligar a Proteção automática). Revisado pelo Codex.
 - Falta: o Arthur preparar o celular e o primeiro teste de instalação. A caixinha da C0-03 só será marcada depois disso.
+
+## 2026-11-21 — Claude (terminal) — C0-03 testada no S24 FE e C0-04 medidor de desempenho
+- C0-03: o APK instalou e abriu no S24 FE (SM-S721B, Android 17) pelo `instalar.ps1`. Bug corrigido: o servidor do adb herdava a saída do script e travava quem lia essa saída (`| Select-Object`); agora ele é ligado sem herança (`Start-AdbServidor`).
+- C0-04 feito: `Qualidade/AmostrasDesempenho.cs` (contas puras: fps médio, pior segundo, pior quadro, travadas > 100 ms), `Qualidade/SensoresAndroid.cs` (aquecimento do Android, folga térmica, temperatura da bateria), `Qualidade/MedidorDesempenho.cs` (só no APK de teste: texto no topo + linha `[Desempenho]` no logcat a cada 10 s; ignora os 5 s de carregamento) e `ferramentas/desempenho.ps1` (`-Minutos N` grava ao vivo; resume e compara com o teste de aceite; CSV em `Builds/desempenho/`). Revisado pelo Codex (3 rodadas).
+- Primeira medição real (30 fps, cena atual, parado): 29,8 fps médio, 69 MB, aquecimento 0, bateria 36 °C. Coletas de lixo subindo (2 → 11 em 40 s): assunto da C0-12.
+- Feedback do Arthur ao ver no celular: **"os layouts estão feios e com muita cara de IA"**. Ele vai trazer um plano novo de visual depois da C0. Não gastar tempo melhorando a HUD atual.

@@ -324,10 +324,24 @@ function Get-PacoteDoApk([string]$CaminhoApk) {
     return $pacote
 }
 
+# Liga o servidor do adb (ele continua rodando sozinho depois). Usa o "shell" do Windows de
+# propósito: assim o servidor NÃO herda as saídas deste script. Se herdasse, quem lê a saída
+# do script (um "| Select-Object", outro programa) ficaria esperando para sempre.
+function Start-AdbServidor {
+    if (-not (Test-Path $AdbExe)) { throw "Não achei o adb do Unity em: $AdbExe" }
+    $info = New-Object Diagnostics.ProcessStartInfo
+    $info.FileName = $AdbExe
+    $info.Arguments = 'start-server'
+    $info.UseShellExecute = $true
+    $info.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
+    $p = [Diagnostics.Process]::Start($info)
+    if (-not $p.WaitForExit(60000)) { throw 'O adb não conseguiu iniciar em 60 s.' }
+    if ($p.ExitCode -ne 0) { throw "O adb não conseguiu iniciar (código $($p.ExitCode))." }
+}
+
 # Lista os aparelhos que o adb enxerga: Serial, Estado (device / unauthorized / offline...) e Modelo.
 function Get-Celulares {
-    $s = Invoke-Adb @('start-server')
-    if ($s.Codigo -ne 0) { throw "O adb não conseguiu iniciar: $($s.Texto)" }
+    Start-AdbServidor
     $r = Invoke-Adb @('devices', '-l')
     if ($r.Codigo -ne 0) { throw "O adb não conseguiu listar os aparelhos: $($r.Texto)" }
     $lista = New-Object System.Collections.Generic.List[object]
