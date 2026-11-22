@@ -444,15 +444,21 @@ Shader "Jogo/Oceano"
                                 // Dois braços em V abrindo para trás + esteira suave no centro
                                 half bracosV = 1.0h - (half)smoothstep(0.05, 0.42, abs(ladoNorm - 0.82));
                                 half miolo = (1.0h - (half)smoothstep(0.0, 0.85, ladoNorm))
-                                           * (1.0h - (half)smoothstep(0.0, 0.70, tRastro)) * 0.55h;
+                                           * (1.0h - (half)smoothstep(0.0, 0.70, tRastro)) * 0.35h;
 
                                 half fadeEntrada = (half)smoothstep(meioComp * 0.25, meioComp * 1.05, atras);
                                 half fadeSaida = 1.0h - (half)smoothstep(0.15, 1.0, tRastro);
                                 fadeSaida *= fadeSaida;
 
                                 half formaRastro = max(bracosV, miolo) * fadeEntrada * fadeSaida;
-                                half ruidoRastro = espumaMancha * 0.65h + espumaRuidoFino * 0.35h;
-                                half mascaraRastro = smoothstep(0.18h, 0.56h, formaRastro * (0.55h + ruidoRastro * 0.95h));
+                                // Frente 2-B5: em RENDA, como a espuma das cristas (linhas finas quebradas dentro do V).
+                                // O preenchimento liso de antes virava, de longe, duas manchas brancas leitosas
+                                // atrás dos cantos da jangada (vista 06).
+                                half nivelRastro = lerp(0.62h, 0.50h, saturate(formaRastro));
+                                half rendaRastro = 1.0h - smoothstep(larguraRenda * 0.5h, larguraRenda * 1.8h, abs(ruidoRenda - nivelRastro));
+                                rendaRastro *= smoothstep(0.30h, 0.70h, espB.g + formaRastro * 0.25h);
+                                rendaRastro *= 1.0h - (half)smoothstep(25.0, 70.0, distCamera); // longe some, sem virar névoa
+                                half mascaraRastro = rendaRastro * smoothstep(0.12h, 0.50h, formaRastro);
 
                                 half forcaVel = saturate((half)((_JangadaVelocidade.w - 0.4) / 1.6));
                                 espumaRastro = mascaraRastro * forcaVel * 0.85h;

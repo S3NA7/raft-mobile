@@ -65,8 +65,9 @@ namespace Jogo.Ferramentas
                 pano.gameObject.SetActive(false);
             }, new Vector3(0f, 0.8f, 0f), new Vector3(0.7f, 1.6f, 0.7f));
 
-            Salvar("cama", raiz => Peca("colchonete", raiz, Vector3.zero, 0f, 0.85f),
-                new Vector3(0f, 0.2f, 0f), new Vector3(0.8f, 0.45f, 1.4f));
+            // O visual pode passar da célula; o colisor fica dentro dos 1,5 m para não invadir a vizinha.
+            Salvar("cama", raiz => Peca("colchonete", raiz, Vector3.zero, 0f, 1.05f), // Frente 2-B3: ~1,8 m (era 1,45 m, pequena para o jogador)
+                new Vector3(0f, 0.22f, 0f), new Vector3(1.0f, 0.5f, 1.4f));
 
             AssetDatabase.SaveAssets();
             Debug.Log("[MontarEstacoes] 6 estações montadas em " + Pasta);

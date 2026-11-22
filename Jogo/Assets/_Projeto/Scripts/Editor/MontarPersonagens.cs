@@ -17,6 +17,7 @@ namespace Jogo.Ferramentas
         [MenuItem("Jogo/Montar mão, ferramentas e tubarão (Blender)", priority = 48)]
         public static void Montar()
         {
+            MontarRastroTubarao();
             foreach (string pasta in new[] { "Personagens", "Ferramentas", "Itens" }) MontarEstacoes.GarantirPasta(Resources + "/" + pasta);
 
             Material comum = Obter("Assets/_Projeto/Materiais/CorDeVertice.mat", m => { });
@@ -41,6 +42,54 @@ namespace Jogo.Ferramentas
             feitos += Salvar("RoloCorda", "Itens/corda", comum, false);
             AssetDatabase.SaveAssets();
             Debug.Log("[MontarPersonagens] " + feitos + " prefabs");
+        }
+
+        // Entrada separada para esta frente: cria só o material, sem remontar itens de outra IA.
+        [MenuItem("Jogo/Montar somente rastro do tubarão", priority = 49)]
+        public static void MontarRastroTubarao()
+        {
+            const string pasta = "Assets/_Projeto/Resources/Efeitos";
+            const string caminho = pasta + "/RastroTubarao.mat";
+            Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (shader == null)
+            {
+                Debug.LogError("[MontarPersonagens] Shader URP Particles/Unlit não encontrado para o rastro.");
+                return;
+            }
+            MontarEstacoes.GarantirPasta(pasta);
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(caminho);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, caminho);
+            }
+            material.shader = shader;
+            material.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.28f));
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+            material.SetFloat("_SoftParticlesEnabled", 0f);
+            material.SetFloat("_CameraFadingEnabled", 0f);
+            material.SetFloat("_DistortionEnabled", 0f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            material.DisableKeyword("_ALPHAMODULATE_ON");
+            material.DisableKeyword("_SOFTPARTICLES_ON");
+            material.DisableKeyword("_FADING_ON");
+            material.DisableKeyword("_DISTORTION_ON");
+            material.SetShaderPassEnabled("ShadowCaster", false);
+            material.SetShaderPassEnabled("DepthOnly", false);
+            material.SetShaderPassEnabled("DepthNormals", false);
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            EditorUtility.SetDirty(material);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[MontarPersonagens] Material do rastro salvo em Resources/Efeitos/RastroTubarao.");
         }
 
         private static int Salvar(string fbx, string destino, Material material, bool sombra)

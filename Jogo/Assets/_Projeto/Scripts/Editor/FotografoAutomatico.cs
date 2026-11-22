@@ -25,6 +25,13 @@ namespace Jogo.Ferramentas
         /// <summary>Chamado pelo terminal (sem -quit): fecha o Unity com 0 (9 prints) ou 1 (falhou).</summary>
         public static void TirarPeloTerminal() => Iniciar(sairNoFim: true);
 
+        /// <summary>Frente 2-A (portão): sequência do tubarão rodeando, atacando e recuando (FotografoTubarao).</summary>
+        public static void TirarSequenciaTubarao()
+        {
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();
+            ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(FotografoTubarao), true, 240f);
+        }
+
         private static void Iniciar(bool sairNoFim)
         {
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();

@@ -178,6 +178,25 @@ As tarefas daqui usam o código **P** (ex.: `P2-03`). Quando uma tarefa P cobre 
 
 🚦 **Portão:** o Arthur testa a interface nova no celular e aprova.
 
+## Frente 2 — Tubarão e ajustes de modelos (pedido do Arthur no portão de P3–P5, 22/11/2026)
+
+**A) Tubarão** (modelo do Blender e ondulação do Jogo/Toon mantidos; vida, dano, 3 golpes, caça, morte, carne, renascer e save intactos)
+- [x] **F2-A1** Nado ligado à velocidade (fase acumulada em C#, por MaterialPropertyBlock).
+- [x] **F2-A2** Patrulha orgânica em volta da jangada (barbatana visível, inclina nas curvas, acompanha a onda, raio cresce com a jangada).
+- [x] **F2-A3** Nunca passa por baixo da jangada perto da superfície (contorna ou mergulha fundo).
+- [x] **F2-A4** Ataque: escolhe fundação da borda, recua, acelera em linha reta, trava e morde sacudindo; respingo em cada mordida e vibração com o jogador na jangada.
+- [x] **F2-A5** Recuo: mergulha, some, nada para longe e volta a patrulhar (com menos de 3 golpes, tranco curto e volta a morder; no 3º, foge). Caça a quem nada sem grudar no jogador.
+- [x] **F2-A6** Rastro branco curto atrás da barbatana, só na superfície.
+
+**B) Ajustes de modelos**
+- [x] **F2-B1** Flutuadores: 1 a 2 por célula, cores apagadas (vista 04).
+- [x] **F2-B2** Piso: menos contraste, amarras em posições diferentes nas 4 variantes, escala maior (vistas 03 e 07).
+- [x] **F2-B3** Estações: cama na escala do jogador (~1,8 m); na cena de estresse, na borda direita (o mastro tapava a vista 01 e havia objetos enormes perto da câmera na vista 09).
+- [x] **F2-B4** Entulho: barril de madeira com aros, caixote de madeira com ripas, garrafa deitada e folha de palmeira (antes pareciam barquinhos e cacos).
+- [x] **F2-B5** Manchas brancas da vista 06: eram os braços do rastro em V da jangada (provado: somem com a jangada parada); o rastro virou espuma em renda.
+
+🚦 **Portão:** antes e depois das vistas afetadas + sequência do tubarão (`ferramentasotografar-tubarao.ps1`) + 60 fps no S24 FE.
+
 ## P7 — Sensação (game feel)
 
 - [ ] **P7-01** Câmera: balanço suave ao andar (configurável), leve inclinação junto com a jangada, campo de visão ajustado.

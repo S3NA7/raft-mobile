@@ -306,3 +306,25 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
   - Propostas: dividir a E1; protótipo técnico no S24 FE logo depois da E0; atlas da interface e malhas combinadas na E0; fechar o ciclo Savana, combate, avião e navio tier 1 antes das outras ilhas; adiar os piratas tier 3.
 - A lista da E0 no GDD cita itens que não estavam na Frente 2 recebida: "grudar no jogador", "âncora fabricável", "mão" e "textura da folha".
 
+## 2026-11-22 — Claude (terminal) + Codex + Antigravity — Frente 2: tubarão e ajustes de modelos
+- **Arthur aprovou a Frente 1 (P6).** Os prints aprovados viraram o novo "antes" (`comparar-prints.ps1 -Aprovar`).
+- **Tubarão (Codex; revisão e correções do Antigravity):** `Tubarao.cs`, `Tubarao.Nado.cs`, `ConfiguracaoNadoTubarao.cs`, `Logica/GeometriaRotaTubarao.cs` (+3 testes), fase do nado no `Toon.shader`, material do rastro (`MontarPersonagens.MontarRastroTubarao`).
+  - A revisão do Antigravity achou e corrigiu: ondulação ao contrário, ataque travando com a jangada rápida (com tempo-limite), caça grudando embaixo do jogador, recuo afundando parado, renascer sujo, NaN com zero no asset.
+  - Regra dos 3 golpes mantida: com 1 ou 2 golpes, tranco curto mergulhando e volta a morder; no 3º, foge.
+- **Modelos (Antigravity; revisão do Codex):**
+  - flutuadores 1 a 2 por célula, em cores apagadas;
+  - madeira com menos contraste e escala maior, com amarras variadas nas 4 fundações (`modelar_jangada.py`);
+  - barril de madeira com aros, caixote de entulho e folha de palmeira, feitos no Blender por script;
+  - garrafa deitada.
+  - O Codex corrigiu o colisor da cama (fica dentro da célula) e a direção da rede na borda direita.
+  - Aberto (baixo): barril e caixote alternam por um contador global; o mesmo entulho pode mudar de visual ao recarregar.
+- **Claude:**
+  - manchas brancas da vista 06 provadas por diagnóstico: eram os braços lisos do rastro em V (somem com a jangada parada); o rastro virou espuma em renda;
+  - estações da cena de estresse na borda direita;
+  - cama a ~1,8 m;
+  - `FotografoTubarao` e `ferramentasotografar-tubarao.ps1` (quadros, GIF e prancha da sequência rodeando, atacando, levando golpe e fugindo).
+- **Medições:**
+  - 70/70 testes; lixo do código do jogo 2,3 B/quadro.
+  - S24 FE: normal 60,0 fps, GPU 7,9 ms, 100 chamadas de desenho (eram 129); estresse 60,0 fps, GPU 8,6 ms, 440 chamadas (eram 284; atlas e malhas combinadas no P9).
+- **Codex sem limite de uso até 22:32.**
+

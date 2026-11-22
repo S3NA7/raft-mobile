@@ -62,10 +62,18 @@ namespace Jogo.Qualidade
 
             AumentarJangada(jangada);
             for (int andar = 1; andar <= andares; andar++) CriarAndar(jangada, andar);
-            // As 6 estações na borda da frente (custo de desenho real e para aparecerem nos prints).
+            // As 6 estações na borda direita (custo de desenho real e para aparecerem nos prints).
             string[] estacoes = { "purificador", "grelha", "horta", "cama", "vela", "rede" };
-            int frente = ladoJangada / 2 - 1;
-            for (int i = 0; i < estacoes.Length; i++) jangada.AdicionarEstacao(new Vector2Int(-3 + i, frente), estacoes[i]);
+            // Frente 2-B3: na borda direita, da metade de trás até o meio. Na fileira da frente elas ficavam
+            // coladas nas câmeras das vistas 01 e 09 (o mastro tapava a vista 01).
+            int bordaDireita = ladoJangada / 2 - 1;
+            int tras = -ladoJangada / 2 + 1;
+            for (int i = 0; i < estacoes.Length; i++)
+            {
+                // A rede precisa apontar para a água (+X), não para a próxima fundação (+Z).
+                float angulo = estacoes[i] == "rede" ? 90f : 0f;
+                jangada.AdicionarEstacao(new Vector2Int(bordaDireita, tras + i), estacoes[i], angulo);
+            }
             for (int i = 0; i < quantidadeEntulho; i++) SoltarUm(jangada.CentroMundo);
             PosicionarIlha(jangada);
             // Pior caso do clima (P1-06): tempestade forte, com chuva, ondas maiores e relâmpagos.

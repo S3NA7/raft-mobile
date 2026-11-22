@@ -19,7 +19,9 @@ Shader "Jogo/Toon"
         [Toggle(_ONDULAR)] _UsarOndulacao ("Ondular tubarão", Float) = 0
         _OndulacaoForca ("Força da ondulação (m)", Range(0, 0.4)) = 0.12
         _OndulacaoFrequencia ("Frequência da ondulação (rad/m)", Float) = 3
-        _OndulacaoVelocidade ("Velocidade da ondulação (rad/s)", Float) = 4
+        [HideInInspector] _OndulacaoVelocidade ("Velocidade antiga (compatibilidade)", Float) = 4
+        _OndulacaoFase ("Fase acumulada do nado (rad)", Float) = 0
+        _OndulacaoIntensidade ("Intensidade do nado pela velocidade", Range(0, 2)) = 1
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Faces descartadas", Float) = 2
     }
 
@@ -58,6 +60,8 @@ Shader "Jogo/Toon"
             float _OndulacaoForca;
             float _OndulacaoFrequencia;
             float _OndulacaoVelocidade;
+            float _OndulacaoFase;
+            float _OndulacaoIntensidade;
         CBUFFER_END
 
         // P4-05: comprimento autoral de 2,8 m, focinho +1,2 e cauda -1,6 em Z.
@@ -69,12 +73,14 @@ Shader "Jogo/Toon"
                 float peso = pesoLinear * pesoLinear;
                 float derivadaPeso = (posicao.z > -1.6 && posicao.z < 1.2)
                     ? -2.0 * pesoLinear / 2.8 : 0.0;
-                float fase = posicao.z * _OndulacaoFrequencia - _Time.y * _OndulacaoVelocidade;
+                // C# integra a distância nadada; parar não faz a fase saltar nem continuar sozinha.
+                float fase = posicao.z * _OndulacaoFrequencia + _OndulacaoFase;
+                float forca = _OndulacaoForca * _OndulacaoIntensidade;
                 float seno, cosseno;
                 sincos(fase, seno, cosseno);
-                float inclinacao = _OndulacaoForca *
+                float inclinacao = forca *
                     (cosseno * _OndulacaoFrequencia * peso + seno * derivadaPeso);
-                posicao.x += seno * _OndulacaoForca * peso;
+                posicao.x += seno * forca * peso;
                 // Inversa transposta da deformação: mantém a luz e o viés da sombra coerentes.
                 normal = normalize(float3(normal.xy, normal.z - inclinacao * normal.x));
                 tangente.x += inclinacao * tangente.z;

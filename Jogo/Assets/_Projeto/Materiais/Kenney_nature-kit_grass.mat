@@ -37,10 +37,16 @@ Material:
     - _BumpScale: 1
     - _Cull: 2
     - _Faixas: 3
+    - _OndulacaoFase: 0
+    - _OndulacaoForca: 0.12
+    - _OndulacaoFrequencia: 3
+    - _OndulacaoIntensidade: 1
+    - _OndulacaoVelocidade: 4
     - _Recorte: 0.5
     - _Suavidade: 0.1
     - _SuavidadeFaixas: 0.45
     - _UsarNormal: 0
+    - _UsarOndulacao: 0
     - _UsarRecorte: 0
     m_Colors:
     - _BaseColor: {r: 0.17254892, g: 0.8470588, b: 0.7215686, a: 1}

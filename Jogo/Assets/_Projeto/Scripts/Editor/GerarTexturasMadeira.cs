@@ -28,8 +28,8 @@ namespace Jogo.Ferramentas
         private const string CaminhoAssetMadeiraNormal = CaminhoPastaAsset + "/MadeiraNormal.png";
         private const string CaminhoAssetCorda = CaminhoPastaAsset + "/Corda.png";
 
-        // Calibrado para relevo cartoon suave: ~17° no chanfro das bordas, ~9° nos sulcos rasos e ~4° nos veios.
-        private const float ForcaRelevoMadeira = 4.5f;
+        // Calibrado para relevo cartoon suave: sem acentuar listras à distância.
+        private const float ForcaRelevoMadeira = 3.0f;
 
         private readonly struct NoMadeira
         {
@@ -147,72 +147,64 @@ namespace Jogo.Ferramentas
 
         private static void GerarAtlasMadeira(string caminhoCorDisco, string caminhoNormalDisco)
         {
-            // Paleta derivada da direção de arte (madeira clara #D9A56A, escura #8A5A34,
-            // sombras puxadas para o marrom-arroxeado, nunca cinza sujo).
+            // B2: menos contraste entre as 4 faixas (todas na família de madeira quente curtida pelo sol,
+            // sem faixa muito clara/escura nem avermelhada forte) e veios em escala maior para quebrar
+            // o efeito de xadrez/listras visto de longe e à noite.
             EstiloTabua[] estilos = new EstiloTabua[]
             {
-                // Faixa 0 (v = 0.00..0.25): Tábua clara ensolarada (#D9A56A)
+                // Faixa 0 (v = 0.00..0.25): Tábua clara suave (mel ensolarado)
                 new EstiloTabua(
-                    corBase:     CorHex(0xD9, 0xA5, 0x6A),
-                    corEscura:   CorHex(0xB4, 0x7A, 0x47),
-                    corClara:    CorHex(0xE9, 0xC1, 0x87),
-                    corSulco:    CorHex(0x6B, 0x40, 0x3D),
-                    corDesgaste: CorHex(0xF3, 0xD8, 0xAA),
-                    frequenciaFibra: 3.6f,
+                    corBase:     CorHex(0xC9, 0x9A, 0x69),
+                    corEscura:   CorHex(0xB4, 0x85, 0x56),
+                    corClara:    CorHex(0xD6, 0xAC, 0x7C),
+                    corSulco:    CorHex(0x84, 0x5D, 0x44),
+                    corDesgaste: CorHex(0xDF, 0xC1, 0x95),
+                    frequenciaFibra: 1.8f,
                     faseFibra: 0.40f,
                     semente: 1031u,
                     nos: new NoMadeira[]
                     {
-                        new NoMadeira(0.28f, 0.58f, 0.056f, 0.145f),
-                        new NoMadeira(0.79f, 0.34f, 0.036f, 0.098f)
+                        new NoMadeira(0.31f, 0.56f, 0.044f, 0.115f)
                     }),
 
-                // Faixa 1 (v = 0.25..0.50): Tábua média quente
+                // Faixa 1 (v = 0.25..0.50): Tábua média quente (sem nó para não repetir "olhos")
                 new EstiloTabua(
-                    corBase:     CorHex(0xC2, 0x89, 0x52),
-                    corEscura:   CorHex(0x98, 0x60, 0x3A),
-                    corClara:    CorHex(0xDB, 0xA8, 0x6E),
-                    corSulco:    CorHex(0x5B, 0x35, 0x38),
-                    corDesgaste: CorHex(0xE7, 0xC2, 0x8C),
-                    frequenciaFibra: 4.1f,
+                    corBase:     CorHex(0xBF, 0x8E, 0x5D),
+                    corEscura:   CorHex(0xA9, 0x7A, 0x4D),
+                    corClara:    CorHex(0xCE, 0x9F, 0x70),
+                    corSulco:    CorHex(0x7C, 0x56, 0x40),
+                    corDesgaste: CorHex(0xD6, 0xB6, 0x8B),
+                    frequenciaFibra: 2.0f,
                     faseFibra: 2.15f,
                     semente: 2087u,
-                    nos: new NoMadeira[]
-                    {
-                        new NoMadeira(0.61f, 0.43f, 0.060f, 0.155f)
-                    }),
+                    nos: new NoMadeira[0]),
 
-                // Faixa 2 (v = 0.50..0.75): Tábua média-escura curtida pelo mar (perto de #8A5A34)
+                // Faixa 2 (v = 0.50..0.75): Tábua curtida suave pelo mar (próxima da média)
                 new EstiloTabua(
-                    corBase:     CorHex(0x9A, 0x67, 0x3E),
-                    corEscura:   CorHex(0x78, 0x4A, 0x34),
-                    corClara:    CorHex(0xBA, 0x85, 0x57),
-                    corSulco:    CorHex(0x4A, 0x2B, 0x34),
-                    corDesgaste: CorHex(0xD2, 0xA3, 0x73),
-                    frequenciaFibra: 3.8f,
+                    corBase:     CorHex(0xB4, 0x84, 0x56),
+                    corEscura:   CorHex(0x9F, 0x71, 0x48),
+                    corClara:    CorHex(0xC4, 0x95, 0x68),
+                    corSulco:    CorHex(0x73, 0x4F, 0x3C),
+                    corDesgaste: CorHex(0xCC, 0xA9, 0x80),
+                    frequenciaFibra: 1.9f,
                     faseFibra: 4.30f,
                     semente: 3181u,
                     nos: new NoMadeira[]
                     {
-                        new NoMadeira(0.41f, 0.55f, 0.062f, 0.150f),
-                        new NoMadeira(0.88f, 0.67f, 0.034f, 0.092f)
+                        new NoMadeira(0.68f, 0.44f, 0.042f, 0.110f)
                     }),
 
-                // Faixa 3 (v = 0.75..1.00): Tábua mais avermelhada (cedro tropical)
+                // Faixa 3 (v = 0.75..1.00): Tábua dourada levemente lavada pelo sal (sem puxar para vermelho)
                 new EstiloTabua(
-                    corBase:     CorHex(0xB8, 0x6C, 0x46),
-                    corEscura:   CorHex(0x8D, 0x4A, 0x36),
-                    corClara:    CorHex(0xD4, 0x8B, 0x5E),
-                    corSulco:    CorHex(0x55, 0x2A, 0x35),
-                    corDesgaste: CorHex(0xE6, 0xAC, 0x82),
-                    frequenciaFibra: 4.3f,
+                    corBase:     CorHex(0xBC, 0x8C, 0x5F),
+                    corEscura:   CorHex(0xA6, 0x78, 0x4F),
+                    corClara:    CorHex(0xCB, 0x9E, 0x72),
+                    corSulco:    CorHex(0x78, 0x53, 0x3F),
+                    corDesgaste: CorHex(0xD3, 0xB2, 0x88),
+                    frequenciaFibra: 2.1f,
                     faseFibra: 5.55f,
                     semente: 4273u,
-                    nos: new NoMadeira[]
-                    {
-                        new NoMadeira(0.22f, 0.39f, 0.052f, 0.135f),
-                        new NoMadeira(0.71f, 0.62f, 0.044f, 0.115f)
-                    })
+                    nos: new NoMadeira[0])
             };
 
             int totalPixels = TamanhoMadeira * TamanhoMadeira;
@@ -277,9 +269,9 @@ namespace Jogo.Ferramentas
         {
             uint s = estilo.Semente;
 
-            // 1. Fluxo das fibras: ondulação comprida periódica em U + desvio ao redor dos nós.
-            float ondaLonga = (PerlinPeriodicoU(u, vLocal * 1.8f, 2, s + 11u) - 0.5f) * 0.14f
-                            + (PerlinPeriodicoU(u, vLocal * 3.6f, 4, s + 23u) - 0.5f) * 0.055f;
+            // 1. Fluxo das fibras: ondulação bem longa e calma periódica em U + desvio suave ao redor dos nós.
+            float ondaLonga = (PerlinPeriodicoU(u, vLocal * 1.1f, 1, s + 11u) - 0.5f) * 0.09f
+                            + (PerlinPeriodicoU(u, vLocal * 2.2f, 2, s + 23u) - 0.5f) * 0.035f;
 
             float vFluxo = vLocal + ondaLonga;
 
@@ -296,18 +288,18 @@ namespace Jogo.Ferramentas
                 {
                     float peso = Suavizar(1f - Mathf.Sqrt(d2));
                     // Subtrair dv faz as linhas de nível contornarem o nó para fora.
-                    vFluxo -= dv * peso * 0.72f;
+                    vFluxo -= dv * peso * 0.55f;
                 }
             }
 
-            // 2. Veios pintados como faixas longas e onduladas com poucas cores (estilo guache/cartoon).
+            // 2. Veios pintados como faixas longas e largas com contraste suave (escala maior, sem listras miúdas).
             float fibraSenoidal = 0.5f + 0.5f * Mathf.Sin(vFluxo * estilo.FrequenciaFibra * Mathf.PI * 2f + estilo.FaseFibra);
-            float faixaPincel = PerlinPeriodicoU(u, vFluxo * 3.2f, 3, s + 41u);
-            float detalhePincel = PerlinPeriodicoU(u, vFluxo * 6.5f, 6, s + 67u);
+            float faixaPincel = PerlinPeriodicoU(u, vFluxo * 1.6f, 2, s + 41u);
+            float detalhePincel = PerlinPeriodicoU(u, vFluxo * 3.0f, 3, s + 67u);
 
-            float sinalBruto = fibraSenoidal * 0.46f + faixaPincel * 0.36f + detalhePincel * 0.18f;
-            float sinalExpandido = Mathf.Clamp01((sinalBruto - 0.16f) / 0.68f);
-            float sinalPintado = QuantizarSuave(sinalExpandido, degraus: 4, maciez: 0.34f);
+            float sinalBruto = fibraSenoidal * 0.42f + faixaPincel * 0.40f + detalhePincel * 0.18f;
+            float sinalExpandido = Mathf.Clamp01((sinalBruto - 0.22f) / 0.56f);
+            float sinalPintado = QuantizarSuave(sinalExpandido, degraus: 4, maciez: 0.46f);
 
             // Mapeia o sinal pintado para a paleta curta da tábua (escura -> base -> clara).
             Color cor;
@@ -320,14 +312,14 @@ namespace Jogo.Ferramentas
                 cor = Color.Lerp(estilo.CorBase, estilo.CorClara, (sinalPintado - 0.5f) * 2f);
             }
 
-            // Variação bem larga de calor/luminosidade ao longo da tábua para quebrar monotonia.
-            float variacaoMacro = (PerlinPeriodicoU(u, vLocal * 0.9f, 2, s + 89u) - 0.5f) * 0.14f;
+            // Variação bem larga e discreta ao longo da tábua para quebrar monotonia sem criar manchas.
+            float variacaoMacro = (PerlinPeriodicoU(u, vLocal * 0.7f, 1, s + 89u) - 0.5f) * 0.08f;
             cor = variacaoMacro >= 0f
                 ? Color.Lerp(cor, estilo.CorClara, variacaoMacro)
                 : Color.Lerp(cor, estilo.CorEscura, -variacaoMacro);
 
             // Relevo suave acompanhando as faixas largas de fibra.
-            float relevoVeio = (sinalBruto - 0.5f) * 0.085f;
+            float relevoVeio = (sinalBruto - 0.5f) * 0.06f;
 
             // 3. Pinceladas longas individuais seguindo o fluxo das fibras.
             float relevoPincel = 0f;
@@ -349,10 +341,10 @@ namespace Jogo.Ferramentas
                 float mascara = Suavizar(1f - Mathf.Sqrt(dist2)) * p.Forca;
                 Color alvoPincel = p.SinalTom >= 0f ? estilo.CorClara : estilo.CorEscura;
                 cor = Color.Lerp(cor, alvoPincel, mascara);
-                relevoPincel += p.SinalTom * mascara * 0.025f;
+                relevoPincel += p.SinalTom * mascara * 0.018f;
             }
 
-            // 4. Sulcos rasos acompanhando o veio (com realce fino pintado na quina do sulco).
+            // 4. Sulcos rasos acompanhando o veio (bem discretos para não listrar de longe).
             float depressaoSulco = 0f;
             for (int i = 0; i < sulcos.Length; i++)
             {
@@ -367,19 +359,19 @@ namespace Jogo.Ferramentas
                 if (distV < sulco.MeiaLarguraV)
                 {
                     float perfil = Suavizar(1f - distV / sulco.MeiaLarguraV) * envU;
-                    cor = Color.Lerp(cor, estilo.CorSulco, perfil * sulco.Profundidade * 0.78f);
-                    depressaoSulco += perfil * sulco.Profundidade * 0.20f;
+                    cor = Color.Lerp(cor, estilo.CorSulco, perfil * sulco.Profundidade * 0.42f);
+                    depressaoSulco += perfil * sulco.Profundidade * 0.11f;
                 }
                 else if (dv > 0f && dv < sulco.MeiaLarguraV * 2.1f)
                 {
                     // Filete sutil de brilho na borda superior do sulco (acabamento pintado à mão).
                     float tBorda = 1f - (dv - sulco.MeiaLarguraV) / (sulco.MeiaLarguraV * 1.1f);
-                    float brilho = Suavizar(Mathf.Clamp01(tBorda)) * envU * sulco.Profundidade * 0.26f;
+                    float brilho = Suavizar(Mathf.Clamp01(tBorda)) * envU * sulco.Profundidade * 0.15f;
                     cor = Color.Lerp(cor, estilo.CorClara, brilho);
                 }
             }
 
-            // 5. Nós de madeira estilizados (anéis pintados + leve concavidade no normal map).
+            // 5. Nós de madeira estilizados e discretos (sem "olhos escuros" repetidos no convés).
             float depressaoNo = 0f;
             for (int i = 0; i < estilo.Nos.Length; i++)
             {
@@ -398,82 +390,77 @@ namespace Jogo.Ferramentas
                     if (r < 0.36f)
                     {
                         float tMiolo = Suavizar(1f - r / 0.36f);
-                        cor = Color.Lerp(cor, estilo.CorSulco, 0.62f + tMiolo * 0.30f);
-                        depressaoNo += (0.55f + tMiolo * 0.45f) * 0.22f;
+                        cor = Color.Lerp(cor, estilo.CorSulco, 0.36f + tMiolo * 0.18f);
+                        depressaoNo += (0.45f + tMiolo * 0.35f) * 0.12f;
                     }
                     else if (r < 1.0f)
                     {
-                        float anel = 0.5f + 0.5f * Mathf.Cos((r - 0.36f) * 14.5f);
-                        float anelPintado = QuantizarSuave(anel, degraus: 2, maciez: 0.30f);
-                        Color corAnel = Color.Lerp(estilo.CorEscura, estilo.CorSulco, anelPintado * 0.72f);
+                        float anel = 0.5f + 0.5f * Mathf.Cos((r - 0.36f) * 12.5f);
+                        float anelPintado = QuantizarSuave(anel, degraus: 2, maciez: 0.36f);
+                        Color corAnel = Color.Lerp(estilo.CorEscura, estilo.CorSulco, anelPintado * 0.45f);
                         float bordaExterna = Suavizar(1f - Mathf.Clamp01((r - 0.72f) / 0.28f));
-                        cor = Color.Lerp(cor, corAnel, bordaExterna * 0.85f);
-                        depressaoNo += bordaExterna * (0.06f + anel * 0.09f);
+                        cor = Color.Lerp(cor, corAnel, bordaExterna * 0.50f);
+                        depressaoNo += bordaExterna * (0.04f + anel * 0.05f);
                     }
                     else
                     {
-                        // Halo claro bem suave ao redor do nó (como pintura de madeira gasta).
+                        // Halo claro bem suave ao redor do nó.
                         float tHalo = 1f - (r - 1.0f) / 0.28f;
-                        float halo = Suavizar(Mathf.Clamp01(tHalo)) * 0.25f;
+                        float halo = Suavizar(Mathf.Clamp01(tHalo)) * 0.14f;
                         cor = Color.Lerp(cor, estilo.CorClara, halo);
                     }
                 }
             }
 
-            // 6. Leve escurecimento nas pontas da tábua (u perto de 0 e 1, 100% periódico em U).
-            float distPonta = Mathf.Min(u, 1f - u); // [0, 0.5], simétrico em 0 e 1
-            float alcancePonta = 0.09f + faixaPincel * 0.05f;
-            float fatorPonta = 1f - Suavizar(Mathf.Clamp01(distPonta / alcancePonta));
-            cor = Color.Lerp(cor, estilo.CorEscura, fatorPonta * 0.24f);
-            cor = Color.Lerp(cor, estilo.CorSulco, fatorPonta * fatorPonta * 0.14f);
-            float depressaoPonta = fatorPonta * 0.055f;
+            // 6. Sem mancha marcada em u=0/1: com UV em escala maior, u=0 pode cair no meio de uma tábua.
+            float depressaoPonta = 0f;
 
-            // 7. Bordas chanfradas e desgastadas (pedido do Arthur: desgaste claro + chanfro no normal map).
+            // 7. Bordas chanfradas e desgaste suave (mantém acabamento pintado sem listrar o piso de longe).
             bool bordaSuperior = vLocal >= 0.5f;
             float distBorda = bordaSuperior ? (1f - vLocal) : vLocal;
             float idBorda = bordaSuperior ? 3.7f : 1.3f;
 
             // Irregularidade pintada ao longo da quina (nunca uma faixa reta perfeita).
-            float irregBorda = PerlinPeriodicoU(u, idBorda, 6, s + 311u) * 0.65f
-                             + PerlinPeriodicoU(u, idBorda * 2.1f, 12, s + 353u) * 0.35f;
+            float irregBorda = PerlinPeriodicoU(u, idBorda, 4, s + 311u) * 0.65f
+                             + PerlinPeriodicoU(u, idBorda * 2.1f, 8, s + 353u) * 0.35f;
             // Pequenas lascas/gastos ocasionais na quina da tábua.
-            float lasca = Mathf.Clamp01((PerlinPeriodicoU(u, idBorda + 5.1f, 9, s + 401u) - 0.58f) * 3.0f);
+            float lasca = Mathf.Clamp01((PerlinPeriodicoU(u, idBorda + 5.1f, 6, s + 401u) - 0.62f) * 2.6f);
 
-            float larguraChanfro = 0.072f + irregBorda * 0.038f + lasca * 0.025f;
-            float larguraVinco = 0.020f + irregBorda * 0.008f;
+            float larguraChanfro = 0.068f + irregBorda * 0.032f + lasca * 0.020f;
+            float larguraVinco = 0.018f + irregBorda * 0.007f;
 
             // Perfil de altura do chanfro: desce suavemente até a fresta na extrema borda.
             float perfilTabua;
             if (distBorda < larguraVinco)
             {
                 float tVinco = distBorda / larguraVinco;
-                perfilTabua = Mathf.Lerp(0.06f, 0.20f, Suavizar(tVinco));
+                perfilTabua = Mathf.Lerp(0.16f, 0.30f, Suavizar(tVinco));
             }
             else if (distBorda < larguraChanfro)
             {
                 float tChanfro = (distBorda - larguraVinco) / (larguraChanfro - larguraVinco);
-                perfilTabua = Mathf.Lerp(0.20f, 0.86f, Suavizar(tChanfro));
+                perfilTabua = Mathf.Lerp(0.30f, 0.86f, Suavizar(tChanfro));
             }
             else
             {
                 perfilTabua = 0.86f;
             }
 
-            // Cor de desgaste claro na quina chanfrada (com variação pintada).
+            // Cor de desgaste claro na quina chanfrada (sutil, sem virar listra branca de longe).
             float centroDesgaste = larguraVinco + (larguraChanfro - larguraVinco) * 0.52f;
             float meiaFaixaDesgaste = (larguraChanfro - larguraVinco) * 0.68f + 0.012f;
             float dDesgaste = Mathf.Abs(distBorda - centroDesgaste) / Mathf.Max(0.01f, meiaFaixaDesgaste);
             if (dDesgaste < 1f)
             {
-                float forcaDesgaste = Suavizar(1f - dDesgaste) * (0.48f + irregBorda * 0.30f + lasca * 0.22f);
+                float forcaDesgaste = Suavizar(1f - dDesgaste) * (0.22f + irregBorda * 0.14f + lasca * 0.12f);
                 cor = Color.Lerp(cor, estilo.CorDesgaste, Mathf.Clamp01(forcaDesgaste));
             }
 
-            // Fresta/vinco fino na extrema borda da faixa (esconde emendas e evita sangramento entre faixas no mipmap).
-            if (distBorda < larguraVinco * 1.45f)
+            // Fresta/vinco fino na extrema borda da faixa (esconde emendas sem criar linhas pretas fortes).
+            if (distBorda < larguraVinco * 1.35f)
             {
-                float tEscuro = 1f - distBorda / (larguraVinco * 1.45f);
-                cor = Color.Lerp(cor, estilo.CorSulco, Suavizar(tEscuro) * 0.72f);
+                float tEscuro = 1f - distBorda / (larguraVinco * 1.35f);
+                cor = Color.Lerp(cor, estilo.CorSulco, Suavizar(tEscuro) * 0.38f);
             }
 
             // Altura final consolidada no intervalo [0, 1].
@@ -487,17 +474,17 @@ namespace Jogo.Ferramentas
 
         private static Pincelada[] CriarPinceladasTabua(uint semente)
         {
-            const int Total = 18;
+            const int Total = 12;
             Pincelada[] lista = new Pincelada[Total];
 
             for (int i = 0; i < Total; i++)
             {
                 float u = Hash01(i, 1, semente);
-                float v = 0.12f + Hash01(i, 2, semente) * 0.76f;
-                float meiaLarguraU = 0.085f + Hash01(i, 3, semente) * 0.155f;
-                float meiaAlturaV = 0.032f + Hash01(i, 4, semente) * 0.058f;
+                float v = 0.14f + Hash01(i, 2, semente) * 0.72f;
+                float meiaLarguraU = 0.16f + Hash01(i, 3, semente) * 0.18f;
+                float meiaAlturaV = 0.045f + Hash01(i, 4, semente) * 0.048f;
                 float sinalTom = Hash01(i, 5, semente) >= 0.48f ? 1f : -1f;
-                float forca = 0.20f + Hash01(i, 6, semente) * 0.22f;
+                float forca = 0.10f + Hash01(i, 6, semente) * 0.11f;
 
                 lista[i] = new Pincelada(u, v, meiaLarguraU, meiaAlturaV, sinalTom, forca);
             }
@@ -507,17 +494,17 @@ namespace Jogo.Ferramentas
 
         private static SulcoMadeira[] CriarSulcosTabua(uint semente)
         {
-            // 3 sulcos bem distribuídos em altura para nunca se amontoarem.
-            SulcoMadeira[] lista = new SulcoMadeira[3];
-            float[] faixasV = { 0.25f, 0.50f, 0.74f };
+            // 2 sulcos longos e bem suaves por faixa para preservar textura sem listrar à distância.
+            SulcoMadeira[] lista = new SulcoMadeira[2];
+            float[] faixasV = { 0.34f, 0.67f };
 
             for (int i = 0; i < lista.Length; i++)
             {
-                float vBase = faixasV[i] + (Hash01(i, 11, semente) - 0.5f) * 0.11f;
-                float meiaLarguraV = 0.015f + Hash01(i, 12, semente) * 0.008f;
+                float vBase = faixasV[i] + (Hash01(i, 11, semente) - 0.5f) * 0.10f;
+                float meiaLarguraV = 0.013f + Hash01(i, 12, semente) * 0.007f;
                 float uCentro = Hash01(i, 13, semente);
-                float meiaExtensaoU = 0.26f + Hash01(i, 14, semente) * 0.22f;
-                float profundidade = 0.65f + Hash01(i, 15, semente) * 0.30f;
+                float meiaExtensaoU = 0.30f + Hash01(i, 14, semente) * 0.16f;
+                float profundidade = 0.50f + Hash01(i, 15, semente) * 0.25f;
 
                 lista[i] = new SulcoMadeira(vBase, meiaLarguraV, uCentro, meiaExtensaoU, profundidade);
             }
@@ -659,11 +646,11 @@ namespace Jogo.Ferramentas
 
         private static void GerarCorda(string caminhoArquivoDisco)
         {
-            // Paleta da corda: bege #D8C08A com sombra quente-arroxeada (sem cinza).
-            Color corVinco = CorHex(0x5B, 0x41, 0x38);
-            Color corSombra = CorHex(0x9E, 0x80, 0x54);
-            Color corBase = CorHex(0xD8, 0xC0, 0x8A);
-            Color corLuz = CorHex(0xF0, 0xE1, 0xB8);
+            // Paleta da corda (B2): sisal/palha natural mais quente, sem brilhar branco à noite.
+            Color corVinco = CorHex(0x5C, 0x44, 0x37);
+            Color corSombra = CorHex(0x96, 0x7B, 0x52);
+            Color corBase = CorHex(0xC9, 0xB1, 0x7F);
+            Color corLuz = CorHex(0xDD, 0xC7, 0x9A);
 
             const uint SementeCorda = 5501u;
 

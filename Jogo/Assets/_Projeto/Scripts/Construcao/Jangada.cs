@@ -140,8 +140,8 @@ namespace Jogo.Construcao
         }
 
         /// <summary>
-        /// P3-03: um flutuador (barril deitado ou caixote) embaixo de cada fundação, sorteado pela posição
-        /// (sempre o mesmo na mesma célula), meio afundado, visto de lado e de baixo.
+        /// P3-03 / B1: 1 a 2 flutuadores por célula (determinístico pela célula), proporcionais
+        /// à fundação e com folga entre si para o fundo de madeira continuar legível de baixo d'água.
         /// </summary>
         private void AdicionarFlutuador(Transform fundacao, Vector2Int celula)
         {
@@ -151,15 +151,50 @@ namespace Jogo.Construcao
                 System.Array.Sort(flutuadores, (a, b) => string.CompareOrdinal(a.name, b.name)); // mesma ordem no editor e no celular
             }
             if (flutuadores.Length == 0) return;
-            int sorteio = (int)(((uint)(celula.x * 73856093) ^ (uint)(celula.y * 19349663)) % 1000003u);
-            GameObject modelo = flutuadores[sorteio % flutuadores.Length];
+
+            uint hash = (uint)(celula.x * 73856093) ^ (uint)(celula.y * 19349663) ^ 0x9E3779B9u;
+            int sorteio = (int)(hash % 1000003u);
+
+            // ~75% das células com 1 flutuador e ~25% com 2 menores paralelos (1 a 2 por célula).
+            int quantidade = ((sorteio / 17) % 4 == 0) ? 2 : 1;
+            bool gira90 = (sorteio / 7) % 2 != 0;
+            float giroBase = gira90 ? 90f : 0f;
+
+            if (quantidade == 1)
+            {
+                GameObject modelo = flutuadores[sorteio % flutuadores.Length];
+                float dx = ((sorteio / 3) % 5 - 2) * 0.06f;
+                float dz = ((sorteio / 11) % 5 - 2) * 0.06f;
+                float angulo = giroBase + (sorteio % 13 - 6);
+                InstanciarFlutuador(fundacao, modelo, "Flutuador", dx, dz, angulo, 1f);
+                return;
+            }
+
+            // Dois flutuadores menores separados no eixo perpendicular ao comprimento (sem sobreposição).
+            const float separacao = 0.34f;
+            for (int i = 0; i < 2; i++)
+            {
+                int passo = sorteio + i * 2971;
+                GameObject modelo = flutuadores[passo % flutuadores.Length];
+                float lado = i == 0 ? -separacao : separacao;
+                float folgaLongitudinal = ((passo / 5) % 5 - 2) * 0.04f;
+                float dx = gira90 ? lado : folgaLongitudinal;
+                float dz = gira90 ? folgaLongitudinal : lado;
+                float angulo = giroBase + (passo % 9 - 4);
+                InstanciarFlutuador(fundacao, modelo, i == 0 ? "Flutuador_A" : "Flutuador_B", dx, dz, angulo, 0.82f);
+            }
+        }
+
+        private static void InstanciarFlutuador(Transform fundacao, GameObject modelo, string nome,
+            float dx, float dz, float anguloY, float escala)
+        {
             GameObject flutuador = Instantiate(modelo, fundacao, false);
-            flutuador.name = "Flutuador";
-            float giro = (sorteio / 7 % 2 == 0) ? 0f : 90f;
-            flutuador.transform.localRotation = Quaternion.Euler(0f, giro + (sorteio % 13 - 6), 0f);
+            flutuador.name = nome;
+            flutuador.transform.localRotation = Quaternion.Euler(0f, anguloY, 0f);
+            flutuador.transform.localScale = Vector3.one * escala;
             flutuador.transform.localPosition = Vector3.zero;
-            // O topo do flutuador fica logo abaixo das tábuas, pelo tamanho real do modelo, medido no
-            // espaço da fundação (a jangada pode estar inclinada pela onda na hora de construir).
+            // O topo do flutuador fica logo abaixo das tábuas, pelo tamanho real do modelo (já escalado),
+            // medido no espaço da fundação (a jangada pode estar inclinada pela onda na hora de construir).
             float topo = float.MinValue;
             foreach (MeshFilter filtro in flutuador.GetComponentsInChildren<MeshFilter>())
             {
@@ -170,8 +205,8 @@ namespace Jogo.Construcao
                 float meiaAltura = Mathf.Abs(m.m10) * b.extents.x + Mathf.Abs(m.m11) * b.extents.y + Mathf.Abs(m.m12) * b.extents.z;
                 topo = Mathf.Max(topo, meio + meiaAltura);
             }
-            float y = topo > float.MinValue ? -0.16f - topo : -0.75f;
-            flutuador.transform.localPosition = new Vector3(((sorteio / 3) % 5 - 2) * 0.06f, y, ((sorteio / 11) % 5 - 2) * 0.06f);
+            float y = topo > float.MinValue ? -0.16f - topo : -0.60f;
+            flutuador.transform.localPosition = new Vector3(dx, y, dz);
         }
 
         public bool PodeColocarEstacao(Vector2Int celula) => Ocupada(celula) && dados.Estacao(celula.x, celula.y) == null;

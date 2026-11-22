@@ -12,15 +12,19 @@ namespace Jogo.Ferramentas
     public static class MontarPecasJangada
     {
         private const string PastaModelos = "Assets/_Projeto/Modelos/Jangada";
+        private const string PastaModelosItens = "Assets/_Projeto/Modelos/Itens";
         private const string PastaPrefabs = "Assets/_Projeto/Resources/Modelos/Jangada";
+        private const string PastaPrefabsItens = "Assets/_Projeto/Resources/Modelos/Itens";
         private const string Texturas = "Assets/_Projeto/Texturas";
 
         [MenuItem("Jogo/Montar peças da jangada (Blender)", priority = 47)]
         public static void Montar()
         {
             MontarEstacoes.GarantirPasta(PastaPrefabs);
+            MontarEstacoes.GarantirPasta(PastaPrefabsItens);
             Material madeira = MaterialMadeira();
             Material corda = MaterialCorda();
+            Material corVertice = MaterialCorDeVertice();
             int feitos = 0;
             foreach (string nome in new[] { "Fundacao_A", "Fundacao_B", "Fundacao_C", "Fundacao_D", "Parede", "Pilar" })
             {
@@ -64,8 +68,60 @@ namespace Jogo.Ferramentas
                 Object.DestroyImmediate(raiz);
                 feitos++;
             }
+
+            // B4: folha de palmeira achatada e caixote de madeira com ripas claras (gerados pelo modelar_jangada.py).
+            int itensFeitos = 0;
+            itensFeitos += MontarItemBlender("FolhaPalmeira", "folha", corVertice);
+            itensFeitos += MontarItemBlender("CaixoteEntulho", "caixote_entulho", corVertice);
+
             AssetDatabase.SaveAssets();
-            Debug.Log("[MontarPecasJangada] " + feitos + " peças em " + PastaPrefabs);
+            Debug.Log("[MontarPecasJangada] " + feitos + " peças em " + PastaPrefabs + " e " + itensFeitos + " itens em " + PastaPrefabsItens);
+        }
+
+        private static int MontarItemBlender(string nomeFbx, string idItem, Material material)
+        {
+            string caminho = PastaModelosItens + "/" + nomeFbx + ".fbx";
+            var importador = AssetImporter.GetAtPath(caminho) as ModelImporter;
+            if (importador == null)
+            {
+                Debug.LogWarning("[MontarPecasJangada] Falta " + caminho + " (rode ferramentas/blender/modelar_jangada.py).");
+                return 0;
+            }
+            if (importador.materialImportMode != ModelImporterMaterialImportMode.None
+                || importador.meshCompression != ModelImporterMeshCompression.Medium)
+            {
+                importador.materialImportMode = ModelImporterMaterialImportMode.None;
+                importador.importCameras = false;
+                importador.importLights = false;
+                importador.animationType = ModelImporterAnimationType.None;
+                importador.meshCompression = ModelImporterMeshCompression.Medium;
+                importador.addCollider = false;
+                importador.SaveAndReimport();
+            }
+
+            var modelo = AssetDatabase.LoadAssetAtPath<GameObject>(caminho);
+            if (modelo == null) return 0;
+
+            var raiz = new GameObject(idItem);
+            try
+            {
+                var corpo = (GameObject)PrefabUtility.InstantiatePrefab(modelo, raiz.transform);
+                foreach (MeshRenderer desenho in corpo.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    int slots = desenho.sharedMaterials.Length;
+                    var materiais = new Material[slots];
+                    for (int i = 0; i < slots; i++) materiais[i] = material;
+                    desenho.sharedMaterials = materiais;
+                    desenho.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                    desenho.receiveShadows = true;
+                }
+                PrefabUtility.SaveAsPrefabAsset(raiz, PastaPrefabsItens + "/" + idItem + ".prefab");
+            }
+            finally
+            {
+                Object.DestroyImmediate(raiz);
+            }
+            return 1;
         }
 
         private static Material MaterialMadeira()
@@ -75,9 +131,9 @@ namespace Jogo.Ferramentas
             m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Texturas + "/MadeiraNormal.png"));
             m.SetFloat("_UsarNormal", 1f);
             m.EnableKeyword("_NORMALMAP");
-            m.SetFloat("_BumpScale", 0.8f);
+            m.SetFloat("_BumpScale", 0.6f);
             m.SetColor("_BaseColor", Color.white);
-            m.SetFloat("_Suavidade", 0.12f);
+            m.SetFloat("_Suavidade", 0.10f);
             EditorUtility.SetDirty(m);
             return m;
         }
@@ -88,6 +144,16 @@ namespace Jogo.Ferramentas
             m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Texturas + "/Corda.png"));
             m.SetColor("_BaseColor", Color.white);
             m.SetFloat("_Suavidade", 0.05f);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        private static Material MaterialCorDeVertice()
+        {
+            Material m = Obter("Assets/_Projeto/Materiais/CorDeVertice.mat");
+            m.SetTexture("_BaseMap", null);
+            m.SetColor("_BaseColor", Color.white);
+            m.SetFloat("_Suavidade", 0.12f);
             EditorUtility.SetDirty(m);
             return m;
         }

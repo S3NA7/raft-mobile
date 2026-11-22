@@ -10,16 +10,29 @@ from pathlib import Path
 
 import bpy
 import bmesh
-from mathutils import Vector
+from collections import Counter
+from mathutils import Euler, Vector
 from mathutils.bvhtree import BVHTree
 
 
 RAIZ = Path(__file__).resolve().parents[2]
 TEXTURAS = RAIZ / "Jogo/Assets/_Projeto/Texturas"
 MODELOS = RAIZ / "Jogo/Assets/_Projeto/Modelos/Jangada"
+MODELOS_ITENS = RAIZ / "Jogo/Assets/_Projeto/Modelos/Itens"
 PREVIAS = RAIZ / "Arte/Fontes/Previas"
 FAIXAS = ((0.01, 0.24), (0.26, 0.49), (0.51, 0.74), (0.76, 0.99))
 SEMENTE = 230311
+PALETA_ITENS = {
+    "haste_folha": "5B842B",
+    "folha_base": "4B8B2E",
+    "folha_corpo": "5DA337",
+    "folha_clara": "69AE3E",
+    "folha_ponta": "7BB946",
+    "caixa_base": "98663D",
+    "caixa_borda": "D6A86E",
+    "caixa_ripa": "C6955C",
+    "caixa_ferro": "5A4134",
+}
 
 
 def material(nome, arquivo, normal=None):
@@ -127,8 +140,8 @@ def secao_chanfrada(largura, espessura, raio, segmentos):
 
 
 def tabua(malha, comprimento, largura, espessura, transformar, faixa, deslocamento,
-          rng, detalhada=True, deformar=True):
-    """Comprimento local X; largura Y. UV longitudinal, inclusive nas laterais."""
+          rng, detalhada=True, deformar=True, escala_u=2.85):
+    """Comprimento local X; largura Y. UV longitudinal em escala maior para menos repetição."""
     raio = 0.012 if detalhada else 0.008
     segmentos = 2 if detalhada else 1
     if detalhada:
@@ -142,6 +155,7 @@ def tabua(malha, comprimento, largura, espessura, transformar, faixa, deslocamen
     inclinacao = math.radians(rng.uniform(-0.12, 0.12)) if deformar else 0
     torto = rng.uniform(-0.002, 0.002) if deformar else 0
     ponta = rng.uniform(-0.003, 0.003) if deformar else 0
+    direcao_u = -1.0 if rng.random() < 0.5 else 1.0
     vertices, locais = [], []
     for t, recuo in aneis:
         secao = secao_chanfrada(largura - 2 * recuo, espessura - 2 * recuo,
@@ -166,7 +180,7 @@ def tabua(malha, comprimento, largura, espessura, transformar, faixa, deslocamen
                 u = deslocamento + 0.1 + (z / espessura) * 0.04
                 v = v0 + (y / largura + 0.5) * (v1 - v0)
             else:
-                u = deslocamento + (x + comprimento / 2) / 1.5
+                u = deslocamento + direcao_u * (x + comprimento / 2) / escala_u
                 transversal = z / espessura if largura_face < largura * 0.08 else y / largura
                 v = v0 + (transversal + 0.5) * (v1 - v0)
             coords.append((u, max(v0, min(v1, v))))
@@ -209,7 +223,7 @@ def tronco(malha, inicio, fim, raio, faixa, rng, lados=10, aneis=3, escuro=False
         else:
             lado = (numero - 1) % lados
             # A costura fecha em V=1 sem interpolar de 1 para 0 na última face.
-            coords = [(deslocamento + (i // lados) / (aneis - 1) * comprimento / 1.5,
+            coords = [(deslocamento + (i // lados) / (aneis - 1) * comprimento / 2.6,
                        v0 + (lado + (1 if j in (1, 2) else 0)) / lados * (v1 - v0))
                       for j, i in enumerate(face)]
         uvs.append(coords)
@@ -248,9 +262,9 @@ def corda(malha, caminho, raio=0.011, referencia=(0, 1, 0)):
 
 
 def amarracao_piso(malha, x, y, largura):
-    # Duas voltas contínuas abraçam a tábua extrema e a viga transversal.
+    # Duas voltas contínuas abraçam a tábua e a viga transversal logo abaixo.
     # Oito pontos por volta arredondam os quatro cantos sem pesar no celular.
-    meia = largura / 2 + 0.010
+    meia = largura / 2 + 0.005
     alto, baixo, canto = 0.010, -0.230, 0.038
     contorno = ((-meia + canto, alto), (meia - canto, alto),
                 (meia, alto - canto), (meia, baixo + canto),
@@ -304,12 +318,26 @@ def fundacao(nome, indice):
               (i + indice + 1) % 4, rng.random(), rng, detalhada=False, deformar=False)
     for y in (-0.51, 0.51):
         tronco(malha, (-0.744, y, -0.166), (0.744, y + 0.005, -0.166), 0.059, 2, rng)
-    for lado, y in ((0, -0.51), (4, 0.51)):
+    # B2: posição e quantidade das amarras variam entre Fundacao_A..D para eliminar o padrão de grade repetido.
+    amarras_por_variante = (
+        ((0, -0.51), (3, 0.51)),   # Fundacao_A: 2 amarras assimétricas
+        ((2, -0.51),),             # Fundacao_B: 1 amarra central
+        ((1, 0.51), (4, -0.51)),   # Fundacao_C: 2 amarras invertidas
+        ((4, 0.51),),              # Fundacao_D: 1 amarra no canto oposto
+    )
+    amarras = amarras_por_variante[indice % len(amarras_por_variante)]
+    ocupadas = set()
+    for lado, y in amarras:
         centro, largura = tabuas[lado]
-        amarracao_piso(malha, centro, y, largura)
-    for i in range(2 + indice % 2):
-        x = tabuas[1 + i][0] + rng.uniform(-0.045, 0.045)
-        y = (-0.51, 0.51, -0.51)[i]
+        amarracao_piso(malha, centro, y + rng.uniform(-0.015, 0.015), largura)
+        ocupadas.add((lado, y))
+    # Pinos escuros em tábuas sem amarra naquela viga, variando também entre as 4 variantes.
+    candidatos_pinos = [
+        (t, y) for t in range(5) for y in (-0.51, 0.51) if (t, y) not in ocupadas
+    ]
+    rng.shuffle(candidatos_pinos)
+    for lado, y in candidatos_pinos[:2 + indice % 2]:
+        x = tabuas[lado][0] + rng.uniform(-0.045, 0.045)
         # A haste fica enterrada; a cabeça achatada fica acima de qualquer torção.
         tronco(malha, (x, y, -0.004), (x + 0.001, y, 0.009), 0.018, 2, rng,
                lados=6, aneis=2, escuro=True)
@@ -484,6 +512,248 @@ def renderizar(objetos):
         bpy.ops.render.render(write_still=True)
 
 
+def cor_linear_item(nome):
+    valores = [int(PALETA_ITENS[nome][i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+                 for v in valores) + (1.0,)
+
+
+def para_blender_unity(p):
+    """Converte coordenadas Unity (X direita, Y cima, Z frente) para Blender."""
+    return (p[0], -p[2], p[1])
+
+
+class MalhaCorVertice:
+    """Malha fechada com cores por vértice (sem textura), para itens autorais do entulho (B4)."""
+
+    def __init__(self, nome):
+        self.nome = nome
+        self.vertices = []
+        self.faces = []
+        self.cores = []
+
+    def juntar(self, vertices, faces, cor):
+        inicio = len(self.vertices)
+        self.vertices.extend(vertices)
+        self.faces.extend(tuple(inicio + i for i in face) for face in faces)
+        self.cores.extend([cor] * len(faces) if isinstance(cor, str) else cor)
+
+    def objeto(self, mat):
+        dados = bpy.data.meshes.new(self.nome)
+        dados.from_pydata([para_blender_unity(p) for p in self.vertices], [], self.faces)
+        dados.materials.append(mat)
+        atributo = dados.color_attributes.new(name="Cor", type="FLOAT_COLOR", domain="CORNER")
+        for face, cor in zip(dados.polygons, self.cores):
+            rgba = cor_linear_item(cor)
+            for indice in face.loop_indices:
+                atributo.data[indice].color = rgba
+        dados.color_attributes.active_color = atributo
+        bm = bmesh.new()
+        bm.from_mesh(dados)
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        assert all(aresta.is_manifold for aresta in bm.edges), self.nome + ": parte aberta"
+        bm.to_mesh(dados)
+        bm.free()
+        for face in dados.polygons:
+            face.use_smooth = True
+        dados.set_sharp_from_angle(angle=math.radians(40))
+        obj = bpy.data.objects.new(self.nome, dados)
+        bpy.context.collection.objects.link(obj)
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        triangulacao = obj.modifiers.new("Triangulacao final", "TRIANGULATE")
+        bpy.ops.object.modifier_apply(modifier=triangulacao.name)
+        dados.update()
+        return obj
+
+
+def tubo_cor(malha, centros, raios, cores_anel, lados=4, eixo_up=(0, 1, 0)):
+    """Tubo/lâmina fechada (manifold) ao longo de uma linha em coordenadas Unity."""
+    vertices = []
+    n = len(centros)
+    for i, (centro, (rx, ry)) in enumerate(zip(centros, raios)):
+        tangente = (Vector(centros[min(i + 1, n - 1)]) - Vector(centros[max(0, i - 1)])).normalized()
+        guia = Vector(eixo_up)
+        if abs(tangente.dot(guia)) > 0.9:
+            guia = Vector((1, 0, 0))
+        u = tangente.cross(guia).normalized()
+        v = u.cross(tangente).normalized()
+        for j in range(lados):
+            angulo = math.tau * j / lados
+            vertices.append(tuple(Vector(centro) + u * (rx * math.cos(angulo)) + v * (ry * math.sin(angulo))))
+    faces = [tuple(reversed(range(lados)))]
+    cores = [cores_anel[0]]
+    for i in range(n - 1):
+        for j in range(lados):
+            k = (j + 1) % lados
+            faces.append((i * lados + j, i * lados + k, (i + 1) * lados + k, (i + 1) * lados + j))
+            cores.append(cores_anel[i])
+    faces.append(tuple((n - 1) * lados + j for j in range(lados)))
+    cores.append(cores_anel[-1])
+    malha.juntar(vertices, faces, cores)
+
+
+def folha_palmeira():
+    """B4: folha de palmeira achatada em verde folha natural, boiando rente à água."""
+    m = MalhaCorVertice("FolhaPalmeira")
+
+    def ponto_haste(t):
+        z = -0.56 + 1.06 * t
+        x = 0.032 * math.sin(t * math.pi)
+        y = 0.024 + 0.036 * math.sin(t * math.pi)
+        return (x, y, z)
+
+    passos_haste = [i / 7.0 for i in range(8)]
+    centros_haste = [ponto_haste(t) for t in passos_haste]
+    raios_haste = [(0.016 - 0.010 * t, 0.012 - 0.007 * t) for t in passos_haste]
+    tubo_cor(m, centros_haste, raios_haste, ["haste_folha"] * len(passos_haste), lados=4)
+
+    # 5 pares de folíolos laterais em pena + 1 folíolo terminal na ponta.
+    pares = (
+        (0.18, 0.24, 0.048),
+        (0.34, 0.34, 0.064),
+        (0.50, 0.38, 0.068),
+        (0.66, 0.33, 0.060),
+        (0.82, 0.23, 0.046),
+    )
+    for idx, (t, comp, larg) in enumerate(pares):
+        bx, by, bz = ponto_haste(t)
+        cor_meio = "folha_corpo" if idx % 2 == 0 else "folha_clara"
+        for lado in (-1.0, 1.0):
+            direcao = Vector((lado * 0.84, 0.0, 0.54)).normalized()
+            centros = []
+            for s in (0.0, 0.35, 0.72, 1.0):
+                p = Vector((bx, by, bz)) + direcao * (comp * s)
+                p.y += 0.022 * math.sin(s * math.pi) - 0.016 * s * s
+                centros.append(tuple(p))
+            raios = [(0.014, 0.007), (larg, 0.008), (larg * 0.72, 0.006), (0.006, 0.004)]
+            tubo_cor(m, centros, raios, ["folha_base", cor_meio, "folha_clara", "folha_ponta"], lados=4)
+
+    # Folíolo terminal fechando a ponta da folha de palmeira.
+    tx, ty, tz = ponto_haste(0.96)
+    centros_ponta = []
+    for s in (0.0, 0.35, 0.72, 1.0):
+        centros_ponta.append((tx, ty + 0.014 * math.sin(s * math.pi) - 0.012 * s * s, tz + 0.20 * s))
+    tubo_cor(m, centros_ponta, [(0.012, 0.006), (0.042, 0.007), (0.030, 0.005), (0.006, 0.004)],
+             ["folha_base", "folha_corpo", "folha_clara", "folha_ponta"], lados=4)
+    return m
+
+
+def caixote_entulho():
+    """B4: caixa de madeira com ripas e bordas claras, boiando inclinada, sem azul vivo."""
+    m = MalhaCorVertice("CaixoteEntulho")
+    inclinacao = Euler((math.radians(8.0), 0.0, math.radians(-6.0)), "XYZ").to_matrix()
+    flutuacao = Vector((0.0, 0.08, 0.0))
+
+    def caixa(centro, tamanho, cor, rot_local=(0.0, 0.0, 0.0)):
+        cx, cy, cz = centro
+        hx, hy, hz = tamanho[0] / 2.0, tamanho[1] / 2.0, tamanho[2] / 2.0
+        rot = Euler(rot_local, "XYZ").to_matrix()
+        cantos = (
+            (-hx, -hy, -hz), (hx, -hy, -hz), (hx, hy, -hz), (-hx, hy, -hz),
+            (-hx, -hy, hz), (hx, -hy, hz), (hx, hy, hz), (-hx, hy, hz),
+        )
+        vertices = []
+        for p in cantos:
+            v = rot @ Vector(p) + Vector((cx, cy, cz))
+            v = inclinacao @ v + flutuacao
+            vertices.append(tuple(v))
+        faces = (
+            (0, 3, 2, 1), (4, 5, 6, 7),
+            (0, 1, 5, 4), (2, 3, 7, 6),
+            (0, 4, 7, 3), (1, 2, 6, 5),
+        )
+        m.juntar(vertices, faces, cor)
+
+    # Corpo interno de madeira média.
+    caixa((0.0, 0.0, 0.0), (0.68, 0.56, 0.68), "caixa_base")
+
+    # 4 pilares verticais nos cantos (moldura em madeira clara).
+    for sx in (-1.0, 1.0):
+        for sz in (-1.0, 1.0):
+            caixa((sx * 0.325, 0.0, sz * 0.325), (0.09, 0.60, 0.09), "caixa_borda")
+
+    # 8 travessas horizontais (topo e base, recuadas 2 mm dos pilares para evitar z-fighting).
+    for sy in (-1.0, 1.0):
+        for sz in (-1.0, 1.0):
+            caixa((0.0, sy * 0.262, sz * 0.332), (0.56, 0.072, 0.072), "caixa_borda")
+        for sx in (-1.0, 1.0):
+            caixa((sx * 0.332, sy * 0.262, 0.0), (0.072, 0.072, 0.56), "caixa_borda")
+
+    # 4 ripas diagonais nas laterais (leitura imediata de caixote de madeira de longe).
+    ang = math.radians(35.0)
+    for sz in (-1.0, 1.0):
+        caixa((0.0, 0.0, sz * 0.348), (0.64, 0.068, 0.028), "caixa_ripa", (0.0, 0.0, sz * ang))
+    for sx in (-1.0, 1.0):
+        caixa((sx * 0.348, 0.0, 0.0), (0.028, 0.068, 0.64), "caixa_ripa", (sx * ang, 0.0, 0.0))
+
+    # 2 ripas no topo + 4 cantoneiras discretas de ferrugem.
+    for sz in (-0.14, 0.14):
+        caixa((0.0, 0.286, sz), (0.55, 0.024, 0.095), "caixa_ripa")
+    for sx in (-1.0, 1.0):
+        for sz in (-1.0, 1.0):
+            caixa((sx * 0.325, 0.290, sz * 0.325), (0.096, 0.032, 0.096), "caixa_ferro")
+    return m
+
+
+def validar_item(obj, minimo, maximo):
+    dados = obj.data
+    dados.calc_loop_triangles()
+    quantidade = len(dados.loop_triangles)
+    assert minimo <= quantidade <= maximo, (obj.name, quantidade)
+    assert len(obj.modifiers) == 0
+    assert tuple(obj.location) == (0, 0, 0) and tuple(obj.scale) == (1, 1, 1)
+    assert all(p.area > 1e-10 for p in dados.polygons), obj.name + ": face degenerada"
+    assert all(math.isfinite(c) for v in dados.vertices for c in v.co)
+    assert len(dados.materials) == 1 and dados.color_attributes.active_color
+    dimensoes = (obj.dimensions.x, obj.dimensions.z, obj.dimensions.y)
+    print(f"VALIDADO {obj.name}: {quantidade} triangulos; dimensoes Unity XYZ={tuple(round(v, 4) for v in dimensoes)}", flush=True)
+
+
+def exportar_conferir_item(obj):
+    destino = str(MODELOS_ITENS / (obj.name + ".fbx"))
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.export_scene.fbx(
+        filepath=destino, use_selection=True, object_types={"MESH"},
+        global_scale=1.0, apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS",
+        axis_forward="-Z", axis_up="Y", use_space_transform=True, bake_space_transform=True,
+        use_mesh_modifiers=True, mesh_smooth_type="OFF", use_tspace=False,
+        use_triangles=True, colors_type="LINEAR", bake_anim=False,
+        add_leaf_bones=False, embed_textures=False, use_custom_props=False)
+    anteriores = set(bpy.data.objects)
+    materiais_anteriores = set(bpy.data.materials)
+    bpy.ops.import_scene.fbx(filepath=destino, colors_type="LINEAR")
+    importados = list(set(bpy.data.objects) - anteriores)
+    assert len(importados) == 1 and importados[0].type == "MESH"
+    importado = importados[0]
+    matriz = importado.matrix_basis
+    esperados = sorted(tuple(round(c, 5) for c in v.co) for v in obj.data.vertices)
+    recebidos = sorted(tuple(round(c, 5) for c in (matriz @ v.co)) for v in importado.data.vertices)
+    assert len(esperados) == len(recebidos), obj.name + ": vertices alterados no FBX"
+    assert all(abs(a - b) < 0.00003 for v, w in zip(esperados, recebidos)
+               for a, b in zip(v, w)), obj.name + ": escala/eixos alterados"
+    assert importado.location.length < 0.00001, obj.name + ": origem alterada"
+    assert len(importado.data.polygons) == len(obj.data.polygons)
+    assert len(importado.data.materials) == 1
+    cores = importado.data.color_attributes.active_color
+    assert cores and len(cores.data) == len(obj.data.color_attributes.active_color.data)
+
+    def contar(atributo):
+        return Counter(tuple(round(c, 3) for c in d.color) for d in atributo.data)
+
+    assert contar(cores) == contar(obj.data.color_attributes.active_color), obj.name + ": cores alteradas"
+    malha_importada = importado.data
+    bpy.data.objects.remove(importado, do_unlink=True)
+    bpy.data.meshes.remove(malha_importada)
+    for mat in set(bpy.data.materials) - materiais_anteriores:
+        if mat.users == 0:
+            bpy.data.materials.remove(mat)
+    print("FBX CONFERIDO: " + obj.name + " (metros, origem, eixos, triangulos e cores)", flush=True)
+
+
 def executar():
     for arquivo in ("MadeiraCor.png", "MadeiraNormal.png", "Corda.png"):
         if not (TEXTURAS / arquivo).is_file():
@@ -501,16 +771,36 @@ def executar():
     malhas = [fundacao("Fundacao_" + letra, i) for i, letra in enumerate("ABCD")]
     malhas.extend((parede(), pilar()))
     objetos = [malha.objeto(materiais) for malha in malhas]
+
+    # B4: itens autorais de entulho com cor de vértice (folha de palmeira e caixote com ripas).
+    mat_vertice = bpy.data.materials.new("Itens_CorVertices")
+    mat_vertice.use_nodes = True
+    nos = mat_vertice.node_tree.nodes
+    atrib = nos.new("ShaderNodeVertexColor")
+    atrib.layer_name = "Cor"
+    mat_vertice.node_tree.links.new(atrib.outputs["Color"], nos.get("Principled BSDF").inputs["Base Color"])
+    nos.get("Principled BSDF").inputs["Roughness"].default_value = 0.85
+    obj_folha = folha_palmeira().objeto(mat_vertice)
+    obj_caixote = caixote_entulho().objeto(mat_vertice)
+    objetos_itens = (obj_folha, obj_caixote)
+
     bpy.context.view_layer.update()
     for obj in objetos:
         validar(obj)
+    validar_item(obj_folha, 200, 500)
+    validar_item(obj_caixote, 150, 400)
+
     MODELOS.mkdir(parents=True, exist_ok=True)
+    MODELOS_ITENS.mkdir(parents=True, exist_ok=True)
     PREVIAS.mkdir(parents=True, exist_ok=True)
     for obj in objetos:
         exportar(obj)
         conferir_fbx(obj)
+    for obj in objetos_itens:
+        exportar_conferir_item(obj)
+        obj.hide_render = True
     renderizar(objetos)
-    print("Concluido: seis FBX e duas previas. Integracao e teste no Unity ficam com o Claude.", flush=True)
+    print("Concluido: seis FBX da jangada, dois FBX de entulho e duas previas. Integracao e teste no Unity ficam com o Claude.", flush=True)
 
 
 if __name__ == "__main__":

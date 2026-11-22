@@ -15,14 +15,28 @@ namespace Jogo.Ferramentas
         private const string PastaMateriais = "Assets/_Projeto/Materiais";
         private const string PastaPrefabs = "Assets/_Projeto/Resources/Modelos";
 
+        private enum PaletaVisual
+        {
+            Padrao,
+            BarrilMadeira,
+            PlasticoClaro,
+            FlutuadorMadeira,
+            FlutuadorFerrugem,
+            FlutuadorAzulFosco,
+            FlutuadorBege
+        }
+
         private readonly struct Modelo
         {
             public readonly string Id, Categoria, Pacote, Arquivo;
             public readonly float Tamanho;
             public readonly Vector3 Rotacao;
+            public readonly PaletaVisual Paleta;
+            public readonly float DeslocamentoY;
 
             public Modelo(string id, string categoria, string pacote, string arquivo,
-                float tamanho, Vector3 rotacao = default)
+                float tamanho, Vector3 rotacao = default,
+                PaletaVisual paleta = PaletaVisual.Padrao, float deslocamentoY = 0f)
             {
                 Id = id;
                 Categoria = categoria;
@@ -30,16 +44,19 @@ namespace Jogo.Ferramentas
                 Arquivo = arquivo;
                 Tamanho = tamanho;
                 Rotacao = rotacao;
+                Paleta = paleta;
+                DeslocamentoY = deslocamentoY;
             }
         }
 
         // Tamanho = maior dimensão em metros, já com a rotação extra aplicada.
         // Edite esta tabela para trocar um modelo ou ajustar sua apresentação.
+        // Obs.: "folha" e "caixote_entulho" vêm do Blender (MontarPecasJangada); "batata" e "corda" de MontarPersonagens.
         private static readonly Modelo[] Modelos =
         {
             new Modelo("tabua", "Itens", "survival-kit", "resource-planks", 1.25f),
-            new Modelo("plastico", "Itens", "survival-kit", "bottle-large", 0.55f),
-            new Modelo("barril", "Itens", "pirate-kit", "barrel", 0.95f),
+            new Modelo("plastico", "Itens", "survival-kit", "bottle-large", 0.72f, new Vector3(0f, 0f, 82f), PaletaVisual.PlasticoClaro, 0.04f),
+            new Modelo("barril", "Itens", "pirate-kit", "barrel", 1.05f, new Vector3(10f, 0f, 82f), PaletaVisual.BarrilMadeira, 0.08f),
             new Modelo("pedra", "Itens", "survival-kit", "resource-stone", 0.45f),
             new Modelo("peca_motor", "Itens", "survival-kit", "metal-panel-screws", 0.5f),
             new Modelo("copo", "Itens", "food-kit", "cup", 0.22f),
@@ -49,7 +66,6 @@ namespace Jogo.Ferramentas
             new Modelo("carne_tubarao", "Itens", "food-kit", "meat-raw", 0.35f),
             new Modelo("carne_tubarao_assada", "Itens", "food-kit", "meat-cooked", 0.35f),
             new Modelo("coco", "Itens", "food-kit", "coconut", 0.3f),
-            new Modelo("folha", "Itens", "nature-kit", "grass_leafsLarge", 0.95f),
 
             new Modelo("palmeira_curva", "Ilha", "pirate-kit", "palm-bend", 9f),
             new Modelo("palmeira_reta", "Ilha", "pirate-kit", "palm-straight", 8f),
@@ -67,9 +83,11 @@ namespace Jogo.Ferramentas
             new Modelo("flor_amarela", "Ilha", "nature-kit", "flower_yellowA", 0.5f),
             new Modelo("flor_vermelha", "Ilha", "nature-kit", "flower_redA", 0.5f),
 
-            new Modelo("barril_deitado", "Flutuadores", "pirate-kit", "barrel", 1f, new Vector3(0f, 0f, 90f)),
-            new Modelo("barril_survival", "Flutuadores", "survival-kit", "barrel", 1f, new Vector3(0f, 0f, 90f)),
-            new Modelo("caixote", "Flutuadores", "pirate-kit", "crate", 0.9f),
+            // B1: flutuadores em cores apagadas (madeira, ferrugem, azul-acinzentado discreto e bege), sem azul/vermelho vivos.
+            new Modelo("barril_deitado", "Flutuadores", "pirate-kit", "barrel", 0.70f, new Vector3(0f, 0f, 90f), PaletaVisual.FlutuadorMadeira),
+            new Modelo("barril_survival", "Flutuadores", "survival-kit", "barrel", 0.68f, new Vector3(0f, 0f, 90f), PaletaVisual.FlutuadorFerrugem),
+            new Modelo("barril_azul", "Flutuadores", "survival-kit", "barrel", 0.68f, new Vector3(0f, 0f, 90f), PaletaVisual.FlutuadorAzulFosco),
+            new Modelo("caixote", "Flutuadores", "pirate-kit", "crate", 0.56f, default, PaletaVisual.FlutuadorBege),
 
             new Modelo("fogueira_suporte", "Pecas", "survival-kit", "campfire-stand", 1.1f),
             new Modelo("fogueira_buraco", "Pecas", "survival-kit", "campfire-pit", 1f),
@@ -102,6 +120,7 @@ namespace Jogo.Ferramentas
             if (shader == null) throw new InvalidOperationException("[ImportarModelos] Shader Jogo/Toon não encontrado.");
             CriarPasta(PastaMateriais);
             var materiaisPacotes = new Dictionary<string, Material>();
+            var materiaisPaletas = new Dictionary<string, Material>();
             var modelosImportados = new HashSet<string>();
             var coresPorModelo = new Dictionary<string, Dictionary<string, Material[]>>();
             int quantidade = 0;
@@ -125,6 +144,18 @@ namespace Jogo.Ferramentas
                     materiaisPacotes.Add(modelo.Pacote, materialPacote);
                 }
 
+                Material materialModelo = materialPacote;
+                if (modelo.Paleta != PaletaVisual.Padrao && materialPacote != null)
+                {
+                    string chavePaleta = modelo.Pacote + "_" + modelo.Paleta;
+                    if (!materiaisPaletas.TryGetValue(chavePaleta, out materialModelo))
+                    {
+                        string origemPaleta = Path.Combine(fonte, "Textures/colormap.png");
+                        materialModelo = CriarMaterialPaletaAjustada(modelo.Pacote, modelo.Paleta, origemPaleta, pasta, shader);
+                        materiaisPaletas.Add(chavePaleta, materialModelo);
+                    }
+                }
+
                 string caminhoModelo = pasta + "/" + modelo.Arquivo + ".fbx";
                 if (modelosImportados.Add(caminhoModelo))
                 {
@@ -139,7 +170,7 @@ namespace Jogo.Ferramentas
                         importador.SaveAndReimport();
                     coresPorModelo.Add(caminhoModelo, cores);
                 }
-                CriarPrefab(modelo, caminhoModelo, materialPacote, coresPorModelo[caminhoModelo]);
+                CriarPrefab(modelo, caminhoModelo, materialModelo, coresPorModelo[caminhoModelo]);
                 quantidade++;
             }
             AssetDatabase.SaveAssets();
@@ -243,7 +274,7 @@ namespace Jogo.Ferramentas
             return chave;
         }
 
-        private static Material CriarMaterial(string nome, Shader shader, Color cor, Texture2D textura)
+        private static Material CriarMaterial(string nome, Shader shader, Color cor, Texture2D textura, float suavidade = 0.1f)
         {
             string caminho = PastaMateriais + "/" + nome + ".mat";
             Material material = AssetDatabase.LoadAssetAtPath<Material>(caminho);
@@ -255,9 +286,142 @@ namespace Jogo.Ferramentas
             material.shader = shader;
             material.SetTexture("_BaseMap", textura);
             material.SetColor("_BaseColor", cor);
-            material.SetFloat("_Suavidade", 0.1f);
+            material.SetFloat("_Suavidade", suavidade);
             EditorUtility.SetDirty(material);
             return material;
+        }
+
+        /// <summary>
+        /// B1/B4: gera uma cópia remapeada do colormap.png da Kenney para flutuadores, barril e plástico,
+        /// removendo azul e vermelho saturados sem alterar a paleta original de palmeiras e estações.
+        /// </summary>
+        private static Material CriarMaterialPaletaAjustada(string pacote, PaletaVisual paleta,
+            string origemPaleta, string pastaPacote, Shader shader)
+        {
+            if (!File.Exists(origemPaleta))
+                throw new FileNotFoundException("[ImportarModelos] Colormap ausente: " + origemPaleta, origemPaleta);
+
+            string nomePaleta = paleta.ToString();
+            string destinoTextura = pastaPacote + "/Textures/colormap_" + nomePaleta + ".png";
+            CriarPasta(pastaPacote + "/Textures");
+
+            byte[] bytesOrigem = File.ReadAllBytes(origemPaleta);
+            Texture2D tex = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
+            try
+            {
+                if (!tex.LoadImage(bytesOrigem))
+                    throw new InvalidOperationException("[ImportarModelos] Falha ao ler " + origemPaleta);
+
+                Color[] pixels = tex.GetPixels();
+                for (int i = 0; i < pixels.Length; i++)
+                    pixels[i] = TransformarCorPaleta(pixels[i], paleta);
+                tex.SetPixels(pixels);
+                tex.Apply(false, false);
+
+                string absoluto = Path.Combine(Application.dataPath, "..", destinoTextura);
+                File.WriteAllBytes(absoluto, tex.EncodeToPNG());
+            }
+            finally
+            {
+                Object.DestroyImmediate(tex);
+            }
+
+            AssetDatabase.ImportAsset(destinoTextura, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+            var importador = AssetImporter.GetAtPath(destinoTextura) as TextureImporter;
+            if (importador != null)
+            {
+                importador.textureType = TextureImporterType.Default;
+                importador.sRGBTexture = true;
+                importador.wrapMode = TextureWrapMode.Clamp;
+                importador.filterMode = FilterMode.Bilinear;
+                importador.mipmapEnabled = true;
+                importador.alphaSource = TextureImporterAlphaSource.None;
+                importador.textureCompression = TextureImporterCompression.Compressed;
+
+                TextureImporterPlatformSettings android = importador.GetPlatformTextureSettings("Android");
+                android.overridden = true;
+                android.maxTextureSize = 256;
+                android.format = TextureImporterFormat.ASTC_6x6;
+                android.textureCompression = TextureImporterCompression.Compressed;
+                importador.SetPlatformTextureSettings(android);
+                importador.SaveAndReimport();
+            }
+
+            var textura = AssetDatabase.LoadAssetAtPath<Texture2D>(destinoTextura);
+            if (textura == null)
+                throw new InvalidOperationException("[ImportarModelos] Não foi possível carregar " + destinoTextura);
+            return CriarMaterial("Kenney_" + pacote + "_" + nomePaleta, shader, Color.white, textura, 0.08f);
+        }
+
+        private static Color TransformarCorPaleta(Color c, PaletaVisual paleta)
+        {
+            Color.RGBToHSV(c, out float h, out float s, out float v);
+            // Preserva pretos puros de áreas não usadas da textura.
+            if (v < 0.03f) return c;
+
+            bool ehAzulado = h >= 0.48f && h <= 0.84f && s >= 0.06f;
+            bool ehVermelhoLaranja = (h < 0.14f || h > 0.90f) && s >= 0.14f;
+            bool ehVerde = h >= 0.24f && h < 0.48f && s >= 0.10f;
+
+            switch (paleta)
+            {
+                case PaletaVisual.BarrilMadeira:
+                    // Aros azulados do pirate-kit viram ferro escuro/ferrugem escura; madeira fica quente e natural.
+                    if (ehAzulado)
+                        return ComAlfa(Color.HSVToRGB(0.06f, 0.14f, Mathf.Clamp(v * 0.38f, 0.12f, 0.26f)), c.a);
+                    if (ehVermelhoLaranja)
+                        return ComAlfa(Color.HSVToRGB(Mathf.Lerp(h, 0.075f, 0.45f), Mathf.Clamp(s * 0.84f, 0.24f, 0.54f), Mathf.Clamp(v * 0.96f, 0.28f, 0.78f)), c.a);
+                    return ComAlfa(Color.HSVToRGB(h, s * 0.55f, v), c.a);
+
+                case PaletaVisual.PlasticoClaro:
+                    // Garrafa em plástico claro esverdeado/bege legível de longe sobre o mar azul, tampa em madeira/bege.
+                    if (ehVerde || ehAzulado)
+                        return ComAlfa(Color.HSVToRGB(0.45f, 0.16f, Mathf.Clamp(v * 1.12f, 0.68f, 0.88f)), c.a);
+                    if (ehVermelhoLaranja)
+                        return ComAlfa(Color.HSVToRGB(0.085f, Mathf.Clamp(s * 0.58f, 0.16f, 0.34f), Mathf.Clamp(v * 0.95f, 0.36f, 0.74f)), c.a);
+                    return ComAlfa(Color.HSVToRGB(0.11f, Mathf.Min(s, 0.12f), Mathf.Clamp(v * 1.05f, 0.55f, 0.90f)), c.a);
+
+                case PaletaVisual.FlutuadorMadeira:
+                    // Barril de madeira apagada/curtida pela água, com aros em ferro escuro apagado (sem azul).
+                    if (ehAzulado)
+                        return ComAlfa(Color.HSVToRGB(0.06f, 0.12f, Mathf.Clamp(v * 0.42f, 0.16f, 0.30f)), c.a);
+                    if (ehVermelhoLaranja)
+                        return ComAlfa(Color.HSVToRGB(Mathf.Lerp(h, 0.075f, 0.50f), Mathf.Min(s * 0.50f, 0.30f), Mathf.Clamp(v * 0.84f, 0.24f, 0.62f)), c.a);
+                    return ComAlfa(Color.HSVToRGB(h, s * 0.40f, v * 0.86f), c.a);
+
+                case PaletaVisual.FlutuadorFerrugem:
+                    // Tambor vermelho+azul do survival-kit vira ferrugem apagada com faixas bege/metal gasto.
+                    if (ehVermelhoLaranja)
+                        return ComAlfa(Color.HSVToRGB(0.055f, Mathf.Clamp(s * 0.50f, 0.20f, 0.36f), Mathf.Clamp(v * 0.68f, 0.26f, 0.55f)), c.a);
+                    if (ehAzulado)
+                        return ComAlfa(Color.HSVToRGB(0.085f, 0.16f, Mathf.Clamp(v * 0.78f, 0.36f, 0.62f)), c.a);
+                    return ComAlfa(Color.HSVToRGB(h, s * 0.38f, v * 0.82f), c.a);
+
+                case PaletaVisual.FlutuadorAzulFosco:
+                    // Variante em azul-acinzentado bem discreto com faixas bege-cinza (sem azul saturado).
+                    if (ehVermelhoLaranja)
+                        return ComAlfa(Color.HSVToRGB(0.56f, Mathf.Clamp(s * 0.30f, 0.14f, 0.23f), Mathf.Clamp(v * 0.64f, 0.28f, 0.54f)), c.a);
+                    if (ehAzulado)
+                        return ComAlfa(Color.HSVToRGB(0.10f, 0.12f, Mathf.Clamp(v * 0.82f, 0.44f, 0.68f)), c.a);
+                    return ComAlfa(Color.HSVToRGB(0.56f, Mathf.Min(s * 0.25f, 0.16f), v * 0.82f), c.a);
+
+                case PaletaVisual.FlutuadorBege:
+                    // Caixote em madeira bege/areia envelhecida, detalhes em ferro escuro apagado.
+                    if (ehAzulado)
+                        return ComAlfa(Color.HSVToRGB(0.07f, 0.12f, Mathf.Clamp(v * 0.45f, 0.18f, 0.34f)), c.a);
+                    if (ehVermelhoLaranja)
+                        return ComAlfa(Color.HSVToRGB(Mathf.Lerp(h, 0.095f, 0.65f), Mathf.Clamp(s * 0.44f, 0.14f, 0.28f), Mathf.Clamp(v * 1.04f, 0.38f, 0.74f)), c.a);
+                    return ComAlfa(Color.HSVToRGB(0.095f, Mathf.Min(s * 0.35f, 0.20f), Mathf.Clamp(v * 0.92f, 0.32f, 0.72f)), c.a);
+
+                default:
+                    return c;
+            }
+        }
+
+        private static Color ComAlfa(Color cor, float alfa)
+        {
+            cor.a = alfa;
+            return cor;
         }
 
         private static void CriarPrefab(Modelo entrada, string caminhoModelo, Material materialPacote,
@@ -302,6 +466,7 @@ namespace Jogo.Ferramentas
                 limites = Medir(desenhos, caminhoModelo);
                 Vector3 apoio = limites.center;
                 if (entrada.Categoria != "Itens") apoio.y = limites.min.y;
+                apoio.y -= entrada.DeslocamentoY;
                 modelo.transform.position -= apoio;
 
                 string pasta = PastaPrefabs + "/" + entrada.Categoria;

@@ -4,6 +4,7 @@ using Jogo.Core;
 using Jogo.Itens;
 using Jogo.Jogador;
 using Jogo.Mundo;
+using Jogo.UI;
 using UnityEngine;
 
 namespace Jogo.Inimigos
@@ -15,16 +16,17 @@ namespace Jogo.Inimigos
     /// Se o jogador estiver nadando por perto, ele vai atrás.
     /// </summary>
     [DefaultExecutionOrder(40)]
-    public class Tubarao : MonoBehaviour
+    public partial class Tubarao : MonoBehaviour
     {
-        private enum Estado { Circulando, IndoAtacar, Atacando, Fugindo, Cacando, Morto }
+        private enum Estado { Circulando, PreparandoAtaque, IndoAtacar, Atacando, Recuando, Fugindo, Cacando, Morto }
 
         [SerializeField] private Jangada jangada;
         [SerializeField] private JogadorControle jogador;
-        [SerializeField] private float raioCirculo = 9f;
-        [SerializeField] private float velocidade = 3.2f;
-        [SerializeField] private float velocidadeAtaque = 4.5f;
-        [SerializeField] private float profundidade = 0.35f;
+        [SerializeField, Min(1f)] private float raioCirculo = 9f;
+        [SerializeField, Min(0.1f)] private float velocidade = 3.2f;
+        [SerializeField, Min(0.1f)] private float velocidadeAtaque = 4.5f;
+        [SerializeField, Min(0f)] private float profundidade = 0.35f;
+        [SerializeField] private ConfiguracaoNadoTubarao nado;
 
         private Estado estado;
         private float angulo;
@@ -35,24 +37,109 @@ namespace Jogo.Inimigos
         private float vida;
         private Vector3 direcaoFuga;
         private float piscar;
+        private Vector2 ladoAtaque;
+        private float velocidadeAtual;
+        private float rapidezInvestida;
+        private float faseOndulacao;
+        private float tempoNado;
+        private float sentido = 1f;
+        private float sentidoDesejado = 1f;
+        private float trocarSentidoEm;
+        private float profundidadeDesejada;
+        private float imersaoAtual;
+        private float inclinacaoCurva;
+        private float inclinacaoVertical;
+        private float sacudida;
+        private bool retomarAtaque;
+        private bool criouConfiguracao;
+        private TrailRenderer rastro;
+        private FlutuacaoJangada flutuacaoJangada;
+        private bool buscouFlutuacao;
+        private Vector3 posicaoJangadaAnterior;
+        private bool temPosicaoJangadaAnterior;
+        private float velocidadeJangadaAtual;
 
         private Transform corpo;
         private readonly List<MeshRenderer> partes = new List<MeshRenderer>();
-        private readonly List<Material> materiaisOriginais = new List<Material>();
+        private readonly List<Color> coresOriginais = new List<Color>();
+        private MaterialPropertyBlock blocoPiscar;
+        private static readonly int IdCor = Shader.PropertyToID("_BaseColor");
+        private static readonly int IdFase = Shader.PropertyToID("_OndulacaoFase");
+        private static readonly int IdIntensidade = Shader.PropertyToID("_OndulacaoIntensidade");
+        private static readonly Vector2[] Lados = { Vector2.up, Vector2.right, Vector2.down, Vector2.left };
 
         /// <summary>true enquanto está mordendo a jangada (a HUD mostra o alerta).</summary>
         public bool MordendoJangada => estado == Estado.Atacando;
 
+        // Literais evitam Enum.ToString e sua alocação nas sequências do fotógrafo.
+        public string EstadoAtual
+        {
+            get
+            {
+                switch (estado)
+                {
+                    case Estado.PreparandoAtaque: return "PreparandoAtaque";
+                    case Estado.IndoAtacar: return "IndoAtacar";
+                    case Estado.Atacando: return "Atacando";
+                    case Estado.Recuando: return "Recuando";
+                    case Estado.Fugindo: return "Fugindo";
+                    case Estado.Cacando: return "Cacando";
+                    case Estado.Morto: return "Morto";
+                    default: return "Circulando";
+                }
+            }
+        }
+
+        public void ForcarAtaqueAgora()
+        {
+            if (estado != Estado.Morto && jangada != null && jangada.QuantidadeFundacoes > 1)
+                EscolherAlvo();
+        }
+
         private void Awake()
         {
+            if (nado == null)
+            {
+                nado = ScriptableObject.CreateInstance<ConfiguracaoNadoTubarao>();
+                criouConfiguracao = true;
+            }
+            blocoPiscar = new MaterialPropertyBlock();
             MontarVisual();
+            MontarRastro();
             vida = Balanceamento.Atual.vidaTubarao;
+        }
+
+        private void OnEnable() => OrigemFlutuante.AntesDeRecentrar += AntesDeRecentrar;
+
+        private void OnDisable()
+        {
+            OrigemFlutuante.AntesDeRecentrar -= AntesDeRecentrar;
+            LimparRastro();
+        }
+
+        private void OnDestroy()
+        {
+            if (criouConfiguracao) Destroy(nado);
+        }
+
+        private void AntesDeRecentrar(Vector3 deslocamento)
+        {
+            // Destinos usam coordenadas da jangada; a fuga guarda só uma direção.
+            // TrailRenderer guarda vértices no mundo: limpar impede uma faixa de 1 km.
+            temPosicaoJangadaAnterior = false;
+            LimparRastro();
         }
 
         private void Start()
         {
             angulo = Random.value * 360f;
             transform.position = PontoDoCirculo();
+            Vector3 posicao = transform.position;
+            imersaoAtual = profundidade;
+            profundidadeDesejada = profundidade;
+            posicao.y = AlturaAgua(posicao) - profundidade;
+            transform.position = posicao;
+            trocarSentidoEm = ProximoIntervaloTrocaSentido();
 
             // Se o save diz que o tubarão estava morto, ele continua morto até a hora de voltar.
             Partida partida = Partida.Instancia;
@@ -66,11 +153,14 @@ namespace Jogo.Inimigos
         private void Update()
         {
             Partida partida = Partida.Instancia;
-            if (partida == null) return;
+            if (partida == null || jangada == null) return;
 
             EstadoJogo e = partida.Estado;
             Balanceamento b = Balanceamento.Atual;
             float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+
+            velocidadeJangadaAtual = LerVelocidadeJangada(dt);
 
             if (estado == Estado.Morto)
             {
@@ -78,7 +168,13 @@ namespace Jogo.Inimigos
                 return;
             }
 
-            if (estado != Estado.Fugindo && estado != Estado.Cacando && JogadorNadandoPerto(18f))
+            Vector3 inicio = transform.position;
+            float yawAnterior = transform.eulerAngles.y;
+            profundidadeDesejada = profundidade;
+            tempoNado += dt;
+            sacudida = Mathf.Max(0f, sacudida - dt);
+
+            if (estado != Estado.Fugindo && estado != Estado.Recuando && estado != Estado.Cacando && JogadorNadandoPerto(18f))
             {
                 estado = Estado.Cacando;
                 relogioMordida = 1f;
@@ -87,9 +183,33 @@ namespace Jogo.Inimigos
             switch (estado)
             {
                 case Estado.Circulando:
-                    angulo += velocidade / raioCirculo * Mathf.Rad2Deg * dt;
-                    MoverPara(PontoDoCirculo(), velocidade * 1.6f, dt);
+                    Patrulhar(dt);
                     if (e.tempoDeJogo >= e.proximoAtaqueTubarao && jangada.QuantidadeFundacoes > 1) EscolherAlvo();
+                    break;
+
+                case Estado.PreparandoAtaque:
+                    if (!AlvoAindaValido()) { Voltar(); break; }
+                    relogio -= dt;
+                    if (relogio <= 0f) { DesistirAtaque(); break; }
+                    Vector3 preparacao = PontoDeAtaque() + DirecaoExterna() * nado.distanciaPreparacao;
+                    Vector3 paraPreparacao = preparacao - transform.position;
+                    paraPreparacao.y = 0f;
+                    float limiarOrientacao = 0.2f + velocidadeJangadaAtual * dt;
+                    // Perto do ponto, acompanha a deriva sem virar para a correnteza a cada quadro.
+                    if (MoverPara(preparacao, velocidade + velocidadeJangadaAtual, dt, -1f,
+                            paraPreparacao.sqrMagnitude > limiarOrientacao * limiarOrientacao) < 0.2f
+                        && Mathf.Abs(imersaoAtual - profundidade) < 0.2f)
+                    {
+                        // Termina de apontar antes de arrancar: investida reta, focinho à frente.
+                        Vector3 paraBorda = -DirecaoExterna();
+                        OlharPara(paraBorda, dt);
+                        if (Vector3.Dot(transform.forward, paraBorda) > 0.98f)
+                        {
+                            estado = Estado.IndoAtacar;
+                            relogio = Mathf.Max(1f, nado.tempoLimiteAproximacao);
+                            rapidezInvestida = velocidade * 0.5f;
+                        }
+                    }
                     break;
 
                 case Estado.IndoAtacar:
@@ -98,7 +218,10 @@ namespace Jogo.Inimigos
                         Voltar();
                         break;
                     }
-                    if (MoverPara(PontoDeAtaque(), velocidadeAtaque, dt) < 0.4f)
+                    relogio -= dt;
+                    if (relogio <= 0f) { DesistirAtaque(); break; }
+                    rapidezInvestida = Mathf.MoveTowards(rapidezInvestida, velocidadeAtaque, nado.aceleracaoInvestida * dt);
+                    if (MoverPara(PontoDeAtaque(), rapidezInvestida + velocidadeJangadaAtual, dt, nado.margemInvestida) < 0.12f)
                     {
                         estado = Estado.Atacando;
                         relogioMordida = 1f;
@@ -113,22 +236,47 @@ namespace Jogo.Inimigos
                         Voltar();
                         break;
                     }
-                    transform.position = PontoDeAtaque();
-                    OlharPara(jangada.PosicaoMundo(alvo) - transform.position, dt);
+                    Vector3 pontoMordida = PontoDeAtaque();
+                    pontoMordida.y = transform.position.y;
+                    transform.position = pontoMordida;
+                    OlharPara(-DirecaoExterna(), dt);
                     relogioMordida -= dt;
                     if (relogioMordida <= 0f)
                     {
                         relogioMordida = 2.5f;
+                        sacudida = nado.duracaoSacudida;
+                        Respingos.Em(NaSuperficie(jangada.PosicaoMundo(alvo) + DirecaoExterna() * jangada.TamanhoCelula * 0.5f), 1.5f);
+                        if (jogador != null && jogador.NaJangada) ControlesToque.Vibrar();
                         jangada.DanificarFundacao(alvo, b.danoMordidaJangada);
+                        if (!AlvoAindaValido()) Voltar();
+                    }
+                    break;
+
+                case Estado.Recuando:
+                    relogio -= dt;
+                    profundidadeDesejada = nado.profundidadeMergulho;
+                    MoverPara(transform.position + direcaoFuga * nado.distanciaPreparacao,
+                        velocidadeAtaque * nado.multiplicadorFuga, dt);
+                    if (relogio <= 0f)
+                    {
+                        if (retomarAtaque && AlvoAindaValido()) IniciarPreparacaoAtaque();
+                        else IniciarPatrulha();
                     }
                     break;
 
                 case Estado.Fugindo:
                     relogio -= dt;
-                    MoverPara(transform.position + direcaoFuga * 5f, velocidadeAtaque, dt);
+                    if (relogio > b.tempoFugindo - nado.duracaoArrancadaFuga)
+                    {
+                        profundidadeDesejada = nado.profundidadeMergulho;
+                        MoverPara(transform.position + direcaoFuga * nado.distanciaPreparacao,
+                            velocidadeAtaque * nado.multiplicadorFuga, dt);
+                        SincronizarAngulo();
+                    }
+                    else Patrulhar(dt);
                     if (relogio <= 0f)
                     {
-                        estado = Estado.Circulando;
+                        IniciarPatrulha();
                         golpes = 0;
                         vida = Mathf.Min(b.vidaTubarao, vida + b.vidaTubarao * 0.3f);
                     }
@@ -137,59 +285,105 @@ namespace Jogo.Inimigos
                 case Estado.Cacando:
                     if (!JogadorNadandoPerto(25f))
                     {
-                        estado = Estado.Circulando;
+                        IniciarPatrulha();
                         break;
                     }
-                    float distancia = MoverPara(jogador.transform.position, velocidadeAtaque + 0.5f, dt);
                     relogioMordida -= dt;
-                    if (distancia < 1.6f && relogioMordida <= 0f)
+                    float distanciaParada = relogioMordida > 0f ? nado.distanciaParadaCaca : 0f;
+                    float distancia = MoverPara(jogador.transform.position, velocidadeAtaque + 0.5f, dt,
+                        nado.margemCaca, true, distanciaParada);
+                    if (distancia < 1.6f && relogioMordida <= 0f
+                        && (jogador.transform.position - transform.position).sqrMagnitude < 1.6f * 1.6f)
                     {
                         relogioMordida = 1.5f;
                         partida.DanoNoJogador(b.danoMordidaJogador, Textos.T("aviso.mordida"));
+                        Respingos.Em(NaSuperficie(transform.position), 1.5f);
+                        IniciarRecuo(transform.position - jogador.transform.position, false);
                     }
                     break;
             }
 
-            // Fica na superfície, com a barbatana para fora.
-            Vector3 posicao = transform.position;
-            posicao.y = AlturaAgua(posicao) - profundidade;
-            transform.position = posicao;
-
-            AnimarNado();
+            float aguaAtual = AjustarProfundidade(dt);
+            Vector3 deslocamento = transform.position - inicio;
+            deslocamento.y = 0f;
+            velocidadeAtual = deslocamento.magnitude / dt;
+            float giro = Mathf.DeltaAngle(yawAnterior, transform.eulerAngles.y) / dt;
+            inclinacaoCurva = Mathf.Lerp(inclinacaoCurva,
+                Mathf.Clamp(-giro * nado.fatorCurva, -nado.inclinacaoCurva, nado.inclinacaoCurva),
+                1f - Mathf.Exp(-nado.suavidadeCorpo * dt));
+            AnimarNado(dt, aguaAtual);
         }
 
         private void EscolherAlvo()
         {
-            // Prefere as fundações da borda (com menos vizinhas).
-            int menor = int.MaxValue;
-            var candidatas = new List<Vector2Int>();
+            // Sorteio por reservatório: sem lista temporária e só lados com mar aberto.
+            int quantidade = 0;
             foreach (CelulaJangada celula in jangada.Dados.celulas)
             {
                 var posicao = new Vector2Int(celula.x, celula.z);
-                int vizinhas = jangada.QuantidadeVizinhas(posicao);
-                if (vizinhas < menor)
+                Vector3 centro = jangada.PosicaoLocal(posicao);
+                for (int i = 0; i < Lados.Length; i++)
                 {
-                    menor = vizinhas;
-                    candidatas.Clear();
+                    if (!GeometriaRotaTubarao.LadoExterno(jangada.Limites,
+                        new Vector2(centro.x, centro.z), Lados[i], jangada.TamanhoCelula)) continue;
+                    quantidade++;
+                    if (Random.Range(0, quantidade) != 0) continue;
+                    alvo = posicao;
+                    ladoAtaque = Lados[i];
                 }
-                if (vizinhas == menor) candidatas.Add(posicao);
             }
-            if (candidatas.Count == 0) return;
+            if (quantidade > 0) IniciarPreparacaoAtaque();
+        }
 
-            alvo = candidatas[Random.Range(0, candidatas.Count)];
-            estado = Estado.IndoAtacar;
+        private void IniciarPreparacaoAtaque()
+        {
+            estado = Estado.PreparandoAtaque;
+            relogio = Mathf.Max(1f, nado.tempoLimiteAproximacao);
+        }
+
+        private void DesistirAtaque()
+        {
+            Agendar(0f);
+            IniciarPatrulha();
         }
 
         /// <summary>
         /// A fundação mirada ainda existe e pode ser mordida? A última fundação nunca some
         /// (ver Jangada.DanificarFundacao), então com uma só o tubarão desiste e volta a circular.
         /// </summary>
-        private bool AlvoAindaValido() => jangada.Ocupada(alvo) && jangada.QuantidadeFundacoes > 1;
+        private bool AlvoAindaValido()
+        {
+            Vector3 centro = jangada.PosicaoLocal(alvo);
+            return jangada.Ocupada(alvo) && jangada.QuantidadeFundacoes > 1
+                && GeometriaRotaTubarao.LadoExterno(jangada.Limites,
+                    new Vector2(centro.x, centro.z), ladoAtaque, jangada.TamanhoCelula);
+        }
 
         private void Voltar()
         {
-            estado = Estado.Circulando;
+            IniciarRecuo(DirecaoExterna(), false);
             Agendar(0f);
+        }
+
+        private void IniciarRecuo(Vector3 direcao, bool voltarAoAlvo)
+        {
+            estado = Estado.Recuando;
+            profundidadeDesejada = nado.profundidadeMergulho;
+            relogio = nado.duracaoRecuo;
+            retomarAtaque = voltarAoAlvo;
+            DefinirDirecaoFuga(direcao);
+        }
+
+        private void DefinirDirecaoFuga(Vector3 direcao)
+        {
+            direcao.y = 0f;
+            direcaoFuga = direcao.sqrMagnitude > 0.01f ? direcao.normalized : -transform.forward;
+        }
+
+        private void IniciarPatrulha()
+        {
+            estado = Estado.Circulando;
+            SincronizarAngulo();
         }
 
         private void Agendar(float extra)
@@ -209,6 +403,8 @@ namespace Jogo.Inimigos
 
         public void Atingir()
         {
+            if (estado == Estado.Morto) return;
+
             Partida partida = Partida.Instancia;
             Balanceamento b = Balanceamento.Atual;
             golpes++;
@@ -221,13 +417,22 @@ namespace Jogo.Inimigos
                 Morrer();
                 return;
             }
-            if (golpes < b.golpesParaEspantar) return;
+
+            Vector3 direcaoAfastar = estado == Estado.Cacando && jogador != null
+                ? transform.position - jogador.transform.position
+                : (jangada != null ? transform.position - jangada.CentroMundo : -transform.forward);
+
+            if (golpes < b.golpesParaEspantar)
+            {
+                bool voltarAoAlvo = estado == Estado.Atacando || estado == Estado.IndoAtacar
+                    || estado == Estado.PreparandoAtaque || (estado == Estado.Recuando && retomarAtaque);
+                IniciarRecuo(direcaoAfastar, voltarAoAlvo);
+                return;
+            }
 
             estado = Estado.Fugindo;
             relogio = b.tempoFugindo;
-            direcaoFuga = transform.position - jangada.CentroMundo;
-            direcaoFuga.y = 0f;
-            direcaoFuga = direcaoFuga.sqrMagnitude > 0.01f ? direcaoFuga.normalized : Vector3.forward;
+            DefinirDirecaoFuga(direcaoAfastar);
             partida.Estado.ataquesRepelidos++;
             Agendar(b.tempoFugindo);
             partida.Avisar(Textos.T("aviso.tubarao_fugiu"));
@@ -257,6 +462,7 @@ namespace Jogo.Inimigos
             }
 
             estado = Estado.Morto;
+            LimparRastro();
             partida.Estado.tubaraoRenasceEm = partida.Estado.tempoDeJogo + b.tempoRenascerTubarao; // vai pro save
             corpo.gameObject.SetActive(false);
             partida.Estado.ataquesRepelidos++;
@@ -268,125 +474,33 @@ namespace Jogo.Inimigos
         {
             vida = Balanceamento.Atual.vidaTubarao;
             golpes = 0;
+            piscar = 0f;
+            inclinacaoCurva = 0f;
+            inclinacaoVertical = 0f;
+            velocidadeAtual = 0f;
+            retomarAtaque = false;
+            sacudida = 0f;
+            relogio = 0f;
+            relogioMordida = 0f;
+            profundidadeDesejada = profundidade;
+            imersaoAtual = profundidade;
+
             angulo = Random.value * 360f;
             Vector3 longe = jangada.CentroMundo + Quaternion.Euler(0f, angulo, 0f) * Vector3.forward * 45f;
+            longe.y = AlturaAgua(longe) - profundidade;
             transform.position = longe;
+            Vector3 paraJangada = jangada.CentroMundo - longe;
+            paraJangada.y = 0f;
+            if (paraJangada.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(paraJangada);
+
+            corpo.localPosition = Vector3.zero;
+            corpo.localRotation = Quaternion.identity;
+            LimparRastro();
+            AplicarPropriedadesShader(nado.intensidadeParado);
             corpo.gameObject.SetActive(true);
-            estado = Estado.Circulando;
+            IniciarPatrulha();
             Partida.Instancia.Estado.tubaraoRenasceEm = -1f;
         }
 
-        // ---------- Movimento ----------
-
-        private Vector3 PontoDoCirculo()
-        {
-            Vector3 centro = jangada.CentroMundo;
-            float rad = angulo * Mathf.Deg2Rad;
-            return centro + new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad)) * raioCirculo;
-        }
-
-        private Vector3 PontoDeAtaque()
-        {
-            Vector3 fundacao = jangada.PosicaoMundo(alvo);
-            Vector3 paraFora = fundacao - jangada.CentroMundo;
-            paraFora.y = 0f;
-            if (paraFora.sqrMagnitude < 0.01f) paraFora = jangada.transform.forward;
-            return fundacao + paraFora.normalized * (jangada.TamanhoCelula * 0.5f + 0.7f);
-        }
-
-        /// <summary>Anda em direção ao destino (no plano) e devolve a distância que faltava.</summary>
-        private float MoverPara(Vector3 destino, float rapidez, float dt)
-        {
-            Vector3 diferenca = destino - transform.position;
-            diferenca.y = 0f;
-            float distancia = diferenca.magnitude;
-            if (distancia > 0.001f)
-            {
-                transform.position += diferenca / distancia * Mathf.Min(distancia, rapidez * dt);
-                OlharPara(diferenca, dt);
-            }
-            return distancia;
-        }
-
-        private void OlharPara(Vector3 direcao, float dt)
-        {
-            direcao.y = 0f;
-            if (direcao.sqrMagnitude < 0.001f) return;
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direcao), 1f - Mathf.Exp(-5f * dt));
-        }
-
-        private bool JogadorNadandoPerto(float distancia)
-        {
-            if (jogador == null || !jogador.Nadando) return false;
-            Vector3 diferenca = jogador.transform.position - transform.position;
-            diferenca.y = 0f;
-            return diferenca.magnitude < distancia;
-        }
-
-        private static float AlturaAgua(Vector3 ponto) => Ondas.Instancia != null ? Ondas.Instancia.AlturaEm(ponto) : 0f;
-
-        // ---------- Visual ----------
-
-        private MaterialPropertyBlock blocoPiscar;
-        private bool piscando;
-
-        private void MontarVisual()
-        {
-            corpo = new GameObject("Corpo").transform;
-            corpo.SetParent(transform, false);
-
-            // P4-05: tubarão modelado no Blender (corpo ondula pelo Jogo/Toon); sem ele, as primitivas.
-            var modelo = Resources.Load<GameObject>("Modelos/Personagens/Tubarao");
-            if (modelo != null)
-            {
-                GameObject novo = Instantiate(modelo, corpo, false);
-                foreach (MeshRenderer desenho in novo.GetComponentsInChildren<MeshRenderer>())
-                {
-                    partes.Add(desenho);
-                    materiaisOriginais.Add(desenho.sharedMaterial);
-                }
-                return;
-            }
-
-            var cinza = new Color(0.48f, 0.55f, 0.62f);
-            var barriga = new Color(0.9f, 0.92f, 0.95f);
-            Adicionar(FabricaVisual.Parte(PrimitiveType.Capsule, corpo, Vector3.zero, new Vector3(0.7f, 1.3f, 0.62f), cinza, new Vector3(90f, 0f, 0f)));
-            Adicionar(FabricaVisual.Parte(PrimitiveType.Capsule, corpo, new Vector3(0f, -0.1f, 0.1f), new Vector3(0.58f, 1.1f, 0.48f), barriga, new Vector3(90f, 0f, 0f)));
-            Adicionar(FabricaVisual.Parte(PrimitiveType.Cube, corpo, new Vector3(0f, 0.48f, 0.05f), new Vector3(0.08f, 0.62f, 0.45f), cinza, new Vector3(-30f, 0f, 0f)));
-            Adicionar(FabricaVisual.Parte(PrimitiveType.Cube, corpo, new Vector3(0f, 0.25f, -1.35f), new Vector3(0.07f, 0.6f, 0.3f), cinza, new Vector3(-35f, 0f, 0f)));
-            Adicionar(FabricaVisual.Parte(PrimitiveType.Cube, corpo, new Vector3(0f, -0.15f, -1.3f), new Vector3(0.07f, 0.45f, 0.28f), cinza, new Vector3(35f, 0f, 0f)));
-            Adicionar(FabricaVisual.Parte(PrimitiveType.Cube, corpo, new Vector3(0.38f, -0.15f, 0.25f), new Vector3(0.5f, 0.05f, 0.25f), cinza, new Vector3(0f, -30f, -20f)));
-            Adicionar(FabricaVisual.Parte(PrimitiveType.Cube, corpo, new Vector3(-0.38f, -0.15f, 0.25f), new Vector3(0.5f, 0.05f, 0.25f), cinza, new Vector3(0f, 30f, 20f)));
-            Adicionar(FabricaVisual.Parte(PrimitiveType.Sphere, corpo, new Vector3(0.24f, 0.1f, 0.95f), Vector3.one * 0.1f, Color.black));
-            Adicionar(FabricaVisual.Parte(PrimitiveType.Sphere, corpo, new Vector3(-0.24f, 0.1f, 0.95f), Vector3.one * 0.1f, Color.black));
-        }
-
-        private void Adicionar(GameObject parte)
-        {
-            var desenho = parte.GetComponent<MeshRenderer>();
-            partes.Add(desenho);
-            materiaisOriginais.Add(desenho.sharedMaterial);
-        }
-
-        private void AnimarNado()
-        {
-            float rapidez = estado == Estado.Circulando ? 4f : 8f;
-            corpo.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * rapidez) * 8f, 0f);
-
-            if (piscar > 0f || piscando)
-            {
-                piscar -= Time.deltaTime;
-                bool ligado = piscar > 0f;
-                if (ligado != piscando)
-                {
-                    // Cor por bloco de propriedades: o material (e a ondulação do Jogo/Toon) continua o mesmo.
-                    piscando = ligado;
-                    if (blocoPiscar == null) blocoPiscar = new MaterialPropertyBlock();
-                    blocoPiscar.Clear();
-                    if (ligado) blocoPiscar.SetColor("_BaseColor", new Color(1f, 0.45f, 0.45f));
-                    for (int i = 0; i < partes.Count; i++) partes[i].SetPropertyBlock(ligado ? blocoPiscar : null);
-                }
-            }
-        }
     }
 }
