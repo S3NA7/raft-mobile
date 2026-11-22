@@ -644,7 +644,7 @@ Tamanho de cada camada: **P** (poucos dias), **M** (1 a 2 semanas) ou **G** (3 s
 - [x] **C0-09** Testes automáticos (Unity Test Framework) + script `ferramentas/testar.ps1`. Primeiros testes: inventário, receitas e save.
 - [x] **C0-10** Assembly definitions (7.10).
 - [x] **C0-11** Save v2: versão, 3 espaços, `.bak`, recuperação (7.8).
-- [ ] **C0-12** Pool de objetos para entulho, partículas e sons; zero lixo por quadro (conferido no Profiler).
+- [x] **C0-12** Pool de objetos para entulho, partículas e sons; zero lixo por quadro (conferido no Profiler).
 - [ ] **C0-13** Origem flutuante (7.5), com teste: viajar 10 km sem tremer.
 - [ ] **C0-14** Tabela de textos (localização pt-BR), tirando todos os textos do código.
 - [ ] **C0-15** Menu de depuração no APK de teste (7.9).

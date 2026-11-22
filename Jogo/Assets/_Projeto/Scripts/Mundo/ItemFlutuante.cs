@@ -31,11 +31,15 @@ namespace Jogo.Mundo
         /// <summary>Itens que saíram de cena ficam guardados aqui para voltar (sem criar e destruir).</summary>
         private static PoolObjetos pool = new PoolObjetos("Pool de itens");
 
+        /// <summary>Quantos itens foram montados do zero (pool vazio). Usado pelo medidor de lixo.</summary>
+        public static int MontadosDoZero { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Limpar()
         {
             Todos.Clear();
             pool = new PoolObjetos("Pool de itens");
+            MontadosDoZero = 0;
         }
 
         /// <summary>
@@ -55,6 +59,7 @@ namespace Jogo.Mundo
             {
                 objeto = FabricaVisual.CriarItem(definicao, posicao);
                 item = objeto.AddComponent<ItemFlutuante>();
+                MontadosDoZero++;
             }
             item.Configurar(definicao, quantidade);
             return item;

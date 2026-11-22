@@ -183,3 +183,13 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 
 ## 2026-11-22 — Claude (terminal) — C0-16 créditos e licenças
 - Feito: `CREDITOS.md` na raiz (regra de licenças: CC0, CC-BY com crédito, OFL, MIT/Apache; proibido Raft, NC/ND, sem licença; IA só com licença comercial clara) com a tabela de créditos (ainda vazia: nenhum asset de terceiros). `Arte/Fontes/` com `blender/`, `svg/`, `texturas/`, `audio/`, `licencas/` e um LEIA-ME.
+
+## 2026-11-22 — Arthur/Claude — referências externas sugeridas
+- Não usar nem ler `BurAndBY/raft_vita` (código e arte do Raft extraídos, sem licença). Não copiar de mods GPL do Raft (obrigaria abrir o código do jogo).
+- Pode estudar `wave-harmonic/crest` (MIT) na C1-03 (ondas de Gerstner, flutuação); se adaptar código, registrar no CREDITOS.md.
+
+## 2026-11-22 — Claude (terminal) — C0-12 concluída (lixo de memória conferido no Profiler)
+- `Editor/AnalisadorProfiler.cs`: liga o Profiler do Unity durante o `medir-lixo.ps1` e lê os quadros gravados por código (todas as threads e o editor), dizendo em qual função cada byte de lixo nasceu.
+- Resultado na cena de estresse: **lixo do código do jogo = 0,8 B/quadro em média** (só o GeradorEntulho, de vez em quando). Os picos de ~100 KB vêm de `EditorLoop > UpdateScene > FlushDirty` (o editor atualizando a hierarquia quando objetos mudam no Play) — **não existem no celular**. A mediana de 80 B/quadro também é do editor.
+- Lição: desligar scripts um a um engana (o mundo muda junto e os picos do editor variam com o tempo); o jeito certo é ler o Profiler.
+- Falta conferir no S24 FE com APK `-Desenvolvimento` + Profiler conectado (quando o celular voltar).

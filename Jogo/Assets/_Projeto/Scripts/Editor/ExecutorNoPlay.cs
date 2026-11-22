@@ -21,6 +21,12 @@ namespace Jogo.Ferramentas
         private const string ChaveLimite = "Jogo.ExecutorNoPlay.Limite";
         private const string Marca = "[ExecutorNoPlay]";
 
+        /// <summary>
+        /// Chamado quando a tarefa termina, ainda no Play (ex.: ler o Profiler). Quem usa precisa se
+        /// inscrever de novo a cada recarga dos scripts ([InitializeOnLoad]).
+        /// </summary>
+        public static event Action<bool> AntesDeFinalizar;
+
         static ExecutorNoPlay()
         {
             EditorApplication.playModeStateChanged += AoMudarModo;
@@ -66,6 +72,9 @@ namespace Jogo.Ferramentas
 
         private static void Finalizar(bool deuCerto, string mensagem, bool sairNoFim)
         {
+            try { AntesDeFinalizar?.Invoke(deuCerto); }
+            catch (Exception erro) { Debug.LogError($"{Marca} ERRO no passo final: {erro}"); }
+
             if (deuCerto) Debug.Log($"{Marca} Terminou: {mensagem}");
             else Debug.LogError($"{Marca} ERRO: {mensagem}");
             SessionState.SetBool(ChaveSair, false);
