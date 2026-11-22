@@ -533,8 +533,9 @@ namespace Jogo.Ferramentas
             oceano.SetTexture("_TexturaEspuma", AssetDatabase.LoadAssetAtPath<Texture2D>(espuma));
             // Valores do visual ficam aqui (o material antigo guardava os do shader velho).
             oceano.SetFloat("_InicioEspuma", 0.8f);
-            oceano.SetFloat("_ForcaEspumaCrista", 0.55f);
-            oceano.SetFloat("_ForcaEspumaContato", 0.8f);
+            oceano.SetFloat("_ForcaEspumaCrista", 0.45f);
+            oceano.SetFloat("_ForcaEspumaContato", 0.65f);
+            oceano.SetFloat("_EscalaEspuma", 0.3f); // renda mais fina (ajuste do Arthur)
             oceano.SetFloat("_ForcaDetalhe", 0.45f);
             oceano.SetFloat("_Brilho", 0.9f);
             oceano.SetColor("_CorEspuma", new Color(0.96f, 1f, 1f));
@@ -583,9 +584,11 @@ namespace Jogo.Ferramentas
             cor.saturation.Override(8f);
 
             Bloom bloom = ObterEfeito<Bloom>(perfil);
-            bloom.threshold.Override(1.05f);
-            bloom.intensity.Override(0.35f);
-            bloom.scatter.Override(0.6f);
+            // Limiar alto: só o que passa de branco (sol, relâmpago) brilha. Com 1,05 o céu claro inteiro
+            // entrava no bloom e espalhava uma névoa clara por cima do mar (mar leitoso, 22/11).
+            bloom.threshold.Override(1.5f);
+            bloom.intensity.Override(0.3f);
+            bloom.scatter.Override(0.5f);
             bloom.highQualityFiltering.Override(false);
             bloom.downscale.Override(BloomDownscaleMode.Quarter);
             bloom.maxIterations.Override(4);
@@ -616,6 +619,11 @@ namespace Jogo.Ferramentas
         private static void ConfigurarAmbiente(Material ceu)
         {
             RenderSettings.skybox = ceu;
+            // Sem reflexo do céu nos materiais: o céu só tem cor com o jogo rodando (variáveis globais),
+            // então o reflexo "assado" na cena sairia escuro e sujava as cores (prints marrons).
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            RenderSettings.customReflectionTexture = null;
+            RenderSettings.reflectionIntensity = 0f;
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.66f, 0.84f, 0.96f);
             RenderSettings.ambientEquatorColor = new Color(0.55f, 0.74f, 0.82f);

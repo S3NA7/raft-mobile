@@ -64,7 +64,7 @@ namespace Jogo.Testes
         {
             MomentoDoDia dia = PaletaCeu.Avaliar(0.5f);
             MomentoDoDia comTempestade = PaletaCeu.ComTempestade(dia, 1f, 1f);
-            Assert.Greater(comTempestade.nuvemCobertura, 0.8f);
+            Assert.Greater(comTempestade.nuvemCobertura, 0.85f);
             Assert.Less(comTempestade.ceuTopo.grayscale, dia.ceuTopo.grayscale + 0.05f);
             Assert.Less(comTempestade.luzIntensidade, dia.luzIntensidade);
         }

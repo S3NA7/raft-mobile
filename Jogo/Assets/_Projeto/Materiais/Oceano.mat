@@ -36,10 +36,10 @@ Material:
     - _Brilho: 0.9
     - _DistanciaDetalhe: 75
     - _EscalaDetalhe: 0.12
-    - _EscalaEspuma: 0.16
+    - _EscalaEspuma: 0.3
     - _ForcaDetalhe: 0.45
-    - _ForcaEspumaContato: 0.8
-    - _ForcaEspumaCrista: 0.55
+    - _ForcaEspumaContato: 0.65
+    - _ForcaEspumaCrista: 0.45
     - _InicioEspuma: 0.8
     - _VelocidadeDetalhe: 0.045
     - _VelocidadeEspuma: 0.035

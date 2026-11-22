@@ -31,13 +31,13 @@ namespace Jogo.Mundo
         private static MomentoDoDia Noite(float hora) => new MomentoDoDia
         {
             hora = hora,
-            ceuTopo = C("#0C1636"), ceuMeio = C("#1B2A55"), ceuHorizonte = C("#2E4676"),
-            luzCor = C("#9FB8FF"), luzIntensidade = 0.5f,
-            ambienteCeu = C("#34487E"), ambienteHorizonte = C("#2E4270"), ambienteChao = C("#142244"),
+            ceuTopo = C("#08112E"), ceuMeio = C("#142350"), ceuHorizonte = C("#243C6E"),
+            luzCor = C("#9FB8FF"), luzIntensidade = 0.45f,
+            ambienteCeu = C("#2A3C6E"), ambienteHorizonte = C("#22365F"), ambienteChao = C("#0E1834"),
             solDisco = C("#FFFFFF"), solBrilhoCor = C("#000000"), solBrilho = 0f,
-            nuvemClara = C("#34446E"), nuvemSombra = C("#141E3E"), nuvemCobertura = 0.3f,
+            nuvemClara = C("#26345A"), nuvemSombra = C("#101832"), nuvemCobertura = 0.3f,
             estrelas = 1f,
-            aguaRasa = C("#22487A"), aguaFunda = C("#0A1A40"),
+            aguaRasa = C("#1C3E70"), aguaFunda = C("#071433"),
         };
 
         /// <summary>Os momentos em ordem de hora. A noite aparece duas vezes para "segurar" a madrugada escura.</summary>
@@ -97,7 +97,7 @@ namespace Jogo.Mundo
                 solDisco = C("#FFE0B0"), solBrilhoCor = C("#FF7A4A"), solBrilho = 0.9f,
                 nuvemClara = C("#FFB48A"), nuvemSombra = C("#7E5A9E"), nuvemCobertura = 0.36f,
                 estrelas = 0.05f,
-                aguaRasa = C("#5C80C2"), aguaFunda = C("#24326C"),
+                aguaRasa = C("#3C4888"), aguaFunda = C("#141842"),
             },
             Noite(0.85f),
         };
@@ -105,11 +105,11 @@ namespace Jogo.Mundo
         /// <summary>Tempestade (P1-06): céu pesado azul-acinzentado. Misturado por cima da hora atual.</summary>
         public static readonly MomentoDoDia Tempestade = new MomentoDoDia
         {
-            ceuTopo = C("#3A4864"), ceuMeio = C("#56688A"), ceuHorizonte = C("#7A8CA6"),
+            ceuTopo = C("#3E4A64"), ceuMeio = C("#5A6884"), ceuHorizonte = C("#7E8EA6"),
             luzCor = C("#C8D4E8"), luzIntensidade = 0.45f,
             ambienteCeu = C("#64789A"), ambienteHorizonte = C("#72849E"), ambienteChao = C("#26364C"),
             solDisco = C("#FFFFFF"), solBrilhoCor = C("#000000"), solBrilho = 0f,
-            nuvemClara = C("#8E9EB8"), nuvemSombra = C("#36425C"), nuvemCobertura = 0.88f,
+            nuvemClara = C("#4C566E"), nuvemSombra = C("#242B3C"), nuvemCobertura = 0.9f,
             estrelas = 0f,
             aguaRasa = C("#2C6680"), aguaFunda = C("#0E263C"),
         };

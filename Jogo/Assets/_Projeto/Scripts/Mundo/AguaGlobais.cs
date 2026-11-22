@@ -18,7 +18,7 @@ namespace Jogo.Mundo
         [Tooltip("Só entulhos até esta distância da câmera ganham espuma.")]
         [SerializeField] private float alcanceEntulhos = 45f;
         [Tooltip("Raio do anel de espuma de cada entulho, em metros.")]
-        [SerializeField] private float raioEntulho = 0.45f;
+        [SerializeField] private float raioEntulho = 0.35f;
 
         private static readonly int IdEntulhos = Shader.PropertyToID("_Entulhos");
         private static readonly int IdQuantidade = Shader.PropertyToID("_EntulhosQuantidade");

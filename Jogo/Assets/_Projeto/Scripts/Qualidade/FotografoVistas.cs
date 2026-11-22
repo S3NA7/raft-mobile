@@ -137,7 +137,8 @@ namespace Jogo.Qualidade
                 if (sol != null)
                     Debug.Log($"[FotografoVistas] {vista.arquivo}: luz {sol.color} x{sol.intensity:0.00} rotação {sol.transform.eulerAngles} " +
                               $"neblina {RenderSettings.fogColor} {RenderSettings.fogStartDistance:0}-{RenderSettings.fogEndDistance:0} m " +
-                              $"ambiente {RenderSettings.ambientSkyColor}");
+                              $"ambiente {RenderSettings.ambientSkyColor} água {Shader.GetGlobalColor("_AguaRasa")} / {Shader.GetGlobalColor("_AguaFunda")} " +
+                              $"horizonte {Shader.GetGlobalColor("_HorizonteCor")}");
                 Renderizar(camera, textura);
                 Texture2D foto = Ler(textura);
                 if (vista.comInterface) SobreporInterface(foto);
@@ -156,8 +157,9 @@ namespace Jogo.Qualidade
 
             // Cópia em "ultimas", para achar sempre no mesmo lugar.
             string ultimas = Path.Combine(PastaCapturas, "ultimas");
-            if (Directory.Exists(ultimas)) Directory.Delete(ultimas, true);
+            // Apaga só os arquivos (apagar a pasta falha se algum programa estiver "dentro" dela).
             Directory.CreateDirectory(ultimas);
+            foreach (string velho in Directory.GetFiles(ultimas, "*.png")) File.Delete(velho);
             foreach (string arquivo in Directory.GetFiles(pasta, "*.png")) File.Copy(arquivo, Path.Combine(ultimas, Path.GetFileName(arquivo)));
 
             Debug.Log($"[FotografoVistas] {salvas} prints salvos em {pasta}");

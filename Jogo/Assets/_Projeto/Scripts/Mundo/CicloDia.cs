@@ -66,6 +66,13 @@ namespace Jogo.Mundo
 
         private static readonly Color CorLua = new Color(0.86f, 0.9f, 1f);
 
+        /// <summary>
+        /// A paleta é escrita em sRGB (como no plano). O projeto trabalha em cor linear e o
+        /// Shader.SetGlobalColor NÃO converte (o Material.SetColor e o RenderSettings convertem);
+        /// sem isto as cores do céu e da água chegavam ao shader claras e lavadas (achado em 22/11).
+        /// </summary>
+        private static Color Cor(Color srgb) => QualitySettings.activeColorSpace == ColorSpace.Linear ? srgb.linear : srgb;
+
         // Deslocamento das nuvens somado aqui (vento × tempo de cada quadro): o vento pode mudar
         // (tempestade) sem as nuvens darem salto. xy = camada grande, zw = camada pequena.
         private Vector4 deslocamentoNuvens;
@@ -89,6 +96,8 @@ namespace Jogo.Mundo
             // Já aplica uma vez: céu e mar não ficam pretos antes do primeiro Update.
             Partida partida = Partida.Instancia;
             Aplicar(partida != null ? partida.Estado.horaDoDia : 0.5f);
+            // Recalcula a luz ambiente com as cores novas (a cena pode ter vindo com a de outra hora).
+            DynamicGI.UpdateEnvironment();
         }
 
         private void Update()
@@ -118,21 +127,21 @@ namespace Jogo.Mundo
             Atual = m;
 
             // Céu.
-            Shader.SetGlobalColor(IdCeuTopo, m.ceuTopo);
-            Shader.SetGlobalColor(IdCeuMeio, m.ceuMeio);
-            Shader.SetGlobalColor(IdCeuHorizonte, m.ceuHorizonte);
-            Shader.SetGlobalColor(IdHorizonte, m.ceuHorizonte);
+            Shader.SetGlobalColor(IdCeuTopo, Cor(m.ceuTopo));
+            Shader.SetGlobalColor(IdCeuMeio, Cor(m.ceuMeio));
+            Shader.SetGlobalColor(IdCeuHorizonte, Cor(m.ceuHorizonte));
+            Shader.SetGlobalColor(IdHorizonte, Cor(m.ceuHorizonte));
             Shader.SetGlobalVector(IdSolDirecao, paraOSol);
-            Shader.SetGlobalColor(IdSolCor, m.solDisco * 1.6f);
-            Shader.SetGlobalColor(IdSolBrilhoCor, m.solBrilhoCor);
+            Shader.SetGlobalColor(IdSolCor, Cor(m.solDisco) * 2.2f); // passa do limiar do bloom: só o disco brilha
+            Shader.SetGlobalColor(IdSolBrilhoCor, Cor(m.solBrilhoCor));
             Shader.SetGlobalFloat(IdSolTamanho, tamanhoSol);
             Shader.SetGlobalFloat(IdSolBrilho, m.solBrilho * (1f - IntensidadeTempestade));
             Shader.SetGlobalVector(IdLuaDirecao, paraALua);
-            Shader.SetGlobalColor(IdLuaCor, CorLua);
+            Shader.SetGlobalColor(IdLuaCor, Cor(CorLua));
             Shader.SetGlobalFloat(IdLuaVisivel, Mathf.Clamp01(m.estrelas * 1.5f));
             Shader.SetGlobalFloat(IdEstrelas, m.estrelas);
-            Shader.SetGlobalColor(IdNuvemClara, m.nuvemClara);
-            Shader.SetGlobalColor(IdNuvemSombra, m.nuvemSombra);
+            Shader.SetGlobalColor(IdNuvemClara, Cor(m.nuvemClara));
+            Shader.SetGlobalColor(IdNuvemSombra, Cor(m.nuvemSombra));
             Shader.SetGlobalFloat(IdNuvemCobertura, m.nuvemCobertura);
             Vector4 vento = ventoNuvens * (1f + IntensidadeTempestade * 2f);
             deslocamentoNuvens += vento * Time.deltaTime;
@@ -140,11 +149,11 @@ namespace Jogo.Mundo
                 Mathf.Repeat(deslocamentoNuvens.z, 1f), Mathf.Repeat(deslocamentoNuvens.w, 1f)); // a textura repete a cada 1
             Shader.SetGlobalVector(IdNuvemDeslocamento, deslocamentoNuvens);
             Shader.SetGlobalFloat(IdRelampago, Relampago);
-            Shader.SetGlobalColor(IdAguaRasa, m.aguaRasa);
-            Shader.SetGlobalColor(IdAguaFunda, m.aguaFunda);
+            Shader.SetGlobalColor(IdAguaRasa, Cor(m.aguaRasa));
+            Shader.SetGlobalColor(IdAguaFunda, Cor(m.aguaFunda));
             // Cor da água vista por dentro: entre a funda e a rasa da hora (já escura de noite).
             Color submersa = Color.Lerp(m.aguaFunda, m.aguaRasa, 0.6f);
-            Shader.SetGlobalColor(IdAguaSubmersa, submersa);
+            Shader.SetGlobalColor(IdAguaSubmersa, Cor(submersa));
 
             // Neblina: a cor do horizonte, para o mar sumir no céu sem linha.
             Color horizonte = m.ceuHorizonte;

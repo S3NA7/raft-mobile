@@ -79,6 +79,11 @@ Shader "Jogo/Oceano"
         float    _JangadaAtiva;
         float4   _JangadaVelocidade; // xz = velocidade (m/s), w = módulo
         float4   _JangadaCentro;     // xz = centro no mundo, w = meio comprimento da jangada (m)
+        half4    _SolBrilhoCor;      // cor do brilho do sol (CicloDia): dourada no pôr do sol
+        float    _SolBrilho;         // força do brilho do sol (CicloDia): 0 na tempestade e à noite
+        float4   _SolDirecao;        // direção PARA o sol (CicloDia), mesmo abaixo do horizonte
+        float4   _LuaDirecao;        // direção PARA a lua (CicloDia)
+        half4    _LuaCor;            // cor da lua (CicloDia)
         float4   _Entulhos[12];      // xyz = posição no mundo, w = raio (0 = vazio)
         float    _EntulhosQuantidade;
 
@@ -277,8 +282,23 @@ Shader "Jogo/Oceano"
                 half ndotv = saturate((half)dot((float3)n, v));
 
                 // Degradê por altura da onda (vales -> _AguaFunda, cristas -> _AguaRasa) e ângulo
-                half fatorCor = saturate(tOnda * 0.78h + (1.0h - ndotv) * 0.12h);
+                // Ajuste do Arthur (22/11): mais contraste de profundidade. A base é a água funda, as cristas
+                // clareiam um pouco, e o turquesa claro fica só perto da jangada (e na água rasa da ilha).
+                half fatorCor = saturate(tOnda * 0.45h + (1.0h - ndotv) * 0.06h);
                 half3 cor = lerp(_AguaFunda.rgb, _AguaRasa.rgb, fatorCor);
+
+                half pertoJangada = 0.0h;
+                if (_JangadaAtiva > 0.5)
+                {
+                    float distJangada = length(IN.positionWS.xz - _JangadaCentro.xz) - max(_JangadaCentro.w, 1.0);
+                    pertoJangada = 1.0h - (half)smoothstep(0.0, 9.0, distJangada);
+                }
+                half diaPeloSol = smoothstep(-0.08h, 0.25h, (half)_SolDirecao.y);
+                cor = lerp(cor, _AguaRasa.rgb * 1.08h, pertoJangada * 0.55h * diaPeloSol);
+
+                // Média distância (15 a 110 m): azul mais fundo, antes da neblina emendar no horizonte.
+                half mediaDistancia = (half)(smoothstep(12.0, 40.0, distCamera) * (1.0 - smoothstep(90.0, 160.0, distCamera)));
+                cor = lerp(cor, _AguaFunda.rgb * 0.82h, mediaDistancia * (1.0h - pertoJangada) * 0.55h);
 
                 // Água rasa e anel de espuma perto da ilha (P2-03 + P5-03)
                 half espumaIlha = 0.0h;
@@ -325,7 +345,7 @@ Shader "Jogo/Oceano"
                 half invNdotV = 1.0h - ndotv;
                 half fresnel2 = invNdotV * invNdotV;
                 half fresnel4 = fresnel2 * fresnel2;
-                cor = lerp(cor, _HorizonteCor.rgb, fresnel4 * fresnel2 * 0.55h); // (1-n·v)^6: só bem de lado
+                cor = lerp(cor, _HorizonteCor.rgb, fresnel4 * fresnel2 * 0.3h); // (1-n·v)^6: só bem de lado (a neblina faz o resto)
 
                 // -----------------------------------------------------------------
                 // 6. Espuma (P2-01 + P2-05): cristas, jangada, entulhos e rastro
@@ -336,7 +356,18 @@ Shader "Jogo/Oceano"
                 half fimCrista = max(min(_InicioEspuma + 0.22h, 1.0h), iniCrista + 0.05h);
                 half mascaraCrista = smoothstep(iniCrista, fimCrista, tOnda)
                                    * smoothstep(0.02h, 0.12h, (half)_OndaAmplitudeTotal);
-                half espumaCrista = smoothstep(0.32h, 0.56h, espumaMancha * mascaraCrista) * _ForcaEspumaCrista;
+                // Espuma em RENDA (ajuste do Arthur): em vez de manchas cheias, uma rede fina ao longo da
+                // linha de nível do ruído, mais grossa no alto da crista e quebrada pelo ruído fino.
+                half ruidoRenda = espumaMancha * 0.4h + espumaRuidoFino * 0.6h; // células + fino: sem contorno de bolha
+                // Linha fina de largura quase constante na tela (fwidth): com o ruído suave, uma faixa de
+                // largura fixa no ruído virava manchas largas e deixava o mar inteiro esbranquiçado.
+                half nivelRenda = lerp(0.58h, 0.48h, mascaraCrista);
+                half larguraRenda = max((half)fwidth(ruidoRenda) * (1.0h + mascaraCrista), 0.008h);
+                half renda = 1.0h - smoothstep(larguraRenda * 0.5h, larguraRenda * 1.6h, abs(ruidoRenda - nivelRenda));
+                renda *= 1.0h - (half)smoothstep(20.0, 60.0, distCamera); // longe, a renda vira névoa: some
+                renda *= smoothstep(0.35h, 0.75h, espB.g + mascaraCrista * 0.2h); // quebra a rede
+                // Só a renda (sem mancha cheia no topo da crista: ela virava bolhas redondas no primeiro plano)
+                half espumaCrista = saturate(renda * mascaraCrista) * _ForcaEspumaCrista * 0.75h; // menos contraste
 
                 // 6b. Anel de espuma em volta da jangada (fora dela, usando canal G borrado)
                 half espumaJangada = 0.0h;
@@ -344,15 +375,15 @@ Shader "Jogo/Oceano"
                 {
                     half aura = mascaraJangada.g;
                     // Zera suavemente antes da borda da textura para nunca formar corte quadrado
-                    half envelopeJangada = smoothstep(0.18h, 0.48h, aura);
+                    half envelopeJangada = smoothstep(0.30h, 0.55h, aura);
                     half ruidoJangada = espumaMancha * 0.65h + espumaRuidoFino * 0.35h;
                     half pulsoJangada = 0.5h + 0.5h * (half)sin(_OndaTempo * 2.1 + ruidoJangada * 3.0h);
 
-                    half limiarJangada = lerp(0.95h, 0.40h, smoothstep(0.25h, 0.70h, aura));
+                    half limiarJangada = lerp(0.97h, 0.55h, smoothstep(0.30h, 0.72h, aura));
                     half faixaAnimada = smoothstep(limiarJangada - 0.16h, limiarJangada + 0.16h, ruidoJangada + pulsoJangada * 0.08h);
                     half renteTabuas = smoothstep(0.58h, 0.80h, aura) * smoothstep(0.30h, 0.60h, ruidoJangada + 0.25h);
 
-                    espumaJangada = saturate(max(faixaAnimada * envelopeJangada, renteTabuas)) * 0.85h;
+                    espumaJangada = saturate(max(faixaAnimada * envelopeJangada, renteTabuas)) * 0.7h;
                 }
 
                 // 6c. Anel de espuma em volta dos entulhos (máx. 12)
@@ -376,13 +407,17 @@ Shader "Jogo/Oceano"
                     half perfil = (1.0h - (half)smoothstep(0.0, 0.40, distBorda))
                                 * (half)smoothstep(-raio * 0.45, 0.05, distBorda);
                     half ruidoAnel = espumaMancha * 0.55h + espumaRuidoFino * 0.45h;
-                    half anel = smoothstep(0.40h, 0.75h, perfil * (0.35h + ruidoAnel * 0.95h));
-                    espumaEntulho = max(espumaEntulho, anel * 0.6h);
+                    half anel = smoothstep(0.45h, 0.80h, perfil * (0.30h + ruidoAnel * 1.0h));
+                    // Aparece e some com a onda (fase própria de cada entulho)
+                    half pulsoEntulho = 0.5h + 0.5h * (half)sin(_OndaTempo * 1.6 + dot(ent.xz, float2(0.37, 0.29)) * 3.0);
+                    anel *= smoothstep(0.15h, 0.85h, pulsoEntulho);
+                    espumaEntulho = max(espumaEntulho, anel * 0.38h);
                 }
 
                 // 6d. Rastro em V atrás da jangada quando ela anda
                 half espumaRastro = 0.0h;
-                if (_JangadaAtiva > 0.5 && _JangadaVelocidade.w > 0.05)
+                // Só com a jangada andando de verdade (vela). A deriva da correnteza (~0,3 m/s) não deixa rastro.
+                if (_JangadaAtiva > 0.5 && _JangadaVelocidade.w > 0.4)
                 {
                     float vel2 = dot(_JangadaVelocidade.xz, _JangadaVelocidade.xz);
                     if (vel2 > 1e-5)
@@ -394,7 +429,7 @@ Shader "Jogo/Oceano"
                         float atras = dot(rel, dirAtras);
                         float meioComp = max(_JangadaCentro.w, 1.0);
                         // ~3,25 comprimentos da jangada (2 * meioComp = 1 comprimento)
-                        float compRastro = meioComp * 6.5;
+                        float compRastro = meioComp * 4.0;
 
                         if (atras > meioComp * 0.2 && atras < compRastro)
                         {
@@ -419,7 +454,7 @@ Shader "Jogo/Oceano"
                                 half ruidoRastro = espumaMancha * 0.65h + espumaRuidoFino * 0.35h;
                                 half mascaraRastro = smoothstep(0.18h, 0.56h, formaRastro * (0.55h + ruidoRastro * 0.95h));
 
-                                half forcaVel = saturate((half)((_JangadaVelocidade.w - 0.05) / 1.95));
+                                half forcaVel = saturate((half)((_JangadaVelocidade.w - 0.4) / 1.6));
                                 espumaRastro = mascaraRastro * forcaVel * 0.85h;
                             }
                         }
@@ -427,13 +462,16 @@ Shader "Jogo/Oceano"
                 }
 
                 // Combina todas as espumas e adapta a claridade à hora do dia (não brilha artificial à noite)
-                half espumaContato = max(max(espumaJangada, espumaEntulho), max(espumaIlha, espumaRastro)) * _ForcaEspumaContato;
+                // Dia (1) ou noite (0) pela luz principal (sol de dia, luar de noite)
+                half claridadeLuz = max(smoothstep(0.30h, 0.90h, dot(sol.color, half3(0.2126h, 0.7152h, 0.0722h))), diaPeloSol * 0.8h);
+                half espumaContato = max(max(espumaJangada, espumaEntulho), max(espumaIlha, espumaRastro))
+                                   * _ForcaEspumaContato * lerp(0.55h, 1.0h, claridadeLuz);
                 half espumaTotal = saturate(max(espumaCrista, espumaContato));
 
-                half3 tomAmbienteEspuma = max(_HorizonteCor.rgb, _AguaRasa.rgb * 1.15h);
-                half lumAmbiente = saturate(dot(tomAmbienteEspuma, half3(0.2126h, 0.7152h, 0.0722h)) * 1.6h);
-                half3 corEspumaHora = _CorEspuma.rgb * lerp(tomAmbienteEspuma * 0.75h + half3(0.12h, 0.14h, 0.18h), half3(1.0h, 1.0h, 1.0h), lumAmbiente);
-                cor = lerp(cor, corEspumaHora, espumaTotal);
+                // De noite a espuma é um azul-claro apagado (antes brilhava como neve na borda da jangada)
+                half3 corEspumaNoite = _AguaRasa.rgb * 1.6h + half3(0.03h, 0.05h, 0.09h);
+                half3 corEspumaHora = lerp(corEspumaNoite, _CorEspuma.rgb * lerp(0.85h, 1.0h, claridadeLuz), claridadeLuz);
+                cor = lerp(cor, corEspumaHora, espumaTotal * lerp(0.7h, 1.0h, claridadeLuz));
 
                 // -----------------------------------------------------------------
                 // 7. Brilho do sol em pequenos pontos cintilantes estilizados (P2-01)
@@ -458,7 +496,7 @@ Shader "Jogo/Oceano"
 
                     // Duas camadas cruzadas de ruído fino só coincidem em pequenos pontinhos móveis
                     half produtoCintilacao = espA.g * espB.g;
-                    half limiarPonto = lerp(0.56h, 0.36h, s64);
+                    half limiarPonto = lerp(0.62h, 0.48h, s64); // pontos pequenos (não manchas)
                     half pontos = smoothstep(limiarPonto, limiarPonto + 0.08h, produtoCintilacao);
 
                     half faixaSol = smoothstep(0.15h, 0.85h, s32);
@@ -466,7 +504,42 @@ Shader "Jogo/Oceano"
 
                     half fadeCintilacao = 1.0h - (half)smoothstep(distDetalhe * 0.5, distDetalhe * 1.4, distCamera);
                     half3 corBrilho = min(sol.color, half3(1.3h, 1.3h, 1.3h));
-                    cor += corBrilho * (brilho * _Brilho * fatorSolDia * fadeCintilacao * (1.0h - espumaTotal * 0.85h));
+                    // Sem sol aparente (tempestade, noite) não há cintilação
+                    half solAparente = smoothstep(0.05h, 0.25h, (half)_SolBrilho);
+                    cor += corBrilho * (brilho * _Brilho * fatorSolDia * solAparente * fadeCintilacao * (1.0h - espumaTotal * 0.85h));
+                }
+
+                // -----------------------------------------------------------------
+                // 8. Caminho de brilho na água: dourado com o sol baixo (pôr do sol / manhã) e prateado
+                //    com a lua (ajustes do Arthur). Reflexo da direção da luz, largo e quebrado em pontinhos.
+                // -----------------------------------------------------------------
+                {
+                    float3 refletido = reflect(-v, (float3)n);
+                    half fadeCaminho = (1.0h - (half)smoothstep(140.0, 185.0, distCamera)) * (1.0h - espumaTotal * 0.7h);
+
+                    // Sol baixo (pôr do sol e manhã): faixa dourada larga, quebrada em pontinhos
+                    float3 paraSol = normalize(_SolDirecao.xyz + float3(0.0, 1e-4, 0.0));
+                    half solBaixo = (1.0h - smoothstep(0.12h, 0.40h, (half)paraSol.y)) * smoothstep(-0.03h, 0.02h, (half)paraSol.y);
+                    if (solBaixo > 0.001h)
+                    {
+                        half s = saturate((half)dot(refletido, paraSol));
+                        half s2 = s * s; half s4 = s2 * s2; half s8 = s4 * s4; half s16 = s8 * s8; half s32 = s16 * s16;
+                        half pontos = smoothstep(0.20h, 0.38h, espA.g * espB.g + s8 * 0.18h);
+                        half caminhoSol = s8 * 0.10h + s16 * pontos * 0.55h + s32 * 0.45h;
+                        cor += _SolBrilhoCor.rgb * (caminhoSol * solBaixo * fadeCaminho);
+                    }
+
+                    // Luar: faixa prateada estreita quando a lua está no céu e o sol não
+                    float3 paraLua = normalize(_LuaDirecao.xyz + float3(0.0, 1e-4, 0.0));
+                    half luaNoCeu = smoothstep(0.02h, 0.15h, (half)paraLua.y) * (1.0h - smoothstep(-0.10h, 0.05h, (half)paraSol.y));
+                    if (luaNoCeu > 0.001h)
+                    {
+                        half l = saturate((half)dot(refletido, paraLua));
+                        half l2 = l * l; half l4 = l2 * l2; half l8 = l4 * l4; half l16 = l8 * l8; half l32 = l16 * l16;
+                        half pontosLua = smoothstep(0.24h, 0.40h, espA.g * espB.g + l16 * 0.2h);
+                        half caminhoLua = l32 * 0.5h + l16 * pontosLua * 0.75h;
+                        cor += _LuaCor.rgb * (caminhoLua * luaNoCeu * 0.6h * fadeCaminho);
+                    }
                 }
 
                 cor = MixFog(cor, IN.fogFactor);
