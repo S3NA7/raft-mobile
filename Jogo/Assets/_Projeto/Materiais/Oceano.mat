@@ -22,13 +22,29 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _TexturaEspuma:
+        m_Texture: {fileID: 2800000, guid: 2516a06805b49434a82ae55f5fadc778, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TexturaNormais:
+        m_Texture: {fileID: 2800000, guid: 06a0622b05819f846b4c861b3f35b699, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Brilho: 0.7
-    - _InicioEspuma: 0.82
+    - _Brilho: 0.9
+    - _DistanciaDetalhe: 75
+    - _EscalaDetalhe: 0.12
+    - _EscalaEspuma: 0.16
+    - _ForcaDetalhe: 0.45
+    - _ForcaEspumaContato: 0.8
+    - _ForcaEspumaCrista: 0.55
+    - _InicioEspuma: 0.8
+    - _VelocidadeDetalhe: 0.045
+    - _VelocidadeEspuma: 0.035
     m_Colors:
-    - _CorEspuma: {r: 0.95, g: 0.97999996, b: 1, a: 1}
+    - _CorEspuma: {r: 0.96, g: 1, b: 1, a: 1}
     - _CorFunda: {r: 0.04, g: 0.37999994, b: 0.62, a: 1}
     - _CorRasa: {r: 0.24999997, g: 0.85, b: 0.82, a: 1}
   m_BuildTextureStacks: []

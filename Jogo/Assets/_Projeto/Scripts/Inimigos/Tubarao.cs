@@ -102,6 +102,7 @@ namespace Jogo.Inimigos
                     {
                         estado = Estado.Atacando;
                         relogioMordida = 1f;
+                        Respingos.Em(NaSuperficie(transform.position), 1.5f);
                         partida.Avisar(Textos.T("aviso.tubarao"));
                     }
                     break;
@@ -212,6 +213,7 @@ namespace Jogo.Inimigos
             Balanceamento b = Balanceamento.Atual;
             golpes++;
             vida -= b.danoLanca;
+            Respingos.Em(NaSuperficie(transform.position), 1.2f);
             piscar = 0.25f;
 
             if (vida <= 0f)
@@ -229,6 +231,12 @@ namespace Jogo.Inimigos
             partida.Estado.ataquesRepelidos++;
             Agendar(b.tempoFugindo);
             partida.Avisar(Textos.T("aviso.tubarao_fugiu"));
+        }
+
+        private static Vector3 NaSuperficie(Vector3 ponto)
+        {
+            if (Ondas.Instancia != null) ponto.y = Ondas.Instancia.AlturaEm(ponto);
+            return ponto;
         }
 
         private void Morrer()

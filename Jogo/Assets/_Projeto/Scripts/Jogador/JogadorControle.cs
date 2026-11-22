@@ -162,7 +162,14 @@ namespace Jogo.Jogador
             Ondas ondas = Ondas.Instancia;
             float agua = ondas != null ? ondas.AlturaEm(transform.position) : 0f;
             float pes = transform.position.y;
+            bool estavaNadando = Nadando;
             Nadando = Nadando ? pes < agua - 0.7f : pes < agua - 1.0f; // margem para não ficar trocando
+            if (Nadando && !estavaNadando)
+            {
+                Vector3 superficie = transform.position;
+                superficie.y = agua;
+                Respingos.Em(superficie, 1f); // caiu ou pulou no mar
+            }
 
             Vector3 velocidade;
             if (Nadando)

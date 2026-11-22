@@ -133,6 +133,11 @@ namespace Jogo.Qualidade
                 if (vista.chuva) yield return new WaitForSeconds(1f);
                 PosicionarCamera(camera, vista.arquivo, jangada, ilha);
 
+                Light sol = RenderSettings.sun;
+                if (sol != null)
+                    Debug.Log($"[FotografoVistas] {vista.arquivo}: luz {sol.color} x{sol.intensity:0.00} rotação {sol.transform.eulerAngles} " +
+                              $"neblina {RenderSettings.fogColor} {RenderSettings.fogStartDistance:0}-{RenderSettings.fogEndDistance:0} m " +
+                              $"ambiente {RenderSettings.ambientSkyColor}");
                 Renderizar(camera, textura);
                 Texture2D foto = Ler(textura);
                 if (vista.comInterface) SobreporInterface(foto);

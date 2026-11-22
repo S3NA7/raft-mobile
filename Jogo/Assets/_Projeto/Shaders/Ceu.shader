@@ -56,6 +56,8 @@ Shader "Jogo/Ceu"
             float  _NuvemCobertura;
             float4 _NuvemDeslocamento; // xy = camada grande, zw = camada pequena (somado no CicloDia)
             float  _Relampago;
+            float  _Submerso;          // 1 = câmera embaixo d'água (EmbaixoDagua.cs)
+            half4  _AguaSubmersaCor;   // cor da água vista por dentro (CicloDia.cs)
 
             struct Attributes
             {
@@ -148,6 +150,17 @@ Shader "Jogo/Ceu"
             half4 frag(Varyings IN) : SV_Target
             {
                 float3 dir = normalize(IN.direcao);
+
+                // Embaixo d'água o "céu" é a própria água. Na horizontal e para cima é exatamente a cor
+                // da neblina submersa (unity_FogColor, do CicloDia), para emendar sem linha com o mar
+                // e o fundo da jangada; para baixo escurece até ~40% (o fundo do mar).
+                if (_Submerso > 0.5)
+                {
+                    half paraBaixo = (half)saturate(-dir.y);
+                    half3 fundo = unity_FogColor.rgb * lerp(1.0h, 0.4h, sqrt(paraBaixo));
+                    return half4(fundo, 1.0h);
+                }
+
                 half y = (half)max(dir.y, 0.0);
 
                 // ---------------------------------------------------------

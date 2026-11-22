@@ -100,6 +100,7 @@ namespace Jogo.Jogador
                     {
                         posicao.y = agua;
                         estado = Estado.Esperando;
+                        Respingos.Em(posicao, 0.3f);
                         relogio = Random.Range(b.pescaEsperaMinima, b.pescaEsperaMaxima);
                     }
                     break;

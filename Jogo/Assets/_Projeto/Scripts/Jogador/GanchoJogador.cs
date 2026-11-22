@@ -106,6 +106,7 @@ namespace Jogo.Jogador
                     {
                         posicao.y = aguaVoo;
                         estado = Estado.NaAgua;
+                        Respingos.Em(posicao, 0.6f);
                     }
                     PegarItens();
                     break;

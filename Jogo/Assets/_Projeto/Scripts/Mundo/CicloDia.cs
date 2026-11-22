@@ -10,6 +10,7 @@ namespace Jogo.Mundo
     /// À noite a mesma luz direcional vira o luar, vindo da lua.
     /// A hora fica no save (EstadoJogo.horaDoDia).
     /// </summary>
+    [DefaultExecutionOrder(90)] // depois do EmbaixoDagua (80): a neblina usa o "submerso" deste quadro
     public class CicloDia : MonoBehaviour
     {
         [SerializeField] private Light sol;
@@ -18,8 +19,13 @@ namespace Jogo.Mundo
         [SerializeField] private Material materialCeu;
 
         [Header("Neblina (cor do horizonte)")]
-        [SerializeField] private float neblinaInicio = 45f;
-        [SerializeField] private float neblinaFim = 118f;
+        [SerializeField] private float neblinaInicio = 60f;
+        [SerializeField] private float neblinaFim = 190f;
+
+        [Header("Embaixo d'água (P2-07)")]
+        [SerializeField] private float neblinaSubmersaFim = 30f;
+        [Tooltip("A cada metro de profundidade a água escurece este tanto (até 60%).")]
+        [SerializeField] private float escurecerPorMetro = 0.04f;
 
         [Header("Céu")]
         [SerializeField] private float tamanhoSol = 0.045f;
@@ -56,6 +62,7 @@ namespace Jogo.Mundo
         private static readonly int IdAguaRasa = Shader.PropertyToID("_AguaRasa");
         private static readonly int IdAguaFunda = Shader.PropertyToID("_AguaFunda");
         private static readonly int IdHorizonte = Shader.PropertyToID("_HorizonteCor");
+        private static readonly int IdAguaSubmersa = Shader.PropertyToID("_AguaSubmersaCor");
 
         private static readonly Color CorLua = new Color(0.86f, 0.9f, 1f);
 
@@ -135,13 +142,29 @@ namespace Jogo.Mundo
             Shader.SetGlobalFloat(IdRelampago, Relampago);
             Shader.SetGlobalColor(IdAguaRasa, m.aguaRasa);
             Shader.SetGlobalColor(IdAguaFunda, m.aguaFunda);
+            // Cor da água vista por dentro: entre a funda e a rasa da hora (já escura de noite).
+            Color submersa = Color.Lerp(m.aguaFunda, m.aguaRasa, 0.6f);
+            Shader.SetGlobalColor(IdAguaSubmersa, submersa);
 
             // Neblina: a cor do horizonte, para o mar sumir no céu sem linha.
             Color horizonte = m.ceuHorizonte;
             if (Relampago > 0f) horizonte = Color.Lerp(horizonte, Color.white, Relampago * 0.35f);
-            RenderSettings.fogColor = horizonte;
-            RenderSettings.fogStartDistance = neblinaInicio;
-            RenderSettings.fogEndDistance = neblinaFim;
+            if (EmbaixoDagua.Submerso)
+            {
+                // Embaixo d'água: neblina turquesa curta, mais escura quanto mais fundo.
+                float escuro = Mathf.Clamp(EmbaixoDagua.Profundidade * escurecerPorMetro, 0f, 0.6f);
+                Color neblina = Color.Lerp(submersa, m.aguaFunda * 0.6f, escuro);
+                neblina.a = 1f;
+                RenderSettings.fogColor = neblina;
+                RenderSettings.fogStartDistance = 0f;
+                RenderSettings.fogEndDistance = neblinaSubmersaFim;
+            }
+            else
+            {
+                RenderSettings.fogColor = horizonte;
+                RenderSettings.fogStartDistance = neblinaInicio;
+                RenderSettings.fogEndDistance = neblinaFim;
+            }
             if (cameraPrincipal != null)
             {
                 cameraPrincipal.backgroundColor = horizonte; // reserva, se o céu faltar

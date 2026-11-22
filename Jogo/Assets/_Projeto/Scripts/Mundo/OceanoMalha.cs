@@ -8,14 +8,18 @@ namespace Jogo.Mundo
     /// para o oceano parecer infinito. O movimento das ondas é feito no shader.
     /// </summary>
     [ExecuteAlways]
+    [DefaultExecutionOrder(110)] // acompanha a câmera já na posição depois do recentro (OrigemFlutuante = 100)
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public class OceanoMalha : MonoBehaviour
     {
         [Tooltip("Largura do pedaço de mar, em metros. A neblina esconde a borda.")]
-        [SerializeField, Min(10f)] private float tamanho = 240f;
+        [SerializeField, Min(10f)] private float tamanho = 400f;
 
         [Tooltip("Quantos quadradinhos por lado. Mais = ondas mais suaves, porém mais pesado no celular.")]
-        [SerializeField, Range(16, 200)] private int resolucao = 120;
+        [SerializeField, Range(16, 240)] private int resolucao = 160;
+
+        [Tooltip("Tamanho do quadradinho perto da câmera, em metros (P2-04: denso perto, leve longe).")]
+        [SerializeField, Range(0.2f, 4f)] private float passoPerto = 0.6f;
 
         [Tooltip("O que o mar acompanha. Se ficar vazio, usa a câmera principal.")]
         [SerializeField] private Transform alvo;
@@ -51,8 +55,8 @@ namespace Jogo.Mundo
             if (seguir == null && Camera.main != null) seguir = Camera.main.transform;
             if (seguir == null) return;
 
-            // Anda de "quadradinho em quadradinho" para os vértices não ficarem tremendo.
-            float passo = tamanho / resolucao;
+            // Anda de "quadradinho em quadradinho" (do miolo) para os vértices perto não ficarem tremendo.
+            float passo = passoPerto;
             float x = Mathf.Round(seguir.position.x / passo) * passo;
             float z = Mathf.Round(seguir.position.z / passo) * passo;
             transform.position = new Vector3(x, 0f, z);
@@ -64,13 +68,23 @@ namespace Jogo.Mundo
             var vertices = new Vector3[lado * lado];
             var triangulos = new int[resolucao * resolucao * 6];
             float metade = tamanho * 0.5f;
-            float passo = tamanho / resolucao;
+
+            // Grade "esticada" (P2-04): a mesma grade regular, mas com as linhas mais juntas no meio e
+            // mais afastadas na borda (x = metade * (a·u + (1-a)·u³), u de -1 a 1). Uma malha só, sem
+            // degraus entre anéis (nada de rachadura). "a" sai do passo desejado perto da câmera.
+            float a = Mathf.Clamp01(passoPerto * resolucao / tamanho);
+            var posicoes = new float[lado];
+            for (int i = 0; i < lado; i++)
+            {
+                float u = -1f + 2f * i / resolucao;
+                posicoes[i] = metade * (a * u + (1f - a) * u * u * u);
+            }
 
             for (int z = 0; z < lado; z++)
             {
                 for (int x = 0; x < lado; x++)
                 {
-                    vertices[z * lado + x] = new Vector3(-metade + x * passo, 0f, -metade + z * passo);
+                    vertices[z * lado + x] = new Vector3(posicoes[x], 0f, posicoes[z]);
                 }
             }
 

@@ -1,0 +1,82 @@
+using UnityEngine;
+
+namespace Jogo.Mundo
+{
+    /// <summary>
+    /// Manda para o shader do mar o que está na água perto de quem joga (P2-03 e P2-05):
+    /// - os 12 entulhos boiando mais perto da câmera (anel de espuma em volta de cada um);
+    /// - o centro e o raio da praia da ilha (água rasa mais clara e espuma na beira).
+    /// A jangada é da <see cref="Jogo.Construcao.MascaraAguaJangada"/>. Sem lixo de memória por quadro.
+    /// </summary>
+    [DefaultExecutionOrder(110)] // LateUpdate depois da OrigemFlutuante (100) recentrar o mundo
+    public class AguaGlobais : MonoBehaviour
+    {
+        public const int MaximoEntulhos = 12;
+
+        [Tooltip("Raio da praia da ilha na linha d'água, em metros (a praia do MontarCena tem ~12,5 m).")]
+        [SerializeField] private float raioPraiaIlha = 12.5f;
+        [Tooltip("Só entulhos até esta distância da câmera ganham espuma.")]
+        [SerializeField] private float alcanceEntulhos = 45f;
+        [Tooltip("Raio do anel de espuma de cada entulho, em metros.")]
+        [SerializeField] private float raioEntulho = 0.45f;
+
+        private static readonly int IdEntulhos = Shader.PropertyToID("_Entulhos");
+        private static readonly int IdQuantidade = Shader.PropertyToID("_EntulhosQuantidade");
+        private static readonly int IdIlha = Shader.PropertyToID("_IlhaPosicaoRaio");
+
+        private readonly Vector4[] entulhos = new Vector4[MaximoEntulhos];
+        private readonly float[] distancias = new float[MaximoEntulhos];
+        private Ilha ilha;
+
+        private void Start()
+        {
+            ilha = FindAnyObjectByType<Ilha>();
+        }
+
+        private void OnDisable()
+        {
+            Shader.SetGlobalFloat(IdQuantidade, 0f);
+            Shader.SetGlobalVector(IdIlha, Vector4.zero);
+        }
+
+        private void LateUpdate()
+        {
+            Camera camera = Camera.main;
+            if (camera != null) EnviarEntulhos(camera.transform.position);
+            Shader.SetGlobalVector(IdIlha, ilha != null && ilha.isActiveAndEnabled
+                ? new Vector4(ilha.transform.position.x, 0f, ilha.transform.position.z, raioPraiaIlha)
+                : Vector4.zero);
+        }
+
+        /// <summary>Escolhe os mais perto com inserção ordenada num vetor fixo (sem lista nova).</summary>
+        private void EnviarEntulhos(Vector3 centro)
+        {
+            int quantidade = 0;
+            float alcance2 = alcanceEntulhos * alcanceEntulhos;
+            var todos = ItemFlutuante.Todos;
+            for (int i = 0; i < todos.Count; i++)
+            {
+                ItemFlutuante item = todos[i];
+                if (item.Preso || !item.Boiando) continue;
+                Vector3 posicao = item.transform.position;
+                float dx = posicao.x - centro.x, dz = posicao.z - centro.z;
+                float d2 = dx * dx + dz * dz;
+                if (d2 > alcance2) continue;
+                if (quantidade == MaximoEntulhos && d2 >= distancias[MaximoEntulhos - 1]) continue;
+
+                int j = quantidade < MaximoEntulhos ? quantidade++ : MaximoEntulhos - 1;
+                while (j > 0 && distancias[j - 1] > d2)
+                {
+                    distancias[j] = distancias[j - 1];
+                    entulhos[j] = entulhos[j - 1];
+                    j--;
+                }
+                distancias[j] = d2;
+                entulhos[j] = new Vector4(posicao.x, posicao.y, posicao.z, raioEntulho);
+            }
+            for (int i = quantidade; i < MaximoEntulhos; i++) entulhos[i] = Vector4.zero;
+            Shader.SetGlobalVectorArray(IdEntulhos, entulhos);
+            Shader.SetGlobalFloat(IdQuantidade, quantidade);
+        }
+    }
+}

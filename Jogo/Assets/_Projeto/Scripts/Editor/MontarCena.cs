@@ -56,7 +56,7 @@ namespace Jogo.Ferramentas
             Material madeira = ObterMaterial(Raiz + "/Materiais/Madeira.mat", shaderLit, new Color(0.74f, 0.52f, 0.31f));
             Material madeiraClara = ObterMaterial(Raiz + "/Materiais/MadeiraClara.mat", shaderLit, new Color(0.84f, 0.64f, 0.41f));
             Material madeiraEscura = ObterMaterial(Raiz + "/Materiais/MadeiraEscura.mat", shaderLit, new Color(0.47f, 0.31f, 0.19f));
-            ObterMaterial(Raiz + "/Materiais/Oceano.mat", shaderOceano, null);
+            LigarTexturasAgua(ObterMaterial(Raiz + "/Materiais/Oceano.mat", shaderOceano, null));
             Material ceu = ObterMaterialCeu();
             ObterMaterial(Raiz + "/Materiais/Areia.mat", shaderLit, new Color(0.95f, 0.85f, 0.6f));
             ObterMaterial(Raiz + "/Materiais/Grama.mat", shaderLit, new Color(0.42f, 0.75f, 0.33f));
@@ -113,6 +113,7 @@ namespace Jogo.Ferramentas
             var jangada = objetoJangada.AddComponent<Jangada>();
             Definir(jangada, "prefabFundacao", prefabFundacao);
             var flutuacao = objetoJangada.AddComponent<FlutuacaoJangada>();
+            objetoJangada.AddComponent<MascaraAguaJangada>(); // o mar não cobre o convés + espuma (P2-05)
 
             // Jogador
             var objetoJogador = new GameObject("Jogador");
@@ -132,7 +133,7 @@ namespace Jogo.Ferramentas
             camera.clearFlags = ceu != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
             camera.backgroundColor = CorCeu;
             camera.nearClipPlane = 0.05f;
-            camera.farClipPlane = 160f;
+            camera.farClipPlane = 240f; // o mar vai até 200 m (P2-04); a neblina fecha antes
             camera.fieldOfView = 70f;
             cabeca.AddComponent<AudioListener>();
             camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
@@ -210,6 +211,13 @@ namespace Jogo.Ferramentas
             Definir(hud, "construtor", construtor);
             Definir(hud, "tubarao", tubarao);
             Definir(hud, "flutuacao", flutuacao);
+
+            // Água (P2): entulhos e ilha para a espuma; embaixo d'água com partículas presas à câmera.
+            var objetoAgua = new GameObject("Agua");
+            objetoAgua.AddComponent<AguaGlobais>();
+            var embaixo = objetoAgua.AddComponent<EmbaixoDagua>();
+            Definir(embaixo, "particulas", CriarParticulasSubmersas(camera.transform));
+            CriarRespingos(objetoAgua.transform);
 
             // Tempestade (P1-06): chuva fina presa ao corpo do jogador (só gira para os lados).
             var clima = new GameObject("Clima");
@@ -402,6 +410,93 @@ namespace Jogo.Ferramentas
             return particulas;
         }
 
+        /// <summary>Respingos (P2-06): gotas brancas que sobem e caem, emitidas sob demanda pelo Respingos.cs.</summary>
+        private static void CriarRespingos(Transform pai)
+        {
+            var objeto = new GameObject("Respingos");
+            objeto.transform.SetParent(pai, false);
+            var particulas = objeto.AddComponent<ParticleSystem>();
+            particulas.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            ParticleSystem.MainModule principal = particulas.main;
+            principal.loop = false;
+            principal.playOnAwake = false;
+            principal.duration = 1f;
+            principal.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.85f);
+            principal.startSpeed = new ParticleSystem.MinMaxCurve(0.7f, 1.2f); // multiplicado pela força
+            principal.startColor = new ParticleSystem.MinMaxGradient(new Color(0.92f, 0.98f, 1f, 0.9f), new Color(1f, 1f, 1f, 1f));
+            principal.gravityModifier = 1.2f;
+            principal.maxParticles = 300;
+            principal.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            ParticleSystem.EmissionModule emissao = particulas.emission;
+            emissao.enabled = false; // só Emit() sob demanda
+
+            ParticleSystem.ShapeModule forma = particulas.shape;
+            forma.shapeType = ParticleSystemShapeType.Cone;
+            forma.angle = 28f;
+            forma.radius = 0.25f;
+            forma.rotation = new Vector3(-90f, 0f, 0f); // para cima
+
+            ParticleSystem.SizeOverLifetimeModule tamanho = particulas.sizeOverLifetime;
+            tamanho.enabled = true;
+            tamanho.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
+
+            var desenho = objeto.GetComponent<ParticleSystemRenderer>();
+            desenho.renderMode = ParticleSystemRenderMode.Billboard;
+            desenho.shadowCastingMode = ShadowCastingMode.Off;
+            desenho.receiveShadows = false;
+            desenho.sharedMaterial = MaterialChuva(); // bolinha macia transparente
+            objeto.AddComponent<Respingos>();
+        }
+
+        /// <summary>Partículas em suspensão embaixo d'água (P2-07): pontinhos claros flutuando devagar.</summary>
+        private static ParticleSystem CriarParticulasSubmersas(Transform camera)
+        {
+            var objeto = new GameObject("Particulas embaixo d'agua");
+            objeto.transform.SetParent(camera, false);
+
+            var particulas = objeto.AddComponent<ParticleSystem>();
+            particulas.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule principal = particulas.main;
+            principal.loop = true;
+            principal.playOnAwake = false;
+            principal.prewarm = true;
+            principal.startLifetime = new ParticleSystem.MinMaxCurve(4f, 7f);
+            principal.startSpeed = new ParticleSystem.MinMaxCurve(0.02f, 0.12f);
+            principal.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.09f);
+            principal.startColor = new ParticleSystem.MinMaxGradient(new Color(0.8f, 1f, 0.96f, 0.35f), new Color(0.92f, 1f, 1f, 0.7f));
+            principal.maxParticles = 300;
+            principal.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            ParticleSystem.EmissionModule emissao = particulas.emission;
+            emissao.rateOverTime = 55f;
+
+            ParticleSystem.ShapeModule forma = particulas.shape;
+            forma.shapeType = ParticleSystemShapeType.Box;
+            forma.scale = new Vector3(10f, 6f, 10f);
+
+            ParticleSystem.NoiseModule ruido = particulas.noise;
+            ruido.enabled = true;
+            ruido.strength = 0.15f;
+            ruido.frequency = 0.3f;
+
+            ParticleSystem.ColorOverLifetimeModule cor = particulas.colorOverLifetime;
+            cor.enabled = true;
+            var gradiente = new Gradient();
+            gradiente.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(1f, 0.75f), new GradientAlphaKey(0f, 1f) });
+            cor.color = gradiente;
+
+            var desenho = objeto.GetComponent<ParticleSystemRenderer>();
+            desenho.renderMode = ParticleSystemRenderMode.Billboard;
+            desenho.shadowCastingMode = ShadowCastingMode.Off;
+            desenho.receiveShadows = false;
+            desenho.sharedMaterial = MaterialChuva(); // mesma bolinha macia transparente
+            return particulas;
+        }
+
         private static Material MaterialChuva()
         {
             const string caminho = Raiz + "/Materiais/Chuva.mat";
@@ -424,6 +519,26 @@ namespace Jogo.Ferramentas
             material.SetTexture("_BaseMap", AssetDatabase.GetBuiltinExtraResource<Texture2D>("Default-Particle.psd"));
             EditorUtility.SetDirty(material);
             return material;
+        }
+
+        /// <summary>Texturas do mar (P2-01/P2-02): normais das marolas e ruído da espuma, geradas se faltarem.</summary>
+        private static void LigarTexturasAgua(Material oceano)
+        {
+            const string normais = Raiz + "/Texturas/AguaNormais.png";
+            const string espuma = Raiz + "/Texturas/AguaEspuma.png";
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(normais) == null || AssetDatabase.LoadAssetAtPath<Texture2D>(espuma) == null)
+                GerarTexturasAgua.Gerar();
+            if (oceano.shader != Shader.Find("Jogo/Oceano")) oceano.shader = Shader.Find("Jogo/Oceano");
+            oceano.SetTexture("_TexturaNormais", AssetDatabase.LoadAssetAtPath<Texture2D>(normais));
+            oceano.SetTexture("_TexturaEspuma", AssetDatabase.LoadAssetAtPath<Texture2D>(espuma));
+            // Valores do visual ficam aqui (o material antigo guardava os do shader velho).
+            oceano.SetFloat("_InicioEspuma", 0.8f);
+            oceano.SetFloat("_ForcaEspumaCrista", 0.55f);
+            oceano.SetFloat("_ForcaEspumaContato", 0.8f);
+            oceano.SetFloat("_ForcaDetalhe", 0.45f);
+            oceano.SetFloat("_Brilho", 0.9f);
+            oceano.SetColor("_CorEspuma", new Color(0.96f, 1f, 1f));
+            EditorUtility.SetDirty(oceano);
         }
 
         /// <summary>Material do céu (P1-01): shader Jogo/Ceu com a textura de ruído das nuvens.</summary>
@@ -514,7 +629,10 @@ namespace Jogo.Ferramentas
 
         private static void CriarPrefabFundacao(Material madeira, Material madeiraClara, Material madeiraEscura)
         {
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(CaminhoFundacao) != null) return;
+            // Versão com "Base" (P2-08): se o prefab antigo (sem base) existir, refaz.
+            GameObject existente = AssetDatabase.LoadAssetAtPath<GameObject>(CaminhoFundacao);
+            if (existente != null && existente.transform.Find("Base") != null) return;
+            if (existente != null) AssetDatabase.DeleteAsset(CaminhoFundacao);
 
             float t = TamanhoCelula;
             var raiz = new GameObject("Fundacao");
@@ -528,6 +646,9 @@ namespace Jogo.Ferramentas
             {
                 CriarCubo("Tabua " + (i + 1), raiz.transform, new Vector3(-t * 0.5f + largura * (i + 0.5f), -0.06f, 0f), new Vector3(largura * 0.92f, 0.12f, t * 0.98f), cores[i]);
             }
+            // Base inteiriça embaixo das tábuas (P2-08): as frestas de 3 cm entre as tábuas e entre as
+            // células deixavam ver o céu ou o mar através da jangada (a "linha de emenda" da vista 04).
+            CriarCubo("Base", raiz.transform, new Vector3(0f, -0.115f, 0f), new Vector3(t, 0.03f, t), madeiraEscura);
             CriarCubo("Viga 1", raiz.transform, new Vector3(0f, -0.17f, t * 0.3f), new Vector3(t * 0.98f, 0.1f, 0.16f), madeiraEscura);
             CriarCubo("Viga 2", raiz.transform, new Vector3(0f, -0.17f, -t * 0.3f), new Vector3(t * 0.98f, 0.1f, 0.16f), madeiraEscura);
 
