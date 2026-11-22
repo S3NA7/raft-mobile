@@ -54,6 +54,8 @@ namespace Jogo.UI
         private int numeroVida = int.MinValue, numeroFome = int.MinValue, numeroSede = int.MinValue;
         private string ultimaFerramenta;
         private string ultimaDirecaoAlerta;
+        private string direcaoFrente, direcaoAtras, direcaoDireita, direcaoEsquerda;
+        private bool? ultimaAncora;
         private readonly List<string> ferramentasVisiveis = new List<string>();
         private Sprite circuloEscolhido, circuloNormal, cartaoEscolhido, cartaoNormal;
         private Image iconeVida, iconeFome, iconeSede;
@@ -104,6 +106,10 @@ namespace Jogo.UI
         private void Awake()
         {
             Entrada.Bloqueado = false; // pode ter ficado ligado se a cena foi recarregada com um painel aberto
+            direcaoFrente = Textos.T("hud.frente");
+            direcaoAtras = Textos.T("hud.atras");
+            direcaoDireita = Textos.T("hud.direita");
+            direcaoEsquerda = Textos.T("hud.esquerda");
             fonte = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (pesca == null && jogador != null) pesca = jogador.GetComponent<PescaJogador>();
             if (ferramentas == null && jogador != null) ferramentas = jogador.GetComponent<FerramentasJogador>();
@@ -205,7 +211,7 @@ namespace Jogo.UI
             ControlesToque.Joystick.Configurar(pino.rectTransform, 150f);
 
             // Botão principal: faz a ação da ferramenta na mão (gancho, pescar, atacar).
-            ControlesToque.Gancho = BotaoAcao("Principal", new Vector2(-220f, 230f), 240f, "gancho", "GANCHO", out Image botaoPrincipal, out iconePrincipal, out rotuloPrincipal);
+            ControlesToque.Gancho = BotaoAcao("Principal", new Vector2(-220f, 230f), 240f, "gancho", Textos.T("hud.gancho"), out Image botaoPrincipal, out iconePrincipal, out rotuloPrincipal);
             anelForca = Imagem("Forca", botaoPrincipal.transform, Meio, Vector2.zero, new Vector2(240f, 240f),
                 EstiloUI.Circulo(Color.clear, EstiloUI.Ouro, 14), Color.white);
             anelForca.type = Image.Type.Filled;
@@ -214,12 +220,12 @@ namespace Jogo.UI
             anelForca.fillClockwise = true;
             anelForca.fillAmount = 0f;
 
-            ControlesToque.Interagir = BotaoAcao("Usar", new Vector2(-480f, 160f), 160f, "mao", "USAR", out Image botaoUsar, out _, out _);
+            ControlesToque.Interagir = BotaoAcao("Usar", new Vector2(-480f, 160f), 160f, "mao", Textos.T("hud.usar"), out Image botaoUsar, out _, out _);
             brilhoUsar = Imagem("Brilho", botaoUsar.transform, Meio, Vector2.zero, new Vector2(176f, 176f),
                 EstiloUI.Circulo(Color.clear, EstiloUI.Ouro, 10), Color.white).gameObject;
             brilhoUsar.transform.SetAsFirstSibling();
 
-            ControlesToque.Pular = BotaoAcao("Pular", new Vector2(-440f, 390f), 140f, "seta", "PULAR", out _, out _, out _);
+            ControlesToque.Pular = BotaoAcao("Pular", new Vector2(-440f, 390f), 140f, "seta", Textos.T("hud.pular"), out _, out _, out _);
             ControlesToque.Atacar = null; // a lança agora é uma ferramenta da barra
         }
 
@@ -277,7 +283,7 @@ namespace Jogo.UI
             rect.pivot = new Vector2(0f, 0.5f);
             rect.offsetMin = new Vector2(4f, 4f);
             rect.offsetMax = new Vector2(-4f, -4f);
-            valor = Texto("Valor", pai, new Vector2(0f, 0.5f), new Vector2(395f, y), new Vector2(50f, 36f), "100", 22, TextAnchor.MiddleRight, EstiloUI.Creme);
+            valor = Texto("Valor", pai, new Vector2(0f, 0.5f), new Vector2(395f, y), new Vector2(50f, 36f), Textos.F("hud.numero", 100), 22, TextAnchor.MiddleRight, EstiloUI.Creme);
             return imagemIcone;
         }
 
@@ -285,14 +291,14 @@ namespace Jogo.UI
 
         private void CriarBotoesTopo()
         {
-            BotaoRedondo("Menu", new Vector2(-75f, -75f), "menu", "PAUSA", AlternarMenu, out _, out _);
-            BotaoRedondo("Ancora", new Vector2(-200f, -75f), "ancora", "ÂNCORA", AlternarAncora, out iconeAncora, out rotuloAncora);
-            BotaoRedondo("Construir", new Vector2(-325f, -75f), "martelo", "CONSTRUIR", AlternarConstrucao, out _, out _);
-            BotaoRedondo("Mochila", new Vector2(-450f, -75f), "mochila", "MOCHILA", AlternarMochila, out _, out _);
+            BotaoRedondo("Menu", new Vector2(-75f, -75f), "menu", Textos.T("hud.pausa"), AlternarMenu, out _, out _);
+            BotaoRedondo("Ancora", new Vector2(-200f, -75f), "ancora", Textos.T("hud.ancora"), AlternarAncora, out iconeAncora, out rotuloAncora);
+            BotaoRedondo("Construir", new Vector2(-325f, -75f), "martelo", Textos.T("hud.construir"), AlternarConstrucao, out _, out _);
+            BotaoRedondo("Mochila", new Vector2(-450f, -75f), "mochila", Textos.T("hud.mochila"), AlternarMochila, out _, out _);
 
 #if UNITY_EDITOR
             Texto("Ajuda editor", raiz, BaixoMeio, new Vector2(0f, 22f), new Vector2(1500f, 36f),
-                "Só no editor: WASD anda · botão direito + mouse olha · F ação · 1/2/3 ferramenta · E usar · Espaço pula · Tab mochila · B construir · G âncora",
+                Textos.T("hud.ajuda_editor"),
                 18, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.6f), false);
 #endif
         }
@@ -351,7 +357,7 @@ namespace Jogo.UI
                 EstiloUI.Painel(EstiloUI.MadeiraEscura, EstiloUI.MadeiraBorda), Color.white, true);
             Transform t = painel.transform;
 
-            Texto("Titulo", t, CimaMeio, new Vector2(-110f, -28f), new Vector2(600f, 40f), "CONSTRUIR", 26, TextAnchor.MiddleCenter, EstiloUI.Ouro);
+            Texto("Titulo", t, CimaMeio, new Vector2(-110f, -28f), new Vector2(600f, 40f), Textos.T("hud.construir"), 26, TextAnchor.MiddleCenter, EstiloUI.Ouro);
 
             // Cartões em uma faixa que rola para os lados.
             CriarRolagem(t, new Vector2(-110f, -5f), new Vector2(610f, 145f), false, out RectTransform faixa);
@@ -364,8 +370,8 @@ namespace Jogo.UI
             faixa.sizeDelta = new Vector2(x, 145f);
 
             textoCusto = Texto("Custo", t, BaixoMeio, new Vector2(-110f, 26f), new Vector2(620f, 34f), "", 21, TextAnchor.MiddleCenter, EstiloUI.Creme);
-            Botao("Confirmar", t, Meio, new Vector2(315f, 38f), new Vector2(180f, 88f), "CONSTRUIR", () => construtor.Confirmar(), Estilo.Musgo, 24);
-            Botao("Sair", t, Meio, new Vector2(315f, -62f), new Vector2(180f, 62f), "SAIR", AlternarConstrucao, Estilo.Perigo, 24);
+            Botao("Confirmar", t, Meio, new Vector2(315f, 38f), new Vector2(180f, 88f), Textos.T("hud.construir"), () => construtor.Confirmar(), Estilo.Musgo, 24);
+            Botao("Sair", t, Meio, new Vector2(315f, -62f), new Vector2(180f, 62f), Textos.T("hud.sair"), AlternarConstrucao, Estilo.Perigo, 24);
 
             painelConstrucao = painel.gameObject;
             painelConstrucao.SetActive(false);
@@ -398,17 +404,17 @@ namespace Jogo.UI
             Transform t = painel.transform;
 
             Imagem("Icone", t, CimaMeio, new Vector2(-110f, -45f), new Vector2(54f, 54f), EstiloUI.Icone("mochila"), EstiloUI.Ouro);
-            Texto("Titulo", t, CimaMeio, new Vector2(20f, -45f), new Vector2(300f, 60f), "MOCHILA", 40, TextAnchor.MiddleCenter, EstiloUI.Ouro);
+            Texto("Titulo", t, CimaMeio, new Vector2(20f, -45f), new Vector2(300f, 60f), Textos.T("hud.mochila"), 40, TextAnchor.MiddleCenter, EstiloUI.Ouro);
             BotaoFechar(t, AlternarMochila);
 
             Image esquerda = Imagem("Itens", t, Meio, new Vector2(-375f, -38f), new Vector2(720f, 720f),
                 EstiloUI.Painel(EstiloUI.Pergaminho, EstiloUI.MadeiraBorda, 18, 4), Color.white);
-            Texto("Cabecalho", esquerda.transform, CimaMeio, new Vector2(0f, -32f), new Vector2(600f, 44f), "ITENS", 28, TextAnchor.MiddleCenter, EstiloUI.TextoEscuro, true, false);
+            Texto("Cabecalho", esquerda.transform, CimaMeio, new Vector2(0f, -32f), new Vector2(600f, 44f), Textos.T("hud.itens"), 28, TextAnchor.MiddleCenter, EstiloUI.TextoEscuro, true, false);
             CriarRolagem(esquerda.transform, new Vector2(0f, -30f), new Vector2(700f, 640f), true, out gradeItens);
 
             Image direita = Imagem("Fabricar", t, Meio, new Vector2(375f, -38f), new Vector2(720f, 720f),
                 EstiloUI.Painel(EstiloUI.Pergaminho, EstiloUI.MadeiraBorda, 18, 4), Color.white);
-            Texto("Cabecalho", direita.transform, CimaMeio, new Vector2(0f, -32f), new Vector2(600f, 44f), "FABRICAR", 28, TextAnchor.MiddleCenter, EstiloUI.TextoEscuro, true, false);
+            Texto("Cabecalho", direita.transform, CimaMeio, new Vector2(0f, -32f), new Vector2(600f, 44f), Textos.T("hud.fabricar"), 28, TextAnchor.MiddleCenter, EstiloUI.TextoEscuro, true, false);
             CriarRolagem(direita.transform, new Vector2(0f, -30f), new Vector2(700f, 640f), true, out listaReceitas);
 
             painelMochila = painel.gameObject;
@@ -443,15 +449,15 @@ namespace Jogo.UI
             Image painel = Imagem("Pausa", raiz, Meio, Vector2.zero, new Vector2(640f, 540f),
                 EstiloUI.Painel(EstiloUI.MadeiraEscura, EstiloUI.MadeiraBorda, 24, 6), Color.white, true);
             Transform t = painel.transform;
-            Texto("Titulo", t, CimaMeio, new Vector2(0f, -60f), new Vector2(500f, 60f), "PAUSA", 44, TextAnchor.MiddleCenter, EstiloUI.Ouro);
-            Botao("Continuar", t, Meio, new Vector2(0f, 60f), new Vector2(420f, 90f), "CONTINUAR", AlternarMenu, Estilo.Musgo, 30);
-            Botao("Salvar", t, Meio, new Vector2(0f, -45f), new Vector2(420f, 90f), "SALVAR", () =>
+            Texto("Titulo", t, CimaMeio, new Vector2(0f, -60f), new Vector2(500f, 60f), Textos.T("hud.pausa"), 44, TextAnchor.MiddleCenter, EstiloUI.Ouro);
+            Botao("Continuar", t, Meio, new Vector2(0f, 60f), new Vector2(420f, 90f), Textos.T("hud.continuar"), AlternarMenu, Estilo.Musgo, 30);
+            Botao("Salvar", t, Meio, new Vector2(0f, -45f), new Vector2(420f, 90f), Textos.T("hud.salvar"), () =>
             {
                 Partida.Instancia.Salvar();
-                Partida.Instancia.Avisar("Jogo salvo");
+                Partida.Instancia.Avisar(Textos.T("aviso.jogo_salvo"));
             }, Estilo.Madeira, 30);
-            Botao("Novo", t, Meio, new Vector2(0f, -150f), new Vector2(420f, 90f), "NOVO JOGO", () => Partida.Instancia.NovoJogo(), Estilo.Perigo, 30);
-            Texto("Aviso", t, Meio, new Vector2(0f, -215f), new Vector2(560f, 30f), "Novo jogo apaga o progresso salvo", 18, TextAnchor.MiddleCenter, new Color(1f, 0.95f, 0.84f, 0.6f), false);
+            Botao("Novo", t, Meio, new Vector2(0f, -150f), new Vector2(420f, 90f), Textos.T("hud.novo_jogo"), () => Partida.Instancia.NovoJogo(), Estilo.Perigo, 30);
+            Texto("Aviso", t, Meio, new Vector2(0f, -215f), new Vector2(560f, 30f), Textos.T("hud.apagar_progresso"), 18, TextAnchor.MiddleCenter, new Color(1f, 0.95f, 0.84f, 0.6f), false);
             painelMenu = painel.gameObject;
             painelMenu.SetActive(false);
         }
@@ -591,14 +597,14 @@ namespace Jogo.UI
                 if (celula.quantidadeMostrada != pilha.quantidade)
                 {
                     celula.quantidadeMostrada = pilha.quantidade;
-                    celula.quantidade.text = "x" + pilha.quantidade;
+                    celula.quantidade.text = Textos.F("hud.quantidade", pilha.quantidade);
                 }
                 celula.caixa.anchoredPosition = new Vector2(120f + (i % 3) * 230f, -66f - (i / 3) * 124f);
             }
 
             if (textoMochilaVazia == null)
             {
-                textoMochilaVazia = Texto("Vazio", gradeItens, CimaEsquerda, new Vector2(350f, -60f), new Vector2(600f, 50f), "Vazia", 26,
+                textoMochilaVazia = Texto("Vazio", gradeItens, CimaEsquerda, new Vector2(350f, -60f), new Vector2(600f, 50f), Textos.T("hud.vazia"), 26,
                     TextAnchor.MiddleCenter, new Color(0.25f, 0.15f, 0.08f, 0.6f), true, false).gameObject;
             }
             textoMochilaVazia.SetActive(itensMochila.Count == 0);
@@ -631,7 +637,7 @@ namespace Jogo.UI
 
             if (item != null && item.Consumivel)
             {
-                Botao("Usar", t, Meio, new Vector2(0f, -38f), new Vector2(196f, 36f), item.sede > item.fome ? "BEBER" : "COMER",
+                Botao("Usar", t, Meio, new Vector2(0f, -38f), new Vector2(196f, 36f), item.sede > item.fome ? Textos.T("hud.beber") : Textos.T("hud.comer"),
                     () => Partida.Instancia.UsarItem(id), Estilo.Musgo, 20);
             }
             return new CelulaMochila { caixa = celula.rectTransform, quantidade = quantidade, quantidadeMostrada = int.MinValue };
@@ -649,7 +655,7 @@ namespace Jogo.UI
             Text texto = Texto("Ingredientes", t, new Vector2(0f, 0.5f), new Vector2(290f, -20f), new Vector2(360f, 40f), "", 18, TextAnchor.MiddleLeft, EstiloUI.TextoEscuro, false, false);
             texto.supportRichText = true;
 
-            Button botao = Botao("Fazer", t, new Vector2(1f, 0.5f), new Vector2(-90f, 0f), new Vector2(150f, 74f), "FAZER",
+            Button botao = Botao("Fazer", t, new Vector2(1f, 0.5f), new Vector2(-90f, 0f), new Vector2(150f, 74f), Textos.T("hud.fazer"),
                 () => Partida.Instancia.Fabricar(receita), Estilo.Madeira, 24);
             return new LinhaMochila { receita = receita, ingredientes = texto, botao = botao, fundoBotao = (Image)botao.targetGraphic };
         }
@@ -663,8 +669,9 @@ namespace Jogo.UI
                 Ingrediente ingrediente = ingredientes[i];
                 if (i > 0) montador.Append("   ");
                 montador.Append(inventario.Tem(ingrediente.id, ingrediente.quantidade) ? "<color=#2f6b1f>" : "<color=#9b2a1e>");
-                montador.Append(ingrediente.quantidade).Append(' ').Append(BancoItens.Nome(ingrediente.id));
-                montador.Append(" (").Append(inventario.Quantidade(ingrediente.id)).Append(")</color>");
+                montador.Append(Textos.F("hud.ingrediente", ingrediente.quantidade,
+                    BancoItens.Nome(ingrediente.id), inventario.Quantidade(ingrediente.id)));
+                montador.Append("</color>");
             }
             string texto = montador.ToString();
             if (texto != linha.textoMostrado)
@@ -707,7 +714,7 @@ namespace Jogo.UI
             if (numero != numeroMostrado)
             {
                 numeroMostrado = numero;
-                valor.text = numero.ToString(); // só quando muda (ToString cria texto novo)
+                valor.text = Textos.F("hud.numero", numero); // só quando muda (ToString cria texto novo)
             }
 
             // Abaixo do aviso: a barra e o ícone pulsam.
@@ -731,8 +738,8 @@ namespace Jogo.UI
             {
                 ultimaFerramenta = ferramenta;
                 iconePrincipal.sprite = EstiloUI.Icone(ferramenta);
+                rotuloPrincipal.text = ferramenta == "vara" ? Textos.T("hud.pescar") : ferramenta == "lanca" ? Textos.T("hud.atacar") : Textos.T("hud.gancho");
             }
-            rotuloPrincipal.text = ferramenta == "vara" ? "PESCAR" : ferramenta == "lanca" ? "ATACAR" : "GANCHO";
 
             if (pesca != null && pesca.Fisgado)
             {
@@ -749,7 +756,11 @@ namespace Jogo.UI
 
             bool ancorada = flutuacao.Ancorada;
             iconeAncora.color = ancorada ? EstiloUI.Ouro : EstiloUI.Creme;
-            rotuloAncora.text = ancorada ? "ANCORADO" : "ÂNCORA";
+            if (ultimaAncora != ancorada)
+            {
+                ultimaAncora = ancorada;
+                rotuloAncora.text = ancorada ? Textos.T("hud.ancorado") : Textos.T("hud.ancora");
+            }
             rotuloAncora.color = ancorada ? EstiloUI.Ouro : EstiloUI.Creme;
         }
 
@@ -798,7 +809,7 @@ namespace Jogo.UI
             if (direcao != ultimaDirecaoAlerta)
             {
                 ultimaDirecaoAlerta = direcao;
-                textoAlerta.text = "TUBARÃO ATACANDO " + direcao;
+                textoAlerta.text = Textos.F("hud.alerta_tubarao", direcao);
             }
             float pulso = 1f + 0.04f * Mathf.Sin(Time.time * 10f);
             faixaAlerta.transform.localScale = new Vector3(pulso, pulso, 1f);
@@ -844,7 +855,7 @@ namespace Jogo.UI
             {
                 existente.quantidade += quantidade;
                 existente.tempo = 3f;
-                existente.texto.text = $"+{existente.quantidade}  {BancoItens.Nome(id)}";
+                existente.texto.text = Textos.F("hud.coleta", existente.quantidade, BancoItens.Nome(id));
                 return;
             }
 
@@ -855,7 +866,7 @@ namespace Jogo.UI
             {
                 Imagem("Icone", fundo.transform, new Vector2(0f, 0.5f), new Vector2(38f, 0f), new Vector2(44f, 44f), EstiloUI.IconeDoItem(item), item.cor);
             }
-            Text texto = Texto("Texto", fundo.transform, Meio, new Vector2(28f, 0f), new Vector2(250f, 56f), $"+{quantidade}  {BancoItens.Nome(id)}", 26, TextAnchor.MiddleLeft, EstiloUI.Creme);
+            Text texto = Texto("Texto", fundo.transform, Meio, new Vector2(28f, 0f), new Vector2(250f, 56f), Textos.F("hud.coleta", quantidade, BancoItens.Nome(id)), 26, TextAnchor.MiddleLeft, EstiloUI.Creme);
             var grupo = fundo.gameObject.AddComponent<CanvasGroup>();
             grupo.blocksRaycasts = false;
 
@@ -923,9 +934,9 @@ namespace Jogo.UI
             Vector3 paraPonto = ponto - jogador.Cabeca.position;
             paraPonto.y = 0f;
             float angulo = Vector3.SignedAngle(frente, paraPonto, Vector3.up);
-            if (Mathf.Abs(angulo) < 45f) return "À FRENTE";
-            if (Mathf.Abs(angulo) > 135f) return "ATRÁS";
-            return angulo > 0f ? "À DIREITA" : "À ESQUERDA";
+            if (Mathf.Abs(angulo) < 45f) return direcaoFrente;
+            if (Mathf.Abs(angulo) > 135f) return direcaoAtras;
+            return angulo > 0f ? direcaoDireita : direcaoEsquerda;
         }
 
         // ---------- Ajudantes ----------

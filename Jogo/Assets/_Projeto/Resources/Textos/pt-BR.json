@@ -1,0 +1,452 @@
+{
+    "textos":  [
+                   {
+                       "chave":  "aviso.ancora_baixada",
+                       "texto":  "Âncora baixada"
+                   },
+                   {
+                       "chave":  "aviso.ancora_recolhida",
+                       "texto":  "Âncora recolhida"
+                   },
+                   {
+                       "chave":  "aviso.bebeu",
+                       "texto":  "Bebeu {0}"
+                   },
+                   {
+                       "chave":  "aviso.bom_dia",
+                       "texto":  "Bom dia!"
+                   },
+                   {
+                       "chave":  "aviso.comeu",
+                       "texto":  "Comeu {0}"
+                   },
+                   {
+                       "chave":  "aviso.construcao_invalida",
+                       "texto":  "Não dá para construir aí"
+                   },
+                   {
+                       "chave":  "aviso.desmaiou",
+                       "texto":  "Você desmaiou e acordou na jangada"
+                   },
+                   {
+                       "chave":  "aviso.dormir_noite",
+                       "texto":  "Só dá para dormir à noite"
+                   },
+                   {
+                       "chave":  "aviso.faltam_construcao",
+                       "texto":  "Faltam materiais: {0} {1} e {2} {3}"
+                   },
+                   {
+                       "chave":  "aviso.faltam_receita",
+                       "texto":  "Faltam materiais para {0}."
+                   },
+                   {
+                       "chave":  "aviso.fazer_mochila",
+                       "texto":  "Faça {0} na mochila"
+                   },
+                   {
+                       "chave":  "aviso.fome",
+                       "texto":  "Você está com fome!"
+                   },
+                   {
+                       "chave":  "aviso.fundacao_consertada",
+                       "texto":  "Fundação consertada"
+                   },
+                   {
+                       "chave":  "aviso.ilha",
+                       "texto":  "Ilha à vista!"
+                   },
+                   {
+                       "chave":  "aviso.jogo_salvo",
+                       "texto":  "Jogo salvo"
+                   },
+                   {
+                       "chave":  "aviso.mordida",
+                       "texto":  "O tubarão te mordeu!"
+                   },
+                   {
+                       "chave":  "aviso.peixe_escapou",
+                       "texto":  "O peixe escapou"
+                   },
+                   {
+                       "chave":  "aviso.perdeu_estacao",
+                       "texto":  "Você perdeu {0}"
+                   },
+                   {
+                       "chave":  "aviso.precisa_batata",
+                       "texto":  "Precisa de 1 Batata crua"
+                   },
+                   {
+                       "chave":  "aviso.precisa_tabua",
+                       "texto":  "Precisa de 1 Tábua"
+                   },
+                   {
+                       "chave":  "aviso.precisa_tabuas",
+                       "texto":  "Precisa de {0} Tábua"
+                   },
+                   {
+                       "chave":  "aviso.purificador_materiais",
+                       "texto":  "Precisa de 1 Copo vazio e 1 Tábua"
+                   },
+                   {
+                       "chave":  "aviso.save_corrompido",
+                       "texto":  "O save estava estragado: começando de novo"
+                   },
+                   {
+                       "chave":  "aviso.save_recuperado",
+                       "texto":  "O save tinha um problema: voltei para o anterior"
+                   },
+                   {
+                       "chave":  "aviso.sede",
+                       "texto":  "Você está com sede!"
+                   },
+                   {
+                       "chave":  "aviso.sem_comida_crua",
+                       "texto":  "Nada cru para assar"
+                   },
+                   {
+                       "chave":  "aviso.terra",
+                       "texto":  "Terra firme!"
+                   },
+                   {
+                       "chave":  "aviso.tubarao",
+                       "texto":  "Tubarão!"
+                   },
+                   {
+                       "chave":  "aviso.tubarao_fugiu",
+                       "texto":  "O tubarão fugiu"
+                   },
+                   {
+                       "chave":  "aviso.tubarao_morto",
+                       "texto":  "Você matou o tubarão!"
+                   },
+                   {
+                       "chave":  "construcao.cama",
+                       "texto":  "Cama"
+                   },
+                   {
+                       "chave":  "construcao.consertar",
+                       "texto":  "Consertar fundação ({0:0}%) — {1} Tábua"
+                   },
+                   {
+                       "chave":  "construcao.custo_estacao",
+                       "texto":  "{0} na mochila: {1}"
+                   },
+                   {
+                       "chave":  "construcao.custo_fundacao",
+                       "texto":  "{0} Tábua ({1})  ·  {2} Plástico ({3})"
+                   },
+                   {
+                       "chave":  "construcao.custo_parede",
+                       "texto":  "{0} Tábua ({1})  ·  {2} Corda ({3})"
+                   },
+                   {
+                       "chave":  "construcao.fundacao",
+                       "texto":  "Fundação"
+                   },
+                   {
+                       "chave":  "construcao.grelha",
+                       "texto":  "Grelha"
+                   },
+                   {
+                       "chave":  "construcao.horta",
+                       "texto":  "Horta"
+                   },
+                   {
+                       "chave":  "construcao.parede",
+                       "texto":  "Parede"
+                   },
+                   {
+                       "chave":  "construcao.purificador",
+                       "texto":  "Purificador"
+                   },
+                   {
+                       "chave":  "construcao.rede",
+                       "texto":  "Rede"
+                   },
+                   {
+                       "chave":  "construcao.vela",
+                       "texto":  "Vela"
+                   },
+                   {
+                       "chave":  "estacao.assando",
+                       "texto":  "Assando... {0}s"
+                   },
+                   {
+                       "chave":  "estacao.assar",
+                       "texto":  "Assar {0} (+1 Tábua)"
+                   },
+                   {
+                       "chave":  "estacao.baixar_vela",
+                       "texto":  "Baixar vela"
+                   },
+                   {
+                       "chave":  "estacao.cama",
+                       "texto":  "Cama"
+                   },
+                   {
+                       "chave":  "estacao.colher",
+                       "texto":  "Colher batatas"
+                   },
+                   {
+                       "chave":  "estacao.crescendo",
+                       "texto":  "Crescendo... {0}s"
+                   },
+                   {
+                       "chave":  "estacao.dormir",
+                       "texto":  "Dormir"
+                   },
+                   {
+                       "chave":  "estacao.esvaziar_rede",
+                       "texto":  "Esvaziar rede ({0})"
+                   },
+                   {
+                       "chave":  "estacao.grelha_vazia",
+                       "texto":  "Grelha (sem comida crua)"
+                   },
+                   {
+                       "chave":  "estacao.icar_vela",
+                       "texto":  "Içar vela"
+                   },
+                   {
+                       "chave":  "estacao.pegar_agua",
+                       "texto":  "Pegar copo de água"
+                   },
+                   {
+                       "chave":  "estacao.plantar",
+                       "texto":  "Plantar batata"
+                   },
+                   {
+                       "chave":  "estacao.purificando",
+                       "texto":  "Purificando... {0}s"
+                   },
+                   {
+                       "chave":  "estacao.purificar",
+                       "texto":  "Purificar água (1 Copo + 1 Tábua)"
+                   },
+                   {
+                       "chave":  "hud.ajuda_editor",
+                       "texto":  "Só no editor: WASD anda · botão direito + mouse olha · F ação · 1/2/3 ferramenta · E usar · Espaço pula · Tab mochila · B construir · G âncora"
+                   },
+                   {
+                       "chave":  "hud.alerta_tubarao",
+                       "texto":  "TUBARÃO ATACANDO {0}"
+                   },
+                   {
+                       "chave":  "hud.ancora",
+                       "texto":  "ÂNCORA"
+                   },
+                   {
+                       "chave":  "hud.ancorado",
+                       "texto":  "ANCORADO"
+                   },
+                   {
+                       "chave":  "hud.apagar_progresso",
+                       "texto":  "Novo jogo apaga o progresso salvo"
+                   },
+                   {
+                       "chave":  "hud.atacar",
+                       "texto":  "ATACAR"
+                   },
+                   {
+                       "chave":  "hud.atras",
+                       "texto":  "ATRÁS"
+                   },
+                   {
+                       "chave":  "hud.beber",
+                       "texto":  "BEBER"
+                   },
+                   {
+                       "chave":  "hud.coleta",
+                       "texto":  "+{0}  {1}"
+                   },
+                   {
+                       "chave":  "hud.comer",
+                       "texto":  "COMER"
+                   },
+                   {
+                       "chave":  "hud.construir",
+                       "texto":  "CONSTRUIR"
+                   },
+                   {
+                       "chave":  "hud.continuar",
+                       "texto":  "CONTINUAR"
+                   },
+                   {
+                       "chave":  "hud.direita",
+                       "texto":  "À DIREITA"
+                   },
+                   {
+                       "chave":  "hud.esquerda",
+                       "texto":  "À ESQUERDA"
+                   },
+                   {
+                       "chave":  "hud.fabricar",
+                       "texto":  "FABRICAR"
+                   },
+                   {
+                       "chave":  "hud.fazer",
+                       "texto":  "FAZER"
+                   },
+                   {
+                       "chave":  "hud.frente",
+                       "texto":  "À FRENTE"
+                   },
+                   {
+                       "chave":  "hud.gancho",
+                       "texto":  "GANCHO"
+                   },
+                   {
+                       "chave":  "hud.ingrediente",
+                       "texto":  "{0} {1} ({2})"
+                   },
+                   {
+                       "chave":  "hud.itens",
+                       "texto":  "ITENS"
+                   },
+                   {
+                       "chave":  "hud.mochila",
+                       "texto":  "MOCHILA"
+                   },
+                   {
+                       "chave":  "hud.novo_jogo",
+                       "texto":  "NOVO JOGO"
+                   },
+                   {
+                       "chave":  "hud.numero",
+                       "texto":  "{0}"
+                   },
+                   {
+                       "chave":  "hud.pausa",
+                       "texto":  "PAUSA"
+                   },
+                   {
+                       "chave":  "hud.pescar",
+                       "texto":  "PESCAR"
+                   },
+                   {
+                       "chave":  "hud.pular",
+                       "texto":  "PULAR"
+                   },
+                   {
+                       "chave":  "hud.quantidade",
+                       "texto":  "x{0}"
+                   },
+                   {
+                       "chave":  "hud.sair",
+                       "texto":  "SAIR"
+                   },
+                   {
+                       "chave":  "hud.salvar",
+                       "texto":  "SALVAR"
+                   },
+                   {
+                       "chave":  "hud.usar",
+                       "texto":  "USAR"
+                   },
+                   {
+                       "chave":  "hud.vazia",
+                       "texto":  "Vazia"
+                   },
+                   {
+                       "chave":  "interacao.pegar",
+                       "texto":  "Pegar {0}"
+                   },
+                   {
+                       "chave":  "item.barril",
+                       "texto":  "Barril"
+                   },
+                   {
+                       "chave":  "item.batata",
+                       "texto":  "Batata crua"
+                   },
+                   {
+                       "chave":  "item.batata_assada",
+                       "texto":  "Batata assada"
+                   },
+                   {
+                       "chave":  "item.cama",
+                       "texto":  "Cama"
+                   },
+                   {
+                       "chave":  "item.carne_tubarao",
+                       "texto":  "Carne de tubarão"
+                   },
+                   {
+                       "chave":  "item.carne_tubarao_assada",
+                       "texto":  "Carne assada"
+                   },
+                   {
+                       "chave":  "item.coco",
+                       "texto":  "Coco"
+                   },
+                   {
+                       "chave":  "item.copo",
+                       "texto":  "Copo vazio"
+                   },
+                   {
+                       "chave":  "item.copo_agua",
+                       "texto":  "Copo de água"
+                   },
+                   {
+                       "chave":  "item.corda",
+                       "texto":  "Corda"
+                   },
+                   {
+                       "chave":  "item.folha",
+                       "texto":  "Folha"
+                   },
+                   {
+                       "chave":  "item.grelha",
+                       "texto":  "Grelha"
+                   },
+                   {
+                       "chave":  "item.horta",
+                       "texto":  "Horta"
+                   },
+                   {
+                       "chave":  "item.lanca",
+                       "texto":  "Lança"
+                   },
+                   {
+                       "chave":  "item.peca_motor",
+                       "texto":  "Peça de motor"
+                   },
+                   {
+                       "chave":  "item.pedra",
+                       "texto":  "Pedra"
+                   },
+                   {
+                       "chave":  "item.peixe_assado",
+                       "texto":  "Peixe assado"
+                   },
+                   {
+                       "chave":  "item.peixe_cru",
+                       "texto":  "Peixe cru"
+                   },
+                   {
+                       "chave":  "item.plastico",
+                       "texto":  "Plástico"
+                   },
+                   {
+                       "chave":  "item.purificador",
+                       "texto":  "Purificador"
+                   },
+                   {
+                       "chave":  "item.rede",
+                       "texto":  "Rede de coleta"
+                   },
+                   {
+                       "chave":  "item.tabua",
+                       "texto":  "Tábua"
+                   },
+                   {
+                       "chave":  "item.vara",
+                       "texto":  "Vara de pesca"
+                   },
+                   {
+                       "chave":  "item.vela",
+                       "texto":  "Vela"
+                   }
+               ]
+}

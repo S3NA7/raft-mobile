@@ -50,12 +50,18 @@ namespace Jogo.Jogador
 
         // "Pegar Tábua" montado uma vez por item (montar todo quadro criaria lixo de memória).
         private static readonly Dictionary<string, string> rotulosPegar = new Dictionary<string, string>();
+        private static int versaoRotulos = -1;
 
         private static string RotuloPegar(string nomeItem)
         {
+            if (versaoRotulos != Textos.Versao)
+            {
+                rotulosPegar.Clear();
+                versaoRotulos = Textos.Versao;
+            }
             if (!rotulosPegar.TryGetValue(nomeItem, out string rotulo))
             {
-                rotulo = "Pegar " + nomeItem;
+                rotulo = Textos.F("interacao.pegar", nomeItem);
                 rotulosPegar[nomeItem] = rotulo;
             }
             return rotulo;
@@ -88,7 +94,7 @@ namespace Jogo.Jogador
             }
             if (alvoItem != null)
             {
-                Rotulo = RotuloPegar(alvoItem.Definicao.nome);
+                Rotulo = RotuloPegar(Jogo.Itens.BancoItens.Nome(alvoItem.Definicao.id));
                 return;
             }
 

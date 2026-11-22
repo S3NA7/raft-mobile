@@ -102,7 +102,7 @@ namespace Jogo.Inimigos
                     {
                         estado = Estado.Atacando;
                         relogioMordida = 1f;
-                        partida.Avisar("Tubarão!");
+                        partida.Avisar(Textos.T("aviso.tubarao"));
                     }
                     break;
 
@@ -144,7 +144,7 @@ namespace Jogo.Inimigos
                     if (distancia < 1.6f && relogioMordida <= 0f)
                     {
                         relogioMordida = 1.5f;
-                        partida.DanoNoJogador(b.danoMordidaJogador, "O tubarão te mordeu!");
+                        partida.DanoNoJogador(b.danoMordidaJogador, Textos.T("aviso.mordida"));
                     }
                     break;
             }
@@ -228,7 +228,7 @@ namespace Jogo.Inimigos
             direcaoFuga = direcaoFuga.sqrMagnitude > 0.01f ? direcaoFuga.normalized : Vector3.forward;
             partida.Estado.ataquesRepelidos++;
             Agendar(b.tempoFugindo);
-            partida.Avisar("O tubarão fugiu");
+            partida.Avisar(Textos.T("aviso.tubarao_fugiu"));
         }
 
         private void Morrer()
@@ -253,7 +253,7 @@ namespace Jogo.Inimigos
             corpo.gameObject.SetActive(false);
             partida.Estado.ataquesRepelidos++;
             Agendar(b.tempoRenascerTubarao);
-            partida.Avisar("Você matou o tubarão!");
+            partida.Avisar(Textos.T("aviso.tubarao_morto"));
         }
 
         private void Renascer()

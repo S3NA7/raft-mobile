@@ -256,7 +256,7 @@ namespace Jogo.Construcao
                     Destroy(objeto);
                     estacoes.Remove(celula);
                 }
-                Partida.Instancia?.Avisar("Você perdeu " + BancoItens.Nome(estacao.tipo));
+                Partida.Instancia?.Avisar(Textos.F("aviso.perdeu_estacao", BancoItens.Nome(estacao.tipo)));
             }
 
             // Paredes que ficaram soltas (sem fundação dos dois lados) caem junto.
@@ -280,6 +280,10 @@ namespace Jogo.Construcao
 
         // ---------- Interação (botão Usar) ----------
 
+        private float vidaRotulo = -1f;
+        private int custoRotulo, versaoRotulo = -1;
+        private string rotuloConserto;
+
         /// <summary>Texto do botão Usar ao mirar nesta peça, ou null se não há o que fazer.</summary>
         public string RotuloInteracao(Vector2Int celula, bool ehEstacao)
         {
@@ -287,7 +291,15 @@ namespace Jogo.Construcao
             {
                 CelulaJangada dadosCelula = dados.Celula(celula.x, celula.y);
                 if (dadosCelula == null || dadosCelula.vida >= 100f) return null;
-                return $"Consertar fundação ({dadosCelula.vida:0}%) — {Balanceamento.Atual.consertoTabuas} Tábua";
+                int custo = Balanceamento.Atual.consertoTabuas;
+                if (vidaRotulo != dadosCelula.vida || custoRotulo != custo || versaoRotulo != Textos.Versao)
+                {
+                    vidaRotulo = dadosCelula.vida;
+                    custoRotulo = custo;
+                    versaoRotulo = Textos.Versao;
+                    rotuloConserto = Textos.F("construcao.consertar", vidaRotulo, custo);
+                }
+                return rotuloConserto;
             }
 
             DadosEstacao estacao = dados.Estacao(celula.x, celula.y);
@@ -305,11 +317,11 @@ namespace Jogo.Construcao
                 int custo = Balanceamento.Atual.consertoTabuas;
                 if (!partida.Inventario.Remover("tabua", custo))
                 {
-                    partida.Avisar("Precisa de " + custo + " Tábua");
+                    partida.Avisar(Textos.F("aviso.precisa_tabuas", custo));
                     return;
                 }
                 dadosCelula.vida = 100f;
-                partida.Avisar("Fundação consertada");
+                partida.Avisar(Textos.T("aviso.fundacao_consertada"));
                 return;
             }
 

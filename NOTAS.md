@@ -215,3 +215,9 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 
 ## 2026-11-22 — Claude (terminal) — AGENTS.md atualizado (pedido do Arthur)
 - Codex agora pelo plugin (`codex-companion.mjs task --model gpt-6-astra`, `--write` para implementar), Unity Hub aberto para a licença, ferramentas do terminal, estrutura de pastas com os assemblies, decisões medidas (60 fps, Vulkan, qualidade automática, save v2, origem flutuante) e regras novas de código (lixo zero por quadro, pool, tabela de textos, save, origem flutuante, licenças). Menções ao MCP no Plano-do-jogo.md trocadas pelo plugin.
+
+## 2026-11-22 — Codex (implementou) + Claude (revisou e testou) — C0-14 tabela de textos
+- Feito pelo Codex: `Core/Dados/Textos.cs` (`Textos.T("chave")`, `Textos.F("chave", valores)`, cultura pt-BR, troca de idioma pronta para en/es) e `Resources/Textos/pt-BR.json` com **112 textos** (avisos, HUD, mochila, construção, estações, interação, nomes dos itens). Textos do jogo saíram do código; ferramentas de teste e `Debug.Log` continuam com texto no código (de propósito). Trocas de texto só quando o valor muda (sem lixo por quadro). 7 testes novos (inclui: toda chave usada no código existe na tabela).
+- Testado (Claude): compila sem avisos, **55 testes passam**, lixo do código do jogo continua ~0 B/quadro. Revisão (Claude): aprovado.
+- Para traduzir depois: copiar `pt-BR.json` para `en.json`/`es.json` e chamar `Textos.DefinirIdioma("en")`.
+- Também (Claude): linha `[Save] espaço N: situação · versão · pode salvar` no log ao abrir o jogo, usada pelo `ferramentas\teste-celular.ps1`.

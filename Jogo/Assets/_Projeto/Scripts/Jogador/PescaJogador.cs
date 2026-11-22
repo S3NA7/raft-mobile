@@ -133,7 +133,7 @@ namespace Jogo.Jogador
                     {
                         estado = Estado.Esperando;
                         relogio = Random.Range(b.pescaEsperaMinima, b.pescaEsperaMaxima);
-                        Partida.Instancia.Avisar("O peixe escapou");
+                        Partida.Instancia.Avisar(Textos.T("aviso.peixe_escapou"));
                     }
                     break;
             }

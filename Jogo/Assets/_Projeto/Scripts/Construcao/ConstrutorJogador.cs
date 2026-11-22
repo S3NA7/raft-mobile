@@ -27,16 +27,28 @@ namespace Jogo.Construcao
     [DefaultExecutionOrder(65)]
     public class ConstrutorJogador : MonoBehaviour
     {
-        public static readonly OpcaoConstrucao[] Opcoes =
+        private static OpcaoConstrucao[] opcoes;
+        private static int versaoOpcoes = -1;
+        public static OpcaoConstrucao[] Opcoes
         {
-            new OpcaoConstrucao("fundacao", "Fundação"),
-            new OpcaoConstrucao("parede", "Parede"),
-            new OpcaoConstrucao("purificador", "Purificador"),
-            new OpcaoConstrucao("grelha", "Grelha"),
-            new OpcaoConstrucao("rede", "Rede"),
-            new OpcaoConstrucao("horta", "Horta"),
-            new OpcaoConstrucao("vela", "Vela"),
-            new OpcaoConstrucao("cama", "Cama"),
+            get
+            {
+                if (opcoes != null && versaoOpcoes == Textos.Versao) return opcoes;
+                versaoOpcoes = Textos.Versao;
+                return opcoes = CriarOpcoes();
+            }
+        }
+
+        private static OpcaoConstrucao[] CriarOpcoes() => new[]
+        {
+            new OpcaoConstrucao("fundacao", Textos.T("construcao.fundacao")),
+            new OpcaoConstrucao("parede", Textos.T("construcao.parede")),
+            new OpcaoConstrucao("purificador", Textos.T("construcao.purificador")),
+            new OpcaoConstrucao("grelha", Textos.T("construcao.grelha")),
+            new OpcaoConstrucao("rede", Textos.T("construcao.rede")),
+            new OpcaoConstrucao("horta", Textos.T("construcao.horta")),
+            new OpcaoConstrucao("vela", Textos.T("construcao.vela")),
+            new OpcaoConstrucao("cama", Textos.T("construcao.cama")),
         };
 
         [SerializeField] private JogadorControle jogador;
@@ -58,20 +70,37 @@ namespace Jogo.Construcao
 
         private bool EhEstacao => Opcao != "fundacao" && Opcao != "parede";
 
+        private string opcaoCusto, textoCusto;
+        private int custoA, custoB, quantidadeA, quantidadeB, versaoCusto = -1;
+
         public string TextoCusto
         {
             get
             {
                 Balanceamento b = Balanceamento.Atual;
                 Inventario inventario = Partida.Instancia.Inventario;
+                int novoCustoA = Opcao == "fundacao" ? b.fundacaoTabuas : Opcao == "parede" ? b.paredeTabuas : 0;
+                int novoCustoB = Opcao == "fundacao" ? b.fundacaoPlasticos : Opcao == "parede" ? b.paredeCordas : 0;
+                int novaQuantidadeA = inventario.Quantidade(EhEstacao ? Opcao : "tabua");
+                int novaQuantidadeB = EhEstacao ? 0 : inventario.Quantidade(Opcao == "fundacao" ? "plastico" : "corda");
+                if (opcaoCusto == Opcao && versaoCusto == Textos.Versao && custoA == novoCustoA &&
+                    custoB == novoCustoB && quantidadeA == novaQuantidadeA && quantidadeB == novaQuantidadeB)
+                    return textoCusto;
+
+                opcaoCusto = Opcao;
+                versaoCusto = Textos.Versao;
+                custoA = novoCustoA;
+                custoB = novoCustoB;
+                quantidadeA = novaQuantidadeA;
+                quantidadeB = novaQuantidadeB;
                 switch (Opcao)
                 {
                     case "fundacao":
-                        return $"{b.fundacaoTabuas} Tábua ({inventario.Quantidade("tabua")})  ·  {b.fundacaoPlasticos} Plástico ({inventario.Quantidade("plastico")})";
+                        return textoCusto = Textos.F("construcao.custo_fundacao", custoA, quantidadeA, custoB, quantidadeB);
                     case "parede":
-                        return $"{b.paredeTabuas} Tábua ({inventario.Quantidade("tabua")})  ·  {b.paredeCordas} Corda ({inventario.Quantidade("corda")})";
+                        return textoCusto = Textos.F("construcao.custo_parede", custoA, quantidadeA, custoB, quantidadeB);
                     default:
-                        return $"{BancoItens.Nome(Opcao)} na mochila: {inventario.Quantidade(Opcao)}";
+                        return textoCusto = Textos.F("construcao.custo_estacao", BancoItens.Nome(Opcao), quantidadeA);
                 }
             }
         }
@@ -221,8 +250,8 @@ namespace Jogo.Construcao
             if (!temAlvo || !AlvoValido)
             {
                 partida.Avisar(EhEstacao && !partida.Inventario.Tem(Opcao)
-                    ? "Faça " + BancoItens.Nome(Opcao) + " na mochila"
-                    : "Não dá para construir aí");
+                    ? Textos.F("aviso.fazer_mochila", BancoItens.Nome(Opcao))
+                    : Textos.T("aviso.construcao_invalida"));
                 return;
             }
 
@@ -254,7 +283,7 @@ namespace Jogo.Construcao
         {
             if (!inventario.Tem(idA, qtdA) || !inventario.Tem(idB, qtdB))
             {
-                partida.Avisar($"Faltam materiais: {qtdA} {BancoItens.Nome(idA)} e {qtdB} {BancoItens.Nome(idB)}");
+                partida.Avisar(Textos.F("aviso.faltam_construcao", qtdA, BancoItens.Nome(idA), qtdB, BancoItens.Nome(idB)));
                 return false;
             }
             inventario.Remover(idA, qtdA);

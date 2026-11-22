@@ -95,6 +95,8 @@ namespace Jogo.Core
                 {
                     Debug.LogWarning($"Save do espaço {EspacoAtual}: {resultado.situacao}");
                 }
+                // Uma linha para conferir pelo log (ferramentas\teste-celular.ps1 lê esta linha).
+                Debug.Log($"[Save] espaço {EspacoAtual}: {resultado.situacao} · versão {(carregado != null ? carregado.versao : ArmazemSave.VersaoAtual)} · pode salvar: {(resultado.podeSalvar ? "sim" : "não")}");
             }
             else
             {
@@ -260,14 +262,14 @@ namespace Jogo.Core
             Estado.fome = Mathf.Min(100f, Estado.fome + item.fome);
             Estado.sede = Mathf.Min(100f, Estado.sede + item.sede);
             if (!string.IsNullOrEmpty(item.sobraAoUsar)) Dar(item.sobraAoUsar, 1);
-            Avisar(item.sede > 0f ? "Bebeu " + item.nome : "Comeu " + item.nome);
+            Avisar(item.sede > 0f ? Textos.F("aviso.bebeu", BancoItens.Nome(id)) : Textos.F("aviso.comeu", BancoItens.Nome(id)));
         }
 
         public void Fabricar(ReceitaDefinicao receita)
         {
             if (!Inventario.TemIngredientes(receita))
             {
-                Avisar("Faltam materiais para " + BancoItens.Nome(receita.resultado) + ".");
+                Avisar(Textos.F("aviso.faltam_receita", BancoItens.Nome(receita.resultado)));
                 return;
             }
             foreach (Ingrediente ingrediente in receita.ingredientes) Inventario.Remover(ingrediente.id, ingrediente.quantidade);
@@ -278,7 +280,7 @@ namespace Jogo.Core
         {
             flutuacao.Ancorada = ancorada;
             Estado.ancorada = ancorada;
-            Avisar(ancorada ? "Âncora baixada" : "Âncora recolhida");
+            Avisar(ancorada ? Textos.T("aviso.ancora_baixada") : Textos.T("aviso.ancora_recolhida"));
         }
 
         /// <summary>Menu de depuração (só no APK de teste e no editor): não toma dano nem passa fome/sede.</summary>
@@ -307,7 +309,7 @@ namespace Jogo.Core
             if (cama != null && cama.tipo == "cama") lugar = new Vector2Int(cama.x, cama.z);
 
             jogador.Teleportar(jangada.PosicaoMundo(lugar) + jangada.transform.up * 0.15f, jogador.Yaw);
-            Avisar("Você desmaiou e acordou na jangada");
+            Avisar(Textos.T("aviso.desmaiou"));
         }
 
         public void DefinirCama(Vector2Int celula)
@@ -322,13 +324,13 @@ namespace Jogo.Core
         {
             if (!CicloDia.EhNoite(Estado.horaDoDia))
             {
-                Avisar("Só dá para dormir à noite");
+                Avisar(Textos.T("aviso.dormir_noite"));
                 return;
             }
             Estado.horaDoDia = 0.27f;
             Estado.fome = Mathf.Max(5f, Estado.fome - 10f);
             Estado.sede = Mathf.Max(5f, Estado.sede - 15f);
-            Avisar("Bom dia!");
+            Avisar(Textos.T("aviso.bom_dia"));
             Salvar();
         }
 
@@ -362,8 +364,8 @@ namespace Jogo.Core
         {
             switch (situacao)
             {
-                case SituacaoSave.RecuperadoDaCopia: return "O save tinha um problema: voltei para o anterior";
-                case SituacaoSave.Corrompido: return "O save estava estragado: começando de novo";
+                case SituacaoSave.RecuperadoDaCopia: return Textos.T("aviso.save_recuperado");
+                case SituacaoSave.Corrompido: return Textos.T("aviso.save_corrompido");
                 default: return null; // jogo novo, normal ou recuperado sem perda (.tmp)
             }
         }

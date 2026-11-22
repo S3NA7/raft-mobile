@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Jogo.Core;
 using Jogo.Itens;
 using Jogo.Mundo;
@@ -81,35 +82,73 @@ namespace Jogo.Construcao
 
         // ---------- Botão Usar ----------
 
+        // O cache acompanha os dados sem mantê-los vivos depois de sair da partida.
+        private sealed class RotuloGuardado
+        {
+            public RotuloGuardado() { }
+            public string tipo, produzindo, cru, texto;
+            public int segundos, total, versao = -1;
+            public bool ativa, noite, pronta, ocupada;
+        }
+
+        private static readonly ConditionalWeakTable<DadosEstacao, RotuloGuardado> rotulos =
+            new ConditionalWeakTable<DadosEstacao, RotuloGuardado>();
+
         public static string Rotulo(DadosEstacao estacao, Inventario inventario)
+        {
+            RotuloGuardado guardado = rotulos.GetOrCreateValue(estacao);
+            int segundos = estacao.Ocupada ? Mathf.CeilToInt(estacao.tempoRestante) : 0;
+            int total = estacao.tipo == "rede" ? estacao.TotalGuardado : 0;
+            string cru = estacao.tipo == "grelha" && !estacao.Ocupada ? PrimeiroCru(inventario) : null;
+            bool noite = estacao.tipo == "cama" && CicloDia.EhNoite(Partida.Instancia.Estado.horaDoDia);
+            if (guardado.versao == Textos.Versao && guardado.tipo == estacao.tipo &&
+                guardado.produzindo == estacao.produzindo && guardado.segundos == segundos &&
+                guardado.total == total && guardado.cru == cru && guardado.ativa == estacao.ativa &&
+                guardado.noite == noite && guardado.pronta == estacao.Pronta && guardado.ocupada == estacao.Ocupada)
+                return guardado.texto;
+
+            guardado.versao = Textos.Versao;
+            guardado.tipo = estacao.tipo;
+            guardado.produzindo = estacao.produzindo;
+            guardado.segundos = segundos;
+            guardado.total = total;
+            guardado.cru = cru;
+            guardado.ativa = estacao.ativa;
+            guardado.noite = noite;
+            guardado.pronta = estacao.Pronta;
+            guardado.ocupada = estacao.Ocupada;
+            return guardado.texto = MontarRotulo(estacao, inventario);
+        }
+
+        private static string MontarRotulo(DadosEstacao estacao, Inventario inventario)
         {
             switch (estacao.tipo)
             {
                 case "purificador":
-                    if (estacao.Pronta) return "Pegar copo de água";
-                    if (estacao.Ocupada) return "Purificando... " + Mathf.CeilToInt(estacao.tempoRestante) + "s";
-                    return "Purificar água (1 Copo + 1 Tábua)";
+                    if (estacao.Pronta) return Textos.T("estacao.pegar_agua");
+                    if (estacao.Ocupada) return Textos.F("estacao.purificando", Mathf.CeilToInt(estacao.tempoRestante));
+                    return Textos.T("estacao.purificar");
 
                 case "grelha":
-                    if (estacao.Pronta) return "Pegar " + BancoItens.Nome(estacao.produzindo);
-                    if (estacao.Ocupada) return "Assando... " + Mathf.CeilToInt(estacao.tempoRestante) + "s";
+                    if (estacao.Pronta) return Textos.F("interacao.pegar", BancoItens.Nome(estacao.produzindo));
+                    if (estacao.Ocupada) return Textos.F("estacao.assando", Mathf.CeilToInt(estacao.tempoRestante));
                     string cru = PrimeiroCru(inventario);
-                    return cru != null ? "Assar " + BancoItens.Nome(cru) + " (+1 Tábua)" : "Grelha (sem comida crua)";
+                    return cru != null ? Textos.F("estacao.assar", BancoItens.Nome(cru)) : Textos.T("estacao.grelha_vazia");
 
                 case "horta":
-                    if (estacao.Pronta) return "Colher batatas";
-                    if (estacao.Ocupada) return "Crescendo... " + Mathf.CeilToInt(estacao.tempoRestante) + "s";
-                    return "Plantar batata";
+                    if (estacao.Pronta) return Textos.T("estacao.colher");
+                    if (estacao.Ocupada) return Textos.F("estacao.crescendo", Mathf.CeilToInt(estacao.tempoRestante));
+                    return Textos.T("estacao.plantar");
 
                 case "rede":
                     int total = estacao.TotalGuardado;
-                    return total > 0 ? $"Esvaziar rede ({total})" : null;
+                    return total > 0 ? Textos.F("estacao.esvaziar_rede", total) : null;
 
                 case "vela":
-                    return estacao.ativa ? "Baixar vela" : "Içar vela";
+                    return estacao.ativa ? Textos.T("estacao.baixar_vela") : Textos.T("estacao.icar_vela");
 
                 case "cama":
-                    return CicloDia.EhNoite(Partida.Instancia.Estado.horaDoDia) ? "Dormir" : "Cama";
+                    return CicloDia.EhNoite(Partida.Instancia.Estado.horaDoDia) ? Textos.T("estacao.dormir") : Textos.T("estacao.cama");
             }
             return null;
         }
@@ -160,7 +199,7 @@ namespace Jogo.Construcao
                 case "purificador":
                     if (!inventario.Tem("copo") || !inventario.Tem("tabua"))
                     {
-                        partida.Avisar("Precisa de 1 Copo vazio e 1 Tábua");
+                        partida.Avisar(Textos.T("aviso.purificador_materiais"));
                         return;
                     }
                     inventario.Remover("copo");
@@ -173,7 +212,7 @@ namespace Jogo.Construcao
                     string cru = PrimeiroCru(inventario);
                     if (cru == null || !inventario.Tem("tabua"))
                     {
-                        partida.Avisar(cru == null ? "Nada cru para assar" : "Precisa de 1 Tábua");
+                        partida.Avisar(cru == null ? Textos.T("aviso.sem_comida_crua") : Textos.T("aviso.precisa_tabua"));
                         return;
                     }
                     inventario.Remover(cru);
@@ -185,7 +224,7 @@ namespace Jogo.Construcao
                 case "horta":
                     if (!inventario.Remover("batata"))
                     {
-                        partida.Avisar("Precisa de 1 Batata crua");
+                        partida.Avisar(Textos.T("aviso.precisa_batata"));
                         return;
                     }
                     estacao.produzindo = "batata";

@@ -43,7 +43,7 @@ namespace Jogo.Sobrevivencia
             if (!avisouSede && estado.sede < b.avisoAbaixoDe)
             {
                 avisouSede = true;
-                partida.Avisar("Você está com sede!");
+                partida.Avisar(Textos.T("aviso.sede"));
             }
             else if (estado.sede > b.avisoAbaixoDe + 10f)
             {
@@ -53,7 +53,7 @@ namespace Jogo.Sobrevivencia
             if (!avisouFome && estado.fome < b.avisoAbaixoDe)
             {
                 avisouFome = true;
-                partida.Avisar("Você está com fome!");
+                partida.Avisar(Textos.T("aviso.fome"));
             }
             else if (estado.fome > b.avisoAbaixoDe + 10f)
             {

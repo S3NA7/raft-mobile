@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Jogo.Core;
 using UnityEngine;
 
 namespace Jogo.Itens
@@ -12,6 +13,8 @@ namespace Jogo.Itens
     {
         private static Dictionary<string, ItemDefinicao> itens;
         private static List<ReceitaDefinicao> receitas;
+        private static readonly Dictionary<string, string> nomes = new Dictionary<string, string>();
+        private static int versaoNomes = -1;
 
         public static ItemDefinicao Item(string id)
         {
@@ -23,8 +26,18 @@ namespace Jogo.Itens
 
         public static string Nome(string id)
         {
+            if (string.IsNullOrEmpty(id)) return id;
+            if (versaoNomes != Textos.Versao)
+            {
+                nomes.Clear();
+                versaoNomes = Textos.Versao;
+            }
+            if (nomes.TryGetValue(id, out string nome)) return nome;
             ItemDefinicao definicao = Item(id);
-            return definicao != null ? definicao.nome : id;
+            if (!Textos.Tentar("item." + id, out nome))
+                nome = definicao != null ? definicao.nome : id;
+            nomes[id] = nome;
+            return nome;
         }
 
         public static IReadOnlyList<ReceitaDefinicao> Receitas
@@ -67,6 +80,8 @@ namespace Jogo.Itens
         {
             itens = null;
             receitas = null;
+            nomes.Clear();
+            versaoNomes = -1;
         }
 
         // ---------- Padrões ----------
@@ -76,36 +91,36 @@ namespace Jogo.Itens
             return new List<ItemDefinicao>
             {
                 // Materiais
-                NovoItem("tabua", "Tábua", new Color(0.72f, 0.50f, 0.30f), FormaItem.Tabua),
-                NovoItem("folha", "Folha", new Color(0.35f, 0.70f, 0.25f), FormaItem.Folha),
-                NovoItem("plastico", "Plástico", new Color(0.85f, 0.92f, 0.98f), FormaItem.Plastico),
-                NovoItem("barril", "Barril", new Color(0.62f, 0.32f, 0.20f), FormaItem.Barril),
-                NovoItem("corda", "Corda", new Color(0.88f, 0.78f, 0.52f), FormaItem.Corda),
-                NovoItem("pedra", "Pedra", new Color(0.56f, 0.56f, 0.58f), FormaItem.Pedra),
-                NovoItem("peca_motor", "Peça de motor", new Color(0.42f, 0.47f, 0.52f), FormaItem.PecaMotor),
+                NovoItem("tabua", Textos.T("item.tabua"), new Color(0.72f, 0.50f, 0.30f), FormaItem.Tabua),
+                NovoItem("folha", Textos.T("item.folha"), new Color(0.35f, 0.70f, 0.25f), FormaItem.Folha),
+                NovoItem("plastico", Textos.T("item.plastico"), new Color(0.85f, 0.92f, 0.98f), FormaItem.Plastico),
+                NovoItem("barril", Textos.T("item.barril"), new Color(0.62f, 0.32f, 0.20f), FormaItem.Barril),
+                NovoItem("corda", Textos.T("item.corda"), new Color(0.88f, 0.78f, 0.52f), FormaItem.Corda),
+                NovoItem("pedra", Textos.T("item.pedra"), new Color(0.56f, 0.56f, 0.58f), FormaItem.Pedra),
+                NovoItem("peca_motor", Textos.T("item.peca_motor"), new Color(0.42f, 0.47f, 0.52f), FormaItem.PecaMotor),
 
                 // Comida e bebida
-                NovoItem("copo", "Copo vazio", new Color(0.92f, 0.92f, 0.92f), FormaItem.Copo),
-                NovoItem("copo_agua", "Copo de água", new Color(0.50f, 0.80f, 1.00f), FormaItem.Copo, sede: 40f, sobra: "copo"),
-                NovoItem("batata", "Batata crua", new Color(0.76f, 0.60f, 0.36f), FormaItem.Batata, fome: 6f),
-                NovoItem("batata_assada", "Batata assada", new Color(0.92f, 0.62f, 0.25f), FormaItem.Batata, fome: 35f),
-                NovoItem("peixe_cru", "Peixe cru", new Color(0.62f, 0.75f, 0.85f), FormaItem.Peixe, fome: 8f),
-                NovoItem("peixe_assado", "Peixe assado", new Color(0.88f, 0.6f, 0.3f), FormaItem.Peixe, fome: 30f),
-                NovoItem("carne_tubarao", "Carne de tubarão", new Color(0.85f, 0.45f, 0.45f), FormaItem.Carne, fome: 10f),
-                NovoItem("carne_tubarao_assada", "Carne assada", new Color(0.7f, 0.38f, 0.2f), FormaItem.Carne, fome: 45f),
-                NovoItem("coco", "Coco", new Color(0.55f, 0.38f, 0.22f), FormaItem.Coco, fome: 6f, sede: 18f),
+                NovoItem("copo", Textos.T("item.copo"), new Color(0.92f, 0.92f, 0.92f), FormaItem.Copo),
+                NovoItem("copo_agua", Textos.T("item.copo_agua"), new Color(0.50f, 0.80f, 1.00f), FormaItem.Copo, sede: 40f, sobra: "copo"),
+                NovoItem("batata", Textos.T("item.batata"), new Color(0.76f, 0.60f, 0.36f), FormaItem.Batata, fome: 6f),
+                NovoItem("batata_assada", Textos.T("item.batata_assada"), new Color(0.92f, 0.62f, 0.25f), FormaItem.Batata, fome: 35f),
+                NovoItem("peixe_cru", Textos.T("item.peixe_cru"), new Color(0.62f, 0.75f, 0.85f), FormaItem.Peixe, fome: 8f),
+                NovoItem("peixe_assado", Textos.T("item.peixe_assado"), new Color(0.88f, 0.6f, 0.3f), FormaItem.Peixe, fome: 30f),
+                NovoItem("carne_tubarao", Textos.T("item.carne_tubarao"), new Color(0.85f, 0.45f, 0.45f), FormaItem.Carne, fome: 10f),
+                NovoItem("carne_tubarao_assada", Textos.T("item.carne_tubarao_assada"), new Color(0.7f, 0.38f, 0.2f), FormaItem.Carne, fome: 45f),
+                NovoItem("coco", Textos.T("item.coco"), new Color(0.55f, 0.38f, 0.22f), FormaItem.Coco, fome: 6f, sede: 18f),
 
                 // Ferramentas
-                NovoItem("lanca", "Lança", new Color(0.60f, 0.45f, 0.30f), FormaItem.Lanca),
-                NovoItem("vara", "Vara de pesca", new Color(0.78f, 0.58f, 0.36f), FormaItem.Vara),
+                NovoItem("lanca", Textos.T("item.lanca"), new Color(0.60f, 0.45f, 0.30f), FormaItem.Lanca),
+                NovoItem("vara", Textos.T("item.vara"), new Color(0.78f, 0.58f, 0.36f), FormaItem.Vara),
 
                 // Estações (feitas na mochila, colocadas com Construir)
-                NovoItem("purificador", "Purificador", new Color(0.70f, 0.76f, 0.82f), FormaItem.Estacao),
-                NovoItem("grelha", "Grelha", new Color(0.36f, 0.36f, 0.40f), FormaItem.Estacao),
-                NovoItem("rede", "Rede de coleta", new Color(0.85f, 0.78f, 0.6f), FormaItem.Estacao),
-                NovoItem("horta", "Horta", new Color(0.45f, 0.65f, 0.3f), FormaItem.Estacao),
-                NovoItem("vela", "Vela", new Color(0.95f, 0.92f, 0.85f), FormaItem.Estacao),
-                NovoItem("cama", "Cama", new Color(0.75f, 0.55f, 0.35f), FormaItem.Estacao),
+                NovoItem("purificador", Textos.T("item.purificador"), new Color(0.70f, 0.76f, 0.82f), FormaItem.Estacao),
+                NovoItem("grelha", Textos.T("item.grelha"), new Color(0.36f, 0.36f, 0.40f), FormaItem.Estacao),
+                NovoItem("rede", Textos.T("item.rede"), new Color(0.85f, 0.78f, 0.6f), FormaItem.Estacao),
+                NovoItem("horta", Textos.T("item.horta"), new Color(0.45f, 0.65f, 0.3f), FormaItem.Estacao),
+                NovoItem("vela", Textos.T("item.vela"), new Color(0.95f, 0.92f, 0.85f), FormaItem.Estacao),
+                NovoItem("cama", Textos.T("item.cama"), new Color(0.75f, 0.55f, 0.35f), FormaItem.Estacao),
             };
         }
 

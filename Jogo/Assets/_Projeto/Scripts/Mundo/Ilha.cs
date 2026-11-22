@@ -93,7 +93,7 @@ namespace Jogo.Mundo
             if (!avistada && distancia.magnitude < 125f)
             {
                 avistada = true;
-                partida.Avisar("Ilha à vista!");
+                partida.Avisar(Textos.T("aviso.ilha"));
             }
             else if (distancia.magnitude > 170f)
             {
@@ -106,7 +106,7 @@ namespace Jogo.Mundo
                 if (!estado.chegouNaIlha)
                 {
                     estado.chegouNaIlha = true;
-                    partida.Avisar("Terra firme!");
+                    partida.Avisar(Textos.T("aviso.terra"));
                 }
                 partida.Salvar();
             }
