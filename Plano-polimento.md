@@ -90,6 +90,13 @@ As tarefas daqui usam o código **P** (ex.: `P2-03`). Quando uma tarefa P cobre 
 
 🚦 **Portão:** prints das vistas 01 a 05 antes e depois, aprovados pelo Arthur, e medição no S24 FE.
 
+## Diretrizes do Arthur para P3, P4 e P5 (22/11/2026)
+
+- **Modelos 3D (decisão do Arthur, 22/11/2026):** nada de objeto feito com cubos e cilindros por código. Usar pacotes gratuitos estilizados low-poly com licença de uso comercial: **Kenney** (kenney.nl, CC0), **Quaternius** (quaternius.com, CC0) e **Poly Pizza** (só os CC0). Pode baixar desses sites. Escolher pacotes com estilo coerente entre si e adaptar ao shader e à paleta (não pode parecer colagem). Registrar cada pacote no **CREDITOS.md**. Evitar pacotes pesados demais (detalhe de jogo de PC).
+- Peças que não existem prontas (fundação, parede) podem ser modeladas no **Blender por script**. Se o Blender não estiver instalado, **perguntar ao Arthur antes de instalar**. Pacotes da **Unity Asset Store** precisam da conta do Arthur: listar quais e por quê.
+- **Materiais com um estilo só:** low-poly com boa luz, sombra e as cores da paleta. Textura pintada com normal map e desgaste nas bordas **só na madeira da jangada** (fundação, parede, pilar). Shader dos objetos leve (toon suave próprio ou Simple Lit), com sombra, neblina e cor de vértice, normal map opcional e suavidade baixa. As cáusticas e os raios de sol embaixo d'água entram junto com esse shader (P3).
+- **Desempenho nesta fase:** foco total no visual. Nos portões, só conferir rápido se continua em **60 fps no S24 FE** e avisar o Arthur se algo derrubar muito. A otimização fina fica toda para o **P9**.
+
 ## P3 — Jangada e construção (cobre C1-06 e C1-07)
 
 - [ ] **P3-01** **Shader `Jogo/Toon`** (C1-01): luz em 3 faixas, borda clara, textura pintada, cor de vértice, sombra, neblina. Tudo passa a usar ele.

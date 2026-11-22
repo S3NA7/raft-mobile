@@ -16,9 +16,13 @@ Escreva tudo em **português**: o dono do projeto (Arthur) não entende inglês 
 - Depois da C0 vem a **fase de polimento** (**Plano-polimento.md**, tarefas P0 a P9), **antes de qualquer coisa nova**.
 - **Proibido criar funcionalidade nova** (itens, estações, criaturas, mecânicas) até o Arthur aprovar o fim da fase. Só refazer o visual, a interface, a sensação e o desempenho do que **já existe**. Exceção: o que o visual precisa (shaders, modelos, texturas, partículas, pós-processamento, animação).
 - As camadas **C3 em diante** do Plano-do-jogo.md **esperam** o fim desta fase. Quando uma tarefa P cobre uma tarefa C (ex.: P1 cobre C1-02), marcar as duas.
-- Commits com o código P (`P2-01: espuma por pixel`). Toda tarefa visual gera prints de antes e depois (`ferramentasotografar.ps1`); quem fez avalia com olho crítico **antes** de mostrar ao Arthur e refaz se não ficou bonito.
-- **Medir no S24 FE no fim de cada bloco** (`ferramentas	este-celular.ps1` ou `desempenho.ps1`): nenhum bloco pode derrubar os 60 fps. Linha de base: `Capturas/linha-de-base.md`.
+- Commits com o código P (`P2-01: espuma por pixel`). Toda tarefa visual gera prints de antes e depois (`ferramentas\fotografar.ps1`); quem fez avalia com olho crítico **antes** de mostrar ao Arthur e refaz se não ficou bonito.
+- **Medir no S24 FE no fim de cada bloco** (`ferramentas\teste-celular.ps1` ou `desempenho.ps1`): só conferir que continua em 60 fps (ver "Desempenho nesta fase" abaixo). Linha de base: `Capturas/linha-de-base.md`.
 - Portões 🚦 (parar e mostrar ao Arthur os prints de antes e depois lado a lado): depois de P2, depois de P3+P4+P5, depois de P6 e no fim (P9-04).
+- **Modelos 3D (decisão do Arthur, 22/11/2026):** nada de objeto feito com cubos e cilindros por código. Usar pacotes gratuitos estilizados low-poly com licença de uso comercial: **Kenney** (kenney.nl, CC0), **Quaternius** (quaternius.com, CC0) e **Poly Pizza** (só os CC0). Pode baixar desses sites. Escolher pacotes com estilo coerente entre si e adaptar ao shader e à paleta (não pode parecer colagem). Registrar cada pacote no **CREDITOS.md**. Evitar pacotes pesados demais (detalhe de jogo de PC).
+- Peças que não existem prontas (fundação, parede) podem ser modeladas no **Blender por script**. Se o Blender não estiver instalado, **perguntar ao Arthur antes de instalar**. Pacotes da **Unity Asset Store** precisam da conta do Arthur: listar quais e por quê.
+- **Materiais com um estilo só:** low-poly com boa luz, sombra e as cores da paleta. Textura pintada com normal map e desgaste nas bordas **só na madeira da jangada** (fundação, parede, pilar). Shader dos objetos leve (toon suave próprio ou Simple Lit), com sombra, neblina e cor de vértice, normal map opcional e suavidade baixa. As cáusticas e os raios de sol embaixo d'água entram junto com esse shader (P3).
+- **Desempenho nesta fase:** foco total no visual. Nos portões, só conferir rápido se continua em **60 fps no S24 FE** e avisar o Arthur se algo derrubar muito. A otimização fina fica toda para o **P9**.
 
 ## O jogo
 
