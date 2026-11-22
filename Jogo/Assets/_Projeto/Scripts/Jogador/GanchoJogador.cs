@@ -38,6 +38,19 @@ namespace Jogo.Jogador
         private const int PontosCorda = 12;
         private static readonly Color CorCorda = new Color(0.84f, 0.73f, 0.50f);
 
+        private struct ItemPulando
+        {
+            public ItemFlutuante item;
+            public Vector3 inicio;
+            public Vector3 escalaOriginal;
+            public Vector3 velocidadeGiro;
+            public float atraso;
+            public float tempo;
+            public float duracao;
+            public float alturaArco;
+            public float desvioLateral;
+        }
+
         private Estado estado;
         private float forca;
         private Vector3 posicao;
@@ -48,6 +61,8 @@ namespace Jogo.Jogador
         private float folgaCorda;
         private bool cordaVisivel;
         private readonly List<ItemFlutuante> presos = new List<ItemFlutuante>();
+        private readonly List<ItemPulando> pulando = new List<ItemPulando>(8);
+        private AnimacaoMao animacaoMao;
 
         public bool Carregando => estado == Estado.Carregando;
         public float Forca => estado == Estado.Carregando ? forca : 0f;
@@ -57,6 +72,7 @@ namespace Jogo.Jogador
         {
             OrigemFlutuante.Recentrou += AoRecentrar;
             if (ferramentas == null) ferramentas = GetComponent<FerramentasJogador>();
+            if (mao != null) animacaoMao = mao.GetComponent<AnimacaoMao>();
             var objetoPonta = new GameObject("Ponta do gancho");
             ponta = objetoPonta.transform;
             FabricaVisual.Parte(PrimitiveType.Sphere, ponta, Vector3.zero, Vector3.one * 0.18f, new Color(0.3f, 0.3f, 0.33f));
@@ -77,18 +93,36 @@ namespace Jogo.Jogador
         }
 
         // Continua inscrito mesmo desabilitado: a posição guardada também precisa acompanhar o mundo.
-        private void OnDestroy() => OrigemFlutuante.Recentrou -= AoRecentrar;
+        private void OnDestroy()
+        {
+            OrigemFlutuante.Recentrou -= AoRecentrar;
+            ConcluirPulandoImediatamente();
+        }
 
-        private void AoRecentrar(Vector3 deslocamento) => posicao += deslocamento;
+        private void AoRecentrar(Vector3 deslocamento)
+        {
+            posicao += deslocamento;
+            for (int i = 0; i < pulando.Count; i++)
+            {
+                ItemPulando p = pulando[i];
+                p.inicio += deslocamento;
+                pulando[i] = p;
+            }
+        }
 
         private void Update()
         {
             float dt = Time.deltaTime;
+            AtualizarPulando(dt);
 
             // Outra ferramenta na mão: o gancho volta (com o que tiver pego).
             if (ferramentas != null && ferramentas.Selecionada != "gancho")
             {
-                if (estado != Estado.Guardado) Recolher();
+                if (estado != Estado.Guardado)
+                {
+                    bool perto = mao != null && (mao.position - posicao).sqrMagnitude <= 25f;
+                    Recolher(perto);
+                }
                 AtualizarVisual();
                 return;
             }
@@ -127,14 +161,14 @@ namespace Jogo.Jogador
                     paraMao.y = 0f;
                     if (paraMao.magnitude > distanciaMaxima)
                     {
-                        Recolher();
+                        Recolher(false);
                         break;
                     }
                     if (Entrada.GanchoSegurando)
                     {
                         if (paraMao.magnitude < 1.6f)
                         {
-                            Recolher();
+                            Recolher(true);
                             break;
                         }
                         posicao += paraMao.normalized * velocidadeRecolher * dt;
@@ -197,6 +231,7 @@ namespace Jogo.Jogador
                 {
                     item.Preso = true;
                     presos.Add(item);
+                    Respingos.Em(item.transform.position, 0.3f); // P7-03: respingo ao fisgar da água
                 }
             }
         }
@@ -214,17 +249,121 @@ namespace Jogo.Jogador
             }
         }
 
-        private void Recolher()
+        private void Recolher(bool animarPulo = false)
         {
             Partida partida = Partida.Instancia;
-            foreach (ItemFlutuante item in presos)
+            bool podeAnimar = animarPulo && mao != null;
+            int indice = 0;
+
+            for (int i = 0; i < presos.Count; i++)
             {
-                if (item == null) continue;
-                partida.Coletar(item.Definicao, item.Quantidade);
-                item.Devolver(); // volta para o pool
+                ItemFlutuante item = presos[i];
+                if (item == null || !item.gameObject.activeInHierarchy) continue;
+
+                string idItem = item.Definicao != null ? item.Definicao.id : null;
+                Vector3 posItem = item.transform.position;
+
+                if (podeAnimar)
+                {
+                    // P7-03: respingo ao sair da água e folhas se for planta/folha.
+                    EfeitosColeta.AoColetar(idItem, posItem, true);
+
+                    // P7-02: o item pula num arco curto até a mão antes de entrar na mochila.
+                    int resto = indice % 3;
+                    float desvio = resto == 0 ? 0f : (resto == 1 ? 0.14f : -0.14f);
+                    pulando.Add(new ItemPulando
+                    {
+                        item = item,
+                        inicio = posItem,
+                        escalaOriginal = item.transform.localScale,
+                        velocidadeGiro = new Vector3(170f, 300f, 130f),
+                        atraso = indice * 0.045f,
+                        tempo = 0f,
+                        duracao = 0.26f,
+                        alturaArco = 0.45f + resto * 0.07f,
+                        desvioLateral = desvio,
+                    });
+                    indice++;
+                }
+                else
+                {
+                    if (partida != null) partida.Coletar(item.Definicao, item.Quantidade);
+                    item.Devolver(); // volta para o pool
+                }
             }
+
             presos.Clear();
             estado = Estado.Guardado;
+        }
+
+        private void AtualizarPulando(float dt)
+        {
+            if (pulando.Count == 0) return;
+
+            Transform cabeca = jogador != null ? jogador.Cabeca : null;
+            Vector3 destino = mao != null
+                ? mao.position
+                : (cabeca != null ? cabeca.position + cabeca.forward * 0.45f - cabeca.up * 0.2f : transform.position);
+            Vector3 direita = cabeca != null ? cabeca.right : Vector3.right;
+            Partida partida = Partida.Instancia;
+
+            for (int i = pulando.Count - 1; i >= 0; i--)
+            {
+                ItemPulando p = pulando[i];
+                if (p.item == null || !p.item.gameObject.activeInHierarchy)
+                {
+                    pulando.RemoveAt(i);
+                    continue;
+                }
+
+                if (p.atraso > 0f)
+                {
+                    p.atraso -= dt;
+                    pulando[i] = p;
+                    continue;
+                }
+
+                p.tempo += dt;
+                float t = Mathf.Clamp01(p.tempo / p.duracao);
+                float u = 1f - (1f - t) * (1f - t); // arranque vivo saindo da água
+                float arco = 4f * t * (1f - t);
+
+                Vector3 pos = Vector3.Lerp(p.inicio, destino, u);
+                pos.y += arco * p.alturaArco;
+                pos += direita * (arco * p.desvioLateral);
+                p.item.transform.position = pos;
+                p.item.transform.Rotate(p.velocidadeGiro * dt, Space.Self);
+
+                float escala = t < 0.55f ? 1f : Mathf.Lerp(1f, 0.22f, (t - 0.55f) / 0.45f);
+                p.item.transform.localScale = p.escalaOriginal * escala;
+
+                if (t >= 1f)
+                {
+                    // Restaura a escala antes de devolver ao pool.
+                    p.item.transform.localScale = p.escalaOriginal;
+                    if (partida != null) partida.Coletar(p.item.Definicao, p.item.Quantidade);
+                    p.item.Devolver();
+                    if (animacaoMao != null) animacaoMao.ReceberItem();
+                    pulando.RemoveAt(i);
+                }
+                else
+                {
+                    pulando[i] = p;
+                }
+            }
+        }
+
+        private void ConcluirPulandoImediatamente()
+        {
+            Partida partida = Partida.Instancia;
+            for (int i = 0; i < pulando.Count; i++)
+            {
+                ItemPulando p = pulando[i];
+                if (p.item == null) continue;
+                p.item.transform.localScale = p.escalaOriginal;
+                if (partida != null) partida.Coletar(p.item.Definicao, p.item.Quantidade);
+            }
+            pulando.Clear();
         }
 
         private void AtualizarVisual()

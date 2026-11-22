@@ -61,6 +61,7 @@ namespace Jogo.Construcao
                 if (diferenca.sqrMagnitude > raio2) continue;
 
                 item.Preso = true; // ninguém mais pega neste quadro
+                Respingos.Em(item.transform.position, 0.3f); // P7-03: respingo leve ao capturar da água
                 Guardar(rede, item.Definicao.id, item.Quantidade);
                 item.Devolver(); // volta para o pool
                 if (rede.TotalGuardado >= b.capacidadeRede) return;
@@ -167,6 +168,12 @@ namespace Jogo.Construcao
                     {
                         int quantidade = estacao.tipo == "horta" ? b.colheitaHorta : 1;
                         partida.Dar(estacao.produzindo, quantidade);
+                        if (estacao.tipo == "horta" && jangada != null)
+                        {
+                            // P7-03: folhas ao colher da horta.
+                            Vector3 posHorta = jangada.PosicaoMundo(new Vector2Int(estacao.x, estacao.z)) + Vector3.up * 0.45f;
+                            EfeitosColeta.Folhas(posHorta, 7);
+                        }
                         estacao.produzindo = "";
                         return;
                     }

@@ -121,10 +121,14 @@ namespace Jogo.Jogador
             Partida partida = Partida.Instancia;
             if (alvoItem != null)
             {
+                Vector3 posItem = alvoItem.transform.position;
+                bool naAgua = alvoItem.Boiando;
+                string idItem = alvoItem.Definicao != null ? alvoItem.Definicao.id : null;
                 partida.Coletar(alvoItem.Definicao, alvoItem.Quantidade);
                 if (!string.IsNullOrEmpty(alvoItem.IdIlha)) partida.Estado.coletadosNaIlha.Add(alvoItem.IdIlha);
                 alvoItem.Devolver(); // volta para o pool
                 alvoItem = null;
+                EfeitosColeta.AoColetar(idItem, posItem, naAgua); // P7-03: folhas e respingo ao coletar
             }
             else if (alvoPeca != null)
             {
@@ -138,7 +142,9 @@ namespace Jogo.Jogador
             if (!PodeAtacar) return;
             if (animacaoMao == null) animacaoMao = GetComponentInChildren<AnimacaoMao>();
             if (animacaoMao != null) animacaoMao.Golpear(); // P4-03
-            if (partida.Tubarao != null && partida.Tubarao.PodeSerAtingido(jogador.Cabeca, alcanceLanca))
+            bool acertou = partida.Tubarao != null && partida.Tubarao.PodeSerAtingido(jogador.Cabeca, alcanceLanca);
+            SensacaoCamera.TremerGolpe(acertou); // P7-02: tremida curta ao golpear
+            if (acertou)
             {
                 partida.Tubarao.Atingir();
             }

@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 836525447037043972}
+  - component: {fileID: 4002275438798711896}
   - component: {fileID: 4082308812120931103}
   m_Layer: 0
   m_Name: purificador
@@ -32,8 +33,23 @@ Transform:
   m_Children:
   - {fileID: 1756303516351404846}
   - {fileID: 5741561998056911430}
+  - {fileID: 9037669261920166209}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4002275438798711896
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5554679251612141305}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5276913a31f4404c81cecf2dd5f28e7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Jogo::Jogo.Mundo.EfeitoEstacao
+  sistemas:
+  - {fileID: 2889675807012697677}
 --- !u!65 &4082308812120931103
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -128,6 +144,73 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: 3256796745053125590, guid: 2509661e6d2ff414ca2b66bf0c2f9ef8, type: 3}
   m_PrefabInstance: {fileID: 3849966199650590968}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &5733354310395013692
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 836525447037043972}
+    m_Modifications:
+    - target: {fileID: 3674012679682083709, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3674012679682083709, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.48
+      objectReference: {fileID: 0}
+    - target: {fileID: 3674012679682083709, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3674012679682083709, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3674012679682083709, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3674012679682083709, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3674012679682083709, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3674012679682083709, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3674012679682083709, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3674012679682083709, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8864098608765222365, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+      propertyPath: m_Name
+      value: VaporPurificador
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+--- !u!198 &2889675807012697677 stripped
+ParticleSystem:
+  m_CorrespondingSourceObject: {fileID: 7460995121694415985, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+  m_PrefabInstance: {fileID: 5733354310395013692}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &9037669261920166209 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3674012679682083709, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+  m_PrefabInstance: {fileID: 5733354310395013692}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &9014468681956249665
 PrefabInstance:

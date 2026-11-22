@@ -98,6 +98,7 @@ namespace Jogo.Ferramentas
 
             EditorUtility.SetDirty(tema);
             AssetDatabase.SaveAssets();
+            MontarAtlasUI.Montar();
             Debug.Log($"[MontarTemaUI] Tema montado: {icones.Count} ícones, botão {(tema.botaoMadeira != null ? "ok" : "FALTA")}, " +
                       $"fontes {(tema.fonteBold != null ? "ok" : "FALTA")}/{(tema.fonteSemiBold != null ? "ok" : "FALTA")}");
         }

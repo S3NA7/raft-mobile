@@ -156,6 +156,13 @@ namespace Jogo.Jogador
             velocidadeRotacao.x += 90f;
         }
 
+        /// <summary>Pequeno tranco elástico quando um item puxado pelo gancho chega na mão (P7-02).</summary>
+        public void ReceberItem()
+        {
+            velocidadePosicao += new Vector3(-0.08f, -0.45f, -0.22f);
+            velocidadeRotacao += new Vector3(22f, -10f, 8f);
+        }
+
         private void Update()
         {
             float dtReal = Time.deltaTime;
@@ -342,7 +349,8 @@ namespace Jogo.Jogador
             rot.x += resp * 0.6f * pesoRespiracao;
 
             // Balanço ao andar/nadar em figura de 8 (cos em X, sin(2t) em Y).
-            float pesoPasso = intensidadeMovimento * balancoAoAndar * pesoFundo;
+            float balancoConfig = SensacaoCamera.BalancoAtivo ? balancoAoAndar : 0f;
+            float pesoPasso = intensidadeMovimento * balancoConfig * pesoFundo;
             if (pesoPasso <= 0.001f) return;
 
             float ampX = Mathf.Lerp(0.022f, 0.032f, fatorNado);

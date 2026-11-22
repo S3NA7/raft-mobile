@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c8344e5005751764db77853c34f64e91, type: 3}
+  m_Name: CatalogoEfeitos
+  m_EditorClassIdentifier: Jogo::Jogo.Mundo.CatalogoEfeitos
+  vinhetaDano: {fileID: 21300000, guid: 59787e348c8b1894c9f70841097f8bdc, type: 3}
+  fogoGrelha: {fileID: 6132719547400559555, guid: 8889cde52081da64c9edcbf35896d796, type: 3}
+  fumacaGrelha: {fileID: 329767729780855363, guid: a2f21568c2908384482238cf0936bd8d, type: 3}
+  vaporPurificador: {fileID: 8864098608765222365, guid: eefe22d5f86b53a4d9b0c4ce3b6e923e, type: 3}
+  folhasColeta: {fileID: 5128053759835040313, guid: e2f4a37c1a6d01c45a2fd797db1527d2, type: 3}

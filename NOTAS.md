@@ -342,3 +342,21 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - O Unity regravou o `TimeManager.asset` no formato novo (mesmo passo fixo de 0,02 s).
 - **Falta na E1:** E1b (dano/vida com fome e sede, `IInteragivel`, itens v2 e ação principal), para o Codex quando ele voltar (22:32). Depois vem o protótipo E1c no S24 FE.
 
+## 2026-11-22 — Antigravity (implementou) + Claude (integrou) — P7 (sensação) e P9 antecipado (atlas e malhas combinadas)
+- **P7:**
+  - `SensacaoCamera`: balanço ao andar, inclinação com a jangada, campo de visão e tremidas;
+  - `HUD.Dano`: vinheta vermelha ao levar dano;
+  - item do gancho "pulando" para a mão;
+  - fogo, fumaça e vapor nas estações (`EfeitoEstacao`), e folhas e respingo ao coletar (`EfeitosColeta`, `CatalogoEfeitos`);
+  - prefabs de partículas feitos por `MontarEfeitos`.
+  - Conferir no celular (os prints parados não mostram).
+- **P9:**
+  - `AtlasUI.spriteatlasv2` (41 sprites e ícones numa página de 1024, ASTC 4x4 no Android; `MontarAtlasUI`, já com a API do `SpriteAtlasImporter`, sem avisos);
+  - `CombinadorMalhasJangada` (fundações, flutuadores e paredes por material);
+  - `PrepararMalhasJangada` deixa os FBX legíveis e agora roda no fim do `ImportarModelos`.
+- **S24 FE:**
+  - normal: 38 chamadas de desenho (eram 100), GPU 7,6 ms (era 7,9), 60 fps;
+  - estresse: 154 chamadas (eram 440), mas 419 mil triângulos (eram 227 mil) e GPU 9,4 ms (era 8,6), 60 fps. Provavelmente blocos combinados grandes demais (menos recorte do que está fora da tela) → revisão do Codex.
+- Testes 74/74; lixo do código do jogo 3,4 B/quadro.
+- **Revisão cruzada pendente (Codex às 22:32).**
+

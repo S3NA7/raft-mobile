@@ -28,11 +28,13 @@ namespace Jogo.Construcao
         private readonly Dictionary<Vector2Int, GameObject> fundacoes = new Dictionary<Vector2Int, GameObject>();
         private readonly Dictionary<Vector2Int, GameObject> estacoes = new Dictionary<Vector2Int, GameObject>();
         private readonly Dictionary<Vector3Int, GameObject> paredes = new Dictionary<Vector3Int, GameObject>();
+        private CombinadorMalhasJangada combinador;
         private bool iniciada;
 
         public float TamanhoCelula => tamanhoCelula;
         public DadosJangada Dados => dados;
         public int QuantidadeFundacoes => dados.celulas.Count;
+        public CombinadorMalhasJangada Combinador => combinador;
 
         /// <summary>Retângulo ocupado pela jangada no espaço local (x = X, y = Z). Usado pela flutuação.</summary>
         public Rect Limites { get; private set; }
@@ -42,6 +44,36 @@ namespace Jogo.Construcao
 
         /// <summary>Avisa quando uma peça é colocada ou destruída.</summary>
         public event Action Mudou;
+
+        private void Awake()
+        {
+            GarantirCombinador();
+        }
+
+        private CombinadorMalhasJangada GarantirCombinador()
+        {
+            if (combinador == null) combinador = GetComponent<CombinadorMalhasJangada>();
+            if (combinador == null) combinador = gameObject.AddComponent<CombinadorMalhasJangada>();
+            return combinador;
+        }
+
+        /// <summary>Retira ou devolve uma fundação da malha combinada (ex.: enquanto pisca com MaterialPropertyBlock).</summary>
+        public void DefinirFundacaoDestacada(Vector2Int celula, bool destacada)
+        {
+            if (fundacoes.TryGetValue(celula, out GameObject fundacao))
+            {
+                GarantirCombinador().DefinirPecaDestacada(fundacao, destacada);
+            }
+        }
+
+        /// <summary>Avisa o combinador se o visual de uma fundação mudou (ex.: recebeu ou limpou MaterialPropertyBlock).</summary>
+        public void NotificarVisualFundacaoMudou(Vector2Int celula)
+        {
+            if (fundacoes.TryGetValue(celula, out GameObject fundacao))
+            {
+                GarantirCombinador().NotificarMudancaVisualPeca(fundacao);
+            }
+        }
 
         /// <summary>Troca os dados (usado ao carregar o save). Chame antes do Start.</summary>
         public void DefinirDados(DadosJangada novos)
@@ -327,11 +359,16 @@ namespace Jogo.Construcao
             if (dadosCelula == null) return;
 
             dadosCelula.vida -= dano;
-            if (dadosCelula.vida > 0f) return;
+            if (dadosCelula.vida > 0f)
+            {
+                NotificarVisualFundacaoMudou(celula);
+                return;
+            }
 
             if (dados.celulas.Count <= 1)
             {
                 dadosCelula.vida = 1f; // a última fundação nunca some
+                NotificarVisualFundacaoMudou(celula);
                 return;
             }
             RemoverFundacao(celula);
@@ -342,6 +379,7 @@ namespace Jogo.Construcao
             dados.celulas.RemoveAll(c => c.x == celula.x && c.z == celula.y);
             if (fundacoes.TryGetValue(celula, out GameObject fundacao))
             {
+                combinador?.RemoverPeca(fundacao);
                 Destroy(fundacao);
                 fundacoes.Remove(celula);
             }
@@ -368,6 +406,7 @@ namespace Jogo.Construcao
                 var chave = new Vector3Int(parede.x, parede.z, parede.lado);
                 if (paredes.TryGetValue(chave, out GameObject objetoParede))
                 {
+                    combinador?.RemoverPeca(objetoParede);
                     Destroy(objetoParede);
                     paredes.Remove(chave);
                 }
@@ -420,6 +459,7 @@ namespace Jogo.Construcao
                     return;
                 }
                 dadosCelula.vida = 100f;
+                NotificarVisualFundacaoMudou(celula);
                 partida.Avisar(Textos.T("aviso.fundacao_consertada"));
                 return;
             }
@@ -444,6 +484,7 @@ namespace Jogo.Construcao
 
         private void ReconstruirPecas()
         {
+            GarantirCombinador().LimparTudo();
             foreach (GameObject peca in fundacoes.Values) if (peca != null) Destroy(peca);
             foreach (GameObject peca in estacoes.Values) if (peca != null) Destroy(peca);
             foreach (GameObject peca in paredes.Values) if (peca != null) Destroy(peca);
@@ -481,6 +522,7 @@ namespace Jogo.Construcao
             peca.AddComponent<PecaJangada>().Configurar(this, posicao, false);
             AdicionarFlutuador(peca.transform, posicao);
             fundacoes[posicao] = peca;
+            GarantirCombinador().RegistrarPeca(peca, posicao);
         }
 
         private void CriarEstacao(DadosEstacao estacao)
@@ -503,6 +545,7 @@ namespace Jogo.Construcao
             objeto.transform.localPosition = local;
             objeto.transform.localRotation = parede.lado == 0 ? Quaternion.identity : Quaternion.Euler(0f, 90f, 0f);
             paredes[new Vector3Int(parede.x, parede.z, parede.lado)] = objeto;
+            GarantirCombinador().RegistrarPeca(objeto, new Vector2Int(parede.x, parede.z));
         }
 
         private void AtualizarLimites()

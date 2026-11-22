@@ -23,6 +23,7 @@ namespace Jogo.Jogador
         [SerializeField] private float gravidade = -18f;
 
         private CharacterController controlador;
+        private SensacaoCamera sensacaoCamera;
         private float yaw;
         private float pitch;
         private float velocidadeVertical;
@@ -34,6 +35,7 @@ namespace Jogo.Jogador
 
         public Transform Cabeca => cabeca;
         public float Yaw => yaw;
+        public float Pitch => pitch;
         public bool Nadando { get; private set; }
         public bool NaJangada => naJangada;
         public bool NaIlha { get; private set; }
@@ -43,6 +45,13 @@ namespace Jogo.Jogador
             controlador = GetComponent<CharacterController>();
             if (jangada == null) jangada = FindAnyObjectByType<Jangada>();
             yaw = transform.eulerAngles.y;
+
+            if (cabeca != null)
+            {
+                sensacaoCamera = GetComponent<SensacaoCamera>();
+                if (sensacaoCamera == null) sensacaoCamera = gameObject.AddComponent<SensacaoCamera>();
+                sensacaoCamera.Configurar(this, cabeca, jangada);
+            }
         }
 
         /// <summary>Coloca o jogador num ponto (ao carregar o jogo, reaparecer ou subir na jangada).</summary>
@@ -57,6 +66,7 @@ namespace Jogo.Jogador
             velocidadeVertical = 0f;
             transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             TentarEntrarNaJangada(); // se o ponto é em cima da jangada, já fica nela
+            if (sensacaoCamera != null) sensacaoCamera.ReiniciarMovimento();
         }
 
         private void Update()
@@ -82,6 +92,8 @@ namespace Jogo.Jogador
 
             if (naJangada) AndarNaJangada(direcao, dt);
             else AndarLivre(direcao, dt);
+
+            if (sensacaoCamera != null) sensacaoCamera.AtualizarCamera(dt, pitch);
         }
 
         // ---------- Em cima da jangada ----------

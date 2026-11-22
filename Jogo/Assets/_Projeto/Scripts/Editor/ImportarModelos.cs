@@ -175,6 +175,8 @@ namespace Jogo.Ferramentas
             }
             AssetDatabase.SaveAssets();
             Debug.Log($"[ImportarModelos] {quantidade} prefabs");
+            // P9: a importação deixa os FBX "não legíveis"; a jangada combina malhas e precisa delas legíveis.
+            PrepararMalhasJangada.Preparar();
         }
 
         private static string PastaFonte(string fontes, string pacote) =>

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Jogo.Mundo;
 using UnityEditor;
 using UnityEngine;
 
@@ -5,7 +7,8 @@ namespace Jogo.Ferramentas
 {
     /// <summary>
     /// Estações refeitas (P3-05) com as peças dos pacotes CC0 (Resources/Modelos/Pecas, criadas pelo
-    /// ImportarModelos). Gera Resources/Modelos/Estacoes/&lt;tipo&gt;.prefab mantendo o que o jogo usa:
+    /// ImportarModelos) e partículas de fogo, fumaça e vapor (P7-03, criadas pelo MontarEfeitos).
+    /// Gera Resources/Modelos/Estacoes/&lt;tipo&gt;.prefab mantendo o que o jogo usa:
     /// o colisor (o botão Usar mira nele) e as partes animadas pelo EstacaoVisual
     /// ("Broto" na horta; "Mastro/Bandeira" e "Giratorio/Pano" na vela).
     /// </summary>
@@ -22,10 +25,17 @@ namespace Jogo.Ferramentas
             {
                 Peca("fogueira_buraco", raiz, new Vector3(0f, 0f, 0f), 0f, 0.8f);
                 Peca("balde", raiz, new Vector3(0f, 0.18f, 0f), 15f, 1f);
+                AnexarEfeitosEstacao(raiz,
+                    (MontarEfeitos.CaminhoVaporPurificador, new Vector3(0f, 0.48f, 0f)));
             }, new Vector3(0f, 0.35f, 0f), new Vector3(0.8f, 0.7f, 0.8f));
 
-            Salvar("grelha", raiz => Peca("fogueira_suporte", raiz, Vector3.zero, 0f, 0.9f),
-                new Vector3(0f, 0.4f, 0f), new Vector3(0.9f, 0.8f, 0.8f));
+            Salvar("grelha", raiz =>
+            {
+                Peca("fogueira_suporte", raiz, Vector3.zero, 0f, 0.9f);
+                AnexarEfeitosEstacao(raiz,
+                    (MontarEfeitos.CaminhoFogoGrelha, new Vector3(0f, 0.22f, 0f)),
+                    (MontarEfeitos.CaminhoFumacaGrelha, new Vector3(0f, 0.44f, 0f)));
+            }, new Vector3(0f, 0.4f, 0f), new Vector3(0.9f, 0.8f, 0.8f));
 
             Salvar("horta", raiz =>
             {
@@ -106,6 +116,38 @@ namespace Jogo.Ferramentas
             objeto.transform.localPosition = posicao;
             objeto.transform.localRotation = Quaternion.Euler(0f, giro, 0f);
             objeto.transform.localScale = Vector3.one * escala;
+        }
+
+        private static void AnexarEfeitosEstacao(Transform raiz, params (string caminhoPrefab, Vector3 posicao)[] efeitos)
+        {
+            var sistemas = new List<ParticleSystem>(efeitos.Length);
+            for (int i = 0; i < efeitos.Length; i++)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(efeitos[i].caminhoPrefab);
+                if (prefab == null)
+                {
+                    Debug.LogWarning("[MontarEstacoes] Falta " + efeitos[i].caminhoPrefab +
+                                     " (rode antes Jogo > Montar efeitos e partículas (P7)).");
+                    continue;
+                }
+                var objeto = (GameObject)PrefabUtility.InstantiatePrefab(prefab, raiz);
+                objeto.transform.localPosition = efeitos[i].posicao;
+                objeto.transform.localRotation = Quaternion.identity;
+                var ps = objeto.GetComponent<ParticleSystem>();
+                if (ps != null) sistemas.Add(ps);
+            }
+
+            if (sistemas.Count == 0) return;
+
+            var controle = raiz.gameObject.AddComponent<EfeitoEstacao>();
+            var serializado = new SerializedObject(controle);
+            SerializedProperty prop = serializado.FindProperty("sistemas");
+            prop.arraySize = sistemas.Count;
+            for (int i = 0; i < sistemas.Count; i++)
+            {
+                prop.GetArrayElementAtIndex(i).objectReferenceValue = sistemas[i];
+            }
+            serializado.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 }

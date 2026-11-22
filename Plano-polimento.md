@@ -199,9 +199,9 @@ As tarefas daqui usam o código **P** (ex.: `P2-03`). Quando uma tarefa P cobre 
 
 ## P7 — Sensação (game feel)
 
-- [ ] **P7-01** Câmera: balanço suave ao andar (configurável), leve inclinação junto com a jangada, campo de visão ajustado.
-- [ ] **P7-02** Retorno das ações: tremida curta ao golpear ou ser mordido, borda da tela avermelhada no dano, item puxado pelo gancho "pulando" pra mão.
-- [ ] **P7-03** Partículas de fogo, fumaça e vapor nas estações; folhas e respingos ao coletar.
+- [x] **P7-01** Câmera: balanço suave ao andar (configurável), leve inclinação junto com a jangada, campo de visão ajustado.
+- [x] **P7-02** Retorno das ações: tremida curta ao golpear ou ser mordido, borda da tela avermelhada no dano, item puxado pelo gancho "pulando" pra mão.
+- [x] **P7-03** Partículas de fogo, fumaça e vapor nas estações; folhas e respingos ao coletar.
 
 ## P8 — Som das ações que já existem (opcional, decisão do Arthur)
 
@@ -210,7 +210,7 @@ As tarefas daqui usam o código **P** (ex.: `P2-03`). Quando uma tarefa P cobre 
 ## P9 — Passe final de desempenho
 
 - [ ] **P9-01** Comparar com a linha de base do P0. Meta: **60 fps estáveis no perfil Alto no S24 FE, por 20 minutos**, sem cair abaixo de 45 por aquecimento.
-- [ ] **P9-02** Conferir:
+- [ ] **P9-02** *(antecipado em 22/11: atlas da interface e malhas da jangada combinadas feitos; o resto continua)* Conferir:
   - SRP Batcher e instâncias para entulho e pedras;
   - lotes estáticos e LOD na ilha;
   - malhas da jangada combinadas;
