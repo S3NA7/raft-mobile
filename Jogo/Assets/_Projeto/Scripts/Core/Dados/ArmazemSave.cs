@@ -60,7 +60,13 @@ namespace Jogo.Core
         {
             ValidarEspaco(espaco);
             var resultado = new ResultadoCarregar { podeSalvar = true, situacao = SituacaoSave.Novo };
-            MigrarLegado(espaco);
+            if (!MigrarLegado(espaco))
+            {
+                // Há um save antigo que não deu para trazer: não salvar nada no espaço 1, senão ele
+                // passaria a existir e o antigo nunca mais seria importado.
+                resultado.podeSalvar = false;
+                return resultado;
+            }
 
             string principal = Caminho(espaco);
             string temporario = Temporario(espaco);
@@ -87,16 +93,22 @@ namespace Jogo.Core
             estado = Ler(copia);
             if (estado != null)
             {
-                // O estragado sai do caminho e a cópia vira o save, para o próximo save não jogar a cópia boa fora.
-                resultado.podeSalvar = GuardarEstragado(principal) && Copiar(copia, principal);
+                // O estragado (e um .tmp estragado, se houver) sai do caminho e a cópia vira o save,
+                // para o próximo save não jogar a cópia boa fora.
+                resultado.podeSalvar = GuardarEstragado(principal) && GuardarEstragado(temporario) && Copiar(copia, principal);
                 resultado.estado = estado;
                 resultado.situacao = SituacaoSave.RecuperadoDaCopia;
                 return resultado;
             }
 
-            if (File.Exists(principal) || File.Exists(temporario))
+            // Nada abriu. Se existia algum arquivo (inclusive só um .bak), é save estragado: guarda tudo
+            // à parte (nada é apagado) e avisa, em vez de tratar como jogo novo.
+            if (File.Exists(principal) || File.Exists(temporario) || File.Exists(copia))
             {
-                resultado.podeSalvar = GuardarEstragado(principal) && GuardarEstragado(temporario);
+                bool guardouPrincipal = GuardarEstragado(principal);
+                bool guardouTemporario = GuardarEstragado(temporario);
+                bool guardouCopia = GuardarEstragado(copia);
+                resultado.podeSalvar = guardouPrincipal && guardouTemporario && guardouCopia;
                 resultado.situacao = SituacaoSave.Corrompido;
             }
             return resultado;
@@ -143,7 +155,11 @@ namespace Jogo.Core
                 {
                     if (File.Exists(arquivo)) File.Delete(arquivo);
                 }
-                if (espaco == 1 && File.Exists(Legado)) File.Delete(Legado);
+                if (espaco == 1)
+                {
+                    if (File.Exists(Legado)) File.Delete(Legado);
+                    if (File.Exists(Legado + ".tmp")) File.Delete(Legado + ".tmp");
+                }
                 return null;
             }
             catch (Exception erro)
@@ -182,12 +198,35 @@ namespace Jogo.Core
             if (estado.versao < 2) estado.versao = 2;
         }
 
-        /// <summary>O save.json de antes dos espaços vira o espaço 1 (se o espaço 1 ainda não existir).</summary>
-        private void MigrarLegado(int espaco)
+        /// <summary>
+        /// O save.json de antes dos espaços vira o espaço 1 (se o espaço 1 ainda não existir). Se o jogo
+        /// antigo fechou no meio da troca, a única cópia é o save.json.tmp: ele vale também.
+        /// Devolve false se havia save antigo e não deu para trazê-lo.
+        /// </summary>
+        private bool MigrarLegado(int espaco)
         {
-            if (espaco != 1 || !File.Exists(Legado) || Existe(1)) return;
-            try { File.Move(Legado, Caminho(1)); }
-            catch (Exception erro) { Debug.LogWarning("Não consegui mover o save antigo: " + erro.Message); }
+            if (espaco != 1 || Existe(1)) return true;
+            string origem = File.Exists(Legado) ? Legado : (File.Exists(Legado + ".tmp") ? Legado + ".tmp" : null);
+            if (origem == null) return true;
+            try
+            {
+                File.Move(origem, Caminho(1));
+                return true;
+            }
+            catch (Exception erroMover)
+            {
+                // Mover pode falhar com o arquivo preso; copiar ainda traz o progresso.
+                try
+                {
+                    File.Copy(origem, Caminho(1));
+                    return true;
+                }
+                catch (Exception)
+                {
+                    Debug.LogWarning("Não consegui trazer o save antigo: " + erroMover.Message);
+                    return false;
+                }
+            }
         }
 
         /// <summary>Tira um arquivo estragado do caminho sem apagar (vira .problema-DATA).</summary>

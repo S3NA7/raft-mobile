@@ -37,6 +37,7 @@ namespace Jogo.Mundo
 
         private readonly List<ItemFlutuante> recursos = new List<ItemFlutuante>();
         private bool avistada;
+        private bool jogadorEstavaNaIlha; // para salvar a cada chegada (de fora para dentro)
 
         public void Posicionar(Vector3 posicao, List<string> coletados)
         {
@@ -93,12 +94,17 @@ namespace Jogo.Mundo
                 avistada = false;
             }
 
-            if (jogador.NaIlha && !estado.chegouNaIlha)
+            // Save automático a cada chegada num local (seção 7.8); o aviso só na primeira vez.
+            if (jogador.NaIlha && !jogadorEstavaNaIlha)
             {
-                estado.chegouNaIlha = true;
-                partida.Avisar("Terra firme!");
-                partida.Salvar(); // save automático ao chegar num local (seção 7.8)
+                if (!estado.chegouNaIlha)
+                {
+                    estado.chegouNaIlha = true;
+                    partida.Avisar("Terra firme!");
+                }
+                partida.Salvar();
             }
+            jogadorEstavaNaIlha = jogador.NaIlha;
 
             // A jangada passou direto (ou foi para longe com a vela): uma ilha nova aparece à frente.
             bool ficouParaTras = Vector3.Dot(distancia, partida.DirecaoMovimento) < -160f || distancia.magnitude > 450f;

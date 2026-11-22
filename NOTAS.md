@@ -193,3 +193,7 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - Resultado na cena de estresse: **lixo do código do jogo = 0,8 B/quadro em média** (só o GeradorEntulho, de vez em quando). Os picos de ~100 KB vêm de `EditorLoop > UpdateScene > FlushDirty` (o editor atualizando a hierarquia quando objetos mudam no Play) — **não existem no celular**. A mediana de 80 B/quadro também é do editor.
 - Lição: desligar scripts um a um engana (o mundo muda junto e os picos do editor variam com o tempo); o jeito certo é ler o Profiler.
 - Falta conferir no S24 FE com APK `-Desenvolvimento` + Profiler conectado (quando o celular voltar).
+
+## 2026-11-22 — Claude (terminal) — correções da revisão em bloco do Codex (C0-06 a C0-12)
+- Codex confirmou OK: as 4 correções da C0-06, o pool e seus usos, asmdefs, testes, HUD, TarefaDePlay/ExecutorNoPlay.
+- Corrigidos os 6 bugs que ele achou: save v2 (migração usa também o `save.json.tmp` antigo; se não der para migrar, o espaço 1 não é criado; `.bak` estragado vira "Corrompido" e é guardado, e o `.tmp` estragado também é guardado ao recuperar pela cópia); save a cada chegada na ilha (não só a primeira); cena de estresse mantém 60 entulhos boiando o tempo todo; ilha da cena de estresse a 90 m (a 140 m a neblina escondia — era o print vazio da vista 02). 3 testes novos (39 no total, todos passam).

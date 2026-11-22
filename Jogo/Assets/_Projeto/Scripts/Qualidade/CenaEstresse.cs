@@ -21,10 +21,32 @@ namespace Jogo.Qualidade
         [SerializeField] private int andares = 2;
         [SerializeField] private float alturaAndar = 2.6f;
         [SerializeField] private int quantidadeEntulho = 60;
-        [SerializeField] private float distanciaIlha = 140f;
+        [Tooltip("Perto o bastante para a neblina não esconder (ela fecha por volta de 115 m).")]
+        [SerializeField] private float distanciaIlha = 90f;
 
         private static readonly string[] TiposEntulho = { "tabua", "plastico", "folha", "barril" };
         private static readonly Color CorMadeira = new Color(0.74f, 0.52f, 0.31f);
+
+        private Jangada jangadaMontada;
+        private float relogioReposicao;
+        private int proximoTipo;
+
+        /// <summary>
+        /// O gerador normal tira o entulho que fica para trás e só repõe até o limite dele: aqui a cena
+        /// mantém sempre os 60 boiando, para a medição longa ter a carga prevista.
+        /// </summary>
+        private void Update()
+        {
+            if (jangadaMontada == null) return;
+            relogioReposicao += Time.deltaTime;
+            if (relogioReposicao < 0.5f) return;
+            relogioReposicao = 0f;
+
+            int boiando = 0;
+            List<ItemFlutuante> todos = ItemFlutuante.Todos;
+            for (int i = 0; i < todos.Count; i++) if (todos[i].Boiando && !todos[i].Preso) boiando++;
+            for (int i = boiando; i < quantidadeEntulho; i++) SoltarUm(jangadaMontada.CentroMundo);
+        }
 
         private IEnumerator Start()
         {
@@ -40,8 +62,9 @@ namespace Jogo.Qualidade
 
             AumentarJangada(jangada);
             for (int andar = 1; andar <= andares; andar++) CriarAndar(jangada, andar);
-            SoltarEntulho(jangada);
+            for (int i = 0; i < quantidadeEntulho; i++) SoltarUm(jangada.CentroMundo);
             PosicionarIlha(jangada);
+            jangadaMontada = jangada; // daqui em diante o Update repõe o entulho
             Debug.Log($"[Estresse] Montada: jangada {ladoJangada}×{ladoJangada}, {andares} andares provisórios, " +
                       $"{quantidadeEntulho} entulhos, ilha a {distanciaIlha:0} m.");
         }
@@ -111,19 +134,17 @@ namespace Jogo.Qualidade
             return malha;
         }
 
-        private void SoltarEntulho(Jangada jangada)
+        /// <summary>Solta um entulho boiando num anel de 12 a 45 m em volta da jangada.</summary>
+        private void SoltarUm(Vector3 centro)
         {
-            Vector3 centro = jangada.CentroMundo;
-            for (int i = 0; i < quantidadeEntulho; i++)
-            {
-                ItemDefinicao item = BancoItens.Item(TiposEntulho[i % TiposEntulho.Length]);
-                if (item == null) continue;
-                float angulo = Random.value * Mathf.PI * 2f;
-                float distancia = Random.Range(12f, 45f);
-                Vector3 posicao = centro + new Vector3(Mathf.Cos(angulo), 0f, Mathf.Sin(angulo)) * distancia;
-                posicao.y = 0f;
-                ItemFlutuante.Criar(item, posicao);
-            }
+            ItemDefinicao item = BancoItens.Item(TiposEntulho[proximoTipo]);
+            proximoTipo = (proximoTipo + 1) % TiposEntulho.Length;
+            if (item == null) return;
+            float angulo = Random.value * Mathf.PI * 2f;
+            float distancia = Random.Range(12f, 45f);
+            Vector3 posicao = centro + new Vector3(Mathf.Cos(angulo), 0f, Mathf.Sin(angulo)) * distancia;
+            posicao.y = 0f;
+            ItemFlutuante.Criar(item, posicao);
         }
 
         private void PosicionarIlha(Jangada jangada)

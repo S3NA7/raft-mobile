@@ -132,6 +132,44 @@ namespace Jogo.Testes
         }
 
         [Test]
+        public void SaveAntigoSoComTemporario_ViraOEspaco1()
+        {
+            // O jogo antigo fechou entre apagar o save.json e promover o .tmp: só sobrou o .tmp.
+            EstadoJogo antigo = Estado(55f);
+            antigo.versao = 1;
+            File.WriteAllText(Path.Combine(pasta, "save.json.tmp"), JsonUtility.ToJson(antigo));
+
+            ResultadoCarregar r = armazem.Carregar(1);
+            Assert.AreEqual(SituacaoSave.Ok, r.situacao);
+            Assert.AreEqual(55f, r.estado.vida);
+        }
+
+        [Test]
+        public void SoACopiaEstragada_AvisaEGuardaEmVezDeJogoNovo()
+        {
+            File.WriteAllText(armazem.Caminho(1) + ".bak", "estragado");
+            ResultadoCarregar r = armazem.Carregar(1);
+            Assert.AreEqual(SituacaoSave.Corrompido, r.situacao, "Um .bak estragado não pode virar 'jogo novo' em silêncio.");
+            Assert.AreEqual(1, ArquivosProblema(), "A cópia estragada tem que ser guardada à parte.");
+            Assert.IsFalse(armazem.Existe(1));
+        }
+
+        [Test]
+        public void RecuperandoPelaCopia_GuardaTambemOTemporarioEstragado()
+        {
+            armazem.Salvar(1, Estado(10f));
+            armazem.Salvar(1, Estado(20f));
+            File.WriteAllText(armazem.Caminho(1), "lixo");
+            File.WriteAllText(armazem.Caminho(1) + ".tmp", "lixo também");
+
+            ResultadoCarregar r = armazem.Carregar(1);
+            Assert.AreEqual(SituacaoSave.RecuperadoDaCopia, r.situacao);
+            Assert.AreEqual(10f, r.estado.vida);
+            Assert.AreEqual(2, ArquivosProblema());
+            Assert.IsFalse(File.Exists(armazem.Caminho(1) + ".tmp"));
+        }
+
+        [Test]
         public void TresEspacos_SaoIndependentes()
         {
             armazem.Salvar(1, Estado(1f));
