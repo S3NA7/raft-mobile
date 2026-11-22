@@ -48,7 +48,7 @@ namespace Jogo.Qualidade
             new Vista { arquivo = "03-noite-na-jangada", hora = 0.02f },
             new Vista { arquivo = "04-mergulho", hora = 0.5f },
             new Vista { arquivo = "05-tempestade", hora = 0.56f, chuva = true },
-            new Vista { arquivo = "06-jangada-de-fora", hora = 0.62f, andares = true },
+            new Vista { arquivo = "06-jangada-de-fora", hora = 0.62f },
             new Vista { arquivo = "07-hud-em-jogo", hora = 0.42f, comInterface = true },
             new Vista { arquivo = "08-mochila-aberta", hora = 0.42f, comInterface = true, painel = Painel.Mochila },
             new Vista { arquivo = "09-construcao-fantasma", hora = 0.42f, comInterface = true, painel = Painel.Construcao },
@@ -128,6 +128,16 @@ namespace Jogo.Qualidade
                 for (int i = 0; i < 6; i++)
                 {
                     yield return null;
+                    PosicionarCamera(camera, vista.arquivo, jangada, ilha);
+                }
+                // A luz ambiente da hora nova é recalculada pelo editor em alguns quadros: na primeira vista
+                // depois de abrir a cena ela ainda vinha da hora anterior (prints com cores marrons).
+                DynamicGI.UpdateEnvironment();
+                if (salvas == 0)
+                {
+                    // Aquecimento: a primeira renderização é descartada (shaders e luz ambiente prontos).
+                    Renderizar(camera, textura);
+                    yield return new WaitForSeconds(1f);
                     PosicionarCamera(camera, vista.arquivo, jangada, ilha);
                 }
                 if (vista.chuva) yield return new WaitForSeconds(1f);

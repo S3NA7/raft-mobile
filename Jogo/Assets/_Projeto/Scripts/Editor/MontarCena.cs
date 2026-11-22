@@ -38,7 +38,9 @@ namespace Jogo.Ferramentas
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
-            Shader shaderLit = Shader.Find("Universal Render Pipeline/Lit");
+            // P3-01: todos os objetos usam o shader próprio Jogo/Toon (luz suave, sombra colorida, cáusticas).
+            Shader shaderLit = Shader.Find("Jogo/Toon") ?? Shader.Find("Universal Render Pipeline/Lit");
+            Shader shaderToon = shaderLit;
             Shader shaderSemLuz = Shader.Find("Universal Render Pipeline/Unlit");
             Shader shaderOceano = Shader.Find("Jogo/Oceano");
             if (shaderOceano == null)
@@ -179,8 +181,7 @@ namespace Jogo.Ferramentas
             // Ilha
             var objetoIlha = new GameObject("Ilha");
             objetoIlha.transform.position = PosicaoInicialIlha();
-            MontarIlha(objetoIlha.transform, Carregar("Areia"), Carregar("Grama"), Carregar("GramaEscura"),
-                Carregar("Tronco"), Carregar("Folhagem"), Carregar("Rocha"));
+            MontarIlha(objetoIlha.transform, ObterMaterial(Raiz + "/Materiais/TerrenoIlha.mat", shaderToon, Color.white));
             var ilha = objetoIlha.AddComponent<Ilha>();
             Definir(ilha, "jangada", objetoJangada.transform);
             Definir(ilha, "flutuacao", flutuacao);
@@ -217,6 +218,7 @@ namespace Jogo.Ferramentas
             objetoAgua.AddComponent<AguaGlobais>();
             var embaixo = objetoAgua.AddComponent<EmbaixoDagua>();
             Definir(embaixo, "particulas", CriarParticulasSubmersas(camera.transform));
+            Definir(embaixo, "raios", CriarRaiosDeSol(objetoJogador.transform));
             CriarRespingos(objetoAgua.transform);
 
             // Tempestade (P1-06): chuva fina presa ao corpo do jogador (só gira para os lados).
@@ -229,6 +231,7 @@ namespace Jogo.Ferramentas
             Definir(ciclo, "sol", luz);
             Definir(ciclo, "cameraPrincipal", camera);
             Definir(ciclo, "materialCeu", ceu);
+            Definir(ciclo, "texturaCausticas", AssetDatabase.LoadAssetAtPath<Texture2D>(Raiz + "/Texturas/Causticas.png"));
 
             AssetDatabase.SaveAssets(); // grava também o Chuva.mat e o perfil de pós ajustados acima
             EditorSceneManager.SaveScene(cena, CaminhoCena);
@@ -287,54 +290,114 @@ namespace Jogo.Ferramentas
             return frente * 300f + lado * 24f;
         }
 
-        /// <summary>Altura do chão da praia/grama (para apoiar palmeiras e pedras).</summary>
-        private static float AlturaChao(float x, float z)
-        {
-            float praia = Elipsoide(x, z, 0f, 0f, 19f, 17f, -0.95f, 1.3f);
-            float grama = Elipsoide(x, z, 1f, 1f, 12f, 10f, -0.35f, 1.1f);
-            return Mathf.Max(praia, grama);
-        }
+        /// <summary>Altura do chão da ilha (terreno esculpido do P5-01, mesma conta da malha).</summary>
+        private static float AlturaChao(float x, float z) => GerarTerrenoIlha.Altura(x, z);
 
-        private static float Elipsoide(float x, float z, float cx, float cz, float rx, float rz, float centroY, float raioY)
+        /// <summary>
+        /// Ilha (P5-01, P5-02 e P5-04): terreno esculpido com cor de vértice (GerarTerrenoIlha, do
+        /// Antigravity), palmeiras, pedras, arbustos, capim e flores dos pacotes CC0 da Kenney
+        /// (Resources/Modelos/Ilha), tudo com o shader Jogo/Toon. Posições fixas (sempre igual).
+        /// </summary>
+        private static void MontarIlha(Transform ilha, Material terreno)
         {
-            float a = 1f - Mathf.Pow((x - cx) / rx, 2f) - Mathf.Pow((z - cz) / rz, 2f);
-            return a <= 0f ? -10f : centroY + raioY * Mathf.Sqrt(a);
-        }
+            Mesh malha = AssetDatabase.LoadAssetAtPath<Mesh>(Raiz + "/Modelos/Ilha/TerrenoIlha.asset");
+            if (malha == null) malha = GerarTerrenoIlha.Gerar();
+            var chao = new GameObject("Terreno");
+            chao.transform.SetParent(ilha, false);
+            chao.AddComponent<MeshFilter>().sharedMesh = malha;
+            var desenhoChao = chao.AddComponent<MeshRenderer>();
+            desenhoChao.sharedMaterial = terreno;
+            desenhoChao.shadowCastingMode = ShadowCastingMode.Off; // o chão quase plano só recebe sombra
+            chao.AddComponent<MeshCollider>().sharedMesh = malha;
 
-        private static void MontarIlha(Transform ilha, Material areia, Material grama, Material gramaEscura, Material tronco, Material folhagem, Material rocha)
-        {
-            ParteIlha("Praia", PrimitiveType.Sphere, ilha, new Vector3(0f, -0.95f, 0f), new Vector3(38f, 2.6f, 34f), Vector3.zero, areia, true);
-            ParteIlha("Grama", PrimitiveType.Sphere, ilha, new Vector3(1f, -0.35f, 1f), new Vector3(24f, 2.2f, 20f), Vector3.zero, grama, true);
-            ParteIlha("Morro", PrimitiveType.Sphere, ilha, new Vector3(3f, -0.5f, 2.5f), new Vector3(13f, 8f, 11f), Vector3.zero, gramaEscura, true);
-
-            Vector2[] pedras = { new Vector2(11f, -6f), new Vector2(-12f, -5f), new Vector2(-4f, 11f), new Vector2(13f, 4f) };
-            foreach (Vector2 p in pedras)
+            // Palmeiras: em pares e trios, inclinadas para o mar, com tipos variados.
+            (string tipo, Vector2 p, float giro)[] palmeiras =
             {
-                float y = AlturaChao(p.x, p.y);
-                ParteIlha("Pedra", PrimitiveType.Sphere, ilha, new Vector3(p.x, y + 0.2f, p.y), new Vector3(1.6f, 1f, 1.3f), new Vector3(0f, p.x * 20f, 0f), rocha, false);
+                ("palmeira_curva_detalhe", new Vector2(-7.5f, -3.5f), 200f),
+                ("palmeira_reta_detalhe", new Vector2(-6.2f, -1.8f), 40f),
+                ("palmeira_curva", new Vector2(5.5f, 6.5f), 20f),
+                ("palmeira_reta", new Vector2(3.8f, 7.6f), 130f),
+                ("palmeira_curva_detalhe", new Vector2(-4.5f, 7.2f), 300f),
+                ("palmeira_curva", new Vector2(8.8f, -1.5f), 95f),
+                ("palmeira_reta_detalhe", new Vector2(-9.2f, 2.8f), 250f),
+            };
+            foreach (var (tipo, p, giro) in palmeiras)
+            {
+                GameObject palmeira = ColocarNaIlha(ilha, "Ilha/" + tipo, p, giro, 1f);
+                if (palmeira == null) continue;
+                var tronco = palmeira.AddComponent<CapsuleCollider>(); // o jogador não atravessa o tronco
+                tronco.radius = 0.25f;
+                tronco.height = 4f;
+                tronco.center = new Vector3(0f, 2f, 0f);
             }
 
-            Vector2[] palmeiras = { new Vector2(-8f, -4f), new Vector2(6f, 7f), new Vector2(-5f, 8f), new Vector2(10f, -1f), new Vector2(-10f, 3f) };
-            for (int i = 0; i < palmeiras.Length; i++)
+            // Pedras: com areia na beira, grandes no platô.
+            (string tipo, Vector2 p, float giro, float escala)[] pedras =
             {
-                Vector2 p = palmeiras[i];
-                float baseY = AlturaChao(p.x, p.y);
-                var palmeira = new GameObject("Palmeira").transform;
-                palmeira.SetParent(ilha, false);
-                palmeira.localPosition = new Vector3(p.x, baseY, p.y);
-                palmeira.localRotation = Quaternion.Euler(0f, i * 67f, 0f);
-
-                GameObject caule = ParteIlha("Tronco", PrimitiveType.Cylinder, palmeira, new Vector3(0f, 2.3f, 0f), new Vector3(0.38f, 2.4f, 0.38f), new Vector3(6f, 0f, 0f), tronco, false);
-                caule.GetComponent<Collider>().enabled = true;
-                for (int f = 0; f < 6; f++)
-                {
-                    var folha = new GameObject("Folha").transform;
-                    folha.SetParent(palmeira, false);
-                    folha.localPosition = new Vector3(0f, 4.7f, 0.5f);
-                    folha.localRotation = Quaternion.Euler(0f, f * 60f, 0f);
-                    ParteIlha("Folha", PrimitiveType.Cube, folha, new Vector3(0f, -0.25f, 1.2f), new Vector3(0.7f, 0.08f, 2.6f), new Vector3(18f, 0f, 0f), folhagem, false);
-                }
+                ("pedra_areia_a", new Vector2(10.5f, -5.5f), 30f, 1f),
+                ("pedra_areia_b", new Vector2(-11f, -4.5f), 110f, 1.1f),
+                ("pedra_areia_c", new Vector2(-3.5f, 10.5f), 200f, 0.9f),
+                ("pedra_areia_a", new Vector2(11.5f, 3.5f), 280f, 0.8f),
+                ("pedra_grande_b", new Vector2(4.2f, 2.8f), 60f, 0.9f),
+                ("pedra_grande_c", new Vector2(-2.5f, -6f), 160f, 0.7f),
+            };
+            foreach (var (tipo, p, giro, escala) in pedras)
+            {
+                GameObject pedra = ColocarNaIlha(ilha, "Ilha/" + tipo, p, giro, escala);
+                if (pedra == null) continue;
+                Bounds b = LimitesLocais(pedra);
+                var caixa = pedra.AddComponent<BoxCollider>();
+                caixa.center = b.center;
+                caixa.size = b.size * 0.85f;
             }
+
+            // Arbustos, capim e flores espalhados no platô de grama (sorteio fixo).
+            var sorteio = new System.Random(4242);
+            string[] miudos = { "arbusto", "arbusto_grande", "capim", "capim", "capim", "flor_amarela", "flor_vermelha", "capim" };
+            int colocados = 0;
+            for (int tentativa = 0; tentativa < 400 && colocados < 34; tentativa++)
+            {
+                float x = (float)(sorteio.NextDouble() * 24.0 - 12.0);
+                float z = (float)(sorteio.NextDouble() * 22.0 - 11.0);
+                if (AlturaChao(x, z) < 0.7f) continue; // só na grama, longe da areia
+                string tipo = miudos[sorteio.Next(miudos.Length)];
+                float escala = 0.8f + (float)sorteio.NextDouble() * 0.5f;
+                if (ColocarNaIlha(ilha, "Ilha/" + tipo, new Vector2(x, z), (float)sorteio.NextDouble() * 360f, escala) != null) colocados++;
+            }
+        }
+
+        /// <summary>Instancia um prefab de Resources/Modelos na ilha, apoiado no chão.</summary>
+        private static GameObject ColocarNaIlha(Transform ilha, string caminho, Vector2 p, float giro, float escala)
+        {
+            var prefab = Resources.Load<GameObject>("Modelos/" + caminho);
+            if (prefab == null)
+            {
+                Debug.LogWarning("[MontarCena] Falta o prefab Modelos/" + caminho + " (rode Jogo > Importar modelos dos pacotes).");
+                return null;
+            }
+            var objeto = (GameObject)PrefabUtility.InstantiatePrefab(prefab, ilha);
+            objeto.transform.localPosition = new Vector3(p.x, AlturaChao(p.x, p.y) - 0.05f, p.y);
+            objeto.transform.localRotation = Quaternion.Euler(0f, giro, 0f);
+            objeto.transform.localScale = Vector3.one * escala;
+            return objeto;
+        }
+
+        private static Bounds LimitesLocais(GameObject objeto)
+        {
+            var limites = new Bounds(Vector3.zero, Vector3.zero);
+            bool primeiro = true;
+            foreach (MeshFilter filtro in objeto.GetComponentsInChildren<MeshFilter>())
+            {
+                if (filtro.sharedMesh == null) continue;
+                Bounds b = filtro.sharedMesh.bounds;
+                Matrix4x4 m = objeto.transform.worldToLocalMatrix * filtro.transform.localToWorldMatrix;
+                Vector3 c = m.MultiplyPoint3x4(b.center);
+                Vector3 e = m.MultiplyVector(b.extents);
+                var local = new Bounds(c, new Vector3(Mathf.Abs(e.x), Mathf.Abs(e.y), Mathf.Abs(e.z)) * 2f);
+                if (primeiro) { limites = local; primeiro = false; }
+                else limites.Encapsulate(local);
+            }
+            return limites;
         }
 
         private static GameObject ParteIlha(string nome, PrimitiveType tipo, Transform pai, Vector3 posicao, Vector3 escala, Vector3 rotacao, Material material, bool colisorDeMalha)
@@ -448,6 +511,49 @@ namespace Jogo.Ferramentas
             desenho.receiveShadows = false;
             desenho.sharedMaterial = MaterialChuva(); // bolinha macia transparente
             objeto.AddComponent<Respingos>();
+        }
+
+        /// <summary>
+        /// Raios de sol embaixo d'água (P2-07): faixas de luz descendo da superfície em volta do jogador
+        /// (shader Jogo/RaiosSol, aditivo; só aparecem com _Submerso = 1). Presos ao corpo (só giram de lado).
+        /// </summary>
+        private static GameObject CriarRaiosDeSol(Transform corpo)
+        {
+            const string caminhoMaterial = Raiz + "/Materiais/RaiosSol.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(caminhoMaterial);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Jogo/RaiosSol"));
+                AssetDatabase.CreateAsset(material, caminhoMaterial);
+            }
+            material.SetFloat("_Intensidade", 0.2f);
+            EditorUtility.SetDirty(material);
+
+            var raiz = new GameObject("Raios de sol");
+            raiz.transform.SetParent(corpo, false);
+            Mesh quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+            var aleatorio = new System.Random(7);
+            for (int i = 0; i < 9; i++)
+            {
+                var raio = new GameObject("Raio " + (i + 1));
+                raio.transform.SetParent(raiz.transform, false);
+                float angulo = (float)aleatorio.NextDouble() * 360f;
+                float distancia = 3f + (float)aleatorio.NextDouble() * 9f;
+                float largura = 1.2f + (float)aleatorio.NextDouble() * 1.8f;
+                float comprimento = 9f + (float)aleatorio.NextDouble() * 7f;
+                Vector3 lado = Quaternion.Euler(0f, angulo, 0f) * Vector3.forward * distancia;
+                // O quad vai da superfície (y = 0 local da água ~ altura do corpo) para baixo, inclinado como a luz.
+                raio.transform.localPosition = new Vector3(lado.x, -comprimento * 0.5f, lado.z);
+                raio.transform.localRotation = Quaternion.Euler(0f, angulo + 90f, 12f);
+                raio.transform.localScale = new Vector3(largura, comprimento, 1f);
+                raio.AddComponent<MeshFilter>().sharedMesh = quad;
+                var desenho = raio.AddComponent<MeshRenderer>();
+                desenho.sharedMaterial = material;
+                desenho.shadowCastingMode = ShadowCastingMode.Off;
+                desenho.receiveShadows = false;
+            }
+            raiz.SetActive(false);
+            return raiz;
         }
 
         /// <summary>Partículas em suspensão embaixo d'água (P2-07): pontinhos claros flutuando devagar.</summary>
@@ -678,7 +784,19 @@ namespace Jogo.Ferramentas
         private static Material ObterMaterial(string caminho, Shader shader, Color? cor)
         {
             var material = AssetDatabase.LoadAssetAtPath<Material>(caminho);
-            if (material != null) return material;
+            if (material != null)
+            {
+                // Material antigo com outro shader (ex.: URP Lit antes do P3): passa para o shader pedido
+                // mantendo a cor.
+                if (material.shader != shader && shader != null && shader.name == "Jogo/Toon")
+                {
+                    Color corAntiga = material.HasProperty("_BaseColor") ? material.GetColor("_BaseColor") : Color.white;
+                    material.shader = shader;
+                    material.SetColor("_BaseColor", cor ?? corAntiga);
+                    EditorUtility.SetDirty(material);
+                }
+                return material;
+            }
 
             material = new Material(shader);
             if (cor.HasValue)

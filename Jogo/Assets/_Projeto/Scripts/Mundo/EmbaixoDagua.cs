@@ -20,6 +20,8 @@ namespace Jogo.Mundo
 
         [Tooltip("Partículas em suspensão (presas à câmera), ligadas só embaixo d'água.")]
         [SerializeField] private ParticleSystem particulas;
+        [Tooltip("Raios de sol descendo da superfície (P2-07), ligados só embaixo d'água.")]
+        [SerializeField] private GameObject raios;
 
         private static readonly int IdSubmerso = Shader.PropertyToID("_Submerso");
 
@@ -54,6 +56,8 @@ namespace Jogo.Mundo
             Submerso = submerso;
             Profundidade = submerso ? profundidade : 0f;
             Shader.SetGlobalFloat(IdSubmerso, submerso ? 1f : 0f);
+
+            if (raios != null && raios.activeSelf != submerso) raios.SetActive(submerso);
 
             if (particulas == null) return;
             if (submerso && !particulas.isPlaying) particulas.Play();

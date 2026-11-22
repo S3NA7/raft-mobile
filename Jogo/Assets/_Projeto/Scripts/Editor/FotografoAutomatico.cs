@@ -28,6 +28,9 @@ namespace Jogo.Ferramentas
         private static void Iniciar(bool sairNoFim)
         {
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();
+            // Shaders compilados na hora (sem a versão provisória da compilação em segundo plano):
+            // o primeiro print saía com cores erradas.
+            EditorSettings.asyncShaderCompilation = false;
             ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(FotografoVistas), sairNoFim, 300f);
         }
     }

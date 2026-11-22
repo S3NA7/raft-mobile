@@ -17,6 +17,9 @@ namespace Jogo.Mundo
         [SerializeField] private Camera cameraPrincipal;
         [Tooltip("Material do céu (shader Jogo/Ceu).")]
         [SerializeField] private Material materialCeu;
+        [Tooltip("Desenho das cáusticas (luz da água no fundo), usado pelo shader Jogo/Toon.")]
+        [SerializeField] private Texture2D texturaCausticas;
+        [SerializeField, Range(0f, 2f)] private float forcaCausticas = 0.8f;
 
         [Header("Neblina (cor do horizonte)")]
         [SerializeField] private float neblinaInicio = 60f;
@@ -26,6 +29,12 @@ namespace Jogo.Mundo
         [SerializeField] private float neblinaSubmersaFim = 30f;
         [Tooltip("A cada metro de profundidade a água escurece este tanto (até 60%).")]
         [SerializeField] private float escurecerPorMetro = 0.04f;
+
+        [Header("Sol")]
+        [Tooltip("Inclinação do caminho do sol: ao meio-dia ele fica a 90° menos isto de altura.")]
+        [SerializeField, Range(5f, 40f)] private float inclinacaoSol = 15f;
+        [Tooltip("Para onde o sol nasce (graus em volta do eixo vertical).")]
+        [SerializeField] private float rumoDoSol = -35f;
 
         [Header("Céu")]
         [SerializeField] private float tamanhoSol = 0.045f;
@@ -90,6 +99,8 @@ namespace Jogo.Mundo
         {
             if (sol == null) sol = GetComponent<Light>();
             if (materialCeu != null) RenderSettings.skybox = materialCeu;
+            if (texturaCausticas != null) Shader.SetGlobalTexture("_TexturaCausticas", texturaCausticas);
+            Shader.SetGlobalFloat("_CausticasForca", texturaCausticas != null ? forcaCausticas : 0f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
@@ -115,12 +126,17 @@ namespace Jogo.Mundo
         private void Aplicar(float hora)
         {
             // Ângulo do sol: 0° no amanhecer (hora 0,25), 90° ao meio-dia, 180° no pôr do sol.
-            float angulo = (hora - 0.25f) * 360f;
-            Quaternion rotacaoSol = Quaternion.Euler(angulo, -35f, 0f);
-            Quaternion rotacaoLua = Quaternion.Euler(angulo - 180f, -35f, 0f); // exatamente oposta ao sol
-            Vector3 paraOSol = -(rotacaoSol * Vector3.forward);
-            Vector3 paraALua = -(rotacaoLua * Vector3.forward);
-            float altura = paraOSol.y; // -1 (meia-noite) a 1 (meio-dia)
+            // O sol anda num círculo inclinado (como fora do equador): ao meio-dia fica a 90° - inclinação
+            // de altura, nunca a pino. Com a luz exatamente vertical a sombra do URP degenerava e deixava
+            // tudo "na sombra" ao meio-dia (prints marrons, achado em 22/11).
+            float angulo = (hora - 0.25f) * 360f * Mathf.Deg2Rad;
+            Vector3 leste = Quaternion.Euler(0f, rumoDoSol, 0f) * Vector3.right;
+            Vector3 meioDia = Quaternion.Euler(0f, rumoDoSol, 0f) * (Quaternion.Euler(inclinacaoSol, 0f, 0f) * Vector3.up);
+            Vector3 paraOSol = (leste * Mathf.Cos(angulo) + meioDia * Mathf.Sin(angulo)).normalized;
+            Vector3 paraALua = -paraOSol; // a lua fica exatamente do lado oposto
+            Quaternion rotacaoSol = Quaternion.LookRotation(-paraOSol);
+            Quaternion rotacaoLua = Quaternion.LookRotation(-paraALua);
+            float altura = paraOSol.y; // -0,97 (meia-noite) a 0,97 (meio-dia)
             float claridade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.12f, 0.3f, altura));
 
             MomentoDoDia m = PaletaCeu.ComTempestade(PaletaCeu.Avaliar(hora), IntensidadeTempestade, claridade);

@@ -110,6 +110,50 @@ namespace Jogo.Construcao
 
         public bool PodeColocarFundacao(Vector2Int celula) => !Ocupada(celula) && TemVizinha(celula);
 
+        private static GameObject[] flutuadores;
+        private static GameObject[] modelosFundacao;
+
+        /// <summary>
+        /// P3-03: uma das 4 fundações modeladas no Blender (Resources/Modelos/Jangada/Fundacao_*),
+        /// sorteada pela célula (sempre a mesma). Sem elas, o prefab antigo.
+        /// </summary>
+        private GameObject EscolherFundacao(Vector2Int celula)
+        {
+            if (modelosFundacao == null)
+            {
+                var lista = new System.Collections.Generic.List<GameObject>();
+                foreach (GameObject modelo in Resources.LoadAll<GameObject>("Modelos/Jangada"))
+                    if (modelo.name.StartsWith("Fundacao_")) lista.Add(modelo);
+                modelosFundacao = lista.ToArray();
+            }
+            if (modelosFundacao.Length == 0) return prefabFundacao;
+            int sorteio = Mathf.Abs(celula.x * 92837111 ^ celula.y * 689287499);
+            return modelosFundacao[sorteio % modelosFundacao.Length];
+        }
+
+        /// <summary>
+        /// P3-03: um flutuador (barril deitado ou caixote) embaixo de cada fundação, sorteado pela posição
+        /// (sempre o mesmo na mesma célula), meio afundado, visto de lado e de baixo.
+        /// </summary>
+        private void AdicionarFlutuador(Transform fundacao, Vector2Int celula)
+        {
+            if (flutuadores == null) flutuadores = Resources.LoadAll<GameObject>("Modelos/Flutuadores");
+            if (flutuadores.Length == 0) return;
+            int sorteio = Mathf.Abs(celula.x * 73856093 ^ celula.y * 19349663);
+            GameObject modelo = flutuadores[sorteio % flutuadores.Length];
+            GameObject flutuador = Instantiate(modelo, fundacao, false);
+            flutuador.name = "Flutuador";
+            float giro = (sorteio / 7 % 2 == 0) ? 0f : 90f;
+            flutuador.transform.localRotation = Quaternion.Euler(0f, giro + (sorteio % 13 - 6), 0f);
+            flutuador.transform.localPosition = Vector3.zero;
+            // O topo do flutuador fica logo abaixo das tábuas, pelo tamanho real do modelo.
+            float topo = float.MinValue;
+            foreach (Renderer desenho in flutuador.GetComponentsInChildren<Renderer>()) topo = Mathf.Max(topo, desenho.bounds.max.y);
+            float subir = topo > float.MinValue ? fundacao.position.y - 0.16f - topo : -0.75f;
+            flutuador.transform.position += Vector3.up * subir;
+            flutuador.transform.localPosition += new Vector3(((sorteio / 3) % 5 - 2) * 0.06f, 0f, ((sorteio / 11) % 5 - 2) * 0.06f);
+        }
+
         public bool PodeColocarEstacao(Vector2Int celula) => Ocupada(celula) && dados.Estacao(celula.x, celula.y) == null;
 
         /// <summary>Centro de uma célula, em coordenadas locais da jangada.</summary>
@@ -375,11 +419,12 @@ namespace Jogo.Construcao
             }
 
             var posicao = new Vector2Int(celula.x, celula.z);
-            GameObject peca = Instantiate(prefabFundacao, transform);
+            GameObject peca = Instantiate(EscolherFundacao(posicao), transform);
             peca.name = $"Fundacao ({celula.x}, {celula.z})";
             peca.transform.localPosition = PosicaoLocal(posicao);
             peca.transform.localRotation = Quaternion.identity;
             peca.AddComponent<PecaJangada>().Configurar(this, posicao, false);
+            AdicionarFlutuador(peca.transform, posicao);
             fundacoes[posicao] = peca;
         }
 

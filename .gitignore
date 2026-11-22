@@ -42,3 +42,9 @@ Builds/
 # Prints do fotógrafo automático (ferramentas/fotografar.ps1)
 Capturas/*
 !Capturas/linha-de-base.md
+
+# Pacotes de modelos baixados (Kenney etc.): grandes; os modelos usados são copiados para Jogo/Assets/_Projeto/Modelos
+Arte/Fontes/Pacotes/
+
+# Programas externos (Blender portátil etc.): grandes, fora do Git
+ferramentas/externas/

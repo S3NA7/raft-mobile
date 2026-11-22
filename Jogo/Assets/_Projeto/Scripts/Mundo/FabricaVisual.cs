@@ -82,6 +82,14 @@ namespace Jogo.Mundo
             var raiz = new GameObject(item.nome);
             raiz.transform.position = posicao;
             Transform t = raiz.transform;
+            var modelo = Resources.Load<GameObject>("Modelos/Itens/" + item.id);
+            if (modelo != null)
+            {
+                // Só monta quando o pool está vazio. A raiz continua pertencendo ao ItemFlutuante.
+                Object.Instantiate(modelo, t, false);
+                return raiz;
+            }
+
             Color cor = item.cor;
             Color escuro = cor * 0.7f;
             escuro.a = 1f;
@@ -144,6 +152,15 @@ namespace Jogo.Mundo
         /// </summary>
         public static GameObject CriarEstacao(string tipo, Transform pai)
         {
+            // P3-05: estação montada com modelos dos pacotes (MontarEstacoes); sem ela, as primitivas antigas.
+            var modelo = Resources.Load<GameObject>("Modelos/Estacoes/" + tipo);
+            if (modelo != null)
+            {
+                GameObject pronta = Object.Instantiate(modelo, pai, false);
+                pronta.name = "Estacao " + tipo;
+                return pronta;
+            }
+
             var raiz = new GameObject("Estacao " + tipo);
             raiz.transform.SetParent(pai, false);
             Transform t = raiz.transform;
@@ -243,7 +260,24 @@ namespace Jogo.Mundo
         }
 
         /// <summary>Parede de tábuas numa borda da jangada (centrada na borda, de pé).</summary>
-        public static GameObject CriarParede(Transform pai, float largura)
+        public static GameObject CriarParede(Transform pai, float tamanhoCelula)
+        {
+            // P3-04: parede modelada no Blender (tábuas com frestas, postes e corda); sem ela, a antiga.
+            var modelo = Resources.Load<GameObject>("Modelos/Jangada/Parede");
+            if (modelo != null)
+            {
+                GameObject parede = Object.Instantiate(modelo, pai, false);
+                parede.name = "Parede";
+                parede.transform.localScale = new Vector3(tamanhoCelula / 1.5f, 1f, 1f);
+                var caixa = parede.GetComponent<BoxCollider>() ?? parede.AddComponent<BoxCollider>();
+                caixa.size = new Vector3(1.5f, 1.3f, 0.12f);
+                caixa.center = new Vector3(0f, 0.65f, 0f);
+                return parede;
+            }
+            return CriarParedeAntiga(pai, tamanhoCelula);
+        }
+
+        private static GameObject CriarParedeAntiga(Transform pai, float largura)
         {
             var raiz = new GameObject("Parede");
             raiz.transform.SetParent(pai, false);

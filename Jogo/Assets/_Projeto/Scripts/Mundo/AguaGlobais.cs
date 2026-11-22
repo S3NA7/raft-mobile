@@ -13,8 +13,8 @@ namespace Jogo.Mundo
     {
         public const int MaximoEntulhos = 12;
 
-        [Tooltip("Raio da praia da ilha na linha d'água, em metros (a praia do MontarCena tem ~12,5 m).")]
-        [SerializeField] private float raioPraiaIlha = 12.5f;
+        [Tooltip("Raio da praia da ilha na linha d'água, em metros (o terreno do P5-01 tem ~10,8 m em média).")]
+        [SerializeField] private float raioPraiaIlha = 10.8f; // raio médio da linha d'água do terreno do P5-01
         [Tooltip("Só entulhos até esta distância da câmera ganham espuma.")]
         [SerializeField] private float alcanceEntulhos = 45f;
         [Tooltip("Raio do anel de espuma de cada entulho, em metros.")]

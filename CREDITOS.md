@@ -23,7 +23,10 @@ Todo arquivo que **não foi feito por nós** (modelo 3D, textura, som, música, 
 
 | Arquivo no projeto | O que é | Origem (link) | Autor | Licença | Alterado? |
 |---|---|---|---|---|---|
-| — | Nenhum asset de terceiros ainda. | — | — | — | — |
+| `Jogo/Assets/_Projeto/Modelos/Kenney/survival-kit/` | Modelos 3D low-poly (Survival Kit 2.0): barris, colchonete, balde, fogueira, peixe, tábuas, pedras, ferramentas, lona | https://kenney.nl/assets/survival-kit | Kenney (kenney.nl) | CC0 1.0 | Sim: shader Jogo/Toon, escala e combinação nas estações |
+| `Jogo/Assets/_Projeto/Modelos/Kenney/pirate-kit/` | Modelos 3D low-poly (Pirate Kit): barril, caixote, garrafa, mastro, bandeira, palmeiras, pedras com areia, remo | https://kenney.nl/assets/pirate-kit | Kenney (kenney.nl) | CC0 1.0 | Sim: shader Jogo/Toon e escala |
+| `Jogo/Assets/_Projeto/Modelos/Kenney/nature-kit/` | Modelos 3D low-poly (Nature Kit): arbustos, capim, flores, pedras grandes, folhas | https://kenney.nl/assets/nature-kit | Kenney (kenney.nl) | CC0 1.0 | Sim: shader Jogo/Toon e escala |
+| `Jogo/Assets/_Projeto/Modelos/Kenney/food-kit/` | Modelos 3D low-poly (Food Kit): peixe, carne crua e assada, coco, copo | https://kenney.nl/assets/food-kit | Kenney (kenney.nl) | CC0 1.0 | Sim: shader Jogo/Toon e escala |
 
 Itens da própria Unity usados hoje (cobertos pela licença do Unity, não precisam de linha acima): pipeline URP, fonte `LegacyRuntime.ttf` da interface atual, cena e arquivos do modelo "3D URP".
 
