@@ -34,3 +34,7 @@ Códigos de saída: `0` deu certo · `1` erro · `2` só avisos (compilar) · `3
 4. **Conectar:** cabo USB-C **de dados** no PC, tela desbloqueada > em "Permitir depuração USB?" marque **Sempre permitir neste computador** > **Permitir**.
 
 Se o `instalar.ps1` disser "Nenhum celular encontrado", confira o cabo e os passos 2 e 3.
+
+**Sem cabo (depuração por Wi-Fi):** em Opções do desenvolvedor > Depuração por Wi-Fi, use o "Endereço IP e porta" da tela:
+`& "C:\Program Files\Unity\Hub\Editor\6000.3.29f1\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools\adb.exe" connect 192.168.0.6:46747`
+(a porta muda quando a depuração por Wi-Fi é religada; o PC já está pareado como `pc@S3NA7`). Depois disso todos os scripts funcionam igual.

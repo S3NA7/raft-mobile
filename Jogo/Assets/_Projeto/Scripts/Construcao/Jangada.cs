@@ -124,11 +124,19 @@ namespace Jogo.Construcao
                 var lista = new System.Collections.Generic.List<GameObject>();
                 foreach (GameObject modelo in Resources.LoadAll<GameObject>("Modelos/Jangada"))
                     if (modelo.name.StartsWith("Fundacao_")) lista.Add(modelo);
+                lista.Sort((a, b) => string.CompareOrdinal(a.name, b.name)); // mesma ordem no editor e no celular
                 modelosFundacao = lista.ToArray();
             }
             if (modelosFundacao.Length == 0) return prefabFundacao;
-            int sorteio = Mathf.Abs(celula.x * 92837111 ^ celula.y * 689287499);
-            return modelosFundacao[sorteio % modelosFundacao.Length];
+            uint sorteio = (uint)(celula.x * 92837111) ^ (uint)(celula.y * 689287499);
+            return modelosFundacao[sorteio % (uint)modelosFundacao.Length];
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void LimparModelos()
+        {
+            modelosFundacao = null;
+            flutuadores = null;
         }
 
         /// <summary>
@@ -137,21 +145,33 @@ namespace Jogo.Construcao
         /// </summary>
         private void AdicionarFlutuador(Transform fundacao, Vector2Int celula)
         {
-            if (flutuadores == null) flutuadores = Resources.LoadAll<GameObject>("Modelos/Flutuadores");
+            if (flutuadores == null)
+            {
+                flutuadores = Resources.LoadAll<GameObject>("Modelos/Flutuadores");
+                System.Array.Sort(flutuadores, (a, b) => string.CompareOrdinal(a.name, b.name)); // mesma ordem no editor e no celular
+            }
             if (flutuadores.Length == 0) return;
-            int sorteio = Mathf.Abs(celula.x * 73856093 ^ celula.y * 19349663);
+            int sorteio = (int)(((uint)(celula.x * 73856093) ^ (uint)(celula.y * 19349663)) % 1000003u);
             GameObject modelo = flutuadores[sorteio % flutuadores.Length];
             GameObject flutuador = Instantiate(modelo, fundacao, false);
             flutuador.name = "Flutuador";
             float giro = (sorteio / 7 % 2 == 0) ? 0f : 90f;
             flutuador.transform.localRotation = Quaternion.Euler(0f, giro + (sorteio % 13 - 6), 0f);
             flutuador.transform.localPosition = Vector3.zero;
-            // O topo do flutuador fica logo abaixo das tábuas, pelo tamanho real do modelo.
+            // O topo do flutuador fica logo abaixo das tábuas, pelo tamanho real do modelo, medido no
+            // espaço da fundação (a jangada pode estar inclinada pela onda na hora de construir).
             float topo = float.MinValue;
-            foreach (Renderer desenho in flutuador.GetComponentsInChildren<Renderer>()) topo = Mathf.Max(topo, desenho.bounds.max.y);
-            float subir = topo > float.MinValue ? fundacao.position.y - 0.16f - topo : -0.75f;
-            flutuador.transform.position += Vector3.up * subir;
-            flutuador.transform.localPosition += new Vector3(((sorteio / 3) % 5 - 2) * 0.06f, 0f, ((sorteio / 11) % 5 - 2) * 0.06f);
+            foreach (MeshFilter filtro in flutuador.GetComponentsInChildren<MeshFilter>())
+            {
+                if (filtro.sharedMesh == null) continue;
+                Bounds b = filtro.sharedMesh.bounds;
+                Matrix4x4 m = fundacao.worldToLocalMatrix * filtro.transform.localToWorldMatrix;
+                float meio = m.MultiplyPoint3x4(b.center).y;
+                float meiaAltura = Mathf.Abs(m.m10) * b.extents.x + Mathf.Abs(m.m11) * b.extents.y + Mathf.Abs(m.m12) * b.extents.z;
+                topo = Mathf.Max(topo, meio + meiaAltura);
+            }
+            float y = topo > float.MinValue ? -0.16f - topo : -0.75f;
+            flutuador.transform.localPosition = new Vector3(((sorteio / 3) % 5 - 2) * 0.06f, y, ((sorteio / 11) % 5 - 2) * 0.06f);
         }
 
         public bool PodeColocarEstacao(Vector2Int celula) => Ocupada(celula) && dados.Estacao(celula.x, celula.y) == null;

@@ -18,7 +18,7 @@ namespace Jogo.Ferramentas
         [MenuItem("Jogo/Montar peças da jangada (Blender)", priority = 47)]
         public static void Montar()
         {
-            if (!AssetDatabase.IsValidFolder(PastaPrefabs)) AssetDatabase.CreateFolder("Assets/_Projeto/Resources/Modelos", "Jangada");
+            MontarEstacoes.GarantirPasta(PastaPrefabs);
             Material madeira = MaterialMadeira();
             Material corda = MaterialCorda();
             int feitos = 0;

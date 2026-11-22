@@ -35,6 +35,7 @@ namespace Jogo.Mundo
         private void OnDisable()
         {
             if (particulas != null) particulas.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (raios != null) raios.SetActive(false);
             Submerso = false;
             Profundidade = 0f;
             Shader.SetGlobalFloat(IdSubmerso, 0f);
@@ -57,7 +58,16 @@ namespace Jogo.Mundo
             Profundidade = submerso ? profundidade : 0f;
             Shader.SetGlobalFloat(IdSubmerso, submerso ? 1f : 0f);
 
-            if (raios != null && raios.activeSelf != submerso) raios.SetActive(submerso);
+            if (raios != null)
+            {
+                if (raios.activeSelf != submerso) raios.SetActive(submerso);
+                // Os raios descem da superfície logo acima da câmera.
+                if (submerso && camera != null)
+                {
+                    Vector3 c = camera.transform.position;
+                    raios.transform.position = new Vector3(c.x, c.y + profundidade, c.z);
+                }
+            }
 
             if (particulas == null) return;
             if (submerso && !particulas.isPlaying) particulas.Play();

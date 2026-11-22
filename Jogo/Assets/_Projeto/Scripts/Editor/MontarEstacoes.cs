@@ -16,7 +16,7 @@ namespace Jogo.Ferramentas
         [MenuItem("Jogo/Montar estações (modelos)", priority = 46)]
         public static void Montar()
         {
-            if (!AssetDatabase.IsValidFolder(Pasta)) AssetDatabase.CreateFolder("Assets/_Projeto/Resources/Modelos", "Estacoes");
+            GarantirPasta(Pasta);
 
             Salvar("purificador", raiz =>
             {
@@ -70,6 +70,16 @@ namespace Jogo.Ferramentas
 
             AssetDatabase.SaveAssets();
             Debug.Log("[MontarEstacoes] 6 estações montadas em " + Pasta);
+        }
+
+        /// <summary>Cria a pasta e as que faltarem acima dela (ex.: Resources/Modelos/Estacoes).</summary>
+        public static void GarantirPasta(string caminho)
+        {
+            if (AssetDatabase.IsValidFolder(caminho)) return;
+            int barra = caminho.LastIndexOf('/');
+            string pai = caminho.Substring(0, barra);
+            GarantirPasta(pai);
+            AssetDatabase.CreateFolder(pai, caminho.Substring(barra + 1));
         }
 
         private static void Salvar(string tipo, System.Action<Transform> montar, Vector3 centroColisor, Vector3 tamanhoColisor)

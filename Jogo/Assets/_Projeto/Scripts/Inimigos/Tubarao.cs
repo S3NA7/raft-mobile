@@ -327,10 +327,26 @@ namespace Jogo.Inimigos
 
         // ---------- Visual ----------
 
+        private MaterialPropertyBlock blocoPiscar;
+        private bool piscando;
+
         private void MontarVisual()
         {
             corpo = new GameObject("Corpo").transform;
             corpo.SetParent(transform, false);
+
+            // P4-05: tubarão modelado no Blender (corpo ondula pelo Jogo/Toon); sem ele, as primitivas.
+            var modelo = Resources.Load<GameObject>("Modelos/Personagens/Tubarao");
+            if (modelo != null)
+            {
+                GameObject novo = Instantiate(modelo, corpo, false);
+                foreach (MeshRenderer desenho in novo.GetComponentsInChildren<MeshRenderer>())
+                {
+                    partes.Add(desenho);
+                    materiaisOriginais.Add(desenho.sharedMaterial);
+                }
+                return;
+            }
 
             var cinza = new Color(0.48f, 0.55f, 0.62f);
             var barriga = new Color(0.9f, 0.92f, 0.95f);
@@ -357,11 +373,19 @@ namespace Jogo.Inimigos
             float rapidez = estado == Estado.Circulando ? 4f : 8f;
             corpo.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * rapidez) * 8f, 0f);
 
-            if (piscar > 0f)
+            if (piscar > 0f || piscando)
             {
                 piscar -= Time.deltaTime;
-                Material vermelho = FabricaVisual.Material(new Color(1f, 0.3f, 0.3f));
-                for (int i = 0; i < partes.Count; i++) partes[i].sharedMaterial = piscar > 0f ? vermelho : materiaisOriginais[i];
+                bool ligado = piscar > 0f;
+                if (ligado != piscando)
+                {
+                    // Cor por bloco de propriedades: o material (e a ondulação do Jogo/Toon) continua o mesmo.
+                    piscando = ligado;
+                    if (blocoPiscar == null) blocoPiscar = new MaterialPropertyBlock();
+                    blocoPiscar.Clear();
+                    if (ligado) blocoPiscar.SetColor("_BaseColor", new Color(1f, 0.45f, 0.45f));
+                    for (int i = 0; i < partes.Count; i++) partes[i].SetPropertyBlock(ligado ? blocoPiscar : null);
+                }
             }
         }
     }

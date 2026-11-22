@@ -30,7 +30,15 @@ namespace Jogo.Ferramentas
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();
             // Shaders compilados na hora (sem a versão provisória da compilação em segundo plano):
             // o primeiro print saía com cores erradas.
+            bool antes = EditorSettings.asyncShaderCompilation;
             EditorSettings.asyncShaderCompilation = false;
+            System.Action<bool> devolver = null;
+            devolver = _ =>
+            {
+                EditorSettings.asyncShaderCompilation = antes; // não muda a configuração do projeto
+                ExecutorNoPlay.AntesDeFinalizar -= devolver;
+            };
+            ExecutorNoPlay.AntesDeFinalizar += devolver;
             ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(FotografoVistas), sairNoFim, 300f);
         }
     }

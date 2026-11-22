@@ -265,3 +265,15 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - **Medido no S24 FE:** 60,0 fps no jogo (CPU 5,9 / GPU 6,7 ms) e no estresse (CPU 7,9 / GPU 8,2 ms); **+2 ms de GPU**. A gravação ao vivo do jogo normal parou uns 20 s antes do fim (o adb cortou o log), e o resumo saiu do arquivo.
 - Notado: o primeiro print logo depois de remontar a cena saiu com cores marrons (luz conferida e certa: era passageiro, no print seguinte sumiu). Se voltar, olhar a reflexão do ambiente (o céu depende de globais).
 - 🚦 **Portão do P2:** prints de antes e depois das vistas 01 a 05 para o Arthur aprovar (`Capturas\comparar\`).
+
+## 2026-11-22 — Claude (terminal) — P2 ajustado, P3, P4 e P5 (com Codex e Antigravity)
+- **P2 aprovado pelo Arthur com 5 ajustes**, todos feitos. O ajuste mais importante revelou um defeito: o `Shader.SetGlobalColor` **não converte sRGB para linear**, então o céu e a água chegavam lavados desde o P1. O `CicloDia` agora converte. Também: renda de espuma fina, cintilação só com sol, caminho dourado do sol, reflexo da lua, noite mais escura, tempestade pesada e bloom só no que passa de branco. Os prints de 13:11 viraram o "antes".
+- **Sol num caminho inclinado (15°):** com a luz exatamente a pino, a sombra do URP degenerava e o meio-dia saía "todo na sombra" (marrom). O primeiro print depois de abrir a cena também saía errado no editor; o fotógrafo agora desliga a compilação de shaders em segundo plano e descarta uma renderização de aquecimento.
+- **Diretrizes do Arthur para P3-P5** no AGENTS.md e no plano: pacotes CC0 (Kenney), Blender por script (instalado com aprovação: 4.5.16 LTS em `ferramentas/externas`, fora do Git), um estilo só e foco no visual (desempenho fino só no P9).
+- **Quem fez o quê:**
+  - **Codex:** `Jogo/Toon` (faixas suaves, sombra colorida, cor de vértice, normal map, cáusticas, ondulação do tubarão), `Jogo/RaiosSol`, cáusticas, o importador dos pacotes (43 prefabs) e os modelos no **Blender** (4 fundações, parede e pilar com a madeira pintada; mão, gancho, vara, lança, tubarão, batata e rolo de corda).
+  - **Antigravity:** texturas pintadas da madeira e da corda, terreno esculpido da ilha, animação da mão e corda do gancho em curva, e as revisões.
+  - **Claude:** integração (materiais Toon, ilha com palmeiras, pedras, arbustos e flores, estações com peças da Kenney, flutuadores embaixo de cada célula, fantasma da construção com a própria peça, braço e ferramentas na mão, tubarão novo e respingos), fotos e medições.
+- **Pacotes CC0:** Kenney Survival, Pirate, Nature e Food Kit (`Arte/Fontes/Pacotes`, fora do Git; licenças em `Arte/Fontes/licencas`; registrados no CREDITOS.md).
+- **Depuração por Wi-Fi** funcionando (`adb connect 192.168.0.6:<porta>`), sem cabo.
+- Ficou para o P9 (desempenho): malhas combinadas e atlas (P3-07), LOD e luz assada da ilha (P5-04). Também falta conferir no jogo, com toque, a animação da mão.

@@ -263,7 +263,12 @@ namespace Jogo.Core
             Estado.sede = Mathf.Min(100f, Estado.sede + item.sede);
             if (!string.IsNullOrEmpty(item.sobraAoUsar)) Dar(item.sobraAoUsar, 1);
             Avisar(item.sede > 0f ? Textos.F("aviso.bebeu", BancoItens.Nome(id)) : Textos.F("aviso.comeu", BancoItens.Nome(id)));
+            // P4-03: a mão leva a comida/bebida até a boca.
+            if (animacaoMao == null) animacaoMao = FindAnyObjectByType<AnimacaoMao>();
+            if (animacaoMao != null) animacaoMao.Consumir(item.sede > item.fome);
         }
+
+        private AnimacaoMao animacaoMao;
 
         public void Fabricar(ReceitaDefinicao receita)
         {

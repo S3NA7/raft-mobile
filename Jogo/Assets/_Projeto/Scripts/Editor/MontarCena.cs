@@ -70,6 +70,7 @@ namespace Jogo.Ferramentas
             // Materiais base usados por código (ficam em Resources para irem no build do celular).
             ObterMaterial(CaminhoResources + "/MaterialBase.mat", shaderLit, Color.white);
             ObterMaterial(CaminhoResources + "/MaterialSemLuz.mat", shaderSemLuz, Color.white);
+            ObterMaterial(CaminhoResources + "/MaterialFantasma.mat", Shader.Find("Jogo/Fantasma"), null); // P3-06
 
             ObterAsset<ConfiguracaoOndas>(CaminhoOndas);
             ObterAsset<Balanceamento>(CaminhoResources + "/Balanceamento.asset");
@@ -150,6 +151,14 @@ namespace Jogo.Ferramentas
             var mao = new GameObject("Mao");
             mao.transform.SetParent(cabeca.transform, false);
             mao.transform.localPosition = new Vector3(0.35f, -0.3f, 0.6f);
+            // P4-03: braço e mão modelados no Blender (a ferramenta encaixa na palma, na origem da "Mao").
+            mao.AddComponent<AnimacaoMao>(); // P4-03: balanço, arremesso, puxão, golpe, comer e beber (Antigravity)
+            var braco = Resources.Load<GameObject>("Modelos/Personagens/Mao");
+            if (braco != null)
+            {
+                var objetoBraco = (GameObject)PrefabUtility.InstantiatePrefab(braco, mao.transform);
+                objetoBraco.name = "Braco";
+            }
 
             var controle = objetoJogador.AddComponent<JogadorControle>();
             Definir(controle, "cabeca", cabeca.transform);
@@ -218,7 +227,7 @@ namespace Jogo.Ferramentas
             objetoAgua.AddComponent<AguaGlobais>();
             var embaixo = objetoAgua.AddComponent<EmbaixoDagua>();
             Definir(embaixo, "particulas", CriarParticulasSubmersas(camera.transform));
-            Definir(embaixo, "raios", CriarRaiosDeSol(objetoJogador.transform));
+            Definir(embaixo, "raios", CriarRaiosDeSol(objetoAgua.transform));
             CriarRespingos(objetoAgua.transform);
 
             // Tempestade (P1-06): chuva fina presa ao corpo do jogador (só gira para os lados).
@@ -392,8 +401,12 @@ namespace Jogo.Ferramentas
                 Bounds b = filtro.sharedMesh.bounds;
                 Matrix4x4 m = objeto.transform.worldToLocalMatrix * filtro.transform.localToWorldMatrix;
                 Vector3 c = m.MultiplyPoint3x4(b.center);
-                Vector3 e = m.MultiplyVector(b.extents);
-                var local = new Bounds(c, new Vector3(Mathf.Abs(e.x), Mathf.Abs(e.y), Mathf.Abs(e.z)) * 2f);
+                // Meia-largura certa com rotação: soma dos módulos das colunas da matriz.
+                Vector3 e = new Vector3(
+                    Mathf.Abs(m.m00) * b.extents.x + Mathf.Abs(m.m01) * b.extents.y + Mathf.Abs(m.m02) * b.extents.z,
+                    Mathf.Abs(m.m10) * b.extents.x + Mathf.Abs(m.m11) * b.extents.y + Mathf.Abs(m.m12) * b.extents.z,
+                    Mathf.Abs(m.m20) * b.extents.x + Mathf.Abs(m.m21) * b.extents.y + Mathf.Abs(m.m22) * b.extents.z);
+                var local = new Bounds(c, e * 2f);
                 if (primeiro) { limites = local; primeiro = false; }
                 else limites.Encapsulate(local);
             }
@@ -544,7 +557,8 @@ namespace Jogo.Ferramentas
                 Vector3 lado = Quaternion.Euler(0f, angulo, 0f) * Vector3.forward * distancia;
                 // O quad vai da superfície (y = 0 local da água ~ altura do corpo) para baixo, inclinado como a luz.
                 raio.transform.localPosition = new Vector3(lado.x, -comprimento * 0.5f, lado.z);
-                raio.transform.localRotation = Quaternion.Euler(0f, angulo + 90f, 12f);
+                // De frente para o centro (não de perfil) e de cabeça para baixo: o uv v = 0 fica na superfície.
+                raio.transform.localRotation = Quaternion.Euler(0f, angulo, 192f);
                 raio.transform.localScale = new Vector3(largura, comprimento, 1f);
                 raio.AddComponent<MeshFilter>().sharedMesh = quad;
                 var desenho = raio.AddComponent<MeshRenderer>();

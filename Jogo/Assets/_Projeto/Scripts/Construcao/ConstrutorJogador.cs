@@ -58,6 +58,16 @@ namespace Jogo.Construcao
 
         private GameObject fantasma;
         private MeshRenderer desenhoFantasma;
+
+        // P3-06: o fantasma é a própria peça (fundação, parede ou estação) com o material Jogo/Fantasma
+        // (translúcido, contorno brilhante). Criado uma vez por opção e reaproveitado (sem lixo por quadro).
+        private readonly System.Collections.Generic.Dictionary<string, GameObject> fantasmasModelo =
+            new System.Collections.Generic.Dictionary<string, GameObject>();
+        private readonly System.Collections.Generic.Dictionary<string, Renderer[]> desenhosModelo =
+            new System.Collections.Generic.Dictionary<string, Renderer[]>();
+        private Material fantasmaVerde, fantasmaVermelho;
+        private GameObject fantasmaAtivo;
+        private int validadeMostrada = -1;
         private Material verde;
         private Material vermelho;
         private Vector2Int celula;
@@ -105,6 +115,13 @@ namespace Jogo.Construcao
             }
         }
 
+        private void OnDestroy()
+        {
+            if (fantasmaVerde != null) Destroy(fantasmaVerde);
+            if (fantasmaVermelho != null) Destroy(fantasmaVermelho);
+            foreach (GameObject f in fantasmasModelo.Values) if (f != null) Destroy(f);
+        }
+
         private void Awake()
         {
             if (jangada == null) jangada = FindAnyObjectByType<Jangada>();
@@ -115,13 +132,25 @@ namespace Jogo.Construcao
             desenhoFantasma.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             verde = FabricaVisual.MaterialSemLuz(new Color(0.35f, 1f, 0.45f));
             vermelho = FabricaVisual.MaterialSemLuz(new Color(1f, 0.35f, 0.3f));
+            var baseFantasma = Resources.Load<Material>("MaterialFantasma");
+            if (baseFantasma != null)
+            {
+                fantasmaVerde = new Material(baseFantasma);
+                fantasmaVerde.SetColor("_Cor", new Color(0.4f, 1f, 0.55f));
+                fantasmaVermelho = new Material(baseFantasma);
+                fantasmaVermelho.SetColor("_Cor", new Color(1f, 0.38f, 0.32f));
+            }
             fantasma.SetActive(false);
         }
 
         public void Ativar(bool ativo)
         {
             Ativo = ativo;
-            if (!ativo) fantasma.SetActive(false);
+            if (!ativo)
+            {
+                fantasma.SetActive(false);
+                MostrarFantasmaModelo(null);
+            }
         }
 
         public void Alternar() => Ativar(!Ativo);
@@ -202,13 +231,91 @@ namespace Jogo.Construcao
             return melhor;
         }
 
+        /// <summary>A peça que o fantasma mostra para a opção (null = usa a caixa antiga).</summary>
+        private GameObject FantasmaModelo(string opcao)
+        {
+            if (fantasmaVerde == null) return null;
+            if (fantasmasModelo.TryGetValue(opcao, out GameObject pronto)) return pronto;
+
+            string caminho = opcao == "fundacao" ? "Modelos/Jangada/Fundacao_A"
+                           : opcao == "parede" ? "Modelos/Jangada/Parede"
+                           : "Modelos/Estacoes/" + opcao;
+            var modelo = Resources.Load<GameObject>(caminho);
+            GameObject copia = null;
+            if (modelo != null)
+            {
+                copia = Instantiate(modelo);
+                copia.name = "Fantasma " + opcao;
+                foreach (Collider c in copia.GetComponentsInChildren<Collider>(true))
+                {
+                    c.enabled = false; // Destroy só vale no fim do quadro
+                    Destroy(c);
+                }
+                foreach (Transform parte in copia.GetComponentsInChildren<Transform>(true)) parte.gameObject.SetActive(true); // broto e pano aparecem
+                var desenhos = copia.GetComponentsInChildren<Renderer>(true);
+                foreach (Renderer d in desenhos) d.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                desenhosModelo[opcao] = desenhos;
+                copia.SetActive(false);
+            }
+            fantasmasModelo[opcao] = copia;
+            return copia;
+        }
+
+        private void MostrarFantasmaModelo(GameObject qual)
+        {
+            if (fantasmaAtivo == qual) return;
+            if (fantasmaAtivo != null) fantasmaAtivo.SetActive(false);
+            fantasmaAtivo = qual;
+            validadeMostrada = -1;
+            if (qual != null) qual.SetActive(true);
+        }
+
+        private void PintarFantasmaModelo(string opcao, bool valido)
+        {
+            int validade = valido ? 1 : 0;
+            if (validade == validadeMostrada || !desenhosModelo.TryGetValue(opcao, out Renderer[] desenhos)) return;
+            validadeMostrada = validade;
+            Material m = valido ? fantasmaVerde : fantasmaVermelho;
+            foreach (Renderer d in desenhos)
+            {
+                Material[] mats = d.sharedMaterials; // só quando muda verde/vermelho, não todo quadro
+                for (int i = 0; i < mats.Length; i++) mats[i] = m;
+                d.sharedMaterials = mats;
+            }
+        }
+
         private void AtualizarFantasma()
         {
             if (!temAlvo)
             {
                 fantasma.SetActive(false);
+                MostrarFantasmaModelo(null);
                 return;
             }
+
+            GameObject modeloFantasma = FantasmaModelo(Opcao);
+            if (modeloFantasma != null)
+            {
+                fantasma.SetActive(false);
+                MostrarFantasmaModelo(modeloFantasma);
+                float tc = jangada.TamanhoCelula;
+                Vector3 lugar = jangada.PosicaoLocal(celula);
+                Quaternion giro = Quaternion.identity;
+                if (Opcao == "parede")
+                {
+                    lugar += new Vector3(Jangada.Direcao(lado).x, 0f, Jangada.Direcao(lado).y) * (tc * 0.5f);
+                    giro = lado == 1 || lado == 3 ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
+                }
+                else if (Opcao == "rede")
+                {
+                    giro = Quaternion.Euler(0f, Mathf.Max(lado, 0) * 90f, 0f);
+                }
+                lugar.y = Opcao == "fundacao" ? 0.02f : 0f;
+                modeloFantasma.transform.SetPositionAndRotation(jangada.transform.TransformPoint(lugar), jangada.transform.rotation * giro);
+                PintarFantasmaModelo(Opcao, AlvoValido);
+                return;
+            }
+            MostrarFantasmaModelo(null);
 
             fantasma.SetActive(true);
             float t = jangada.TamanhoCelula;

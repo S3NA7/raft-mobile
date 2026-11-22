@@ -47,6 +47,7 @@ Como o polimento vai pesar principalmente na GPU (céu, água, sombras e pós-pr
 | Linha de base (P0) | 60,0 · 4,9 · 3,6 ms · 30 | 60,0 · 7,0 · 5,7 ms · 598 (975) |
 | P1 céu, luz, pós (22/11 12:20) | 60,0 · 5,6 · 4,6 ms · 41 | 60,0 · 7,2 · 6,5 ms · 634 (1124) |
 | P2 água (22/11 12:35) | 60,0 · 5,9 · 6,7 ms · 73 | 60,0 · 7,9 · 8,2 ms · 696 (1130) |
+| P3-P5 objetos e ilha (22/11 13:50, Wi-Fi) | 59,9 · 3,5 · 8,2 ms · 66 | 59,9 · 3,8 · 8,0 ms · 415 (870) |
 
 O P1 custou cerca de **+1 ms de GPU** (céu, nuvens, bloom e vinheta) e +11 chamadas de desenho (skybox e pós-processamento).
 O P2 custou cerca de **+2 ms de GPU** (água por pixel, malha mais densa perto e mar até 200 m). Ainda sobra metade do quadro (16,7 ms).

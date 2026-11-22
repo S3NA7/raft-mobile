@@ -22,6 +22,8 @@ namespace Jogo.Jogador
         private PecaJangada alvoPeca;
         private FerramentasJogador ferramentas;
 
+        private AnimacaoMao animacaoMao;
+
         private void Awake()
         {
             ferramentas = GetComponent<FerramentasJogador>();
@@ -134,6 +136,8 @@ namespace Jogo.Jogador
         {
             Partida partida = Partida.Instancia;
             if (!PodeAtacar) return;
+            if (animacaoMao == null) animacaoMao = GetComponentInChildren<AnimacaoMao>();
+            if (animacaoMao != null) animacaoMao.Golpear(); // P4-03
             if (partida.Tubarao != null && partida.Tubarao.PodeSerAtingido(jogador.Cabeca, alcanceLanca))
             {
                 partida.Tubarao.Atingir();

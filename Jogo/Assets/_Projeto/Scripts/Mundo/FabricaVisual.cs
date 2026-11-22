@@ -299,6 +299,17 @@ namespace Jogo.Mundo
         /// <summary>Modelo da ferramenta na mão do jogador (aponta para a frente, eixo +Z).</summary>
         public static GameObject CriarFerramenta(string id, Transform mao)
         {
+            // P4-04: ferramenta modelada no Blender (Resources/Modelos/Ferramentas); sem ela, as primitivas.
+            var modelo = Resources.Load<GameObject>("Modelos/Ferramentas/" + id);
+            if (modelo != null)
+            {
+                GameObject pronta = Object.Instantiate(modelo, mao, false);
+                pronta.name = "Ferramenta " + id;
+                // Na mão, em primeira pessoa: menor e de lado (não tapa o meio da tela).
+                pronta.transform.localScale = Vector3.one * 0.55f;
+                pronta.transform.localRotation = Quaternion.Euler(-15f, 30f, -10f);
+                return pronta;
+            }
             var raiz = new GameObject("Ferramenta " + id);
             raiz.transform.SetParent(mao, false);
             Transform t = raiz.transform;

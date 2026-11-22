@@ -80,7 +80,7 @@ As tarefas daqui usam o código **P** (ex.: `P2-03`). Quando uma tarefa P cobre 
 - [x] **P2-04** **Malha do mar** mais densa perto da câmera e mais leve longe (anéis), pra a onda não ficar facetada.
 - [x] **P2-05** **Espuma em volta da jangada e do entulho** (anel macio) + **rastro** quando a jangada anda.
 - [x] **P2-06** **Respingos** (partículas reaproveitadas) para gancho caindo, item caindo, jogador entrando na água e tubarão.
-- [ ] **P2-07** **Embaixo d'água (hoje quebrado):** *(22/11: feitos a neblina, a superfície vista de baixo, as partículas e a transição sem céu; faltam as cáusticas, que entram no shader Jogo/Toon do P3-01, e os raios de sol)*
+- [x] **P2-07** **Embaixo d'água (hoje quebrado):** *(cáusticas e raios de sol entraram com o Jogo/Toon no P3)*
   - neblina turquesa que escurece com a profundidade;
   - **superfície vista de baixo** com reflexo e raios de sol;
   - cáusticas no fundo da jangada e na areia;
@@ -99,43 +99,43 @@ As tarefas daqui usam o código **P** (ex.: `P2-03`). Quando uma tarefa P cobre 
 
 ## P3 — Jangada e construção (cobre C1-06 e C1-07)
 
-- [ ] **P3-01** **Shader `Jogo/Toon`** (C1-01): luz em 3 faixas, borda clara, textura pintada, cor de vértice, sombra, neblina. Tudo passa a usar ele.
-- [ ] **P3-02** **Texturas pintadas** (gerador por script): madeira, corda, plástico, pano, metal enferrujado, pedra, areia.
-- [ ] **P3-03** **Fundação nova:**
+- [x] **P3-01** **Shader `Jogo/Toon`** (C1-01): luz em 3 faixas, borda clara, textura pintada, cor de vértice, sombra, neblina. Tudo passa a usar ele.
+- [x] **P3-02** **Texturas pintadas** (gerador por script): madeira, corda, plástico, pano, metal enferrujado, pedra, areia.
+- [x] **P3-03** **Fundação nova:**
   - tábuas irregulares, amarradas com corda, bordas chanfradas;
   - **flutuadores por baixo** (barris, galões de plástico, blocos de isopor), visíveis de lado e de baixo;
   - 3 ou 4 variações sorteadas por célula;
   - emendas entre células escondidas.
-- [ ] **P3-04** **Parede nova:** tábuas com frestas, postes nas pontas, amarração de corda (nunca uma placa lisa).
-- [ ] **P3-05** **Estações refeitas,** cada uma com acabamento (fogo, vapor, folhas balançando, tecido da vela):
+- [x] **P3-04** **Parede nova:** tábuas com frestas, postes nas pontas, amarração de corda (nunca uma placa lisa).
+- [x] **P3-05** **Estações refeitas,** cada uma com acabamento (fogo, vapor, folhas balançando, tecido da vela):
   - purificador;
   - grelha;
   - horta;
   - rede de coleta;
   - vela (mastro, pano animado com o vento, bandeira);
   - cama.
-- [ ] **P3-06** **Fantasma da construção:** material translúcido com contorno e brilho suave (verde ou vermelho), mostrando o encaixe.
+- [x] **P3-06** **Fantasma da construção:** material translúcido com contorno e brilho suave (verde ou vermelho), mostrando o encaixe.
 - [ ] **P3-07** **Malhas combinadas** da jangada e atlas de texturas compartilhado (poucas chamadas de desenho).
 
 ## P4 — Entulho, itens, mão, ferramentas e tubarão (cobre C1-08 e a parte visual de C3-01, C3-02 e C3-06)
 
-- [ ] **P4-01** **Modelos novos do entulho:**
+- [x] **P4-01** **Modelos novos do entulho:**
   - tábua com veio;
   - plástico (garrafas, galões e placas coloridas);
   - folha de palmeira em leque;
   - barril gordinho com aros.
 
   Todos **~30% maiores** pra ler de longe, balançando com a onda e girando devagar.
-- [ ] **P4-02** **Modelos dos itens da ilha e da comida:** pedra, batata, coco, peça de motor, peixe, carne, copo e corda.
-- [ ] **P4-03** **Braço e mão em primeira pessoa**, com animação por código: balanço ao andar, lançar, puxar, golpear, comer e beber.
-- [ ] **P4-04** **Ferramentas na mão:** gancho, vara (com linha e boia) e lança; a corda do gancho desenhada em curva.
-- [ ] **P4-05** **Tubarão novo:** silhueta forte, barriga clara, olho, nado ondulando pelo shader, barbatana cortando a água com espuma, mordida e reação ao golpe.
+- [x] **P4-02** **Modelos dos itens da ilha e da comida:** pedra, batata, coco, peça de motor, peixe, carne, copo e corda.
+- [x] **P4-03** **Braço e mão em primeira pessoa**, com animação por código: balanço ao andar, lançar, puxar, golpear, comer e beber.
+- [x] **P4-04** **Ferramentas na mão:** gancho, vara (com linha e boia) e lança; a corda do gancho desenhada em curva.
+- [x] **P4-05** **Tubarão novo:** silhueta forte, barriga clara, olho, nado ondulando pelo shader, barbatana cortando a água com espuma, mordida e reação ao golpe.
 
 ## P5 — Ilha (cobre a parte visual de C3-10)
 
-- [ ] **P5-01** **Terreno esculpido** (não mais cúpula): faixa de areia, grama em cima, pedras, desníveis suaves.
-- [ ] **P5-02** **Palmeiras** com tronco curvo e folhas em leque balançando; arbustos e plantinhas.
-- [ ] **P5-03** **Anel de espuma** na beira e água rasa mais clara em volta.
+- [x] **P5-01** **Terreno esculpido** (não mais cúpula): faixa de areia, grama em cima, pedras, desníveis suaves.
+- [x] **P5-02** **Palmeiras** com tronco curvo e folhas em leque balançando; arbustos e plantinhas.
+- [x] **P5-03** **Anel de espuma** na beira e água rasa mais clara em volta.
 - [ ] **P5-04** **Recursos no chão** com os modelos do P4; LOD e iluminação assada.
 
 🚦 **Portão:** prints das 9 vistas aprovados e medição no S24 FE.

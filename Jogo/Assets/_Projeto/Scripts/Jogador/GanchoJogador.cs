@@ -35,12 +35,18 @@ namespace Jogo.Jogador
         [SerializeField] private float anguloAssistencia = 12f;
         [SerializeField, Range(0f, 1f)] private float intensidadeAssistencia = 0.6f;
 
+        private const int PontosCorda = 12;
+        private static readonly Color CorCorda = new Color(0.84f, 0.73f, 0.50f);
+
         private Estado estado;
         private float forca;
         private Vector3 posicao;
         private Vector3 velocidade;
         private Transform ponta;
         private LineRenderer corda;
+        private readonly Vector3[] pontosCorda = new Vector3[PontosCorda];
+        private float folgaCorda;
+        private bool cordaVisivel;
         private readonly List<ItemFlutuante> presos = new List<ItemFlutuante>();
 
         public bool Carregando => estado == Estado.Carregando;
@@ -57,10 +63,14 @@ namespace Jogo.Jogador
             FabricaVisual.Parte(PrimitiveType.Cube, ponta, new Vector3(0f, 0.08f, 0f), new Vector3(0.05f, 0.18f, 0.05f), new Color(0.3f, 0.3f, 0.33f));
 
             corda = objetoPonta.AddComponent<LineRenderer>();
-            corda.positionCount = 2;
-            corda.startWidth = corda.endWidth = 0.025f;
-            corda.sharedMaterial = FabricaVisual.MaterialSemLuz(new Color(0.85f, 0.75f, 0.5f));
+            corda.positionCount = PontosCorda;
+            corda.startWidth = 0.022f;
+            corda.endWidth = 0.026f;
+            corda.numCapVertices = 2;
+            corda.numCornerVertices = 2;
+            corda.sharedMaterial = FabricaVisual.MaterialSemLuz(CorCorda);
             corda.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            corda.receiveShadows = false;
             corda.useWorldSpace = true;
 
             AtualizarVisual();
@@ -221,10 +231,74 @@ namespace Jogo.Jogador
         {
             bool visivel = Fora;
             ponta.gameObject.SetActive(visivel);
-            if (!visivel) return;
+            if (!visivel)
+            {
+                cordaVisivel = false;
+                return;
+            }
             ponta.position = posicao;
-            corda.SetPosition(0, mao.position);
-            corda.SetPosition(1, posicao);
+            AtualizarCorda();
+        }
+
+        private void AtualizarCorda()
+        {
+            Vector3 inicio = mao.position;
+            Vector3 fim = posicao;
+            Vector3 delta = fim - inicio;
+            float distancia = delta.magnitude;
+
+            // Frouxa no voo ou boiando na água; mais esticada quando puxando de volta.
+            bool puxando = estado == Estado.NaAgua && Entrada.GanchoSegurando;
+            float folgaAlvo;
+            if (puxando)
+            {
+                folgaAlvo = Mathf.Min(distancia * 0.035f, 0.22f);
+            }
+            else if (estado == Estado.Voando)
+            {
+                folgaAlvo = Mathf.Min(distancia * 0.13f, 1.35f);
+            }
+            else
+            {
+                folgaAlvo = Mathf.Min(distancia * 0.21f, 1.9f);
+            }
+
+            if (!cordaVisivel)
+            {
+                folgaCorda = folgaAlvo * 0.4f;
+                cordaVisivel = true;
+            }
+            else
+            {
+                float rapidez = puxando ? 12f : 5.5f;
+                folgaCorda = Mathf.Lerp(folgaCorda, folgaAlvo, 1f - Mathf.Exp(-rapidez * Time.deltaTime));
+            }
+
+            Vector3 lateral = new Vector3(-delta.z, 0f, delta.x);
+            float horiz = lateral.magnitude;
+            lateral = horiz > 0.001f ? lateral / horiz : Vector3.right;
+
+            float tempo = Time.time;
+            float amplitudeBalanco = (puxando ? 0.012f : 0.035f + folgaCorda * 0.07f) * Mathf.Clamp01(distancia * 0.25f);
+            float frequenciaBalanco = puxando ? 14f : 2.6f;
+            float pisoAgua = estado == Estado.NaAgua ? fim.y - 0.18f : float.NegativeInfinity;
+
+            float invUltimo = 1f / (PontosCorda - 1);
+            for (int i = 0; i < PontosCorda; i++)
+            {
+                float t = i * invUltimo;
+                Vector3 ponto = Vector3.Lerp(inicio, fim, t);
+                // Catenária/parábola: zero nas pontas, maior queda no meio.
+                float arco = 4f * t * (1f - t);
+                ponto.y -= arco * folgaCorda;
+                if (ponto.y < pisoAgua) ponto.y = pisoAgua;
+
+                float balanco = Mathf.Sin(tempo * frequenciaBalanco + t * 3.4f) * amplitudeBalanco * arco;
+                ponto += lateral * balanco;
+                pontosCorda[i] = ponto;
+            }
+
+            corda.SetPositions(pontosCorda);
         }
 
         private static float AlturaAgua(Vector3 ponto)

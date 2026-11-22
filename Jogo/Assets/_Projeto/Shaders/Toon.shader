@@ -16,6 +16,10 @@ Shader "Jogo/Toon"
         _BordaForca ("Força da borda iluminada", Range(0, 1)) = 0.12
         [Toggle(_ALPHATEST_ON)] _UsarRecorte ("Recortar transparência", Float) = 0
         _Recorte ("Limite do recorte", Range(0, 1)) = 0.5
+        [Toggle(_ONDULAR)] _UsarOndulacao ("Ondular tubarão", Float) = 0
+        _OndulacaoForca ("Força da ondulação (m)", Range(0, 0.4)) = 0.12
+        _OndulacaoFrequencia ("Frequência da ondulação (rad/m)", Float) = 3
+        _OndulacaoVelocidade ("Velocidade da ondulação (rad/s)", Float) = 4
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Faces descartadas", Float) = 2
     }
 
@@ -50,7 +54,32 @@ Shader "Jogo/Toon"
             half _UsarNormal;
             half _UsarRecorte;
             half _Cull;
+            float _UsarOndulacao;
+            float _OndulacaoForca;
+            float _OndulacaoFrequencia;
+            float _OndulacaoVelocidade;
         CBUFFER_END
+
+        // P4-05: comprimento autoral de 2,8 m, focinho +1,2 e cauda -1,6 em Z.
+        // Função única para a malha, a sombra, a profundidade e suas normais.
+        void OndularObjeto(inout float3 posicao, inout float3 normal, inout float3 tangente)
+        {
+            #if defined(_ONDULAR)
+                float pesoLinear = saturate((1.2 - posicao.z) / 2.8);
+                float peso = pesoLinear * pesoLinear;
+                float derivadaPeso = (posicao.z > -1.6 && posicao.z < 1.2)
+                    ? -2.0 * pesoLinear / 2.8 : 0.0;
+                float fase = posicao.z * _OndulacaoFrequencia - _Time.y * _OndulacaoVelocidade;
+                float seno, cosseno;
+                sincos(fase, seno, cosseno);
+                float inclinacao = _OndulacaoForca *
+                    (cosseno * _OndulacaoFrequencia * peso + seno * derivadaPeso);
+                posicao.x += seno * _OndulacaoForca * peso;
+                // Inversa transposta da deformação: mantém a luz e o viés da sombra coerentes.
+                normal = normalize(float3(normal.xy, normal.z - inclinacao * normal.x));
+                tangente.x += inclinacao * tangente.z;
+            #endif
+        }
 
         // Globais: não declarar em Properties, para não esconder Shader.SetGlobal*.
         TEXTURE2D(_TexturaCausticas);
@@ -90,6 +119,7 @@ Shader "Jogo/Toon"
             UNITY_SETUP_INSTANCE_ID(entrada);
             UNITY_TRANSFER_INSTANCE_ID(entrada, saida);
             UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(saida);
+            OndularObjeto(entrada.posicaoObjeto.xyz, entrada.normalObjeto, entrada.tangenteObjeto.xyz);
             saida.posicaoMundo = TransformObjectToWorld(entrada.posicaoObjeto.xyz);
             saida.posicaoTela = TransformWorldToHClip(saida.posicaoMundo);
             saida.uv = TRANSFORM_TEX(entrada.uv, _BaseMap);
@@ -153,6 +183,8 @@ Shader "Jogo/Toon"
             UNITY_SETUP_INSTANCE_ID(entrada);
             UNITY_TRANSFER_INSTANCE_ID(entrada, saida);
             UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(saida);
+            float3 tangenteIgnorada = float3(1, 0, 0);
+            OndularObjeto(entrada.posicaoObjeto.xyz, entrada.normalObjeto, tangenteIgnorada);
             saida.posicaoTela = TransformObjectToHClip(entrada.posicaoObjeto.xyz);
             #if defined(_ALPHATEST_ON)
                 saida.uv = TRANSFORM_TEX(entrada.uv, _BaseMap);
@@ -180,6 +212,7 @@ Shader "Jogo/Toon"
             HLSLPROGRAM
             #pragma target 3.0
             #pragma vertex VerticeObjeto
+            #pragma shader_feature_local_vertex _ONDULAR
             #pragma fragment FragmentoObjeto
             #pragma shader_feature_local _NORMALMAP
             #pragma shader_feature_local _ALPHATEST_ON
@@ -270,6 +303,7 @@ Shader "Jogo/Toon"
             HLSLPROGRAM
             #pragma target 3.0
             #pragma vertex VerticeSombra
+            #pragma shader_feature_local_vertex _ONDULAR
             #pragma fragment FragmentoProfundidade
             #pragma shader_feature_local _ALPHATEST_ON
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
@@ -282,6 +316,9 @@ Shader "Jogo/Toon"
             {
                 UNITY_SETUP_INSTANCE_ID(entrada);
                 InterpoladoresProfundidade saida = VerticeProfundidade(entrada);
+                // VerticeProfundidade recebe uma cópia: deformar esta entrada uma única vez.
+                float3 tangenteIgnorada = float3(1, 0, 0);
+                OndularObjeto(entrada.posicaoObjeto.xyz, entrada.normalObjeto, tangenteIgnorada);
                 float3 posicaoMundo = TransformObjectToWorld(entrada.posicaoObjeto.xyz);
                 float3 normalMundo = TransformObjectToWorldNormal(entrada.normalObjeto);
                 #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
@@ -305,6 +342,7 @@ Shader "Jogo/Toon"
             HLSLPROGRAM
             #pragma target 3.0
             #pragma vertex VerticeProfundidade
+            #pragma shader_feature_local_vertex _ONDULAR
             #pragma fragment FragmentoProfundidade
             #pragma shader_feature_local _ALPHATEST_ON
             #pragma multi_compile_instancing
@@ -319,6 +357,7 @@ Shader "Jogo/Toon"
             HLSLPROGRAM
             #pragma target 3.0
             #pragma vertex VerticeObjeto
+            #pragma shader_feature_local_vertex _ONDULAR
             #pragma fragment FragmentoNormais
             #pragma shader_feature_local _NORMALMAP
             #pragma shader_feature_local _ALPHATEST_ON
