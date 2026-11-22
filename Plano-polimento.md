@@ -67,26 +67,26 @@ As tarefas daqui usam o código **P** (ex.: `P2-03`). Quando uma tarefa P cobre 
 
 ## P2 — Água (cobre C1-03 e C1-04)
 
-- [ ] **P2-01** **Acabar com os triângulos brancos:**
+- [x] **P2-01** **Acabar com os triângulos brancos:**
   - espuma e brilho calculados **por pixel**, não por vértice;
   - espuma vinda de uma textura de ruído que desliza, recortada pela crista da onda (bordas orgânicas e macias);
   - brilho do sol em **pequenos pontos cintilantes** estilizados.
-- [ ] **P2-02** **Detalhe fino:** 2 mapas de normal estilizados deslizando em direções diferentes (marolas pequenas e baratas).
-- [ ] **P2-03** **Cor:**
+- [x] **P2-02** **Detalhe fino:** 2 mapas de normal estilizados deslizando em direções diferentes (marolas pequenas e baratas).
+- [x] **P2-03** **Cor:**
   - degradê por ângulo de visão e altura da onda;
   - fresnel puxando pra cor do horizonte;
   - turquesa mais claro perto da ilha (água rasa);
   - a cor de cada hora vem da paleta do P1.
-- [ ] **P2-04** **Malha do mar** mais densa perto da câmera e mais leve longe (anéis), pra a onda não ficar facetada.
-- [ ] **P2-05** **Espuma em volta da jangada e do entulho** (anel macio) + **rastro** quando a jangada anda.
-- [ ] **P2-06** **Respingos** (partículas reaproveitadas) para gancho caindo, item caindo, jogador entrando na água e tubarão.
-- [ ] **P2-07** **Embaixo d'água (hoje quebrado):**
+- [x] **P2-04** **Malha do mar** mais densa perto da câmera e mais leve longe (anéis), pra a onda não ficar facetada.
+- [x] **P2-05** **Espuma em volta da jangada e do entulho** (anel macio) + **rastro** quando a jangada anda.
+- [x] **P2-06** **Respingos** (partículas reaproveitadas) para gancho caindo, item caindo, jogador entrando na água e tubarão.
+- [ ] **P2-07** **Embaixo d'água (hoje quebrado):** *(22/11: feitos a neblina, a superfície vista de baixo, as partículas e a transição sem céu; faltam as cáusticas, que entram no shader Jogo/Toon do P3-01, e os raios de sol)*
   - neblina turquesa que escurece com a profundidade;
   - **superfície vista de baixo** com reflexo e raios de sol;
   - cáusticas no fundo da jangada e na areia;
   - partículas em suspensão;
   - a transição ao cruzar a superfície não pode mostrar o céu.
-- [ ] **P2-08** Corrigir a **linha de emenda** que aparece no meio da imagem (vista 04).
+- [x] **P2-08** Corrigir a **linha de emenda** que aparece no meio da imagem (vista 04).
 
 🚦 **Portão:** prints das vistas 01 a 05 antes e depois, aprovados pelo Arthur, e medição no S24 FE.
 

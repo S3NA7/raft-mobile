@@ -251,3 +251,17 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - O mar agora usa a cor da hora (`_AguaRasa`/`_AguaFunda`) e a luz só sombreia. Antes, multiplicar pela luz laranja deixava o mar **marrom** no pôr do sol.
 - **Medido no S24 FE:** 60,0 fps no jogo e no estresse; **+1 ms de GPU** (jogo 4,6 ms, estresse 6,5 ms). Tabela em `Capturas/linha-de-base.md`.
 - Ficou para depois: o mar está claro e saturado demais (o P2 refaz a água); as nuvens da noite ainda estão claras; as sondas de luz da C1-09 ficam para a ilha (P5-04).
+
+## 2026-11-22 — Claude (terminal) — P2: água
+- O **Antigravity** refez o `Oceano.shader` (altura e normal por pixel, espuma com ruído, pontos cintilantes, marolas, fresnel para o horizonte, água rasa na ilha, recorte da jangada, rastro, superfície vista de baixo) e o `GerarTexturasAgua.cs`. O Claude revisou e ajustou a espuma e o fresnel, que estavam fortes demais (a água parecia leite e os entulhos tinham "boias" brancas).
+- Partes do Claude, revisadas pelo Antigravity (4 problemas corrigidos: ordem de execução, velocidade dos respingos, partículas no OnDisable):
+  - malha esticada: 0,6 m perto e ~6 m longe, 400 m; neblina de 60 a 190 m (a ilha aparece mais);
+  - `MascaraAguaJangada`: **o mar não cobre mais o convés**, com espuma em volta e rastro;
+  - `AguaGlobais`, com a espuma dos entulhos e da ilha;
+  - `Respingos` no gancho, na boia, no jogador entrando no mar e no tubarão. O "item caindo" do plano não existe no jogo, então não há onde ligar;
+  - `EmbaixoDagua`: neblina turquesa pela profundidade, fundo sem céu e partículas;
+  - base inteiriça na fundação, que tira a emenda.
+- **P2-07 incompleto:** as cáusticas vão para o `Jogo/Toon` (P3-01), porque os materiais atuais são URP Lit. Os raios de sol embaixo d'água também ficaram para depois.
+- **Medido no S24 FE:** 60,0 fps no jogo (CPU 5,9 / GPU 6,7 ms) e no estresse (CPU 7,9 / GPU 8,2 ms); **+2 ms de GPU**. A gravação ao vivo do jogo normal parou uns 20 s antes do fim (o adb cortou o log), e o resumo saiu do arquivo.
+- Notado: o primeiro print logo depois de remontar a cena saiu com cores marrons (luz conferida e certa: era passageiro, no print seguinte sumiu). Se voltar, olhar a reflexão do ambiente (o céu depende de globais).
+- 🚦 **Portão do P2:** prints de antes e depois das vistas 01 a 05 para o Arthur aprovar (`Capturas\comparar\`).
