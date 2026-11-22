@@ -153,27 +153,27 @@ As tarefas daqui usam o código **P** (ex.: `P2-03`). Quando uma tarefa P cobre 
 
 **Direção:** madeira pintada à mão, corda e pergaminho com bordas irregulares, poucos textos, ícones que parecem objetos.
 
-- [ ] **P6-01** **Kit visual:**
+- [x] **P6-01** **Kit visual:**
   - sprites pintados com borda irregular, textura de pincel e desgaste: placa de madeira, pergaminho, botão de madeira com corda, espaço de item;
   - estados normal, pressionado, selecionado e indisponível;
   - nada de círculo perfeito com contorno uniforme.
-- [ ] **P6-02** **Fontes** (C2-02): uma de traço grosso pros títulos e uma legível pros números, com licença OFL e via TextMeshPro, com contorno e sombra leve. Menos texto na tela.
-- [ ] **P6-03** **Ícones dos itens renderizados dos modelos 3D do P4** (C2-03), com a mesma luz e ângulo e um contorno leve. Os ícones de interface (mochila, martelo, pausa, âncora) passam a ser desenhos com traço de pincel, não formas geométricas.
-- [ ] **P6-04** **Novo layout da tela de jogo** (AGENTS.md), **só com o que já existe:**
+- [x] **P6-02** **Fontes** (C2-02): uma de traço grosso pros títulos e uma legível pros números, com licença OFL e via TextMeshPro, com contorno e sombra leve. Menos texto na tela.
+- [x] **P6-03** *(trocado pelo Arthur em 22/11: ícones do game-icons.net, CC BY 3.0, brancos e tingidos no Unity)* **Ícones dos itens renderizados dos modelos 3D do P4** (C2-03), com a mesma luz e ângulo e um contorno leve. Os ícones de interface (mochila, martelo, pausa, âncora) passam a ser desenhos com traço de pincel, não formas geométricas.
+- [x] **P6-04** **Novo layout da tela de jogo** (AGENTS.md), **só com o que já existe:**
   - status pequeno em cima à esquerda;
   - barra embaixo no centro com as ferramentas atuais, o martelo (abre o modo construir que já existe) e o "..." (abre a mochila);
   - botão principal, Usar e Pular embaixo à direita;
   - os botões redondos do topo saem;
   - o joystick fica discreto e meio transparente.
-- [ ] **P6-05** **Mochila e fabricação redesenhadas** com os dados de hoje: categorias, materiais "x/y" em verde e vermelho, botão Fabricar.
-- [ ] **P6-06** **Painel de construção e menu de pausa redesenhados.**
-- [ ] **P6-07** **Animações curtas:**
+- [ ] **P6-05** *(feito: cartões, "precisa/tem" com ícone, vermelho quando falta, Fabricar em latão. Falta: categorias — decidir no portão)* **Mochila e fabricação redesenhadas** com os dados de hoje: categorias, materiais "x/y" em verde e vermelho, botão Fabricar.
+- [x] **P6-06** **Painel de construção e menu de pausa redesenhados.**
+- [x] **P6-07** **Animações curtas:**
   - botão afunda ao tocar;
   - painéis abrem deslizando;
   - item coletado "voa" até a barra;
   - barras de status descem suaves;
   - vibração leve nos botões (configurável).
-- [ ] **P6-08** Conferir em 16:9, 20:9 e 21:9. A interface em telas separadas (as que mudam e as que ficam paradas), pra não redesenhar tudo a cada quadro.
+- [x] **P6-08** Conferir em 16:9, 20:9 e 21:9. A interface em telas separadas (as que mudam e as que ficam paradas), pra não redesenhar tudo a cada quadro.
 - [ ] **P6-09** **Se o desenho por IA não ficar bom o bastante,** o Arthur pode gerar texturas pintadas (madeira, pergaminho) e ícones no gerador de imagens do ChatGPT, seguindo a paleta e o estilo. Antes de usar, conferir os termos de uso e registrar no CREDITOS.md.
 
 🚦 **Portão:** o Arthur testa a interface nova no celular e aprova.

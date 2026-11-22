@@ -13,12 +13,55 @@ namespace Jogo.UI
         public static BotaoToque Interagir;
         public static BotaoToque Atacar;
 
+        /// <summary>Vibração leve (15 ms) ao tocar nos botões; a configuração futura pode desligar.</summary>
+        public static bool VibracaoAtiva = true;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private static float ultimaVibracao = -1f;
+        private static AndroidJavaObject vibrador;
+#endif
+
+        public static void Vibrar()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (!VibracaoAtiva || Time.unscaledTime - ultimaVibracao < 0.12f) return;
+            ultimaVibracao = Time.unscaledTime;
+            try
+            {
+                // Vibrator do Android com duração curta (o Handheld.Vibrate é longo demais para toque).
+                if (vibrador == null)
+                {
+                    using (var unity = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                    using (var atividade = unity.GetStatic<AndroidJavaObject>("currentActivity"))
+                        vibrador = atividade.Call<AndroidJavaObject>("getSystemService", "vibrator");
+                }
+                vibrador?.Call("vibrate", 15L);
+            }
+            catch (System.Exception)
+            {
+                Handheld.Vibrate(); // reserva (também faz o Unity incluir a permissão VIBRATE)
+            }
+#endif
+        }
+
+        public static void CancelarGestos()
+        {
+            if (Joystick != null) Joystick.Cancelar();
+            if (Olhar != null) Olhar.Cancelar();
+            if (Pular != null) Pular.Cancelar();
+            if (Gancho != null) Gancho.Cancelar();
+            if (Interagir != null) Interagir.Cancelar();
+            if (Atacar != null) Atacar.Cancelar();
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Limpar()
         {
             Joystick = null;
             Olhar = null;
             Pular = Gancho = Interagir = Atacar = null;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            ultimaVibracao = -1f;
+#endif
         }
     }
 
@@ -28,6 +71,7 @@ namespace Jogo.UI
         private RectTransform fundo;
         private RectTransform pino;
         private float raio = 150f;
+        private int dedo = int.MinValue;
 
         public Vector2 Valor { get; private set; }
 
@@ -38,10 +82,16 @@ namespace Jogo.UI
             raio = raioEmPixels;
         }
 
-        public void OnPointerDown(PointerEventData dados) => OnDrag(dados);
+        public void OnPointerDown(PointerEventData dados)
+        {
+            if (dedo != int.MinValue || Jogo.Jogador.Entrada.Bloqueado) return;
+            dedo = dados.pointerId;
+            OnDrag(dados);
+        }
 
         public void OnDrag(PointerEventData dados)
         {
+            if (dedo != dados.pointerId) return;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(fundo, dados.position, dados.pressEventCamera, out Vector2 local)) return;
             Valor = Vector2.ClampMagnitude(local / raio, 1f);
             pino.anchoredPosition = Valor * raio;
@@ -49,15 +99,17 @@ namespace Jogo.UI
 
         public void OnPointerUp(PointerEventData dados)
         {
-            Valor = Vector2.zero;
-            pino.anchoredPosition = Vector2.zero;
+            if (dedo == dados.pointerId) Cancelar();
         }
 
-        private void OnDisable()
+        public void Cancelar()
         {
+            dedo = int.MinValue;
             Valor = Vector2.zero;
             if (pino != null) pino.anchoredPosition = Vector2.zero;
         }
+        private void OnDisable() => Cancelar();
+        private void OnApplicationFocus(bool foco) { if (!foco) Cancelar(); }
     }
 
     /// <summary>Área de tela (lado direito) onde arrastar o dedo gira a câmera.</summary>
@@ -68,7 +120,7 @@ namespace Jogo.UI
 
         public void OnPointerDown(PointerEventData dados)
         {
-            if (dedo == int.MinValue) dedo = dados.pointerId;
+            if (dedo == int.MinValue && !Jogo.Jogador.Entrada.Bloqueado) dedo = dados.pointerId;
         }
 
         public void OnDrag(PointerEventData dados)
@@ -89,27 +141,37 @@ namespace Jogo.UI
             return valor;
         }
 
-        private void OnDisable()
+        public void Cancelar()
         {
             acumulado = Vector2.zero;
             dedo = int.MinValue;
         }
+        private void OnDisable() => Cancelar();
+        private void OnApplicationFocus(bool foco) { if (!foco) Cancelar(); }
     }
 
     /// <summary>Botão de tela que sabe se está sendo segurado e se acabou de ser tocado.</summary>
     public class BotaoToque : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     {
         private bool tocou;
+        private int dedo = int.MinValue;
 
         public bool Segurando { get; private set; }
 
         public void OnPointerDown(PointerEventData dados)
         {
+            if (dedo != int.MinValue || Jogo.Jogador.Entrada.Bloqueado) return;
+            dedo = dados.pointerId;
             Segurando = true;
             tocou = true;
         }
 
-        public void OnPointerUp(PointerEventData dados) => Segurando = false;
+        public void OnPointerUp(PointerEventData dados)
+        {
+            if (dedo != dados.pointerId) return;
+            dedo = int.MinValue;
+            Segurando = false;
+        }
 
         /// <summary>true uma única vez a cada toque.</summary>
         public bool ConsumirToque()
@@ -119,10 +181,13 @@ namespace Jogo.UI
             return valor;
         }
 
-        private void OnDisable()
+        public void Cancelar()
         {
+            dedo = int.MinValue;
             Segurando = false;
             tocou = false;
         }
+        private void OnDisable() => Cancelar();
+        private void OnApplicationFocus(bool foco) { if (!foco) Cancelar(); }
     }
 }

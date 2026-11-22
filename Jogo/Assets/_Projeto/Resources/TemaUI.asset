@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48e6d4cc66b2f3e44a9c26c6a9d21772, type: 3}
+  m_Name: TemaUI
+  m_EditorClassIdentifier: Jogo::Jogo.UI.TemaUI
+  botaoMadeira: {fileID: 21300000, guid: 70fb51f520950644191b7e0d06ee3fa7, type: 3}
+  botaoLatao: {fileID: 21300000, guid: 5dfa3567fe231f84f8dd9dadf3fe94d9, type: 3}
+  botaoPerigo: {fileID: 21300000, guid: bec4b80541972a748962e196187262ab, type: 3}
+  painel: {fileID: 21300000, guid: c6f323ad2b03a4144b14a1e2e6c950d6, type: 3}
+  pergaminho: {fileID: 21300000, guid: ba8907851e79a7742b945f88e741933e, type: 3}
+  cartao: {fileID: 21300000, guid: 7162e2273b9a903458aaca8744a9cdb9, type: 3}
+  cartaoSelecionado: {fileID: 21300000, guid: 27ec57bf08ab95e4e897d70cc04b8a21, type: 3}
+  slot: {fileID: 21300000, guid: 6100568f736c6044e86aa5330729e147, type: 3}
+  slotSelecionado: {fileID: 21300000, guid: 33ef39745c3fa9f47a46f270713ff6d8, type: 3}
+  barraTrilho: {fileID: 21300000, guid: 8503ef0ddd002534f9d5975f1fcf8cbb, type: 3}
+  barraPreenchimento: {fileID: 21300000, guid: 111a7707e1d8f6145bbd6235a253579a, type: 3}
+  joystickBase: {fileID: 21300000, guid: 40e06b95eb234434bbcb3d8a8577dd4d, type: 3}
+  joystickPino: {fileID: 21300000, guid: 299fbebeb9c015c46bdcdb29ddbbc59c, type: 3}
+  sombra: {fileID: 21300000, guid: 8bee331860202fb419a0e9f3303c6902, type: 3}
+  icones:
+  - {fileID: 21300000, guid: 9ee8251b908202641b52a7756ecb2017, type: 3}
+  - {fileID: 21300000, guid: 51ef8d4783a5a204d8e48b0c16954ff3, type: 3}
+  - {fileID: 21300000, guid: 1ab49d16ee51b9d48adf792fc83fe307, type: 3}
+  - {fileID: 21300000, guid: 7396b3e45e681d4418de9e0f66e9ae81, type: 3}
+  - {fileID: 21300000, guid: b1511d417025c5c4d9fc6a102151ddf1, type: 3}
+  - {fileID: 21300000, guid: 7ed32814a3b0b284aa782f887156ba9f, type: 3}
+  - {fileID: 21300000, guid: d99e60e4662a433448de1c6d1c184492, type: 3}
+  - {fileID: 21300000, guid: 19551c23452a30b4d91648cafb034cf4, type: 3}
+  - {fileID: 21300000, guid: 47eef06f8a3312843837a9f3bb9c4899, type: 3}
+  - {fileID: 21300000, guid: 4c87f92e8de0fb84aa2feb725c82b329, type: 3}
+  - {fileID: 21300000, guid: f9d024920f6fd4a4abd52628ca62811a, type: 3}
+  - {fileID: 21300000, guid: a490eb5168c403b448404186259fe534, type: 3}
+  - {fileID: 21300000, guid: 16188d8fa7526ba4e9bf3ba49a2f2d53, type: 3}
+  - {fileID: 21300000, guid: 6dfd4bd69013f79479f8351dfa72e0bc, type: 3}
+  - {fileID: 21300000, guid: 75ddf6e23503bca46b30dfdbf1d52c85, type: 3}
+  - {fileID: 21300000, guid: 5fccbdd309048b746a969a61a1854b89, type: 3}
+  - {fileID: 21300000, guid: c082bd7dcdcc23f4aa6d0b7326f8c0c5, type: 3}
+  - {fileID: 21300000, guid: 22ea5f8e98a9a2d48b107d1869c63c64, type: 3}
+  - {fileID: 21300000, guid: 6f233c422c1165e47813985aa6166177, type: 3}
+  - {fileID: 21300000, guid: 371c26814206c2a4c80ddfeb0333eb38, type: 3}
+  - {fileID: 21300000, guid: bbbb620f4bb3cf34fb37d6cf453b6e75, type: 3}
+  - {fileID: 21300000, guid: f5d12acc6036bf245b8f50b039355955, type: 3}
+  - {fileID: 21300000, guid: 04ddab4d170d7b94db651df1cc0ba4ce, type: 3}
+  - {fileID: 21300000, guid: f98721f20690c544dbbc27c97ae259a8, type: 3}
+  - {fileID: 21300000, guid: 48d71c6ca25af4c43af0c44fbd2b0b8d, type: 3}
+  - {fileID: 21300000, guid: 8b95de5fe36108f469cd2d16c0c9f437, type: 3}
+  - {fileID: 21300000, guid: 5d8d746f6f81a2a4db42dd7083666927, type: 3}
+  fonteBold: {fileID: 11400000, guid: e7905a403e0714c42b40322087c1da41, type: 2}
+  fonteSemiBold: {fileID: 11400000, guid: f6c3bb372d1ba624fa6fbe92c64e3e88, type: 2}
+  contornoBold: {fileID: 2100000, guid: 09e3820030901b949b286cd3471bc059, type: 2}
+  contornoSemiBold: {fileID: 2100000, guid: afe82c42abaa62b4b87103bc133a3123, type: 2}

@@ -1,0 +1,31 @@
+Ícones de https://game-icons.net — licença Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+
+Usados no jogo (nome no projeto -> autor/ícone):
+ic_mochila -> delapouite/backpack
+ic_construir -> lorc/claw-hammer
+ic_ancora -> lorc/anchor
+ic_pausa -> guard13007/pause-button
+ic_pular -> delapouite/upgrade
+ic_usar -> skoll/open-palm
+ic_gancho -> lorc/grapple
+ic_pescar -> delapouite/fishing-pole
+ic_lanca -> lorc/stone-spear
+ic_vida -> skoll/hearts
+ic_fome -> lorc/chicken-leg
+ic_sede -> sbed/water-drop
+ic_fechar -> sbed/cancel
+ic_tubarao -> delapouite/shark-fin
+ic_fundacao -> delapouite/raft
+ic_parede -> lorc/wooden-fence
+ic_purificador -> delapouite/camp-cooking-pot
+ic_grelha -> delapouite/barbecue
+ic_rede -> lorc/fishing-net
+ic_horta -> lorc/sprout
+ic_vela -> delapouite/sail
+ic_cama -> delapouite/bed
+ic_tabua -> delapouite/planks
+ic_plastico -> delapouite/water-bottle
+ic_corda -> delapouite/rope-coil
+ic_folha -> delapouite/solid-leaf
+ic_pedra -> delapouite/stone-pile

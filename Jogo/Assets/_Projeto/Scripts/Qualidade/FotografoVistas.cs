@@ -25,8 +25,27 @@ namespace Jogo.Qualidade
     /// </summary>
     public class FotografoVistas : TarefaDePlay
     {
-        public const int Largura = 2340;
+        public const int LarguraPadrao = 2340;
         public const int Altura = 1080;
+
+        /// <summary>
+        /// Largura dos prints: 2340 (20:9, o S24 FE) ou a do argumento "-larguraFoto N" (P6-08: conferir a
+        /// interface em 16:9 = 1920 e 21:9 = 2520). Fora do padrão, a cópia vai para Capturas\ultimas-N.
+        /// </summary>
+        public static int Largura
+        {
+            get
+            {
+                if (largura > 0) return largura;
+                largura = LarguraPadrao;
+                string[] args = Environment.GetCommandLineArgs();
+                for (int i = 0; i < args.Length - 1; i++)
+                    if (args[i] == "-larguraFoto" && int.TryParse(args[i + 1], out int valor) && valor >= 800 && valor <= 4096)
+                        largura = valor;
+                return largura;
+            }
+        }
+        private static int largura;
 
         private enum Painel { Nenhum, Mochila, Construcao }
 
@@ -122,6 +141,7 @@ namespace Jogo.Qualidade
                     interfacePronta = true;
                 }
                 AbrirPainel(hud, vista.painel);
+                hud.ConcluirTransicoes(); // painéis deslizam (P6-07): no print, já abertos por inteiro
 
                 // Alguns quadros para o ciclo do dia aplicar a luz, a chuva começar a cair, o fantasma
                 // seguir a mira e a interface se ajustar ao tamanho da foto.
@@ -166,7 +186,7 @@ namespace Jogo.Qualidade
             }
 
             // Cópia em "ultimas", para achar sempre no mesmo lugar.
-            string ultimas = Path.Combine(PastaCapturas, "ultimas");
+            string ultimas = Path.Combine(PastaCapturas, Largura == LarguraPadrao ? "ultimas" : "ultimas-" + Largura);
             // Apaga só os arquivos (apagar a pasta falha se algum programa estiver "dentro" dela).
             Directory.CreateDirectory(ultimas);
             foreach (string velho in Directory.GetFiles(ultimas, "*.png")) File.Delete(velho);

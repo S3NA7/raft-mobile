@@ -10,6 +10,10 @@
 # Precisa: editor do Unity FECHADO e Unity Hub ABERTO (licença).
 # Código de saída: 0 = 9 prints · 1 = falhou · 3 = não deu para saber.
 
+# Uso: fotografar.ps1 (20:9, compara com o "antes") · fotografar.ps1 -Largura 1920 (16:9) ou 2520 (21:9):
+#      só tira os prints nessa largura, em Capturas\ultimas-<largura>, sem comparar (P6-08).
+param([int]$Largura = 0)
+
 . (Join-Path $PSScriptRoot '_comum.ps1')
 
 try {
@@ -18,6 +22,7 @@ try {
     Write-Host 'Abrindo o Unity 6.3 (sem janela, com placa de vídeo) para fotografar...'
     # Sem -quit: o fotógrafo entra no Play e fecha o Unity sozinho no fim (ou depois de 5 min).
     $argumentos = @('-buildTarget', 'Android', '-executeMethod', 'Jogo.Ferramentas.FotografoAutomatico.TirarPeloTerminal')
+    if ($Largura -gt 0 -and $Largura -ne 2340) { $argumentos += @('-larguraFoto', "$Largura") }
     $r = Invoke-UnityBatch -NomeLog 'fotografar.log' -Argumentos $argumentos -ComGraficos
     Write-Host "O Unity terminou em $($r.Segundos) s (código $($r.Codigo))."
 
@@ -28,13 +33,15 @@ try {
     Write-Mensagens $msgs.Erros 'ERRO' Red
     $msgs.Linhas | Where-Object { $_.StartsWith('[ExecutorNoPlay]') -or $_.StartsWith('[FotografoVistas]') } | Select-Object -Unique | ForEach-Object { Write-Host "  $_" }
 
-    $ultimas = Join-Path $Raiz 'Capturas\ultimas'
+    $outraLargura = $Largura -gt 0 -and $Largura -ne 2340
+    $ultimas = if ($outraLargura) { Join-Path $Raiz "Capturas\ultimas-$Largura" } else { Join-Path $Raiz 'Capturas\ultimas' }
     $prints = @(Get-ChildItem $ultimas -Filter '*.png' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $inicio.AddSeconds(-5) })
     Write-Host "Log completo: $($r.Log)" -ForegroundColor DarkGray
     $esperados = 9
     if ($r.Codigo -eq 0 -and $prints.Count -eq $esperados) {
         $prints | ForEach-Object { Write-Host ("  {0} ({1:0} KB)" -f $_.FullName, ($_.Length / 1KB)) }
         Write-Host "$esperados prints prontos." -ForegroundColor Green
+        if ($outraLargura) { exit 0 }
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'comparar-prints.ps1') | Out-Host
         if ($LASTEXITCODE -ne 0) { Write-Host 'Os prints saíram, mas as comparações não.' -ForegroundColor Red; exit 1 }
         exit 0
