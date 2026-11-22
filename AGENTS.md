@@ -8,30 +8,33 @@ Escreva tudo em **português**: o dono do projeto (Arthur) não entende inglês 
 - Pasta principal (raiz do Git): `C:\RAFT-MOBILE`
 - Projeto Unity: `C:\RAFT-MOBILE\Jogo` (é onde ficam `Assets`, `Packages` e `ProjectSettings`)
 - Plano detalhado de design, marcos e testes: **Plano-do-jogo.md**. Este AGENTS.md resume as decisões e define as regras de trabalho. Em caso de conflito sobre design, vale o Plano-do-jogo.md. Sobre regras de trabalho, vale este arquivo.
+- Diário do que já foi feito: **NOTAS.md**. Ferramentas do terminal: **ferramentas/COMO-USAR.md**. Créditos e licenças: **CREDITOS.md**.
 
 ## O jogo
 
 Jogo de sobrevivência no mar para **Android**: o jogador está numa jangada em pleno oceano, coleta entulho que passa flutuando, sobrevive à fome e à sede, amplia a jangada, fabrica ferramentas, explora ilhas e se defende de um tubarão.
 
-- Inspiração de gameplay: Raft (PC/PS5). **Proibido** usar o nome, a logo, os personagens, os sons ou a arte do Raft. Nome, ilhas, criaturas e visual são **autorais**.
+- Inspiração de gameplay: Raft (PC/PS5). **Proibido** usar o nome, a logo, os personagens, os sons, a arte ou o código do Raft (inclusive código extraído/descompilado, como o repositório `raft_vita`). Nome, ilhas, criaturas e visual são **autorais**.
 - Estilo visual: **cartoon autoral**, perto do clima do Raft de PC (céu e mar turquesa, luz suave, névoa clara no horizonte, objetos com formas arredondadas e texturas pintadas à mão), mas com arte nossa. Sem texturas realistas. Preferir shaders próprios em estilo toon (como o `Jogo/Oceano`). Otimizado para celular.
 - **Bonito é obrigatório.** Regra do Arthur: "não copiar é ótimo, mas fazer feio é errado". Nada de visual provisório feito de cubos e cilindros na versão final; cada coisa nova precisa ter acabamento (modelo, textura, som). Ao mostrar visual para o Arthur, usar captura de tela do jogo de verdade, não esquema desenhado.
+- **Sem "cara de IA":** o Arthur achou a interface atual feia e genérica (22/11/2026). Ele vai trazer um plano novo de visual depois da C0; não gastar tempo melhorando a HUD atual até lá.
 - Conteúdo: o Arthur quer o jogo **completo**, com conteúdo à altura do Raft de PC (construção, ferramentas, estações, ilhas, criaturas, clima e história), feito em fases que terminam jogáveis no celular.
 - Câmera: **primeira pessoa**.
 
 ## Decisões técnicas (não mudar sem combinar com o Arthur)
 
 - **Unity 6.3 LTS (6000.3.29f1)**, **C#**, **URP** (Universal Render Pipeline), criado com o template "3D URP". O Unity 6.6 também está instalado no PC, mas **não** usar no projeto.
-- Plataforma: **somente Android** (paisagem). Teclado/mouse só para testar no editor (`#if UNITY_EDITOR`)
-- **Sem tutorial**: nada de painel de objetivos nem mensagens de "como jogar". Avisos curtos do próprio mundo (sede, tubarão, ilha à vista) podem
-- Interface no estilo sobrevivência (madeira, pergaminho, ícones), feita por código em `UI/HUD.cs` + `UI/EstiloUI.cs`. Layout limpo como o do Raft de PC, adaptado ao toque: status pequeno no canto de cima à esquerda, **barra de itens embaixo no centro** (ferramentas e itens; martelo = modo construção; botão "..." abre a mochila), mira pequena no meio, joystick embaixo à esquerda, botões de ação embaixo à direita. Fabricação com categorias à esquerda, receita no meio e mochila à direita. Fonte própria de traço grosso (gratuita, licença OFL)
-- Aparelho de referência: **Samsung Galaxy S24 FE** (celular do Arthur, tela de 120 Hz)
-- Meta de desempenho: **60 fps estáveis no aparelho de referência** (`Application.targetFrameRate = 60`), com perfis de qualidade (baixo/médio/alto) e redução automática de qualidade quando o celular esquentar
-- Controles: joystick virtual (polegar esquerdo) para andar, arrastar (polegar direito) para olhar. **Botão principal contextual** (vira gancho quando o gancho está na mão), com mira assistida ajustável
-- Construção em **grade** (módulos quadrados da jangada)
-- **Estado do jogo serializável e separado da cena** (classes de dados puras). Isso serve ao save e deixa o cooperativo possível no futuro
-- **Save automático** quando o app é interrompido ou minimizado (`OnApplicationPause` / `OnApplicationQuit`) e a intervalos regulares
-- **Cooperativo: fora da v1.** Não implementar agora, só não fazer nada que impeça depois
+- Plataforma: **somente Android** (paisagem). Teclado/mouse só para testar no editor (`#if UNITY_EDITOR`).
+- **Sem tutorial**: nada de painel de objetivos nem mensagens de "como jogar". Avisos curtos do próprio mundo (sede, tubarão, ilha à vista) podem.
+- Interface no estilo sobrevivência (madeira, pergaminho, ícones), feita por código em `UI/HUD.cs` + `UI/EstiloUI.cs`. Layout limpo como o do Raft de PC, adaptado ao toque: status pequeno no canto de cima à esquerda, **barra de itens embaixo no centro** (ferramentas e itens; martelo = modo construção; botão "..." abre a mochila), mira pequena no meio, joystick embaixo à esquerda, botões de ação embaixo à direita. Fabricação com categorias à esquerda, receita no meio e mochila à direita. Fonte própria de traço grosso (gratuita, licença OFL).
+- Aparelho de referência: **Samsung Galaxy S24 FE** (celular do Arthur, SM-S721B, Android 17, tela de 120 Hz).
+- Meta de desempenho: **60 fps estáveis no aparelho de referência** (`ConfiguracaoQualidade.fpsAlvo`), com perfis de qualidade Baixo/Médio/Alto (`Configuracoes/Qualidade/URP_*`) e qualidade automática (`GerenciadorQualidade`) que baixa quando fica lento ou esquenta. **Vulkan** como API principal e OpenGL ES 3 de reserva (medido na C0-05). Optimized Frame Pacing ligado.
+- Controles: joystick virtual (polegar esquerdo) para andar, arrastar (polegar direito) para olhar. **Botão principal contextual** (vira gancho quando o gancho está na mão), com mira assistida ajustável.
+- Construção em **grade** (módulos quadrados da jangada).
+- **Estado do jogo serializável e separado da cena** (classes de dados puras em `Core/Dados`, assembly `Jogo.Core`). Isso serve ao save e deixa o cooperativo possível no futuro.
+- **Save v2** (`Core/Dados/ArmazemSave.cs`): 3 espaços, arquivo temporário conferido, cópia `.bak`, recuperação com aviso. **Save automático** a cada 30 s, ao pausar/fechar, ao dormir e ao chegar num local.
+- **Origem flutuante** (`Mundo/OrigemFlutuante.cs`): passou de 1 km, o mundo é recentrado.
+- **Cooperativo: fora da v1.** Não implementar agora, só não fazer nada que impeça depois.
 
 ## Conteúdo, progressão e ordem de trabalho
 
@@ -41,46 +44,55 @@ Tudo isso está no **Plano-do-jogo.md (versão 2)**:
 - história: seção 10;
 - **camadas C0 a C13**, com tarefas numeradas e caixinhas: seção 11.
 
-Trabalhar sempre na ordem das camadas e marcar `[x]` ao terminar cada tarefa.
+Trabalhar sempre na ordem das camadas e marcar `[x]` ao terminar cada tarefa. Tarefa que depende de outra pode trocar de ordem (anotar no NOTAS.md o motivo).
 
 Testes de aceite fixos:
 - [ ] Teste com 5 jogadores novos (tarefa C3-14 do plano)
-- [ ] 20 minutos jogando sem parar no S24 FE: média de **60 fps** (aceitável a partir de 55), sem cair abaixo de 45 por aquecimento
+- [ ] 20 minutos jogando sem parar no S24 FE: média de **60 fps** (aceitável a partir de 55), sem cair abaixo de 45 por aquecimento (`ferramentas\desempenho.ps1 -Minutos 20`)
 - [ ] Fechar o app e reabrir: itens, jangada, fome e sede voltam **idênticos**
 
 ## Estrutura de pastas
 
 ```
-Jogo/Assets/
-  _Projeto/
-    Scripts/
-      Core/        (estado do jogo, save, eventos)
-      Jogador/     (movimento, câmera, controles mobile)
-      Sobrevivencia/ (fome, sede, vida)
-      Itens/       (inventário, crafting, receitas)
-      Construcao/  (grade e módulos da jangada)
-      Mundo/       (oceano, entulho, ilhas)
-      Inimigos/    (tubarão)
-      UI/
-    Cenas/
-    Prefabs/
-    Materiais/
-    Modelos/
-    Audio/
+Jogo/Assets/_Projeto/
+  Scripts/                (assembly Jogo — Scripts/Jogo.asmdef)
+    Core/                 (Partida, pool de objetos, eventos)
+      Dados/              (assembly Jogo.Core: estado, save, balanceamento — lógica pura, sem cena)
+    Jogador/  Sobrevivencia/  Construcao/  Mundo/  Inimigos/  UI/
+    Itens/                (assembly Jogo.Core, por .asmref: inventário, itens, receitas)
+    Qualidade/            (medidor de fps, qualidade automática, cena de estresse, fotógrafo, menu de depuração)
+      Logica/             (assembly Jogo.Core, por .asmref: contas puras de desempenho e qualidade)
+    Editor/               (assembly Jogo.Editor: menus Jogo > ..., build, ferramentas do editor)
+  Testes/EditMode/        (assembly Jogo.Testes)
+  Cenas/  Prefabs/  Materiais/  Resources/  Configuracoes/  Shaders/  Dados/
+Arte/Fontes/              (fontes da arte: blender, svg, texturas, audio, licencas — fora do Unity)
+ferramentas/              (scripts do terminal — ver ferramentas/COMO-USAR.md)
+Builds/  Capturas/        (APKs e prints — fora do Git)
 ```
 
-Pastas novas (Clima, Historia, Criaturas, Audio, Qualidade, Testes, `Arte/Fontes` e `ferramentas/` na raiz): ver a seção 7.10 do Plano-do-jogo.md.
+Pastas futuras (Clima, Historia, Criaturas, Audio): ver a seção 7.10 do Plano-do-jogo.md.
+
+## Ferramentas do terminal (C0)
+
+- **Deixe o Unity Hub aberto** (pode minimizar) e o **editor do Unity fechado**. O Hub deste PC é um app empacotado do Windows e guarda a licença numa pasta só dele: sem o Hub aberto, o Unity do terminal diz que não tem licença (código 198).
+- Tudo pelo PowerShell na pasta `C:\RAFT-MOBILE`: `compilar.ps1`, `testar.ps1`, `gerar-apk.ps1` (`-Estresse`, `-Comparacao vulkan|gles3`, `-Desenvolvimento`), `instalar.ps1`, `desempenho.ps1`, `fotografar.ps1`, `medir-lixo.ps1`, `rodar-no-unity.ps1`, `rodar-no-play.ps1`. Detalhes em **ferramentas/COMO-USAR.md**. Códigos de saída: 0 certo · 1 erro · 2 só avisos · 3 não deu para saber · 4 falta algo no celular.
+- Scripts `.ps1` são salvos em **UTF-8 com BOM** (o PowerShell 5.1 estraga os acentos sem isso).
 
 ## Como as IAs trabalham juntas
 
-- **Papéis (desde 21/11/2026, decisão do Arthur):**
+- **Papéis (desde 21/11/2026, decisão do Arthur; o Arthur pode trocar quando quiser):**
   - **Claude no terminal:** organiza a fila, implementa, integra, compila, testa, gera build e faz os commits.
-  - **ChatGPT/Codex, chamado pelo terminal via MCP:** implementa as partes de código pesado que receber e **revisa tudo** que o Claude escreve.
+  - **ChatGPT/Codex:** implementa as partes de código pesado que receber e **revisa tudo** que o Claude escreve.
   - **Claude com controle do PC:** testes visuais no Unity e termina o que os outros não conseguirem.
-  - O Arthur pode trocar isso quando quiser. Detalhes na seção 12 do Plano-do-jogo.md.
-- **Quem escreve não revisa o próprio código.** A revisão aponta bugs, riscos de desempenho no celular e código feio ou provisório.
-- **Uma tarefa por vez por IA.** Nunca duas IAs mexendo no mesmo arquivo ao mesmo tempo.
-- **Unity fechado** enquanto o terminal usa o Unity em batchmode (compilar, testar, gerar APK). Com o editor aberto, ler o `Editor.log` em vez de abrir outra instância.
+- **Como chamar o Codex** (o MCP do Codex não existe mais desde o Codex CLI 0.154; usa-se o plugin oficial do Claude Code):
+  - revisão (só leitura): `node "<pasta do plugin>/scripts/codex-companion.mjs" task --model gpt-6-astra "<pedido>"`
+  - implementação (com escrita): o mesmo com `--write`; continuar uma conversa: `--resume-last`.
+  - O `gpt-6.2-sol` do `~/.codex/config.toml` não funciona com conta ChatGPT: passar `--model gpt-6-astra` (não mexer no config, ele vale para outros projetos do Arthur).
+  - No pedido ao Codex, dizer **quais arquivos ele pode mexer** e que **ele não roda o Unity** (quem compila e testa é o Claude). Revisões em bloco economizam o limite dele.
+  - Se o limite do Codex acabar, continuar e anotar no NOTAS.md o que ficou **sem revisão**, para revisar depois.
+- **Quem escreve não revisa o próprio código.** Se o Claude escreveu, o Codex revisa; se o Codex escreveu, o Claude revisa. A revisão aponta bugs, riscos de desempenho no celular e código feio ou provisório.
+- **Uma tarefa por vez por IA.** Nunca duas IAs mexendo no mesmo arquivo ao mesmo tempo (duas IAs podem trabalhar juntas em arquivos diferentes).
+- **Unity fechado** enquanto o terminal usa o Unity em batchmode (compilar, testar, gerar APK). Com o editor aberto, o `compilar.ps1` lê o log do editor em vez de abrir outra instância.
 - Ao terminar cada tarefa que funciona: **commit no Git** com o código da tarefa e mensagem em português (ex.: `C1-03: água v2`). No fim de cada camada, tag (ex.: `camada-1`) e APK pro Arthur testar no S24 FE.
 - Registre no **NOTAS.md**: o que foi feito, o que falta e problemas conhecidos (entradas curtas, com data).
 - Mudanças em decisões deste arquivo só com aprovação do Arthur.
@@ -88,12 +100,20 @@ Pastas novas (Clima, Historia, Criaturas, Audio, Qualidade, Testes, `Arte/Fontes
 ## Como falar com o Arthur
 
 - Português simples, sem jargão sem explicação.
-- Quando ele precisar fazer algo no Unity, dê **passo a passo clicável** (qual menu, qual botão, onde arrastar cada coisa).
-- Quando der erro, peça a mensagem completa do Console do Unity e corrija **um problema por vez**.
+- **Diagnóstico com provas:** antes de afirmar a causa de um problema, comprovar (log, caminho, comando) e explicar em português simples antes de pedir qualquer coisa.
+- Quando ele precisar fazer algo no Unity ou no celular, dê **passo a passo clicável** (qual menu, qual botão, onde tocar).
+- Quando der erro, corrija **um problema por vez**.
 - Antes de cada tarefa, diga em uma frase o que vai fazer. Depois, diga como testar.
 
 ## Regras de código
 
-- Scripts pequenos, um assunto por script, comentários em português.
-- Valores de equilíbrio (fome, sede, dano, preços de crafting) em **ScriptableObjects**, não fixos no código.
-- Nada de pacotes pagos sem aprovação do Arthur. Arte de terceiros só com licença que permita uso comercial.
+- Scripts pequenos, um assunto por script, comentários e nomes em português.
+- Valores de equilíbrio (fome, sede, dano, preços de crafting) e de ajuste técnico (fps, limites de qualidade, origem flutuante) em **ScriptableObjects** (`Balanceamento`, `ConfiguracaoQualidade`), não fixos no código.
+- **Lógica pura** (sem cena) vai para o assembly `Jogo.Core` e ganha **teste automático** (`Testes/EditMode`, rodar com `ferramentas\testar.ps1`). O `Jogo.Core` não pode usar nada do assembly `Jogo`.
+- **Zero lixo de memória por quadro:** nada de `new`, LINQ, `string +`, `ToString()` ou funções anônimas no `Update`; reaproveitar listas e textos e só trocar texto/sprite quando o valor muda. Conferir com `ferramentas\medir-lixo.ps1` (lê o Profiler; a meta é 0 B/quadro no "lixo do código do jogo").
+- **Pool:** entulho e itens soltos usam `ItemFlutuante.Criar(...)` e `item.Devolver()` — nunca `Instantiate`/`Destroy` neles. Partículas e sons novos usam o `Core/PoolObjetos`.
+- **Textos que o jogador vê** ficam na tabela de textos (C0-14: `Resources/Textos/pt-BR.json`, `Textos.T("chave")`), nunca escritos no código. Ferramentas de teste (menu de depuração, medidor) e mensagens de `Debug.Log` podem ter texto no código.
+- **Save:** campo novo no `EstadoJogo` precisa de valor padrão que funcione para saves antigos; depois do lançamento, toda mudança precisa de migração em `ArmazemSave.Migrar`.
+- **Origem flutuante:** quem guarda posição do mundo num campo precisa se ajustar no evento `OrigemFlutuante.Recentrou`.
+- Cenas de teste (estresse, fotógrafo, testes no Play) **não usam o save** do jogador (`Partida.usarSave` desligado).
+- Nada de pacotes pagos sem aprovação do Arthur. Arte, som e código de terceiros só com licença que permita uso comercial (CC0, CC-BY com crédito, OFL, MIT/Apache) e registrados no **CREDITOS.md**. Proibido: qualquer coisa do Raft, licenças NC/ND, GPL (obrigaria abrir o código do jogo) e arquivos sem licença conhecida.

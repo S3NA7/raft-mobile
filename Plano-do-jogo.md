@@ -35,7 +35,7 @@ Esta versão substitui a 0.1, escrita por Codex e Claude. O que valia nela foi i
 - **Quem lê este plano:**
   - o Arthur (dono do projeto);
   - o Claude no terminal;
-  - o ChatGPT/Codex (chamado pelo terminal via MCP);
+  - o ChatGPT/Codex (chamado pelo terminal pelo plugin do Codex);
   - o Claude com controle do PC (testes visuais e o que sobrar).
 - **Camadas completas.** O desenvolvimento é dividido em camadas (C0 a C13). Uma camada só termina quando tudo nela está **acabado**: código, modelo 3D, textura, som, interface, save, balanceamento e teste no celular. Não se começa uma camada nova com a anterior pela metade, exceto as tarefas marcadas com 🔀 (podem andar em paralelo).
 - **Tarefas.** Cada tarefa tem um código (ex.: `C3-06`) e uma caixinha. Quem terminar marca `[x]`, escreve uma linha no NOTAS.md e faz o commit com o código no começo da mensagem (ex.: `C3-06: tubarão final`).
@@ -813,7 +813,7 @@ Só depois do lançamento. O estado do jogo já é separado da cena pensando nis
 | Quem | Papel |
 |---|---|
 | **Claude no terminal** | Organiza a fila de tarefas, implementa, integra os sistemas, cuida das ferramentas do editor e do montador de cena, roda compilação, testes e build, faz os commits |
-| **ChatGPT/Codex via MCP** | Implementa as partes de código pesado que receber (ex.: construção v2, inventário v2, origem flutuante, IA das criaturas, geradores de ilha) e **revisa tudo** que o Claude escreve |
+| **ChatGPT/Codex (plugin do terminal)** | Implementa as partes de código pesado que receber (ex.: construção v2, inventário v2, origem flutuante, IA das criaturas, geradores de ilha) e **revisa tudo** que o Claude escreve |
 | **Claude com controle do PC** | Testa o jogo no Unity olhando a tela, avalia o visual pelos prints, faz o que exige clicar no editor e termina o que os outros não conseguirem |
 | **Arthur** | Decide (seção 14), aprova os portões 🚦 e testa no S24 FE |
 
@@ -902,4 +902,4 @@ Só depois do lançamento. O estado do jogo já é separado da cena pensando nis
 - **Batchmode:** o Unity rodando sem janela, controlado pelo terminal.
 - **Pool:** reaproveitar objetos em vez de criar e destruir o tempo todo.
 - **CC0:** licença que deixa usar de graça, até em jogo vendido.
-- **MCP:** a ponte que deixa o Claude chamar o ChatGPT pelo terminal.
+- **Plugin do Codex:** a ponte que deixa o Claude chamar o ChatGPT/Codex pelo terminal (antes era o MCP, que foi removido do Codex CLI 0.154).
