@@ -208,8 +208,9 @@ namespace Jogo.Qualidade
             }
             AntialiasingMode modo = decisor.Perfil < config.antisserrilhado.Length ? config.antisserrilhado[decisor.Perfil] : AntialiasingMode.None;
             dados.antialiasing = modo;
-            // FXAA e SMAA rodam na etapa de pós-processamento do URP; fora deles, volta como a câmera era.
-            dados.renderPostProcessing = modo != AntialiasingMode.None || posOriginal;
+            // FXAA e SMAA rodam na etapa de pós-processamento do URP. O pós-processamento do jogo
+            // (P1-05) fica ligado do Médio para cima; no Baixo, só se o antisserrilhado precisar.
+            dados.renderPostProcessing = modo != AntialiasingMode.None || (posOriginal && decisor.Perfil > 0);
         }
 
         private string NomePerfil()

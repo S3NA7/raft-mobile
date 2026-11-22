@@ -64,6 +64,8 @@ namespace Jogo.Qualidade
             for (int andar = 1; andar <= andares; andar++) CriarAndar(jangada, andar);
             for (int i = 0; i < quantidadeEntulho; i++) SoltarUm(jangada.CentroMundo);
             PosicionarIlha(jangada);
+            // Pior caso do clima (P1-06): tempestade forte, com chuva, ondas maiores e relâmpagos.
+            if (Tempestade.Instancia != null) Tempestade.Instancia.Definir(1f, imediato: true);
             jangadaMontada = jangada; // daqui em diante o Update repõe o entulho
             Debug.Log($"[Estresse] Montada: jangada {ladoJangada}×{ladoJangada}, {andares} andares provisórios, " +
                       $"{quantidadeEntulho} entulhos, ilha a {distanciaIlha:0} m.");

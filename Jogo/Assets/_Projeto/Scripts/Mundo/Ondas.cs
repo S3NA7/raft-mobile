@@ -13,6 +13,9 @@ namespace Jogo.Mundo
     {
         public static Ondas Instancia { get; private set; }
 
+        /// <summary>Multiplica a altura de todas as ondas (a tempestade aumenta). Vale para o C# e o shader.</summary>
+        public static float MultiplicadorAmplitude { get; set; } = 1f;
+
         [SerializeField] private ConfiguracaoOndas configuracao;
 
         // Nomes das variáveis globais lidas pelo shader do oceano.
@@ -85,7 +88,7 @@ namespace Jogo.Mundo
                 // Double preserva a fase ao trocar a origem. O shader usa float: em 10 km a
                 // resolução espacial é cerca de 1 mm; em distâncias extremas ele perde precisão.
                 double fase = (direcao.x * x + direcao.y * z) * k - (double)tempo * onda.velocidade * k;
-                altura += onda.amplitude * (float)System.Math.Sin(fase);
+                altura += onda.amplitude * MultiplicadorAmplitude * (float)System.Math.Sin(fase);
             }
             return altura;
         }
@@ -104,9 +107,9 @@ namespace Jogo.Mundo
                 {
                     ConfiguracaoOndas.Onda onda = configuracao.ondas[i];
                     Vector2 direcao = Direcao(onda);
-                    dados = new Vector4(direcao.x, direcao.y, onda.amplitude, Mathf.Max(onda.comprimento, 0.1f));
+                    dados = new Vector4(direcao.x, direcao.y, onda.amplitude * MultiplicadorAmplitude, Mathf.Max(onda.comprimento, 0.1f));
                     velocidades[i] = onda.velocidade;
-                    soma += onda.amplitude;
+                    soma += onda.amplitude * MultiplicadorAmplitude;
                 }
 
                 Shader.SetGlobalVector(IdOndas[i], dados);

@@ -94,7 +94,7 @@ Pastas futuras (Clima, Historia, Criaturas, Audio): ver a seção 7.10 do Plano-
 - **Papéis (desde 21/11/2026, decisão do Arthur; o Arthur pode trocar quando quiser):**
   - **Claude no terminal:** organiza a fila, implementa, integra, compila, testa, gera build e faz os commits.
   - **ChatGPT/Codex:** implementa as partes de código pesado que receber e **revisa tudo** que o Claude escreve.
-  - **Antigravity (Gemini):** revisor (desde 22/11/2026, pedido do Arthur): revisa o que o Claude ou o Codex escrevem, principalmente quando falta limite para alguém.
+  - **Antigravity (Gemini):** desde 22/11/2026, pedido do Arthur, revisa o que o Claude ou o Codex escrevem e, quando o Codex está sem limite, também implementa as partes pesadas (`revisar-antigravity.ps1 -Escrever`, dizendo no pedido quais arquivos ele pode criar ou mudar e que **não rode comandos**).
   - **Claude com controle do PC:** testes visuais no Unity e termina o que os outros não conseguirem.
 - **Como chamar o Codex** (o MCP do Codex não existe mais desde o Codex CLI 0.154; usa-se o plugin oficial do Claude Code):
   - revisão (só leitura): `node "<pasta do plugin>/scripts/codex-companion.mjs" task --model gpt-6-astra "<pedido>"`

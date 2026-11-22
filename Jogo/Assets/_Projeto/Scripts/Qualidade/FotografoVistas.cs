@@ -98,7 +98,9 @@ namespace Jogo.Qualidade
 
             foreach ((string id, int quantidade) in ItensDaFoto) partida.Inventario.Adicionar(id, quantidade);
 
-            ParticleSystem chuva = ProcurarChuva();
+            // A tempestade da vista 05 entra sem transição e sem relâmpago (prints sempre iguais).
+            Tempestade tempestade = FindAnyObjectByType<Tempestade>();
+            if (tempestade != null) tempestade.Relampagos = false;
             Ilha ilha = FindAnyObjectByType<Ilha>();
             Directory.CreateDirectory(pasta);
             var textura = new RenderTexture(Largura, Altura, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -111,7 +113,7 @@ namespace Jogo.Qualidade
             foreach (Vista vista in Vistas)
             {
                 partida.Estado.horaDoDia = vista.hora;
-                MostrarChuva(chuva, vista.chuva);
+                if (tempestade != null) tempestade.Definir(vista.chuva ? 1f : 0f, imediato: true);
                 MostrarAndares(jangada, vista.andares);
                 if (vista.comInterface && !interfacePronta)
                 {
@@ -370,26 +372,7 @@ namespace Jogo.Qualidade
             return leitura;
         }
 
-        // ---------- Chuva e andares ----------
-
-        private static ParticleSystem ProcurarChuva()
-        {
-            foreach (ParticleSystem sistema in FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            {
-                if (sistema.name.StartsWith("Chuva")) return sistema;
-            }
-            return null;
-        }
-
-        private static void MostrarChuva(ParticleSystem chuva, bool mostrar)
-        {
-            if (chuva == null) return;
-            if (mostrar && !chuva.isPlaying) chuva.Play();
-            if (!mostrar)
-            {
-                chuva.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            }
-        }
+        // ---------- Andares ----------
 
         private static void MostrarAndares(Jangada jangada, bool mostrar)
         {

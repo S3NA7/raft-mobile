@@ -5,8 +5,6 @@ Shader "Jogo/Oceano"
 {
     Properties
     {
-        _CorRasa ("Cor nas cristas", Color) = (0.25, 0.85, 0.82, 1)
-        _CorFunda ("Cor nos vales", Color) = (0.04, 0.38, 0.62, 1)
         _CorEspuma ("Cor da espuma", Color) = (0.95, 0.98, 1, 1)
         _InicioEspuma ("Início da espuma (0 a 1)", Range(0, 1)) = 0.82
         _Brilho ("Brilho do sol", Range(0, 1)) = 0.7
@@ -20,12 +18,14 @@ Shader "Jogo/Oceano"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
         CBUFFER_START(UnityPerMaterial)
-            half4 _CorRasa;
-            half4 _CorFunda;
             half4 _CorEspuma;
             half _InicioEspuma;
             half _Brilho;
         CBUFFER_END
+
+        // Cores da água da hora do dia, enviadas pelo CicloDia (paleta do P1-02).
+        half4 _AguaRasa; // cristas
+        half4 _AguaFunda; // vales
 
         // Valores globais enviados pelo Ondas.cs.
         float4 _Onda0; // x,y = direção | z = amplitude | w = comprimento
@@ -108,15 +108,19 @@ Shader "Jogo/Oceano"
 
                 // 0 = fundo do vale, 1 = topo da crista
                 half t = saturate(IN.altura / max(_OndaAmplitudeTotal, 0.01) * 0.5 + 0.5);
-                half3 cor = lerp(_CorFunda.rgb, _CorRasa.rgb, t);
+                half3 cor = lerp(_AguaFunda.rgb, _AguaRasa.rgb, t);
 
                 // Borda mais clara quando olhamos a água de lado (fresnel)
-                half fresnel = pow(1.0 - saturate(dot(n, v)), 4.0);
-                cor = lerp(cor, _CorRasa.rgb * 1.15, fresnel * 0.5);
+                half bordaFresnel = 1.0h - saturate((half)dot(n, v));
+                bordaFresnel *= bordaFresnel;
+                half fresnel = bordaFresnel * bordaFresnel; // = (1 - n·v)^4, sem pow(0, y) (NaN em alguns celulares)
+                cor = lerp(cor, _AguaRasa.rgb * 1.15, fresnel * 0.5);
 
-                // Luz suave, sem sombras duras (estilo cartoon)
+                // Luz suave, sem sombras duras (estilo cartoon). A cor e o claro/escuro de cada hora
+                // já vêm da paleta (_AguaRasa/_AguaFunda): a luz só sombreia as encostas das ondas,
+                // sem tingir (multiplicar pela luz laranja do pôr do sol deixava o mar marrom).
                 half luz = dot(n, sol.direction) * 0.5 + 0.5;
-                cor *= lerp(0.75, 1.0, luz) * sol.color;
+                cor *= lerp(0.8, 1.05, luz);
 
                 // Reflexo do sol em "manchas" bem definidas
                 float3 meio = normalize(sol.direction + v);

@@ -12,6 +12,8 @@ using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using Jogo.Qualidade;
 
 namespace Jogo.Ferramentas
 {
@@ -47,7 +49,7 @@ namespace Jogo.Ferramentas
             }
 
             // ---------- Pastas e assets ----------
-            foreach (string pasta in new[] { "Cenas", "Prefabs", "Materiais", "Dados", "Resources" }) CriarPasta(Raiz, pasta);
+            foreach (string pasta in new[] { "Cenas", "Prefabs", "Materiais", "Dados", "Resources", "Texturas" }) CriarPasta(Raiz, pasta);
             CriarPasta(CaminhoResources, "Itens");
             CriarPasta(CaminhoResources, "Receitas");
 
@@ -55,6 +57,7 @@ namespace Jogo.Ferramentas
             Material madeiraClara = ObterMaterial(Raiz + "/Materiais/MadeiraClara.mat", shaderLit, new Color(0.84f, 0.64f, 0.41f));
             Material madeiraEscura = ObterMaterial(Raiz + "/Materiais/MadeiraEscura.mat", shaderLit, new Color(0.47f, 0.31f, 0.19f));
             ObterMaterial(Raiz + "/Materiais/Oceano.mat", shaderOceano, null);
+            Material ceu = ObterMaterialCeu();
             ObterMaterial(Raiz + "/Materiais/Areia.mat", shaderLit, new Color(0.95f, 0.85f, 0.6f));
             ObterMaterial(Raiz + "/Materiais/Grama.mat", shaderLit, new Color(0.42f, 0.75f, 0.33f));
             ObterMaterial(Raiz + "/Materiais/GramaEscura.mat", shaderLit, new Color(0.3f, 0.6f, 0.3f));
@@ -81,8 +84,9 @@ namespace Jogo.Ferramentas
             var configuracaoOndas = AssetDatabase.LoadAssetAtPath<ConfiguracaoOndas>(CaminhoOndas);
             var prefabFundacao = AssetDatabase.LoadAssetAtPath<GameObject>(CaminhoFundacao);
             Material Carregar(string nome) => AssetDatabase.LoadAssetAtPath<Material>(Raiz + "/Materiais/" + nome + ".mat");
+            if (ceu != null) ceu = Carregar("Ceu");
 
-            ConfigurarAmbiente();
+            ConfigurarAmbiente(ceu);
 
             var sol = new GameObject("Sol");
             var luz = sol.AddComponent<Light>();
@@ -125,12 +129,20 @@ namespace Jogo.Ferramentas
             cabeca.transform.SetParent(objetoJogador.transform, false);
             cabeca.transform.localPosition = new Vector3(0f, 1.6f, 0f);
             var camera = cabeca.AddComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.clearFlags = ceu != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
             camera.backgroundColor = CorCeu;
             camera.nearClipPlane = 0.05f;
             camera.farClipPlane = 160f;
             camera.fieldOfView = 70f;
             cabeca.AddComponent<AudioListener>();
+            camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+
+            // Pós-processamento leve (P1-05): Volume global com o perfil do jogo.
+            var objetoPos = new GameObject("Pos-processamento");
+            var volume = objetoPos.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = ObterPerfilPos();
+            objetoPos.AddComponent<PosProcessamento>();
 
             var mao = new GameObject("Mao");
             mao.transform.SetParent(cabeca.transform, false);
@@ -199,11 +211,18 @@ namespace Jogo.Ferramentas
             Definir(hud, "tubarao", tubarao);
             Definir(hud, "flutuacao", flutuacao);
 
+            // Tempestade (P1-06): chuva fina presa ao corpo do jogador (só gira para os lados).
+            var clima = new GameObject("Clima");
+            var tempestade = clima.AddComponent<Tempestade>();
+            Definir(tempestade, "chuva", CriarChuva(objetoJogador.transform));
+
             // Dia e noite (gira o sol e muda as cores do céu)
             var ciclo = sol.AddComponent<CicloDia>();
             Definir(ciclo, "sol", luz);
             Definir(ciclo, "cameraPrincipal", camera);
+            Definir(ciclo, "materialCeu", ceu);
 
+            AssetDatabase.SaveAssets(); // grava também o Chuva.mat e o perfil de pós ajustados acima
             EditorSceneManager.SaveScene(cena, CaminhoCena);
             AdicionarNaBuild(CaminhoCena);
             Debug.Log("Cena 'Mar' montada em " + CaminhoCena + ". Aperte o Play! (Se quiser recomeçar do zero, use Menu > Novo jogo.)");
@@ -337,9 +356,151 @@ namespace Jogo.Ferramentas
 
         // ---------- Ajudantes ----------
 
-        private static void ConfigurarAmbiente()
+        /// <summary>
+        /// Chuva da tempestade (P1-06): gotas finas e muitas (riscos curtos e claros, não grossos).
+        /// Começa parada: quem liga e regula é o componente Tempestade.
+        /// </summary>
+        private static ParticleSystem CriarChuva(Transform suporte)
         {
-            RenderSettings.skybox = null;
+            var objeto = new GameObject("Chuva");
+            objeto.transform.SetParent(suporte, false);
+            objeto.transform.localPosition = new Vector3(0f, 10f, 3f);
+
+            var particulas = objeto.AddComponent<ParticleSystem>();
+            particulas.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule principal = particulas.main;
+            principal.loop = true;
+            principal.playOnAwake = false;
+            principal.startLifetime = new ParticleSystem.MinMaxCurve(0.75f, 0.95f);
+            principal.startSpeed = 0f;
+            principal.startSize = new ParticleSystem.MinMaxCurve(0.02f, 0.032f);
+            principal.startColor = new ParticleSystem.MinMaxGradient(new Color(0.86f, 0.92f, 1f, 0.45f), new Color(0.92f, 0.96f, 1f, 0.7f));
+            principal.maxParticles = 2600;
+            principal.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            ParticleSystem.EmissionModule emissao = particulas.emission;
+            emissao.rateOverTime = 0f;
+
+            ParticleSystem.ShapeModule forma = particulas.shape;
+            forma.shapeType = ParticleSystemShapeType.Box;
+            forma.scale = new Vector3(18f, 0.1f, 18f); // perto de quem joga, onde a chuva aparece
+
+            ParticleSystem.VelocityOverLifetimeModule velocidade = particulas.velocityOverLifetime;
+            velocidade.enabled = true;
+            velocidade.space = ParticleSystemSimulationSpace.World;
+            velocidade.x = new ParticleSystem.MinMaxCurve(-2.2f, -1.6f);
+            velocidade.y = new ParticleSystem.MinMaxCurve(-24f, -20f);
+            velocidade.z = new ParticleSystem.MinMaxCurve(0.4f, 0.8f);
+
+            var desenho = objeto.GetComponent<ParticleSystemRenderer>();
+            desenho.renderMode = ParticleSystemRenderMode.Stretch;
+            desenho.lengthScale = 1f;
+            desenho.velocityScale = 0.03f; // riscos de ~0,7 m: chuva fina, não cordas
+            desenho.shadowCastingMode = ShadowCastingMode.Off;
+            desenho.receiveShadows = false;
+            desenho.sharedMaterial = MaterialChuva();
+            return particulas;
+        }
+
+        private static Material MaterialChuva()
+        {
+            const string caminho = Raiz + "/Materiais/Chuva.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(caminho);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+                AssetDatabase.CreateAsset(material, caminho);
+            }
+            // Transparente com mistura por alfa; textura de bolinha macia esticada = risco com pontas suaves.
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.renderQueue = (int)RenderQueue.Transparent;
+            material.SetColor("_BaseColor", Color.white);
+            material.SetTexture("_BaseMap", AssetDatabase.GetBuiltinExtraResource<Texture2D>("Default-Particle.psd"));
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>Material do céu (P1-01): shader Jogo/Ceu com a textura de ruído das nuvens.</summary>
+        private static Material ObterMaterialCeu()
+        {
+            Shader shaderCeu = Shader.Find("Jogo/Ceu");
+            if (shaderCeu == null)
+            {
+                Debug.LogError("[MontarCena] Não achei o shader 'Jogo/Ceu': o céu fica de cor lisa.");
+                return null;
+            }
+            const string caminhoNuvens = Raiz + "/Texturas/Nuvens.png";
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(caminhoNuvens) == null) GerarTexturaNuvens.Gerar();
+            Material ceu = ObterMaterial(Raiz + "/Materiais/Ceu.mat", shaderCeu, null);
+            if (ceu.shader != shaderCeu) ceu.shader = shaderCeu;
+            ceu.SetTexture("_TexturaNuvens", AssetDatabase.LoadAssetAtPath<Texture2D>(caminhoNuvens));
+            EditorUtility.SetDirty(ceu);
+            return ceu;
+        }
+
+        /// <summary>
+        /// Perfil de pós-processamento (P1-05), sempre reescrito daqui (o código é a fonte):
+        /// tonemapping neutro, um pouco mais de contraste e cor, bloom leve (só no Alto) e vinheta sutil.
+        /// </summary>
+        private static VolumeProfile ObterPerfilPos()
+        {
+            const string caminho = Raiz + "/Configuracoes/PosProcessamento.asset";
+            var perfil = AssetDatabase.LoadAssetAtPath<VolumeProfile>(caminho);
+            if (perfil == null)
+            {
+                perfil = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(perfil, caminho);
+            }
+
+            // Sem tonemapping: o neutro comprimia e lavava as cores pintadas (testado em 22/11).
+            Tonemapping tonemapping = ObterEfeito<Tonemapping>(perfil);
+            tonemapping.mode.Override(TonemappingMode.None);
+
+            ColorAdjustments cor = ObterEfeito<ColorAdjustments>(perfil);
+            cor.postExposure.Override(0f);
+            cor.contrast.Override(8f);
+            cor.saturation.Override(8f);
+
+            Bloom bloom = ObterEfeito<Bloom>(perfil);
+            bloom.threshold.Override(1.05f);
+            bloom.intensity.Override(0.35f);
+            bloom.scatter.Override(0.6f);
+            bloom.highQualityFiltering.Override(false);
+            bloom.downscale.Override(BloomDownscaleMode.Quarter);
+            bloom.maxIterations.Override(4);
+
+            Vignette vinheta = ObterEfeito<Vignette>(perfil);
+            vinheta.intensity.Override(0.16f);
+            vinheta.smoothness.Override(0.45f);
+            vinheta.color.Override(new Color(0.05f, 0.08f, 0.2f)); // azul-escuro, não preto
+
+            EditorUtility.SetDirty(perfil);
+            AssetDatabase.SaveAssets();
+            return perfil;
+        }
+
+        private static T ObterEfeito<T>(VolumeProfile perfil) where T : VolumeComponent
+        {
+            if (!perfil.TryGet(out T efeito))
+            {
+                efeito = perfil.Add<T>(true);
+                efeito.name = typeof(T).Name;
+                AssetDatabase.AddObjectToAsset(efeito, perfil);
+            }
+            efeito.active = true;
+            EditorUtility.SetDirty(efeito);
+            return efeito;
+        }
+
+        private static void ConfigurarAmbiente(Material ceu)
+        {
+            RenderSettings.skybox = ceu;
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.66f, 0.84f, 0.96f);
             RenderSettings.ambientEquatorColor = new Color(0.55f, 0.74f, 0.82f);
@@ -347,8 +508,8 @@ namespace Jogo.Ferramentas
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = CorCeu;
-            RenderSettings.fogStartDistance = 40f;
-            RenderSettings.fogEndDistance = 115f;
+            RenderSettings.fogStartDistance = 45f;
+            RenderSettings.fogEndDistance = 118f;
         }
 
         private static void CriarPrefabFundacao(Material madeira, Material madeiraClara, Material madeiraEscura)

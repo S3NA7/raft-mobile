@@ -4,28 +4,84 @@ using UnityEngine;
 namespace Jogo.Mundo
 {
     /// <summary>
-    /// Dia e noite: gira o sol, muda as cores do céu, da neblina e da luz ambiente.
-    /// À noite a mesma luz vira um "luar" azulado e fraco, vindo do lado oposto.
+    /// Dia e noite (P1-01 a P1-04): gira o sol e a lua e aplica a paleta da hora (<see cref="PaletaCeu"/>)
+    /// no céu (shader Jogo/Ceu, por variáveis globais), na luz, no ambiente em degradê, na neblina
+    /// (sempre da cor do horizonte, para o mar emendar no céu) e na cor da água.
+    /// À noite a mesma luz direcional vira o luar, vindo da lua.
     /// A hora fica no save (EstadoJogo.horaDoDia).
     /// </summary>
     public class CicloDia : MonoBehaviour
     {
         [SerializeField] private Light sol;
         [SerializeField] private Camera cameraPrincipal;
+        [Tooltip("Material do céu (shader Jogo/Ceu).")]
+        [SerializeField] private Material materialCeu;
 
-        private static readonly Color CeuDia = new Color(0.62f, 0.84f, 0.97f);
-        private static readonly Color CeuTarde = new Color(0.98f, 0.66f, 0.45f);
-        private static readonly Color CeuNoite = new Color(0.04f, 0.07f, 0.15f);
-        private static readonly Color LuzDia = new Color(1f, 0.95f, 0.85f);
-        private static readonly Color LuzTarde = new Color(1f, 0.6f, 0.35f);
-        private static readonly Color LuzLua = new Color(0.55f, 0.65f, 1f);
+        [Header("Neblina (cor do horizonte)")]
+        [SerializeField] private float neblinaInicio = 45f;
+        [SerializeField] private float neblinaFim = 118f;
+
+        [Header("Céu")]
+        [SerializeField] private float tamanhoSol = 0.045f;
+        [Tooltip("Vento das nuvens: xy = camada grande, zw = camada pequena (uv por segundo).")]
+        [SerializeField] private Vector4 ventoNuvens = new Vector4(0.004f, 0.0015f, 0.009f, 0.0035f);
+
+        /// <summary>Tempestade de 0 a 1 e clarão do relâmpago de 0 a 1 (quem controla é o <see cref="Tempestade"/>).</summary>
+        public static float IntensidadeTempestade { get; set; }
+        public static float Relampago { get; set; }
+
+        /// <summary>As cores da hora atual (outros sistemas, como a água, podem ler).</summary>
+        public static MomentoDoDia Atual { get; private set; }
 
         /// <summary>De noite (dá para dormir)?</summary>
         public static bool EhNoite(float hora) => hora < 0.22f || hora > 0.78f;
 
+        private static readonly int IdCeuTopo = Shader.PropertyToID("_CeuTopo");
+        private static readonly int IdCeuMeio = Shader.PropertyToID("_CeuMeio");
+        private static readonly int IdCeuHorizonte = Shader.PropertyToID("_CeuHorizonte");
+        private static readonly int IdSolDirecao = Shader.PropertyToID("_SolDirecao");
+        private static readonly int IdSolCor = Shader.PropertyToID("_SolCor");
+        private static readonly int IdSolBrilhoCor = Shader.PropertyToID("_SolBrilhoCor");
+        private static readonly int IdSolTamanho = Shader.PropertyToID("_SolTamanho");
+        private static readonly int IdSolBrilho = Shader.PropertyToID("_SolBrilho");
+        private static readonly int IdLuaDirecao = Shader.PropertyToID("_LuaDirecao");
+        private static readonly int IdLuaCor = Shader.PropertyToID("_LuaCor");
+        private static readonly int IdLuaVisivel = Shader.PropertyToID("_LuaVisivel");
+        private static readonly int IdEstrelas = Shader.PropertyToID("_EstrelasIntensidade");
+        private static readonly int IdNuvemClara = Shader.PropertyToID("_NuvemClara");
+        private static readonly int IdNuvemSombra = Shader.PropertyToID("_NuvemSombra");
+        private static readonly int IdNuvemCobertura = Shader.PropertyToID("_NuvemCobertura");
+        private static readonly int IdNuvemDeslocamento = Shader.PropertyToID("_NuvemDeslocamento");
+        private static readonly int IdRelampago = Shader.PropertyToID("_Relampago");
+        private static readonly int IdAguaRasa = Shader.PropertyToID("_AguaRasa");
+        private static readonly int IdAguaFunda = Shader.PropertyToID("_AguaFunda");
+        private static readonly int IdHorizonte = Shader.PropertyToID("_HorizonteCor");
+
+        private static readonly Color CorLua = new Color(0.86f, 0.9f, 1f);
+
+        // Deslocamento das nuvens somado aqui (vento × tempo de cada quadro): o vento pode mudar
+        // (tempestade) sem as nuvens darem salto. xy = camada grande, zw = camada pequena.
+        private Vector4 deslocamentoNuvens;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void LimparEstaticos()
+        {
+            // Sem recarga de domínio (editor), os estáticos ficariam da partida anterior.
+            IntensidadeTempestade = 0f;
+            Relampago = 0f;
+            Atual = default;
+        }
+
         private void Awake()
         {
             if (sol == null) sol = GetComponent<Light>();
+            if (materialCeu != null) RenderSettings.skybox = materialCeu;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            // Já aplica uma vez: céu e mar não ficam pretos antes do primeiro Update.
+            Partida partida = Partida.Instancia;
+            Aplicar(partida != null ? partida.Estado.horaDoDia : 0.5f);
         }
 
         private void Update()
@@ -44,35 +100,77 @@ namespace Jogo.Mundo
         {
             // Ângulo do sol: 0° no amanhecer (hora 0,25), 90° ao meio-dia, 180° no pôr do sol.
             float angulo = (hora - 0.25f) * 360f;
-            float altura = Mathf.Sin(angulo * Mathf.Deg2Rad); // -1 (meia-noite) a 1 (meio-dia)
+            Quaternion rotacaoSol = Quaternion.Euler(angulo, -35f, 0f);
+            Quaternion rotacaoLua = Quaternion.Euler(angulo - 180f, -35f, 0f); // exatamente oposta ao sol
+            Vector3 paraOSol = -(rotacaoSol * Vector3.forward);
+            Vector3 paraALua = -(rotacaoLua * Vector3.forward);
+            float altura = paraOSol.y; // -1 (meia-noite) a 1 (meio-dia)
+            float claridade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.12f, 0.3f, altura));
 
-            float dia = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.12f, 0.3f, altura));
-            float horizonte = Mathf.Clamp01(1f - Mathf.Abs(altura) / 0.3f) * (altura > -0.2f ? 1f : 0f);
+            MomentoDoDia m = PaletaCeu.ComTempestade(PaletaCeu.Avaliar(hora), IntensidadeTempestade, claridade);
+            Atual = m;
 
-            Color ceu = Color.Lerp(CeuNoite, CeuDia, dia);
-            ceu = Color.Lerp(ceu, CeuTarde, horizonte * 0.55f);
+            // Céu.
+            Shader.SetGlobalColor(IdCeuTopo, m.ceuTopo);
+            Shader.SetGlobalColor(IdCeuMeio, m.ceuMeio);
+            Shader.SetGlobalColor(IdCeuHorizonte, m.ceuHorizonte);
+            Shader.SetGlobalColor(IdHorizonte, m.ceuHorizonte);
+            Shader.SetGlobalVector(IdSolDirecao, paraOSol);
+            Shader.SetGlobalColor(IdSolCor, m.solDisco * 1.6f);
+            Shader.SetGlobalColor(IdSolBrilhoCor, m.solBrilhoCor);
+            Shader.SetGlobalFloat(IdSolTamanho, tamanhoSol);
+            Shader.SetGlobalFloat(IdSolBrilho, m.solBrilho * (1f - IntensidadeTempestade));
+            Shader.SetGlobalVector(IdLuaDirecao, paraALua);
+            Shader.SetGlobalColor(IdLuaCor, CorLua);
+            Shader.SetGlobalFloat(IdLuaVisivel, Mathf.Clamp01(m.estrelas * 1.5f));
+            Shader.SetGlobalFloat(IdEstrelas, m.estrelas);
+            Shader.SetGlobalColor(IdNuvemClara, m.nuvemClara);
+            Shader.SetGlobalColor(IdNuvemSombra, m.nuvemSombra);
+            Shader.SetGlobalFloat(IdNuvemCobertura, m.nuvemCobertura);
+            Vector4 vento = ventoNuvens * (1f + IntensidadeTempestade * 2f);
+            deslocamentoNuvens += vento * Time.deltaTime;
+            deslocamentoNuvens = new Vector4(Mathf.Repeat(deslocamentoNuvens.x, 1f), Mathf.Repeat(deslocamentoNuvens.y, 1f),
+                Mathf.Repeat(deslocamentoNuvens.z, 1f), Mathf.Repeat(deslocamentoNuvens.w, 1f)); // a textura repete a cada 1
+            Shader.SetGlobalVector(IdNuvemDeslocamento, deslocamentoNuvens);
+            Shader.SetGlobalFloat(IdRelampago, Relampago);
+            Shader.SetGlobalColor(IdAguaRasa, m.aguaRasa);
+            Shader.SetGlobalColor(IdAguaFunda, m.aguaFunda);
 
-            if (cameraPrincipal != null) cameraPrincipal.backgroundColor = ceu;
-            RenderSettings.fogColor = ceu;
-            RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.12f, 0.15f, 0.28f), new Color(0.66f, 0.84f, 0.96f), dia);
-            RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.1f, 0.13f, 0.22f), new Color(0.55f, 0.74f, 0.82f), dia);
-            RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.05f, 0.07f, 0.12f), new Color(0.25f, 0.42f, 0.5f), dia);
+            // Neblina: a cor do horizonte, para o mar sumir no céu sem linha.
+            Color horizonte = m.ceuHorizonte;
+            if (Relampago > 0f) horizonte = Color.Lerp(horizonte, Color.white, Relampago * 0.35f);
+            RenderSettings.fogColor = horizonte;
+            RenderSettings.fogStartDistance = neblinaInicio;
+            RenderSettings.fogEndDistance = neblinaFim;
+            if (cameraPrincipal != null)
+            {
+                cameraPrincipal.backgroundColor = horizonte; // reserva, se o céu faltar
+                if (materialCeu != null && cameraPrincipal.clearFlags != CameraClearFlags.Skybox)
+                    cameraPrincipal.clearFlags = CameraClearFlags.Skybox;
+            }
+
+            // Luz ambiente em degradê (céu, horizonte e chão).
+            float clarao = Relampago * 0.6f;
+            RenderSettings.ambientSkyColor = m.ambienteCeu + new Color(clarao, clarao, clarao * 1.1f);
+            RenderSettings.ambientEquatorColor = m.ambienteHorizonte + new Color(clarao, clarao, clarao * 1.1f) * 0.6f;
+            RenderSettings.ambientGroundColor = m.ambienteChao;
 
             if (sol == null) return;
             if (altura >= 0f)
             {
-                // Sol: some suavemente perto do horizonte, para a troca com a lua não "piscar".
-                sol.transform.rotation = Quaternion.Euler(angulo, -35f, 0f);
-                sol.color = Color.Lerp(LuzTarde, LuzDia, Mathf.InverseLerp(0f, 0.4f, altura));
-                sol.intensity = 1.2f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.15f, altura));
+                // Sol: chega a zero no horizonte, igual à lua, para a troca não dar salto.
+                sol.transform.rotation = rotacaoSol;
+                sol.color = m.luzCor;
+                sol.intensity = m.luzIntensidade * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.12f, altura));
             }
             else
             {
-                // Lua: do lado oposto do céu, fraca e azulada.
-                sol.transform.rotation = Quaternion.Euler(angulo - 180f, 145f, 0f);
-                sol.color = LuzLua;
-                sol.intensity = 0.35f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.15f, -altura));
+                // Lua: do lado oposto do céu, com a cor de luar da paleta.
+                sol.transform.rotation = rotacaoLua;
+                sol.color = m.luzCor;
+                sol.intensity = m.luzIntensidade * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.12f, -altura));
             }
+            sol.intensity += Relampago * 1.5f;
         }
     }
 }
