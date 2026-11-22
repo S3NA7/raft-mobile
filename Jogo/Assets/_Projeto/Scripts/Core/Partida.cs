@@ -281,8 +281,12 @@ namespace Jogo.Core
             Avisar(ancorada ? "Âncora baixada" : "Âncora recolhida");
         }
 
+        /// <summary>Menu de depuração (só no APK de teste e no editor): não toma dano nem passa fome/sede.</summary>
+        public bool Invencivel { get; set; }
+
         public void DanoNoJogador(float dano, string aviso)
         {
+            if (Invencivel) return;
             Estado.vida -= dano;
             Avisar(aviso);
             if (Estado.vida <= 0f) Desmaiar();

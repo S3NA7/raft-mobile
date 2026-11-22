@@ -207,3 +207,8 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 ## 2026-11-22 — Claude (terminal) — C0-17 pendências antigas
 - A mochila da HUD não é mais destruída e montada de novo a cada mudança: cada célula de item e cada linha de receita é criada uma vez e só a quantidade, os ingredientes e o botão FAZER mudam; mudanças que chegam juntas (fabricar tira vários ingredientes) viram uma atualização só por quadro. Revisado pelo Codex: OK.
 - Apagados `Scripts/Editor/MontarCenaEtapa1.cs` e `Scripts/Teste/CameraTesteOrbita.cs` (e a pasta `Teste`). Obs.: essas remoções entraram no commit da C0-13 por engano de organização.
+
+## 2026-11-22 — Claude (terminal) — C0-15 menu de depuração
+- Feito: `Qualidade/MenuDepuracao.cs` (só no APK de teste e no editor; botão **DEPURAR** no topo): dar materiais/ferramentas/comida, invencível (`Partida.Invencivel`: sem dano, fome/sede/vida em 100), hora (manhã, meio-dia, pôr do sol, noite), ir até a ilha (leva o jogador junto, mesmo nadando), ilha nova à frente, tubarão atacar agora, qualidade (automática/Baixo/Médio/Alto) e mostrar/esconder o fps. Com o painel aberto o jogo não recebe toques (`Entrada.BloqueadoDepuracao`).
+- Clima fica para quando existir o ClimaControlador (C9). Textos do menu de depuração ficam fora da tabela de textos (ferramenta de teste, não aparece no jogo final).
+- Revisado pelo Codex (3 problemas corrigidos, depois OK). Falta ver no S24 FE.

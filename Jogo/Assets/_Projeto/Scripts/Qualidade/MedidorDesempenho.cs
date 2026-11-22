@@ -31,6 +31,17 @@ namespace Jogo.Qualidade
         private readonly StringBuilder texto = new StringBuilder(200);
 
         private Text rotulo;
+        private static MedidorDesempenho instancia;
+
+        /// <summary>O medidor existe neste build? (só no APK de teste)</summary>
+        public static bool Existe => instancia != null;
+
+        /// <summary>Medidor visível na tela? (o resumo no logcat continua mesmo escondido)</summary>
+        public static bool Visivel
+        {
+            get => instancia != null && instancia.GetComponent<Canvas>().enabled;
+            set { if (instancia != null) instancia.GetComponent<Canvas>().enabled = value; }
+        }
         private float relogioTela;
         private float relogioLog;
         private float relogioSensores;
@@ -55,6 +66,7 @@ namespace Jogo.Qualidade
 
         private void Start()
         {
+            instancia = this;
             MontarTela();
             LerSensores();
             coletasNoInicio = System.GC.CollectionCount(0);

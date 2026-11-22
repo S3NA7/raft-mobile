@@ -21,6 +21,13 @@ namespace Jogo.Sobrevivencia
             Balanceamento b = Balanceamento.Atual;
             float dt = Time.deltaTime;
 
+            if (partida.Invencivel)
+            {
+                // Menu de depuração: fica cheio de tudo.
+                estado.fome = estado.sede = estado.vida = 100f;
+                return;
+            }
+
             estado.fome = Mathf.Max(0f, estado.fome - b.fomePorMinuto / 60f * dt);
             estado.sede = Mathf.Max(0f, estado.sede - b.sedePorMinuto / 60f * dt);
 

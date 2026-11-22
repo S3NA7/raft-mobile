@@ -56,7 +56,7 @@ namespace Jogo.Jogador
             if (mouse != null && mouse.rightButton.isPressed) olhar += mouse.delta.ReadValue() * sensibilidadeMouse;
 #endif
 
-            if (Entrada.Bloqueado)
+            if (Entrada.Bloqueado || Entrada.BloqueadoDepuracao)
             {
                 mover = Vector2.zero;
                 olhar = Vector2.zero;

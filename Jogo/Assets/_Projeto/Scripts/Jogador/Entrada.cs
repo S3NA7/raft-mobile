@@ -21,12 +21,15 @@ namespace Jogo.Jogador
         /// <summary>true enquanto um menu está aberto: o jogador fica parado.</summary>
         public static bool Bloqueado;
 
+        /// <summary>Menu de depuração aberto (separado do Bloqueado da HUD, para um não apagar o outro).</summary>
+        public static bool BloqueadoDepuracao;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Limpar()
         {
             Mover = Vector2.zero;
             Olhar = Vector2.zero;
-            Pular = GanchoSegurando = GanchoApertou = GanchoSoltou = Interagir = Atacar = Bloqueado = false;
+            Pular = GanchoSegurando = GanchoApertou = GanchoSoltou = Interagir = Atacar = Bloqueado = BloqueadoDepuracao = false;
         }
     }
 }
