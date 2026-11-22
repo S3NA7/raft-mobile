@@ -221,3 +221,10 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - Testado (Claude): compila sem avisos, **55 testes passam**, lixo do código do jogo continua ~0 B/quadro. Revisão (Claude): aprovado.
 - Para traduzir depois: copiar `pt-BR.json` para `en.json`/`es.json` e chamar `Textos.DefinirIdioma("en")`.
 - Também (Claude): linha `[Save] espaço N: situação · versão · pode salvar` no log ao abrir o jogo, usada pelo `ferramentas\teste-celular.ps1`.
+
+## 2026-11-22 — Claude (terminal) — RESUMO DA CAMADA 0 (falta só o teste no celular)
+- **Feitas (16 de 17):** C0-01 a C0-06, C0-08 a C0-17. Só a **C0-07** está aberta: a cena de estresse existe e roda, falta medir no S24 FE.
+- Conferência final (22/11): 4 APKs gerados sem erros nem avisos (`Builds\jogo-teste.apk`, `jogo-estresse.apk`, `jogo-estresse-vulkan.apk`, `jogo-estresse-gles3.apk`), **55 testes passam**, 6 prints saem, viagem de 10 km OK, lixo do código do jogo ~0 B/quadro.
+- **Quando o Arthur voltar com o celular:** Unity Hub aberto, celular conectado e desbloqueado, e rodar `powershell -ExecutionPolicy Bypass -File ferramentas\teste-celular.ps1` (~13 min, não precisa mexer). Ele confere a migração do save antigo (linha `[Save]`), mede o jogo normal, a cena de estresse a 60 fps e compara Vulkan × OpenGL ES 3 sem limite; tira prints e grava `Builds\teste-celular\...\resumo.txt`. Com isso: marcar a C0-07, decidir a API pela cena de estresse e, se o Arthur aprovar o APK (🚦), criar a tag `camada-0`.
+- Ainda a conferir no celular: o menu de depuração (botão DEPURAR), a mochila nova e os textos vindos da tabela (devem estar iguais aos de antes).
+- Depois da C0: o Arthur vai trazer um plano novo de visual (os layouts atuais foram achados feios e "com cara de IA").
