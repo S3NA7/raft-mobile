@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Jogo.Construcao;
 using Jogo.Core;
 using Jogo.Inimigos;
@@ -150,6 +149,7 @@ namespace Jogo.UI
             AtualizarAlerta();
             AtualizarAvisos();
             AtualizarColetas();
+            AtualizarMochilaSeMudou();
             if (painelConstrucao.activeSelf) AtualizarConstrucao();
 #if UNITY_EDITOR
             Atalhos();
@@ -511,86 +511,181 @@ namespace Jogo.UI
             Entrada.Bloqueado = painelMochila.activeSelf || painelMenu.activeSelf;
         }
 
+        // ---------- Mochila ----------
+        // Cada célula de item e cada linha de receita é criada uma vez e depois só atualizada
+        // (C0-17: antes a mochila inteira era destruída e montada de novo a cada mudança).
+
+        private sealed class CelulaMochila
+        {
+            public RectTransform caixa;
+            public Text quantidade;
+            public int quantidadeMostrada;
+        }
+
+        private sealed class LinhaMochila
+        {
+            public ReceitaDefinicao receita;
+            public Text ingredientes;
+            public Button botao;
+            public Image fundoBotao;
+            public string textoMostrado;
+            public bool podeMostrado;
+            public bool pintado; // o botão já recebeu a cor certa pelo menos uma vez
+        }
+
+        private readonly Dictionary<string, CelulaMochila> celulasMochila = new Dictionary<string, CelulaMochila>();
+        private readonly List<LinhaMochila> linhasReceita = new List<LinhaMochila>();
+        private readonly List<PilhaItem> itensMochila = new List<PilhaItem>();
+        private readonly List<string> idsSumidos = new List<string>();
+        private readonly System.Text.StringBuilder montador = new System.Text.StringBuilder(256);
+        private GameObject textoMochilaVazia;
+        private Sprite botaoMusgo, botaoMadeira;
+        private bool mochilaSuja;
+
+        private static readonly System.Comparison<PilhaItem> PorNome =
+            (a, b) => string.Compare(BancoItens.Nome(a.id), BancoItens.Nome(b.id), System.StringComparison.CurrentCulture);
+
         private void AoMudarInventario()
         {
-            if (painelMochila.activeSelf) AtualizarMochila();
+            // Fabricar tira vários ingredientes de uma vez: junta tudo numa atualização só (no Update).
+            mochilaSuja = true;
+        }
+
+        private void AtualizarMochilaSeMudou()
+        {
+            if (!mochilaSuja || !painelMochila.activeSelf) return;
+            mochilaSuja = false;
+            AtualizarMochila();
         }
 
         private void AtualizarMochila()
         {
-            Limpar(gradeItens);
-            Limpar(listaReceitas);
-
+            mochilaSuja = false;
             Inventario inventario = Partida.Instancia.Inventario;
 
-            // Itens em grade (3 colunas).
-            List<PilhaItem> itens = inventario.ParaSalvar().OrderBy(p => BancoItens.Nome(p.id)).ToList();
-            if (itens.Count == 0)
+            // Itens em grade (3 colunas), em ordem de nome.
+            itensMochila.Clear();
+            itensMochila.AddRange(inventario.ParaSalvar());
+            itensMochila.Sort(PorNome);
+
+            // Tira as células de itens que acabaram.
+            idsSumidos.Clear();
+            foreach (KeyValuePair<string, CelulaMochila> par in celulasMochila)
             {
-                Texto("Vazio", gradeItens, CimaEsquerda, new Vector2(350f, -60f), new Vector2(600f, 50f), "Vazia", 26, TextAnchor.MiddleCenter,
-                    new Color(0.25f, 0.15f, 0.08f, 0.6f), true, false);
+                if (inventario.Quantidade(par.Key) <= 0) idsSumidos.Add(par.Key);
             }
-            for (int i = 0; i < itens.Count; i++)
+            foreach (string id in idsSumidos)
             {
-                int coluna = i % 3;
-                int linha = i / 3;
-                CelulaItem(itens[i], new Vector2(120f + coluna * 230f, -66f - linha * 124f));
+                Destroy(celulasMochila[id].caixa.gameObject);
+                celulasMochila.Remove(id);
             }
-            int linhas = Mathf.Max(1, (itens.Count + 2) / 3);
+
+            for (int i = 0; i < itensMochila.Count; i++)
+            {
+                PilhaItem pilha = itensMochila[i];
+                if (!celulasMochila.TryGetValue(pilha.id, out CelulaMochila celula))
+                {
+                    celula = CriarCelulaItem(pilha.id);
+                    celulasMochila[pilha.id] = celula;
+                }
+                if (celula.quantidadeMostrada != pilha.quantidade)
+                {
+                    celula.quantidadeMostrada = pilha.quantidade;
+                    celula.quantidade.text = "x" + pilha.quantidade;
+                }
+                celula.caixa.anchoredPosition = new Vector2(120f + (i % 3) * 230f, -66f - (i / 3) * 124f);
+            }
+
+            if (textoMochilaVazia == null)
+            {
+                textoMochilaVazia = Texto("Vazio", gradeItens, CimaEsquerda, new Vector2(350f, -60f), new Vector2(600f, 50f), "Vazia", 26,
+                    TextAnchor.MiddleCenter, new Color(0.25f, 0.15f, 0.08f, 0.6f), true, false).gameObject;
+            }
+            textoMochilaVazia.SetActive(itensMochila.Count == 0);
+            int linhas = Mathf.Max(1, (itensMochila.Count + 2) / 3);
             gradeItens.sizeDelta = new Vector2(700f, Mathf.Max(640f, linhas * 124f + 20f));
 
-            // Receitas em lista.
-            int indice = 0;
-            foreach (ReceitaDefinicao receita in BancoItens.Receitas)
+            // Receitas: as linhas são criadas na primeira vez; depois só os ingredientes e o botão mudam.
+            if (linhasReceita.Count == 0)
             {
-                LinhaReceita(receita, inventario, new Vector2(350f, -66f - indice * 124f));
-                indice++;
+                int indice = 0;
+                foreach (ReceitaDefinicao receita in BancoItens.Receitas)
+                {
+                    linhasReceita.Add(CriarLinhaReceita(receita, new Vector2(350f, -66f - indice * 124f)));
+                    indice++;
+                }
+                listaReceitas.sizeDelta = new Vector2(700f, Mathf.Max(640f, indice * 124f + 20f));
             }
-            listaReceitas.sizeDelta = new Vector2(700f, Mathf.Max(640f, indice * 124f + 20f));
+            foreach (LinhaMochila linha in linhasReceita) AtualizarLinhaReceita(linha, inventario);
         }
 
-        private void CelulaItem(PilhaItem pilha, Vector2 posicao)
+        private CelulaMochila CriarCelulaItem(string id)
         {
-            ItemDefinicao item = BancoItens.Item(pilha.id);
-            Image celula = Imagem("Item", gradeItens, CimaEsquerda, posicao, new Vector2(216f, 118f),
+            ItemDefinicao item = BancoItens.Item(id);
+            Image celula = Imagem("Item", gradeItens, CimaEsquerda, Vector2.zero, new Vector2(216f, 118f),
                 EstiloUI.Painel(EstiloUI.PergaminhoEscuro, new Color(0.6f, 0.44f, 0.27f, 1f), 14, 3), Color.white);
             Transform t = celula.transform;
             ChipItem(t, Meio, new Vector2(-60f, 12f), 72f, item);
-            Texto("Nome", t, Meio, new Vector2(48f, 26f), new Vector2(116f, 50f), BancoItens.Nome(pilha.id), 19, TextAnchor.MiddleLeft, EstiloUI.TextoEscuro, true, false);
-            Texto("Quantidade", t, Meio, new Vector2(48f, -8f), new Vector2(116f, 34f), "x" + pilha.quantidade, 26, TextAnchor.MiddleLeft, EstiloUI.TextoEscuro, true, false);
+            Texto("Nome", t, Meio, new Vector2(48f, 26f), new Vector2(116f, 50f), BancoItens.Nome(id), 19, TextAnchor.MiddleLeft, EstiloUI.TextoEscuro, true, false);
+            Text quantidade = Texto("Quantidade", t, Meio, new Vector2(48f, -8f), new Vector2(116f, 34f), "", 26, TextAnchor.MiddleLeft, EstiloUI.TextoEscuro, true, false);
 
             if (item != null && item.Consumivel)
             {
-                string id = pilha.id;
                 Botao("Usar", t, Meio, new Vector2(0f, -38f), new Vector2(196f, 36f), item.sede > item.fome ? "BEBER" : "COMER",
                     () => Partida.Instancia.UsarItem(id), Estilo.Musgo, 20);
             }
+            return new CelulaMochila { caixa = celula.rectTransform, quantidade = quantidade, quantidadeMostrada = int.MinValue };
         }
 
-        private void LinhaReceita(ReceitaDefinicao receita, Inventario inventario, Vector2 posicao)
+        private LinhaMochila CriarLinhaReceita(ReceitaDefinicao receita, Vector2 posicao)
         {
             ItemDefinicao resultado = BancoItens.Item(receita.resultado);
-            bool pode = inventario.TemIngredientes(receita);
-
             Image linha = Imagem("Receita", listaReceitas, CimaEsquerda, posicao, new Vector2(680f, 118f),
                 EstiloUI.Painel(EstiloUI.PergaminhoEscuro, new Color(0.6f, 0.44f, 0.27f, 1f), 14, 3), Color.white);
             Transform t = linha.transform;
             ChipItem(t, new Vector2(0f, 0.5f), new Vector2(62f, 0f), 84f, resultado);
             Texto("Nome", t, new Vector2(0f, 0.5f), new Vector2(290f, 22f), new Vector2(360f, 40f), BancoItens.Nome(receita.resultado), 26, TextAnchor.MiddleLeft, EstiloUI.TextoEscuro, true, false);
 
-            string ingredientes = string.Join("   ", receita.ingredientes.Select(i =>
-            {
-                bool tem = inventario.Tem(i.id, i.quantidade);
-                string cor = tem ? "#2f6b1f" : "#9b2a1e";
-                return $"<color={cor}>{i.quantidade} {BancoItens.Nome(i.id)} ({inventario.Quantidade(i.id)})</color>";
-            }));
-            Text texto = Texto("Ingredientes", t, new Vector2(0f, 0.5f), new Vector2(290f, -20f), new Vector2(360f, 40f), ingredientes, 18, TextAnchor.MiddleLeft, EstiloUI.TextoEscuro, false, false);
+            Text texto = Texto("Ingredientes", t, new Vector2(0f, 0.5f), new Vector2(290f, -20f), new Vector2(360f, 40f), "", 18, TextAnchor.MiddleLeft, EstiloUI.TextoEscuro, false, false);
             texto.supportRichText = true;
 
-            ReceitaDefinicao r = receita;
             Button botao = Botao("Fazer", t, new Vector2(1f, 0.5f), new Vector2(-90f, 0f), new Vector2(150f, 74f), "FAZER",
-                () => Partida.Instancia.Fabricar(r), pode ? Estilo.Musgo : Estilo.Madeira, 24);
-            botao.interactable = pode;
+                () => Partida.Instancia.Fabricar(receita), Estilo.Madeira, 24);
+            return new LinhaMochila { receita = receita, ingredientes = texto, botao = botao, fundoBotao = (Image)botao.targetGraphic };
+        }
+
+        private void AtualizarLinhaReceita(LinhaMochila linha, Inventario inventario)
+        {
+            montador.Clear();
+            Ingrediente[] ingredientes = linha.receita.ingredientes;
+            for (int i = 0; i < ingredientes.Length; i++)
+            {
+                Ingrediente ingrediente = ingredientes[i];
+                if (i > 0) montador.Append("   ");
+                montador.Append(inventario.Tem(ingrediente.id, ingrediente.quantidade) ? "<color=#2f6b1f>" : "<color=#9b2a1e>");
+                montador.Append(ingrediente.quantidade).Append(' ').Append(BancoItens.Nome(ingrediente.id));
+                montador.Append(" (").Append(inventario.Quantidade(ingrediente.id)).Append(")</color>");
+            }
+            string texto = montador.ToString();
+            if (texto != linha.textoMostrado)
+            {
+                linha.textoMostrado = texto;
+                linha.ingredientes.text = texto;
+            }
+
+            bool pode = inventario.TemIngredientes(linha.receita);
+            if (!linha.pintado || pode != linha.podeMostrado)
+            {
+                linha.pintado = true;
+                linha.podeMostrado = pode;
+                linha.botao.interactable = pode;
+                if (botaoMusgo == null)
+                {
+                    botaoMusgo = EstiloUI.Painel(EstiloUI.Musgo, EstiloUI.Contorno, 14, 4);
+                    botaoMadeira = EstiloUI.Painel(EstiloUI.Madeira, EstiloUI.Contorno, 14, 4);
+                }
+                linha.fundoBotao.sprite = pode ? botaoMusgo : botaoMadeira;
+            }
         }
 
         // ---------- Atualizações ----------

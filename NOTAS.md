@@ -203,3 +203,7 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - Resultado: 10 km, 9 recentralizações, jangada nunca passou de 1.008 m da origem, **erro da água 0,000000 m** no mesmo ponto antes/depois, jogador sobre a jangada, sem exceções. 48 testes passam.
 - Limite conhecido: o shader usa float — ~1 mm de resolução a 10 km, ~1 cm a 100 km (comentado no código).
 - Revisão (Claude): aprovado.
+
+## 2026-11-22 — Claude (terminal) — C0-17 pendências antigas
+- A mochila da HUD não é mais destruída e montada de novo a cada mudança: cada célula de item e cada linha de receita é criada uma vez e só a quantidade, os ingredientes e o botão FAZER mudam; mudanças que chegam juntas (fabricar tira vários ingredientes) viram uma atualização só por quadro. Revisado pelo Codex: OK.
+- Apagados `Scripts/Editor/MontarCenaEtapa1.cs` e `Scripts/Teste/CameraTesteOrbita.cs` (e a pasta `Teste`). Obs.: essas remoções entraram no commit da C0-13 por engano de organização.
