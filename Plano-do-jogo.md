@@ -41,6 +41,7 @@ Esta versão substitui a 0.1, escrita por Codex e Claude. O que valia nela foi i
 - **Tarefas.** Cada tarefa tem um código (ex.: `C3-06`) e uma caixinha. Quem terminar marca `[x]`, escreve uma linha no NOTAS.md e faz o commit com o código no começo da mensagem (ex.: `C3-06: tubarão final`).
 - **Portões de aprovação 🚦.** Algumas tarefas só fecham com o Arthur aprovando: prints do jogo ou teste no celular.
 - Em caso de conflito sobre **design**, vale este plano. Sobre **regras de trabalho**, vale o AGENTS.md.
+- **Exceção — expansão (22/11/2026):** **GDD.md** (raiz): design e arquitetura da **expansão**. Vale para o conteúdo da expansão e, **onde houver conflito, substitui as seções 8 a 11 do Plano-do-jogo.md** (catálogo de conteúdo, progressão, história e camadas C3 em diante). **Nenhum código da expansão** antes de o Arthur aprovar o GDD e responder as decisões da seção 27 dele; depois disso, o trabalho começa pela **fase E1** (seção 25 do GDD).
 
 ---
 
@@ -449,6 +450,8 @@ O código atual está descrito na seção 15. Princípios mantidos:
 
 ## 8. Catálogo de conteúdo
 
+> **⚠ Expansão — vale o GDD.md (decisão do Arthur, 22/11/2026):** onde esta seção conflitar com o **GDD.md**, vale o GDD.md. Ele cobre o conteúdo, a progressão, a história e as fases (E0 a E13) da expansão. Nenhum código da expansão antes de o Arthur aprovar o GDD e responder as decisões da seção 27 dele; a primeira fase é a E1.
+
 > Nomes provisórios, tudo autoral. Os números finais ficam nos ScriptableObjects.
 
 ### 8.1 Materiais
@@ -591,6 +594,8 @@ Ver a seção 10.
 
 ## 9. Progressão do começo ao fim
 
+> **⚠ Expansão — vale o GDD.md (decisão do Arthur, 22/11/2026):** onde esta seção conflitar com o **GDD.md**, vale o GDD.md. Ele cobre o conteúdo, a progressão, a história e as fases (E0 a E13) da expansão. Nenhum código da expansão antes de o Arthur aprovar o GDD e responder as decisões da seção 27 dele; a primeira fase é a E1.
+
 | Tempo de jogo | O que o jogador faz | O que libera | Novidades |
 |---|---|---|---|
 | 0–10 min | gancho, corda, copo, purificador, grelha | jangada 3×3 | sede e fome |
@@ -607,6 +612,8 @@ Ver a seção 10.
 ---
 
 ## 10. História
+
+> **⚠ Expansão — vale o GDD.md (decisão do Arthur, 22/11/2026):** onde esta seção conflitar com o **GDD.md**, vale o GDD.md. Ele cobre o conteúdo, a progressão, a história e as fases (E0 a E13) da expansão. Nenhum código da expansão antes de o Arthur aprovar o GDD e responder as decisões da seção 27 dele; a primeira fase é a E1.
 
 **Tom:** esperança, solidão que vira comunidade, humor leve. A história é contada por **bilhetes**, **gravações de rádio** e pelo **próprio ambiente**: o que ficou para trás em cada lugar. Sem cenas longas.
 
@@ -625,6 +632,8 @@ Ver a seção 10.
 ---
 
 ## 11. Camadas de desenvolvimento
+
+> **⚠ Expansão — vale o GDD.md (decisão do Arthur, 22/11/2026):** onde esta seção conflitar com o **GDD.md**, vale o GDD.md. Ele cobre o conteúdo, a progressão, a história e as fases (E0 a E13) da expansão. Nenhum código da expansão antes de o Arthur aprovar o GDD e responder as decisões da seção 27 dele; a primeira fase é a E1. As camadas C3 em diante abaixo continuam como referência do que o GDD não cobrir.
 
 > **⏸ Agora vem a FASE DE POLIMENTO (decisão do Arthur, 22/11/2026).** Depois da C0, o trabalho segue pelo **Plano-polimento.md** (P0 a P9): refazer o visual, a interface e o desempenho do que já existe, **sem funcionalidade nova**. As camadas **C3 em diante esperam** o Arthur aprovar o fim dessa fase. As tarefas da C1 e da C2 cobertas por tarefas P são marcadas junto com elas.
 

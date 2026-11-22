@@ -293,3 +293,16 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - **Fotógrafo:** `fotografar.ps1 -Largura 1920|2520` tira os prints em 16:9 ou 21:9 em `Capturas\ultimas-<largura>` (P6-08).
 - **Medições:** 67/67 testes; lixo do código do jogo 3,6 B/quadro (praticamente zero). S24 FE pelo Wi-Fi: cena normal 60,0 fps, GPU 8,0 ms, 129 chamadas de desenho (eram 66: cada sprite e ícone está numa textura separada; atlas de sprites fica para o P9). Estresse: 60 fps em todas as janelas, GPU 8,6 ms; a única travada (7,5 s) foi a barra de notificações puxada durante a medição (toques e "swipe from top" no log do celular).
 - **Falta decidir no portão:** categorias na mochila (P6-05); o ícone do Pular (setas para cima) e o do plástico (garrafa) se não agradarem.
+
+## 2026-11-22 — Claude (terminal) + Codex + Antigravity — GDD.md: registro e revisão técnica
+- **Registro (pedido do Arthur):** AGENTS.md e Plano-do-jogo.md agora dizem que o **GDD.md** vale para o conteúdo da expansão e substitui as seções 8 a 11 do plano onde houver conflito. Nenhum código da expansão antes de o Arthur aprovar o GDD e responder a seção 27; depois começa pela E1.
+- **Revisão (Codex e Antigravity, só leitura, conferida pelo Claude no código):** os pontos principais são estes.
+  - O `Jogo/Toon` não tem luz extra, emissão nem lightmap, e as qualidades Média e Baixa desligam luzes extras, HDR e bloom.
+  - A câmera vê 240 m, a neblina fecha em 190 m e o mar tem 200 m, contra os 500 a 700 m do GDD.
+  - A `OrigemFlutuante` só move a cena ativa; o mar recorta uma ilha só.
+  - Itens que o GDD dá como existentes e não existem: martelo, vida das paredes e kit de reviver. O pool não libera memória e a pausa não pausa.
+  - Save v3: campos opcionais não funcionam com o `JsonUtility`, e falta salvar a plataforma do jogador.
+  - Riscos no S24 FE: travada ao ativar a ilha, decal sem suporte no renderer, overdraw, piratas e navio.
+  - Propostas: dividir a E1; protótipo técnico no S24 FE logo depois da E0; atlas da interface e malhas combinadas na E0; fechar o ciclo Savana, combate, avião e navio tier 1 antes das outras ilhas; adiar os piratas tier 3.
+- A lista da E0 no GDD cita itens que não estavam na Frente 2 recebida: "grudar no jogador", "âncora fabricável", "mão" e "textura da folha".
+

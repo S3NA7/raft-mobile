@@ -7,7 +7,8 @@ Escreva tudo em **português**: o dono do projeto (Arthur) não entende inglês 
 
 - Pasta principal (raiz do Git): `C:\RAFT-MOBILE`
 - Projeto Unity: `C:\RAFT-MOBILE\Jogo` (é onde ficam `Assets`, `Packages` e `ProjectSettings`)
-- Plano detalhado de design, marcos e testes: **Plano-do-jogo.md**. Este AGENTS.md resume as decisões e define as regras de trabalho. Em caso de conflito sobre design, vale o Plano-do-jogo.md. Sobre regras de trabalho, vale este arquivo.
+- Plano detalhado de design, marcos e testes: **Plano-do-jogo.md**. Este AGENTS.md resume as decisões e define as regras de trabalho. Em caso de conflito sobre design, vale o Plano-do-jogo.md (exceto o conteúdo da expansão, que segue o GDD.md). Sobre regras de trabalho, vale este arquivo.
+- **GDD.md** (raiz): design e arquitetura da **expansão**. Vale para o conteúdo da expansão e, **onde houver conflito, substitui as seções 8 a 11 do Plano-do-jogo.md** (catálogo de conteúdo, progressão, história e camadas C3 em diante). **Nenhum código da expansão** antes de o Arthur aprovar o GDD e responder as decisões da seção 27 dele; depois disso, o trabalho começa pela **fase E1** (seção 25 do GDD). (registrado em 22/11/2026, a pedido do Arthur.)
 - **Fase atual: polimento** — **Plano-polimento.md** (tarefas P0 a P9). Vem antes de tudo; ver a seção abaixo.
 - Diário do que já foi feito: **NOTAS.md**. Ferramentas do terminal: **ferramentas/COMO-USAR.md**. Créditos e licenças: **CREDITOS.md**.
 
@@ -51,6 +52,8 @@ Jogo de sobrevivência no mar para **Android**: o jogador está numa jangada em 
 - **Cooperativo: fora da v1.** Não implementar agora, só não fazer nada que impeça depois.
 
 ## Conteúdo, progressão e ordem de trabalho
+
+> **Expansão (22/11/2026):** **GDD.md** (raiz): design e arquitetura da **expansão**. Vale para o conteúdo da expansão e, **onde houver conflito, substitui as seções 8 a 11 do Plano-do-jogo.md** (catálogo de conteúdo, progressão, história e camadas C3 em diante). **Nenhum código da expansão** antes de o Arthur aprovar o GDD e responder as decisões da seção 27 dele; depois disso, o trabalho começa pela **fase E1** (seção 25 do GDD). Para a expansão, a ordem de trabalho são as fases **E0 a E13** do GDD, no lugar das camadas C3 em diante.
 
 Tudo isso está no **Plano-do-jogo.md (versão 2)**:
 - catálogo de conteúdo: seção 8;
