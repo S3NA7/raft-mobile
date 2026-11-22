@@ -103,6 +103,12 @@ namespace Jogo.Core
             jogoNovo = carregado == null;
             Estado = carregado ?? new EstadoJogo();
 
+            // A origem precisa existir antes da jangada, da ilha, do jogador e das ondas do save.
+            OrigemFlutuante origem = GetComponent<OrigemFlutuante>();
+            if (origem == null) origem = gameObject.AddComponent<OrigemFlutuante>();
+            origem.Configurar(jangada.transform, Estado);
+            OrigemFlutuante.Recentrou += AoRecentrar;
+
             jangada.DefinirDados(Estado.jangada);
             if (!jogoNovo) flutuacao.DefinirPosicao(Estado.posicaoJangada, Estado.rumoJangada);
             flutuacao.Deriva = DirecaoCorrente * Balanceamento.Atual.velocidadeDeriva;
@@ -148,7 +154,18 @@ namespace Jogo.Core
 
         private void OnDestroy()
         {
+            OrigemFlutuante.Recentrou -= AoRecentrar;
             if (Instancia == this) Instancia = null;
+        }
+
+        private void AoRecentrar(Vector3 deslocamento)
+        {
+            Estado.origemMundoX = OrigemFlutuante.Origem.x;
+            Estado.origemMundoZ = OrigemFlutuante.Origem.z;
+            Estado.posicaoIlha += deslocamento;
+            Estado.posicaoJangada += deslocamento;
+            Estado.posicaoJogadorMundo += deslocamento;
+            // posicaoJogadorLocal, cama e alvos da grade continuam nas coordenadas da jangada.
         }
 
         private void Update()
@@ -319,6 +336,9 @@ namespace Jogo.Core
             if (naoSalvarMais || Estado == null) return;
 
             Estado.posicaoJangada = jangada.transform.position;
+            Estado.origemMundoX = OrigemFlutuante.Origem.x;
+            Estado.origemMundoZ = OrigemFlutuante.Origem.z;
+            if (ilha != null) Estado.posicaoIlha = ilha.transform.position;
             Estado.rumoJangada = jangada.transform.eulerAngles.y;
             Estado.ancorada = flutuacao.Ancorada;
             Estado.inventario = Inventario.ParaSalvar();

@@ -37,6 +37,7 @@ namespace Jogo.Jogador
 
         private void Awake()
         {
+            OrigemFlutuante.Recentrou += AoRecentrar;
             if (jogador == null) jogador = GetComponent<JogadorControle>();
             if (ferramentas == null) ferramentas = GetComponent<FerramentasJogador>();
             if (mao == null) mao = jogador.Cabeca.Find("Mao");
@@ -53,6 +54,11 @@ namespace Jogo.Jogador
             linha.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             AtualizarVisual();
         }
+
+        // Continua inscrito mesmo desabilitado: preserva também um arremesso pausado.
+        private void OnDestroy() => OrigemFlutuante.Recentrou -= AoRecentrar;
+
+        private void AoRecentrar(Vector3 deslocamento) => posicao += deslocamento;
 
         public void Cancelar()
         {

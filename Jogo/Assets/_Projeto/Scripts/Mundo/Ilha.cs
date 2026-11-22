@@ -42,6 +42,12 @@ namespace Jogo.Mundo
         public void Posicionar(Vector3 posicao, List<string> coletados)
         {
             transform.position = new Vector3(posicao.x, 0f, posicao.z);
+            // Também vale quando a cena de estresse posiciona a ilha por fora da Partida.
+            if (Partida.Instancia != null && Partida.Instancia.Estado != null)
+            {
+                Partida.Instancia.Estado.posicaoIlha = transform.position;
+                Partida.Instancia.Estado.ilhaPosicionada = true;
+            }
             Physics.SyncTransforms();
             CriarRecursos(coletados);
         }

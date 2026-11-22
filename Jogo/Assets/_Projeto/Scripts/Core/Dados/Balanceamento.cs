@@ -60,6 +60,15 @@ namespace Jogo.Core
         [Tooltip("Velocidade com que a jangada é levada, em metros por segundo.")]
         public float velocidadeDeriva = 0.8f;
 
+        [Header("Origem flutuante")]
+        [Tooltip("Distância horizontal da jangada até recentrar a cena, em metros.")]
+        [Min(1f)] public float limiteOrigemFlutuante = 1000f;
+
+        [Header("Teste de viagem (C0-13)")]
+        [Min(1f)] public float velocidadeTesteViagem = 500f;
+        [Min(0.001f)] public float toleranciaAguaTesteViagem = 0.001f;
+        [Min(0.001f)] public float toleranciaJogadorTesteViagem = 0.02f;
+
         [Header("Ilha")]
         public float distanciaIlha = 300f;
         public float desvioLateralIlha = 24f;

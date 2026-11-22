@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using Jogo.Core;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Jogo.Mundo
+{
+    /// <summary>Recentra todas as raízes da cena ativa, inclusive objetos desligados e seus filhos.</summary>
+    [DefaultExecutionOrder(100)] // LateUpdate: movimento, flutuação e jogador já terminaram.
+    [DisallowMultipleComponent]
+    public class OrigemFlutuante : MonoBehaviour
+    {
+        public static OrigemFlutuante Instancia { get; private set; }
+        public static OrigemMundo Origem => origem;
+
+        /// <summary>Deslocamento APLICADO às raízes (-D), depois da origem e da física atualizadas.</summary>
+        public static event Action<Vector3> Recentrou;
+
+        /// <summary>Permite medir o mesmo instante antes e depois da troca de coordenadas.</summary>
+        public static event Action<Vector3> AntesDeRecentrar;
+
+        private static OrigemMundo origem;
+        private static readonly int IdOrigem = Shader.PropertyToID("_OrigemMundo");
+        private readonly List<GameObject> raizes = new List<GameObject>(1024);
+        private readonly List<CharacterController> controladores = new List<CharacterController>(64);
+        private readonly List<CharacterController> religar = new List<CharacterController>(64);
+        private readonly List<LineRenderer> linhas = new List<LineRenderer>(64);
+        private Transform jangada;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void LimparEstaticos()
+        {
+            Instancia = null;
+            Recentrou = null;
+            AntesDeRecentrar = null;
+            Restaurar(0d, 0d);
+        }
+
+        public void Configurar(Transform alvo, EstadoJogo estado)
+        {
+            Instancia = this;
+            jangada = alvo;
+            Restaurar(estado.origemMundoX, estado.origemMundoZ);
+        }
+
+        /// <summary>Carregamento: chamar antes de posicionar os objetos; não desloca a cena.</summary>
+        private static void Restaurar(double x, double z)
+        {
+            origem.x = x;
+            origem.z = z;
+            EnviarOrigemParaShader();
+        }
+
+        private static void EnviarOrigemParaShader()
+        {
+            Shader.SetGlobalVector(IdOrigem, new Vector4((float)origem.x, 0f, (float)origem.z, 0f));
+        }
+
+        private void OnDestroy()
+        {
+            if (Instancia != this) return;
+            Instancia = null;
+            Restaurar(0d, 0d); // não deixa o deslocamento da partida no mar do editor.
+        }
+
+        private void LateUpdate()
+        {
+            if (Instancia != this || jangada == null) return;
+            Vector3 posicao = jangada.position;
+            float limite = Mathf.Max(1f, Balanceamento.Atual.limiteOrigemFlutuante);
+            if ((double)posicao.x * posicao.x + (double)posicao.z * posicao.z <= (double)limite * limite) return;
+            Recentrar(new Vector3(-posicao.x, 0f, -posicao.z));
+        }
+
+        private void Recentrar(Vector3 deslocamento)
+        {
+            Scene cena = SceneManager.GetActiveScene();
+            AntesDeRecentrar?.Invoke(deslocamento);
+            // Sobrecargas com List reutilizam memória; não usamos arrays nem buscas globais por quadro.
+            cena.GetRootGameObjects(raizes);
+            religar.Clear();
+            try
+            {
+                for (int i = 0; i < raizes.Count; i++)
+                {
+                    raizes[i].GetComponentsInChildren(true, controladores);
+                    for (int j = 0; j < controladores.Count; j++)
+                    {
+                        CharacterController controlador = controladores[j];
+                        if (!controlador.enabled) continue;
+                        religar.Add(controlador);
+                        controlador.enabled = false;
+                    }
+                }
+
+                for (int i = 0; i < raizes.Count; i++)
+                {
+                    GameObject raiz = raizes[i];
+                    raiz.transform.position += deslocamento;
+                    // Cordas em espaço de mundo não acompanham o Transform automaticamente.
+                    raiz.GetComponentsInChildren(true, linhas);
+                    for (int j = 0; j < linhas.Count; j++)
+                    {
+                        LineRenderer linha = linhas[j];
+                        if (!linha.useWorldSpace) continue;
+                        for (int k = 0; k < linha.positionCount; k++)
+                            linha.SetPosition(k, linha.GetPosition(k) + deslocamento);
+                    }
+                }
+                origem.Acumular(deslocamento);
+                EnviarOrigemParaShader();
+            }
+            finally
+            {
+                // Um controlador já desligado (jogador na jangada) deve continuar desligado.
+                for (int i = 0; i < religar.Count; i++)
+                    if (religar[i] != null) religar[i].enabled = true;
+                Physics.SyncTransforms();
+            }
+            Recentrou?.Invoke(deslocamento);
+        }
+    }
+}

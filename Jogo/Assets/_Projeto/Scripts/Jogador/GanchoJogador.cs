@@ -49,6 +49,7 @@ namespace Jogo.Jogador
 
         private void Awake()
         {
+            OrigemFlutuante.Recentrou += AoRecentrar;
             if (ferramentas == null) ferramentas = GetComponent<FerramentasJogador>();
             var objetoPonta = new GameObject("Ponta do gancho");
             ponta = objetoPonta.transform;
@@ -64,6 +65,11 @@ namespace Jogo.Jogador
 
             AtualizarVisual();
         }
+
+        // Continua inscrito mesmo desabilitado: a posição guardada também precisa acompanhar o mundo.
+        private void OnDestroy() => OrigemFlutuante.Recentrou -= AoRecentrar;
+
+        private void AoRecentrar(Vector3 deslocamento) => posicao += deslocamento;
 
         private void Update()
         {

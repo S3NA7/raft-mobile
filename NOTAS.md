@@ -197,3 +197,9 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 ## 2026-11-22 — Claude (terminal) — correções da revisão em bloco do Codex (C0-06 a C0-12)
 - Codex confirmou OK: as 4 correções da C0-06, o pool e seus usos, asmdefs, testes, HUD, TarefaDePlay/ExecutorNoPlay.
 - Corrigidos os 6 bugs que ele achou: save v2 (migração usa também o `save.json.tmp` antigo; se não der para migrar, o espaço 1 não é criado; `.bak` estragado vira "Corrompido" e é guardado, e o `.tmp` estragado também é guardado ao recuperar pela cópia); save a cada chegada na ilha (não só a primeira); cena de estresse mantém 60 entulhos boiando o tempo todo; ilha da cena de estresse a 90 m (a 140 m a neblina escondia — era o print vazio da vista 02). 3 testes novos (39 no total, todos passam).
+
+## 2026-11-22 — Codex (implementou) + Claude (revisou e testou) — C0-13 origem flutuante
+- Feito pelo Codex: `Mundo/OrigemFlutuante.cs` (passou de 1 km — `Balanceamento.limiteOrigemFlutuante` — desloca todas as raízes da cena, inclusive o pool desligado e as cordas; cuida do CharacterController e sincroniza a física; evento `Recentrou`), origem acumulada em `double` no `EstadoJogo` (`origemMundoX/Z`, padrão 0 = saves antigos valem), `Partida` restaura a origem antes de posicionar tudo, ondas em coordenadas absolutas (C# em double, shader com `_OrigemMundo`), gancho e pesca ajustam posições guardadas. Teste: `Qualidade/TesteViagem.cs` + menu **Jogo > Testar viagem de 10 km** (terminal: `ferramentas\rodar-no-play.ps1 -Metodo Jogo.Ferramentas.TesteViagemAutomatico.RodarPeloTerminal`). 9 testes EditMode novos.
+- Resultado: 10 km, 9 recentralizações, jangada nunca passou de 1.008 m da origem, **erro da água 0,000000 m** no mesmo ponto antes/depois, jogador sobre a jangada, sem exceções. 48 testes passam.
+- Limite conhecido: o shader usa float — ~1 mm de resolução a 10 km, ~1 cm a 100 km (comentado no código).
+- Revisão (Claude): aprovado.

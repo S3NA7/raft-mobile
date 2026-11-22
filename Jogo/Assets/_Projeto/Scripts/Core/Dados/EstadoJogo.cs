@@ -41,6 +41,9 @@ namespace Jogo.Core
         public int camaZ;
 
         [Header("Mundo")]
+        // Posições salvas são relativas a esta origem. Ausente em saves antigos = zero.
+        public double origemMundoX;
+        public double origemMundoZ;
         public bool ilhaPosicionada;
         public Vector3 posicaoIlha;
         public List<string> coletadosNaIlha = new List<string>();
@@ -53,6 +56,32 @@ namespace Jogo.Core
         [Header("Estatísticas (para o teste de aceite)")]
         public int itensColetados;
         public int ataquesRepelidos;
+    }
+
+    /// <summary>Contas puras da origem horizontal, sem dependência da cena ou do assembly Jogo.</summary>
+    public struct OrigemMundo
+    {
+        public double x;
+        public double z;
+
+        public void Acumular(Vector3 deslocamento)
+        {
+            // O mundo anda por -D; sua origem absoluta avança por +D. Y não muda.
+            x -= deslocamento.x;
+            z -= deslocamento.z;
+        }
+
+        public void ParaAbsoluta(Vector3 posicao, out double absolutoX, out double absolutoZ)
+        {
+            absolutoX = x + posicao.x;
+            absolutoZ = z + posicao.z;
+        }
+
+        public Vector3 ParaUnity(double absolutoX, double absolutoZ, float altura)
+        {
+            // Subtrai em double ANTES de converter: preserva detalhes perto da origem local.
+            return new Vector3((float)(absolutoX - x), altura, (float)(absolutoZ - z));
+        }
     }
 
     /// <summary>Uma quantidade de um item, para salvar o inventário.</summary>

@@ -74,6 +74,7 @@ namespace Jogo.Mundo
             if (configuracao == null || configuracao.ondas == null) return 0f;
 
             float altura = 0f;
+            OrigemFlutuante.Origem.ParaAbsoluta(posicao, out double x, out double z);
             int quantidade = Mathf.Min(configuracao.ondas.Length, ConfiguracaoOndas.MaximoDeOndas);
             for (int i = 0; i < quantidade; i++)
             {
@@ -81,8 +82,10 @@ namespace Jogo.Mundo
                 Vector2 direcao = Direcao(onda);
                 float k = 2f * Mathf.PI / Mathf.Max(onda.comprimento, 0.1f);
                 // Mesma fórmula do shader: a onda anda no sentido da direção.
-                float fase = (direcao.x * posicao.x + direcao.y * posicao.z) * k - tempo * onda.velocidade * k;
-                altura += onda.amplitude * Mathf.Sin(fase);
+                // Double preserva a fase ao trocar a origem. O shader usa float: em 10 km a
+                // resolução espacial é cerca de 1 mm; em distâncias extremas ele perde precisão.
+                double fase = (direcao.x * x + direcao.y * z) * k - (double)tempo * onda.velocidade * k;
+                altura += onda.amplitude * (float)System.Math.Sin(fase);
             }
             return altura;
         }

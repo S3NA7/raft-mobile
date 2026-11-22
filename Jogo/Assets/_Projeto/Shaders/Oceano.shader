@@ -34,6 +34,9 @@ Shader "Jogo/Oceano"
         float4 _OndaVelocidades; // x,y,z = velocidade de cada onda
         float _OndaTempo;
         float _OndaAmplitudeTotal;
+        // Origem acumulada enviada pelo OrigemFlutuante. Float tem resolução de ~1 mm a
+        // 10 km; viagens de milhões de metros exigirão fases reduzidas por onda em double no C#.
+        float4 _OrigemMundo;
 
         void SomarOnda(float4 onda, float velocidade, float2 xz, inout float altura, inout float2 inclinacao)
         {
@@ -45,6 +48,7 @@ Shader "Jogo/Oceano"
 
         void CalcularOndas(float3 posicaoMundo, out float altura, out float3 normal)
         {
+            posicaoMundo.xz += _OrigemMundo.xz;
             altura = 0.0;
             float2 inclinacao = float2(0.0, 0.0);
             SomarOnda(_Onda0, _OndaVelocidades.x, posicaoMundo.xz, altura, inclinacao);
