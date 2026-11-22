@@ -180,3 +180,6 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - Corrigido o lixo por quadro: HUD (números só quando mudam, lista e sprites reaproveitados, texto do alerta só quando a direção muda), "Pegar X" montado uma vez por item, buscas da grade da jangada sem função anônima. **Mediana caiu de 464 para 80 B/quadro** (o resto parece ser do próprio editor).
 - **Falta (próximo passo):** ainda há picos de vez em quando (média ~5 KB/quadro, pico ~150 KB). A atribuição pela média ainda é ruidosa (aponta GanchoJogador, Jangada, Ondas...). Investigar quais frames têm pico (ex.: registrar o intervalo entre picos) e conferir no celular com APK `-Desenvolvimento`. Só então marcar a C0-12.
 - Depois da C0-12: C0-13 a C0-17, medir a cena de estresse no S24 FE (C0-07), conferir a migração do save no celular (C0-11) e o APK final da C0. Revisão do Codex pendente desde a C0-06 (conferência) e C0-07 em diante.
+
+## 2026-11-22 — Claude (terminal) — C0-16 créditos e licenças
+- Feito: `CREDITOS.md` na raiz (regra de licenças: CC0, CC-BY com crédito, OFL, MIT/Apache; proibido Raft, NC/ND, sem licença; IA só com licença comercial clara) com a tabela de créditos (ainda vazia: nenhum asset de terceiros). `Arte/Fontes/` com `blender/`, `svg/`, `texturas/`, `audio/`, `licencas/` e um LEIA-ME.
