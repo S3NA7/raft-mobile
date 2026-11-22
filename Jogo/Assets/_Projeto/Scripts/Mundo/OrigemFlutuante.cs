@@ -21,6 +21,8 @@ namespace Jogo.Mundo
         public static event Action<Vector3> AntesDeRecentrar;
 
         private static OrigemMundo origem;
+        /// <summary>Raízes de cenas aditivas (ilhas, E4) que também devem ser deslocadas (GDD 0.1).</summary>
+        private static readonly List<Transform> raizesRegistradas = new List<Transform>(8);
         private static readonly int IdOrigem = Shader.PropertyToID("_OrigemMundo");
         private readonly List<GameObject> raizes = new List<GameObject>(1024);
         private readonly List<CharacterController> controladores = new List<CharacterController>(64);
@@ -34,8 +36,27 @@ namespace Jogo.Mundo
             Instancia = null;
             Recentrou = null;
             AntesDeRecentrar = null;
+            raizesRegistradas.Clear();
             Restaurar(0d, 0d);
         }
+
+        /// <summary>
+        /// Registra a RAIZ de uma cena aditiva (ex.: ilha) para ela andar junto quando o mundo recentra.
+        /// Só raízes de cenas que não são a ativa (as da cena ativa já andam). Quem registra posiciona a raiz
+        /// pela origem atual (Origem.ParaUnity) e chama Remover antes de descarregar a cena.
+        /// </summary>
+        public static void RegistrarRaiz(Transform raiz)
+        {
+            if (raiz == null || raizesRegistradas.Contains(raiz)) return;
+            if (raiz.parent != null)
+            {
+                Debug.LogWarning($"[OrigemFlutuante] {raiz.name} não é raiz de cena: não registrado.");
+                return;
+            }
+            raizesRegistradas.Add(raiz);
+        }
+
+        public static void RemoverRaiz(Transform raiz) => raizesRegistradas.Remove(raiz);
 
         public void Configurar(Transform alvo, EstadoJogo estado)
         {
@@ -79,6 +100,13 @@ namespace Jogo.Mundo
             AntesDeRecentrar?.Invoke(deslocamento);
             // Sobrecargas com List reutilizam memória; não usamos arrays nem buscas globais por quadro.
             cena.GetRootGameObjects(raizes);
+            // Raízes registradas de outras cenas (aditivas). As da cena ativa já estão na lista.
+            for (int i = raizesRegistradas.Count - 1; i >= 0; i--)
+            {
+                Transform extra = raizesRegistradas[i];
+                if (extra == null) { raizesRegistradas.RemoveAt(i); continue; }
+                if (extra.gameObject.scene != cena) raizes.Add(extra.gameObject);
+            }
             religar.Clear();
             try
             {

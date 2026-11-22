@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -37,7 +38,7 @@ namespace Jogo.Core
     /// </summary>
     public class ArmazemSave
     {
-        public const int VersaoAtual = 2;
+        public const int VersaoAtual = 3;
         public const int QuantidadeEspacos = 3;
 
         private readonly string pasta;
@@ -196,6 +197,28 @@ namespace Jogo.Core
         {
             // 1 → 2: só mudou onde o arquivo fica (espaços); os campos são os mesmos.
             if (estado.versao < 2) estado.versao = 2;
+
+            // 2 → 3 (E1a): blocos da expansão com valores padrão; tempos viraram double (o JSON lê igual).
+            if (estado.versao < 3)
+            {
+                if (string.IsNullOrEmpty(estado.plataformaJogador))
+                    estado.plataformaJogador = estado.jogadorNaJangada ? "jangada" : "mundo";
+                estado.versao = 3;
+            }
+            // Sempre: nada de bloco ou lista nula (saves feitos à mão ou por versões de teste).
+            if (estado.progressao == null) estado.progressao = new DadosProgressao();
+            if (estado.progressao.nivel < 1) estado.progressao.nivel = 1;
+            if (estado.progressao.desbloqueios == null) estado.progressao.desbloqueios = new List<string>();
+            if (estado.progressao.receitasPremiadas == null) estado.progressao.receitasPremiadas = new List<string>();
+            if (estado.progressao.xpNaJanela == null) estado.progressao.xpNaJanela = new List<ContadorXP>();
+            if (estado.receitasConhecidas == null) estado.receitasConhecidas = new List<string>();
+            if (estado.ilhas == null) estado.ilhas = new List<DadosIlhaTematica>();
+            if (estado.encontros == null) estado.encontros = new DadosEncontros();
+            if (estado.encontros.navio == null) estado.encontros.navio = new DadosNavio();
+            if (estado.encontros.drop == null) estado.encontros.drop = new DadosDrop();
+            if (estado.equipamento == null) estado.equipamento = new DadosEquipamento();
+            if (string.IsNullOrEmpty(estado.plataformaJogador))
+                estado.plataformaJogador = estado.jogadorNaJangada ? "jangada" : "mundo";
         }
 
         /// <summary>

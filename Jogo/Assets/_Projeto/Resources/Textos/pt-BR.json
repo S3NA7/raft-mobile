@@ -61,6 +61,10 @@
                        "texto":  "Jogo salvo"
                    },
                    {
+                       "chave":  "aviso.jogo_nao_salvo",
+                       "texto":  "Não deu para salvar"
+                   },
+                   {
                        "chave":  "aviso.mordida",
                        "texto":  "O tubarão te mordeu!"
                    },

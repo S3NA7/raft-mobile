@@ -328,3 +328,17 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
   - S24 FE: normal 60,0 fps, GPU 7,9 ms, 100 chamadas de desenho (eram 129); estresse 60,0 fps, GPU 8,6 ms, 440 chamadas (eram 284; atlas e malhas combinadas no P9).
 - **Codex sem limite de uso até 22:32.**
 
+## 2026-11-22 — Claude (terminal) — GDD v1.1 e E1a (save v3, pausa real, eventos, áudio, origem flutuante)
+- **Arthur mandou fazer tudo em paralelo:** críticas no GDD, P7, otimizações do P9 e E1.
+  - O GDD v1.1 ganhou a seção 0 (revisão técnica), a E1 dividida (E1a/E1b), o protótipo E1c, a nova ordem das fases e as decisões provisórias da seção 27.
+- **E1a (Claude):**
+  - **save v3**: `EstadoJogo` com progressão, receitas aprendidas, ilhas, encontros (flags `temNavioAtivo`/`temDropAtivo`), equipamento e `plataformaJogador`; `tempoDeJogo` e os timers do tubarão em `double`; migração 2 → 3 em `ArmazemSave.Migrar`;
+  - **pausa real** (`Core/PausaJogo`: `Time.timeScale` 0 com o menu de pausa; a interface usa o tempo real);
+  - `Partida.Salvar()` devolve se gravou e "Jogo salvo" só aparece de verdade (senão "Não deu para salvar");
+  - `Partida.Eventos` (`Core/EventosPartida`: ferido, desmaiou, fabricou, salvou);
+  - ganchos de áudio vazios (`Audio/EventoAudio` em `Resources/Audio`, `Audio/SistemaAudio.Tocar`);
+  - `OrigemFlutuante.RegistrarRaiz`/`RemoverRaiz` para raízes de cenas aditivas.
+- **Testes:** 74/74. Novos: `SaveV3Testes` (ida e volta, migração de um save v2 real, blocos nulos) e `PausaTestes`.
+- O Unity regravou o `TimeManager.asset` no formato novo (mesmo passo fixo de 0,02 s).
+- **Falta na E1:** E1b (dano/vida com fome e sede, `IInteragivel`, itens v2 e ação principal), para o Codex quando ele voltar (22:32). Depois vem o protótipo E1c no S24 FE.
+

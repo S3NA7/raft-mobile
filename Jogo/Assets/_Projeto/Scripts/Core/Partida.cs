@@ -59,6 +59,9 @@ namespace Jogo.Core
         /// <summary>Um item entrou na mochila (id, quantidade). A HUD mostra na lista lateral.</summary>
         public event Action<string, int> Coletou;
 
+        /// <summary>Eventos da partida (E1a): notificações para HUD, áudio e, depois, progressão. Limpos a cada partida.</summary>
+        public EventosPartida Eventos { get; } = new EventosPartida();
+
         /// <summary>Onde ficam os saves (save1.json, save2.json, save3.json e as cópias).</summary>
         public static string PastaSave => Application.persistentDataPath;
 
@@ -193,7 +196,7 @@ namespace Jogo.Core
         {
             get
             {
-                float t = Estado != null ? Estado.tempoDeJogo : 0f;
+                float t = Estado != null ? (float)(Estado.tempoDeJogo % 100000d) : 0f;
                 float baseAngulo = Mathf.Atan2(DirecaoCorrente.x, DirecaoCorrente.z) * Mathf.Rad2Deg;
                 float angulo = baseAngulo + 70f * Mathf.Sin(t / 97f) + 30f * Mathf.Sin(t / 41f + 1.3f);
                 return Quaternion.Euler(0f, angulo, 0f) * Vector3.forward;
@@ -279,6 +282,7 @@ namespace Jogo.Core
             }
             foreach (Ingrediente ingrediente in receita.ingredientes) Inventario.Remover(ingrediente.id, ingrediente.quantidade);
             Dar(receita.resultado, receita.quantidade);
+            Eventos.AvisarFabricou(receita.resultado);
         }
 
         public void Ancorar(bool ancorada)
@@ -296,6 +300,7 @@ namespace Jogo.Core
             if (Invencivel) return;
             Estado.vida -= dano;
             Avisar(aviso);
+            Eventos.AvisarJogadorFerido(dano);
             if (Estado.vida <= 0f) Desmaiar();
         }
 
@@ -315,6 +320,7 @@ namespace Jogo.Core
 
             jogador.Teleportar(jangada.PosicaoMundo(lugar) + jangada.transform.up * 0.15f, jogador.Yaw);
             Avisar(Textos.T("aviso.desmaiou"));
+            Eventos.AvisarDesmaiou();
         }
 
         public void DefinirCama(Vector2Int celula)
@@ -341,10 +347,11 @@ namespace Jogo.Core
 
         // ---------- Save ----------
 
-        public void Salvar()
+        /// <summary>Salva no espaço atual. Devolve true só se o arquivo foi gravado e conferido.</summary>
+        public bool Salvar()
         {
             relogioSalvar = 0f;
-            if (naoSalvarMais || Estado == null) return;
+            if (naoSalvarMais || Estado == null) return false;
 
             Estado.posicaoJangada = jangada.transform.position;
             Estado.origemMundoX = OrigemFlutuante.Origem.x;
@@ -355,6 +362,7 @@ namespace Jogo.Core
             Estado.inventario = Inventario.ParaSalvar();
             Estado.tempoOndas = ondas.Tempo;
             Estado.jogadorNaJangada = jogador.NaJangada;
+            Estado.plataformaJogador = jogador.NaJangada ? "jangada" : "mundo"; // navio entra na E9
             Estado.posicaoJogadorLocal = jangada.transform.InverseTransformPoint(jogador.transform.position);
             Estado.posicaoJogadorMundo = jogador.transform.position;
             Estado.olharJogador = jogador.Yaw;
@@ -362,6 +370,8 @@ namespace Jogo.Core
             // Arquivo temporário, conferência, cópia do save anterior (.bak) e troca: ver ArmazemSave.
             string erro = armazem.Salvar(EspacoAtual, Estado);
             if (erro != null) Debug.LogWarning("Não consegui salvar o jogo: " + erro);
+            Eventos.AvisarSalvou(erro == null);
+            return erro == null;
         }
 
         /// <summary>Aviso curto do próprio mundo quando o save precisou de ajuda (ou null).</summary>

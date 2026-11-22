@@ -450,6 +450,8 @@ namespace Jogo.UI
                 ControlesToque.CancelarGestos();
             }
             Entrada.Bloqueado = bloquear;
+            // Pausa real (E1a): com o menu de pausa aberto, fome, sede, tubarão e mundo param.
+            PausaJogo.Definir(painelMenu.Visivel);
         }
 
 #if UNITY_EDITOR

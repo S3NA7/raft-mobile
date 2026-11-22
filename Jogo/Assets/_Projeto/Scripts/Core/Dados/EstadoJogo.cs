@@ -12,8 +12,9 @@ namespace Jogo.Core
     public class EstadoJogo
     {
         /// <summary>Versão do formato do save (ver ArmazemSave.VersaoAtual e a migração lá).</summary>
-        public int versao = 2;
-        public float tempoDeJogo;
+        public int versao = 3;
+        /// <summary>Segundos de jogo (double: campanhas longas sem perder precisão; save v3).</summary>
+        public double tempoDeJogo;
         public float tempoOndas;
 
         /// <summary>Hora do dia de 0 a 1 (0 = meia-noite, 0,25 = amanhecer, 0,5 = meio-dia, 0,75 = pôr do sol).</summary>
@@ -48,14 +49,114 @@ namespace Jogo.Core
         public Vector3 posicaoIlha;
         public List<string> coletadosNaIlha = new List<string>();
         public bool chegouNaIlha;
-        public float proximoAtaqueTubarao = -1f;
+        public double proximoAtaqueTubarao = -1d;
 
         /// <summary>Tempo de jogo em que o tubarão morto volta. Negativo = o tubarão está vivo.</summary>
-        public float tubaraoRenasceEm = -1f;
+        public double tubaraoRenasceEm = -1d;
 
         [Header("Estatísticas (para o teste de aceite)")]
         public int itensColetados;
         public int ataquesRepelidos;
+
+        [Header("Expansão (save v3, GDD seções 22 e 0.2)")]
+        /// <summary>Onde o jogador está: "jangada", "mundo" ou o id de uma plataforma (navio). Vazio só em saves v2.</summary>
+        public string plataformaJogador = "";
+        public DadosProgressao progressao = new DadosProgressao();
+        /// <summary>Receitas aprendidas por blueprint (as iniciais não entram aqui).</summary>
+        public List<string> receitasConhecidas = new List<string>();
+        public List<DadosIlhaTematica> ilhas = new List<DadosIlhaTematica>();
+        public DadosEncontros encontros = new DadosEncontros();
+        public DadosEquipamento equipamento = new DadosEquipamento();
+    }
+
+    // ---------- Blocos do save v3 (ainda sem sistema que os use: entram nas fases E2 em diante) ----------
+    // JsonUtility não salva null nem dicionário: tudo é classe sempre presente, com listas simples e flags "tem...".
+
+    [Serializable]
+    public class DadosProgressao
+    {
+        public int nivel = 1;
+        public int xp;
+        public List<string> desbloqueios = new List<string>();
+        /// <summary>Receitas que já deram o XP de "primeira vez".</summary>
+        public List<string> receitasPremiadas = new List<string>();
+        /// <summary>XP ganho por fonte na janela atual do teto anti-grind, e quando a janela começou (tempo de jogo).</summary>
+        public List<ContadorXP> xpNaJanela = new List<ContadorXP>();
+        public double inicioJanelaXP;
+    }
+
+    [Serializable]
+    public struct ContadorXP
+    {
+        public string fonte;
+        public int xp;
+    }
+
+    [Serializable]
+    public class DadosIlhaTematica
+    {
+        public string id;
+        public string bioma;
+        /// <summary>Posição absoluta (origem flutuante somada), em double.</summary>
+        public double x;
+        public double z;
+        public bool visitada;
+        public List<string> coletados = new List<string>();
+        public List<string> puzzlesResolvidos = new List<string>();
+        public List<ValorGatilho> gatilhos = new List<ValorGatilho>();
+        public List<string> colecionaveis = new List<string>();
+    }
+
+    [Serializable]
+    public struct ValorGatilho
+    {
+        public string id;
+        public int valor;
+    }
+
+    [Serializable]
+    public class DadosEncontros
+    {
+        /// <summary>Contagem regressiva em segundos de jogo (negativo = não agendado).</summary>
+        public double proximoAviaoEm = -1d;
+        public double proximoPirataEm = -1d;
+        public bool temNavioAtivo;
+        public DadosNavio navio = new DadosNavio();
+        public bool temDropAtivo;
+        public DadosDrop drop = new DadosDrop();
+    }
+
+    [Serializable]
+    public class DadosNavio
+    {
+        public int tier;
+        public string estado = "";
+        public double x;
+        public double z;
+        public float rumo;
+        public List<float> vidaPontosFracos = new List<float>();
+        public List<string> bausSaqueados = new List<string>();
+        /// <summary>Segundos até ir embora ou afundar (contagem regressiva).</summary>
+        public double tempoRestante = -1d;
+    }
+
+    [Serializable]
+    public class DadosDrop
+    {
+        public int tier;
+        public double x;
+        public double z;
+        public List<PilhaItem> lootRestante = new List<PilhaItem>();
+        public double tempoRestante = -1d;
+    }
+
+    [Serializable]
+    public class DadosEquipamento
+    {
+        public string maoAtual = "";
+        public string roupa = "";
+        public string cabeca = "";
+        public string pes = "";
     }
 
     /// <summary>Contas puras da origem horizontal, sem dependência da cena ou do assembly Jogo.</summary>

@@ -23,8 +23,9 @@ namespace Jogo.UI
                 Textos.T("hud.salvar"), () =>
                 {
                     if (Partida.Instancia == null) return;
-                    Partida.Instancia.Salvar();
-                    Partida.Instancia.Avisar(Textos.T("aviso.jogo_salvo"));
+                    // Só diz "Jogo salvo" quando gravou de verdade (E1a).
+                    bool salvou = Partida.Instancia.Salvar();
+                    Partida.Instancia.Avisar(Textos.T(salvou ? "aviso.jogo_salvo" : "aviso.jogo_nao_salvo"));
                 }, Superficie.Madeira, 28f);
 
             BotaoTexto("Novo", t, Meio, new Vector2(0f, -138f), new Vector2(410f, 84f),

@@ -127,7 +127,7 @@ namespace Jogo.Testes
             ResultadoCarregar r = armazem.Carregar(1);
             Assert.AreEqual(SituacaoSave.Ok, r.situacao);
             Assert.AreEqual(77f, r.estado.vida);
-            Assert.AreEqual(2, r.estado.versao, "Migrado para a versão 2.");
+            Assert.AreEqual(ArmazemSave.VersaoAtual, r.estado.versao, "Migrado para a versão atual.");
             Assert.IsFalse(File.Exists(Path.Combine(pasta, "save.json")));
         }
 
