@@ -626,6 +626,8 @@ Ver a seção 10.
 
 ## 11. Camadas de desenvolvimento
 
+> **⏸ Agora vem a FASE DE POLIMENTO (decisão do Arthur, 22/11/2026).** Depois da C0, o trabalho segue pelo **Plano-polimento.md** (P0 a P9): refazer o visual, a interface e o desempenho do que já existe, **sem funcionalidade nova**. As camadas **C3 em diante esperam** o Arthur aprovar o fim dessa fase. As tarefas da C1 e da C2 cobertas por tarefas P são marcadas junto com elas.
+
 Ordem: C0 → C1 + C2 (🔀 em paralelo) → C3 → C4 a C9 (várias podem andar juntas, cada IA num assunto) → C10 → C11 → C12. C13 fica pra depois do lançamento.
 
 Tamanho de cada camada: **P** (poucos dias), **M** (1 a 2 semanas) ou **G** (3 semanas ou mais), com as IAs trabalhando. É estimativa e vai ser ajustada depois de C0 e C1.

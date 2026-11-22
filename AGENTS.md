@@ -8,7 +8,17 @@ Escreva tudo em **português**: o dono do projeto (Arthur) não entende inglês 
 - Pasta principal (raiz do Git): `C:\RAFT-MOBILE`
 - Projeto Unity: `C:\RAFT-MOBILE\Jogo` (é onde ficam `Assets`, `Packages` e `ProjectSettings`)
 - Plano detalhado de design, marcos e testes: **Plano-do-jogo.md**. Este AGENTS.md resume as decisões e define as regras de trabalho. Em caso de conflito sobre design, vale o Plano-do-jogo.md. Sobre regras de trabalho, vale este arquivo.
+- **Fase atual: polimento** — **Plano-polimento.md** (tarefas P0 a P9). Vem antes de tudo; ver a seção abaixo.
 - Diário do que já foi feito: **NOTAS.md**. Ferramentas do terminal: **ferramentas/COMO-USAR.md**. Créditos e licenças: **CREDITOS.md**.
+
+## Fase atual: POLIMENTO (decisão do Arthur, 22/11/2026)
+
+- Depois da C0 vem a **fase de polimento** (**Plano-polimento.md**, tarefas P0 a P9), **antes de qualquer coisa nova**.
+- **Proibido criar funcionalidade nova** (itens, estações, criaturas, mecânicas) até o Arthur aprovar o fim da fase. Só refazer o visual, a interface, a sensação e o desempenho do que **já existe**. Exceção: o que o visual precisa (shaders, modelos, texturas, partículas, pós-processamento, animação).
+- As camadas **C3 em diante** do Plano-do-jogo.md **esperam** o fim desta fase. Quando uma tarefa P cobre uma tarefa C (ex.: P1 cobre C1-02), marcar as duas.
+- Commits com o código P (`P2-01: espuma por pixel`). Toda tarefa visual gera prints de antes e depois (`ferramentasotografar.ps1`); quem fez avalia com olho crítico **antes** de mostrar ao Arthur e refaz se não ficou bonito.
+- **Medir no S24 FE no fim de cada bloco** (`ferramentas	este-celular.ps1` ou `desempenho.ps1`): nenhum bloco pode derrubar os 60 fps. Linha de base: `Capturas/linha-de-base.md`.
+- Portões 🚦 (parar e mostrar ao Arthur os prints de antes e depois lado a lado): depois de P2, depois de P3+P4+P5, depois de P6 e no fim (P9-04).
 
 ## O jogo
 
@@ -17,7 +27,7 @@ Jogo de sobrevivência no mar para **Android**: o jogador está numa jangada em 
 - Inspiração de gameplay: Raft (PC/PS5). **Proibido** usar o nome, a logo, os personagens, os sons, a arte ou o código do Raft (inclusive código extraído/descompilado, como o repositório `raft_vita`). Nome, ilhas, criaturas e visual são **autorais**.
 - Estilo visual: **cartoon autoral**, perto do clima do Raft de PC (céu e mar turquesa, luz suave, névoa clara no horizonte, objetos com formas arredondadas e texturas pintadas à mão), mas com arte nossa. Sem texturas realistas. Preferir shaders próprios em estilo toon (como o `Jogo/Oceano`). Otimizado para celular.
 - **Bonito é obrigatório.** Regra do Arthur: "não copiar é ótimo, mas fazer feio é errado". Nada de visual provisório feito de cubos e cilindros na versão final; cada coisa nova precisa ter acabamento (modelo, textura, som). Ao mostrar visual para o Arthur, usar captura de tela do jogo de verdade, não esquema desenhado.
-- **Sem "cara de IA":** o Arthur achou a interface atual feia e genérica (22/11/2026). Ele vai trazer um plano novo de visual depois da C0; não gastar tempo melhorando a HUD atual até lá.
+- **Sem "cara de IA":** o Arthur achou a interface atual feia e genérica (22/11/2026). O plano novo é o **Plano-polimento.md** (bloco P6 para a interface): formas irregulares pintadas, fontes OFL, ícones que parecem objetos, poucos textos e animações curtas.
 - Conteúdo: o Arthur quer o jogo **completo**, com conteúdo à altura do Raft de PC (construção, ferramentas, estações, ilhas, criaturas, clima e história), feito em fases que terminam jogáveis no celular.
 - Câmera: **primeira pessoa**.
 
