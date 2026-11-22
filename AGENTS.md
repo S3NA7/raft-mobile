@@ -85,14 +85,16 @@ Pastas futuras (Clima, Historia, Criaturas, Audio): ver a seção 7.10 do Plano-
 ## Ferramentas do terminal (C0)
 
 - **Deixe o Unity Hub aberto** (pode minimizar) e o **editor do Unity fechado**. O Hub deste PC é um app empacotado do Windows e guarda a licença numa pasta só dele: sem o Hub aberto, o Unity do terminal diz que não tem licença (código 198).
-- Tudo pelo PowerShell na pasta `C:\RAFT-MOBILE`: `compilar.ps1`, `testar.ps1`, `gerar-apk.ps1` (`-Estresse`, `-Comparacao vulkan|gles3`, `-Desenvolvimento`), `instalar.ps1`, `desempenho.ps1`, `fotografar.ps1`, `medir-lixo.ps1`, `rodar-no-unity.ps1`, `rodar-no-play.ps1`. Detalhes em **ferramentas/COMO-USAR.md**. Códigos de saída: 0 certo · 1 erro · 2 só avisos · 3 não deu para saber · 4 falta algo no celular.
+- Tudo pelo PowerShell na pasta `C:\RAFT-MOBILE`: `compilar.ps1`, `testar.ps1`, `gerar-apk.ps1` (`-Estresse`, `-Comparacao vulkan|gles3`, `-Desenvolvimento`), `instalar.ps1`, `desempenho.ps1`, `fotografar.ps1`, `medir-lixo.ps1`, `rodar-no-unity.ps1`, `rodar-no-play.ps1`, `teste-celular.ps1` (sessão completa no S24 FE), `comparar-prints.ps1` (antes | depois; `-Aprovar` depois de um portão), `revisar-antigravity.ps1`. Detalhes em **ferramentas/COMO-USAR.md**. Códigos de saída: 0 certo · 1 erro · 2 só avisos · 3 não deu para saber · 4 falta algo no celular.
 - Scripts `.ps1` são salvos em **UTF-8 com BOM** (o PowerShell 5.1 estraga os acentos sem isso).
+- **Não abrir o Unity (nem em batchmode) enquanto o celular mede:** ao abrir o projeto com alvo Android, o Unity reinicia o adb e a gravação do `desempenho.ps1` cai (visto em 22/11). Medir primeiro, compilar depois.
 
 ## Como as IAs trabalham juntas
 
 - **Papéis (desde 21/11/2026, decisão do Arthur; o Arthur pode trocar quando quiser):**
   - **Claude no terminal:** organiza a fila, implementa, integra, compila, testa, gera build e faz os commits.
   - **ChatGPT/Codex:** implementa as partes de código pesado que receber e **revisa tudo** que o Claude escreve.
+  - **Antigravity (Gemini):** revisor (desde 22/11/2026, pedido do Arthur): revisa o que o Claude ou o Codex escrevem, principalmente quando falta limite para alguém.
   - **Claude com controle do PC:** testes visuais no Unity e termina o que os outros não conseguirem.
 - **Como chamar o Codex** (o MCP do Codex não existe mais desde o Codex CLI 0.154; usa-se o plugin oficial do Claude Code):
   - revisão (só leitura): `node "<pasta do plugin>/scripts/codex-companion.mjs" task --model gpt-6-astra "<pedido>"`
@@ -100,7 +102,12 @@ Pastas futuras (Clima, Historia, Criaturas, Audio): ver a seção 7.10 do Plano-
   - O `gpt-6.2-sol` do `~/.codex/config.toml` não funciona com conta ChatGPT: passar `--model gpt-6-astra` (não mexer no config, ele vale para outros projetos do Arthur).
   - No pedido ao Codex, dizer **quais arquivos ele pode mexer** e que **ele não roda o Unity** (quem compila e testa é o Claude). Revisões em bloco economizam o limite dele.
   - Se o limite do Codex acabar, continuar e anotar no NOTAS.md o que ficou **sem revisão**, para revisar depois.
-- **Quem escreve não revisa o próprio código.** Se o Claude escreveu, o Codex revisa; se o Codex escreveu, o Claude revisa. A revisão aponta bugs, riscos de desempenho no celular e código feio ou provisório.
+- **Como chamar o Antigravity** (CLI `agy`, sem janela): escrever o pedido num arquivo de texto e rodar
+  `powershell -ExecutionPolicy Bypass -File ferramentas\revisar-antigravity.ps1 -Arquivo pedido.txt -ComDiff`.
+  - Modelo padrão `gemini-4-neon-high` (`agy models` lista os outros). Modo `plan` (só lê); `-Escrever` deixa editar.
+  - Sem janela ele **não pode rodar comandos** (nem `git diff`): o `-ComDiff` junta o diff e os arquivos novos ao pedido.
+  - O pedido vai pela entrada padrão (o PowerShell 5.1 estraga aspas duplas passadas como argumento).
+- **Quem escreve não revisa o próprio código.** Se o Claude escreveu, o Codex ou o Antigravity revisa; se o Codex escreveu, o Claude ou o Antigravity revisa. A revisão aponta bugs, riscos de desempenho no celular e código feio ou provisório.
 - **Uma tarefa por vez por IA.** Nunca duas IAs mexendo no mesmo arquivo ao mesmo tempo (duas IAs podem trabalhar juntas em arquivos diferentes).
 - **Unity fechado** enquanto o terminal usa o Unity em batchmode (compilar, testar, gerar APK). Com o editor aberto, o `compilar.ps1` lê o log do editor em vez de abrir outra instância.
 - Ao terminar cada tarefa que funciona: **commit no Git** com o código da tarefa e mensagem em português (ex.: `C1-03: água v2`). No fim de cada camada, tag (ex.: `camada-1`) e APK pro Arthur testar no S24 FE.

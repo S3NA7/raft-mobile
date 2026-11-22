@@ -40,4 +40,5 @@ Thumbs.db
 Builds/
 
 # Prints do fotógrafo automático (ferramentas/fotografar.ps1)
-Capturas/
+Capturas/*
+!Capturas/linha-de-base.md

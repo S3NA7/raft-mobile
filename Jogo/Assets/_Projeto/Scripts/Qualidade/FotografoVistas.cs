@@ -1,27 +1,34 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using Jogo.Construcao;
 using Jogo.Core;
 using Jogo.Jogador;
 using Jogo.Mundo;
+using Jogo.UI;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Jogo.Qualidade
 {
     /// <summary>
-    /// Tira os prints das 6 vistas de referência (seção 4.10 do plano) com o jogo rodando:
-    /// posiciona a câmera, ajusta a hora do dia, liga/desliga a chuva e os andares provisórios
-    /// da cena de estresse, renderiza em 2340×1080 (tela do S24 FE deitada) e salva PNG em
-    /// Capturas\AAAAMMDD-HHMMSS\ (e uma cópia em Capturas\ultimas\).
+    /// Tira os prints das vistas de referência (seção 4.10 do plano e P0-02 do polimento) com o
+    /// jogo rodando: posiciona a câmera, ajusta a hora do dia, liga/desliga a chuva e os andares
+    /// provisórios da cena de estresse, renderiza em 2340×1080 (tela do S24 FE deitada) e salva PNG
+    /// em Capturas\AAAAMMDD-HHMMSS\ (e uma cópia em Capturas\ultimas\).
     /// Roda pelo Editor/ExecutorNoPlay.cs (menu do FotografoAutomatico ou ferramentas\fotografar.ps1).
-    /// Os prints não têm a interface (HUD): mostram só o mundo, para avaliar o visual.
+    ///
+    /// As vistas 01 a 06 mostram só o mundo (sem interface nem mão), para avaliar o visual.
+    /// As vistas 07 a 09 mostram o que o jogador vê: mundo, mão e interface (HUD), com a mochila
+    /// aberta ou o modo construção com o fantasma.
     /// </summary>
     public class FotografoVistas : TarefaDePlay
     {
         public const int Largura = 2340;
         public const int Altura = 1080;
+
+        private enum Painel { Nenhum, Mochila, Construcao }
 
         private struct Vista
         {
@@ -29,9 +36,11 @@ namespace Jogo.Qualidade
             public float hora;      // 0 = meia-noite, 0,5 = meio-dia, 0,75 = pôr do sol
             public bool chuva;
             public bool andares;
+            public bool comInterface;
+            public Painel painel;
         }
 
-        // A ordem e os nomes seguem a seção 4.10 do plano.
+        // A ordem e os nomes seguem a seção 4.10 do plano (01 a 06) e o P0-02 do polimento (07 a 09).
         private static readonly Vista[] Vistas =
         {
             new Vista { arquivo = "01-conves-meio-dia", hora = 0.5f },
@@ -40,7 +49,29 @@ namespace Jogo.Qualidade
             new Vista { arquivo = "04-mergulho", hora = 0.5f },
             new Vista { arquivo = "05-tempestade", hora = 0.56f, chuva = true },
             new Vista { arquivo = "06-jangada-de-fora", hora = 0.62f, andares = true },
+            new Vista { arquivo = "07-hud-em-jogo", hora = 0.42f, comInterface = true },
+            new Vista { arquivo = "08-mochila-aberta", hora = 0.42f, comInterface = true, painel = Painel.Mochila },
+            new Vista { arquivo = "09-construcao-fantasma", hora = 0.42f, comInterface = true, painel = Painel.Construcao },
         };
+
+        public static int QuantidadeVistas => Vistas.Length;
+
+        // Itens da mochila nas vistas com interface (a cena de estresse começa sem save, com a mochila vazia).
+        private static readonly (string id, int quantidade)[] ItensDaFoto =
+        {
+            ("tabua", 14), ("plastico", 9), ("folha", 7), ("corda", 3), ("copo", 1),
+        };
+
+        // Camada só da interface durante as fotos (a camada 5 do Unity se chama "UI").
+        private const int CamadaInterface = 5;
+
+        private Camera cameraInterface;
+        private RenderTexture texturaInterface;
+        private Canvas canvasHud;
+        private Camera cameraPrincipal;
+        private int mascaraOriginal;
+        private GameObject ajudaEditor;
+        private readonly List<(GameObject objeto, int camada)> camadasOriginais = new List<(GameObject, int)>();
 
         private IEnumerator Start()
         {
@@ -51,30 +82,48 @@ namespace Jogo.Qualidade
             Partida partida = Partida.Instancia;
             Jangada jangada = FindAnyObjectByType<Jangada>();
             Camera camera = Camera.main;
-            if (partida == null || jangada == null || camera == null)
+            HUD hud = FindAnyObjectByType<HUD>();
+            if (partida == null || jangada == null || camera == null || hud == null)
             {
-                Terminar(false, "faltou Partida, Jangada ou câmera na cena");
+                Terminar(false, "faltou Partida, Jangada, HUD ou câmera na cena");
                 yield break;
             }
 
-            // A câmera passa a ser do fotógrafo: o jogador para de mexer nela, e a mão/ferramenta some.
+            // A câmera passa a ser do fotógrafo: o jogador para de mexer nela, e a mão/ferramenta some
+            // (volta nas vistas com interface).
             JogadorControle controle = FindAnyObjectByType<JogadorControle>();
             if (controle != null) controle.enabled = false;
-            foreach (Renderer desenho in camera.GetComponentsInChildren<Renderer>()) desenho.enabled = false;
+            Renderer[] mao = camera.GetComponentsInChildren<Renderer>();
+            MostrarMao(mao, false);
+
+            foreach ((string id, int quantidade) in ItensDaFoto) partida.Inventario.Adicionar(id, quantidade);
 
             ParticleSystem chuva = ProcurarChuva();
             Ilha ilha = FindAnyObjectByType<Ilha>();
             Directory.CreateDirectory(pasta);
             var textura = new RenderTexture(Largura, Altura, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             int salvas = 0;
+            bool interfacePronta = false;
 
+            // try/finally: se algo der errado no meio, a HUD e as texturas voltam ao normal mesmo assim.
+            try
+            {
             foreach (Vista vista in Vistas)
             {
                 partida.Estado.horaDoDia = vista.hora;
                 MostrarChuva(chuva, vista.chuva);
                 MostrarAndares(jangada, vista.andares);
-                // Alguns quadros para o ciclo do dia aplicar a luz e a chuva começar a cair.
-                for (int i = 0; i < 4; i++)
+                if (vista.comInterface && !interfacePronta)
+                {
+                    PrepararInterface(hud, camera);
+                    MostrarMao(mao, true);
+                    interfacePronta = true;
+                }
+                AbrirPainel(hud, vista.painel);
+
+                // Alguns quadros para o ciclo do dia aplicar a luz, a chuva começar a cair, o fantasma
+                // seguir a mira e a interface se ajustar ao tamanho da foto.
+                for (int i = 0; i < 6; i++)
                 {
                     yield return null;
                     PosicionarCamera(camera, vista.arquivo, jangada, ilha);
@@ -83,12 +132,20 @@ namespace Jogo.Qualidade
                 PosicionarCamera(camera, vista.arquivo, jangada, ilha);
 
                 Renderizar(camera, textura);
-                File.WriteAllBytes(Path.Combine(pasta, vista.arquivo + ".png"), LerPng(textura));
+                Texture2D foto = Ler(textura);
+                if (vista.comInterface) SobreporInterface(foto);
+                File.WriteAllBytes(Path.Combine(pasta, vista.arquivo + ".png"), foto.EncodeToPNG());
+                Destroy(foto);
                 salvas++;
             }
-
-            textura.Release();
-            Destroy(textura);
+            }
+            finally
+            {
+                AbrirPainel(hud, Painel.Nenhum);
+                DesfazerInterface();
+                textura.Release();
+                Destroy(textura);
+            }
 
             // Cópia em "ultimas", para achar sempre no mesmo lugar.
             string ultimas = Path.Combine(PastaCapturas, "ultimas");
@@ -136,6 +193,22 @@ namespace Jogo.Qualidade
                     posicao = centro + (frente + lado).normalized * 28f + Vector3.up * 12f;
                     alvo = centro + Vector3.up * 2f;
                     break;
+                case "07-hud-em-jogo":
+                case "08-mochila-aberta":
+                    // Em pé no convés, olhando o mar pela diagonal (como o jogador vê).
+                    Vector3 diagonal = Quaternion.Euler(0f, -25f, 0f) * frente;
+                    posicao = centro + diagonal * 2f + Vector3.up * 1.6f;
+                    alvo = posicao + diagonal * 12f + Vector3.down * 2.2f;
+                    break;
+                case "09-construcao-fantasma":
+                    // Na borda da jangada, mirando a primeira célula vazia à frente: o fantasma aparece nela.
+                    Vector2Int ocupada = jangada.CelulaDaPosicaoLocal(jangada.transform.InverseTransformPoint(centro));
+                    for (int i = 0; i < 64 && jangada.Ocupada(ocupada + Vector2Int.up); i++) ocupada += Vector2Int.up;
+                    float t = jangada.TamanhoCelula;
+                    Vector3 pe = jangada.PosicaoLocal(ocupada) + new Vector3(0.35f * t, 0f, -0.2f * t);
+                    posicao = jangada.transform.TransformPoint(pe + Vector3.up * 1.6f);
+                    alvo = jangada.transform.TransformPoint(jangada.PosicaoLocal(ocupada + Vector2Int.up));
+                    break;
                 default: // 05-tempestade
                     posicao = centro + frente * 6f + Vector3.up * 1.7f;
                     alvo = posicao + frente * 20f + Vector3.down * 1.5f;
@@ -143,6 +216,134 @@ namespace Jogo.Qualidade
             }
             camera.transform.SetPositionAndRotation(posicao, Quaternion.LookRotation(alvo - posicao));
         }
+
+        // ---------- Interface nas fotos ----------
+        // A HUD é desenhada por cima da tela (Screen Space Overlay) e não sai numa RenderTexture.
+        // Para as fotos, ela passa a ser desenhada por uma câmera só dela, no tamanho da foto, e é
+        // colocada por cima do mundo com a mesma mistura de cores da tela do celular.
+
+        private void PrepararInterface(HUD hud, Camera principal)
+        {
+            canvasHud = hud.GetComponentInChildren<Canvas>(true).rootCanvas;
+            foreach (Transform parte in canvasHud.GetComponentsInChildren<Transform>(true))
+            {
+                camadasOriginais.Add((parte.gameObject, parte.gameObject.layer));
+                parte.gameObject.layer = CamadaInterface;
+                // A ajuda de teclado só existe no editor: não aparece no celular, então não aparece na foto.
+                if (parte.name == "Ajuda editor" && parte.gameObject.activeSelf)
+                {
+                    ajudaEditor = parte.gameObject;
+                    ajudaEditor.SetActive(false);
+                }
+            }
+            cameraPrincipal = principal;
+            mascaraOriginal = principal.cullingMask;
+            principal.cullingMask &= ~(1 << CamadaInterface);
+
+            texturaInterface = new RenderTexture(Largura, Altura, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var objeto = new GameObject("Câmera da foto (interface)");
+            cameraInterface = objeto.AddComponent<Camera>();
+            cameraInterface.enabled = false; // só desenha quando o fotógrafo pede
+            cameraInterface.clearFlags = CameraClearFlags.SolidColor;
+            cameraInterface.cullingMask = 1 << CamadaInterface;
+            cameraInterface.nearClipPlane = 0.01f;
+            cameraInterface.farClipPlane = 10f;
+            cameraInterface.allowHDR = false;
+            cameraInterface.allowMSAA = false;
+            cameraInterface.targetTexture = texturaInterface; // a interface se ajusta a 2340×1080
+
+            canvasHud.renderMode = RenderMode.ScreenSpaceCamera;
+            canvasHud.worldCamera = cameraInterface;
+            canvasHud.planeDistance = 1f;
+        }
+
+        private void DesfazerInterface()
+        {
+            if (canvasHud == null) return;
+            if (cameraPrincipal != null) cameraPrincipal.cullingMask = mascaraOriginal;
+            canvasHud.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvasHud.worldCamera = null;
+            if (ajudaEditor != null) ajudaEditor.SetActive(true);
+            foreach ((GameObject objeto, int camada) in camadasOriginais)
+            {
+                if (objeto != null) objeto.layer = camada;
+            }
+            camadasOriginais.Clear();
+            if (cameraInterface != null) Destroy(cameraInterface.gameObject);
+            if (texturaInterface != null)
+            {
+                texturaInterface.Release();
+                Destroy(texturaInterface);
+            }
+            canvasHud = null;
+        }
+
+        /// <summary>
+        /// Desenha a interface duas vezes (fundo preto e fundo branco). A diferença entre as duas diz
+        /// quanto cada pixel da interface cobre o mundo, para qualquer transparência:
+        /// final = preto + mundo × (branco − preto), em cor linear (como a tela mistura).
+        /// </summary>
+        private void SobreporInterface(Texture2D foto)
+        {
+            Canvas.ForceUpdateCanvases();
+            cameraInterface.backgroundColor = Color.black;
+            Renderizar(cameraInterface, texturaInterface);
+            Texture2D preto = Ler(texturaInterface);
+            cameraInterface.backgroundColor = Color.white;
+            Renderizar(cameraInterface, texturaInterface);
+            Texture2D branco = Ler(texturaInterface);
+
+            Color32[] mundo = foto.GetPixels32();
+            Color32[] p = preto.GetPixels32();
+            Color32[] b = branco.GetPixels32();
+            float[] linear = TabelaLinear();
+            for (int i = 0; i < mundo.Length; i++)
+            {
+                mundo[i] = new Color32(
+                    Misturar(mundo[i].r, p[i].r, b[i].r, linear),
+                    Misturar(mundo[i].g, p[i].g, b[i].g, linear),
+                    Misturar(mundo[i].b, p[i].b, b[i].b, linear),
+                    255);
+            }
+            foto.SetPixels32(mundo);
+            foto.Apply();
+            Destroy(preto);
+            Destroy(branco);
+        }
+
+        private static byte Misturar(byte mundo, byte preto, byte branco, float[] linear)
+        {
+            float cobertura = Mathf.Clamp01(linear[branco] - linear[preto]); // quanto do mundo aparece
+            float resultado = linear[preto] + linear[mundo] * cobertura;
+            return (byte)Mathf.Clamp(Mathf.RoundToInt(Mathf.LinearToGammaSpace(Mathf.Clamp01(resultado)) * 255f), 0, 255);
+        }
+
+        private static float[] tabelaLinear;
+
+        private static float[] TabelaLinear()
+        {
+            if (tabelaLinear != null) return tabelaLinear;
+            tabelaLinear = new float[256];
+            for (int i = 0; i < 256; i++) tabelaLinear[i] = Mathf.GammaToLinearSpace(i / 255f);
+            return tabelaLinear;
+        }
+
+        private static void AbrirPainel(HUD hud, Painel painel)
+        {
+            // Cada Alternar fecha os outros painéis antes de abrir o seu.
+            if (hud.MochilaAberta != (painel == Painel.Mochila)) hud.AlternarMochila();
+            if (hud.ConstrucaoAberta != (painel == Painel.Construcao)) hud.AlternarConstrucao();
+        }
+
+        private static void MostrarMao(Renderer[] mao, bool mostrar)
+        {
+            foreach (Renderer desenho in mao)
+            {
+                if (desenho != null) desenho.enabled = mostrar;
+            }
+        }
+
+        // ---------- Renderização ----------
 
         private static void Renderizar(Camera camera, RenderTexture textura)
         {
@@ -158,7 +359,7 @@ namespace Jogo.Qualidade
             camera.targetTexture = antes;
         }
 
-        private static byte[] LerPng(RenderTexture textura)
+        private static Texture2D Ler(RenderTexture textura)
         {
             RenderTexture antes = RenderTexture.active;
             RenderTexture.active = textura;
@@ -166,10 +367,10 @@ namespace Jogo.Qualidade
             leitura.ReadPixels(new Rect(0, 0, Largura, Altura), 0, 0);
             leitura.Apply();
             RenderTexture.active = antes;
-            byte[] png = leitura.EncodeToPNG();
-            Destroy(leitura);
-            return png;
+            return leitura;
         }
+
+        // ---------- Chuva e andares ----------
 
         private static ParticleSystem ProcurarChuva()
         {

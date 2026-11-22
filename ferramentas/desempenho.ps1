@@ -143,6 +143,32 @@ try {
     Write-Host ("Pior segundo: {0:0.0} fps" -f $piorSegundo)
     Write-Host ("Pior quadro: {0:0} ms · travadas acima de 100 ms: {1}" -f $piorQuadro, $travadas)
     Write-Host ("Memória do Unity: até {0:0} MB" -f $memoria)
+    # Média ponderada pelos quadros de cada medição (as janelas de 10 s têm quadros diferentes).
+    function Get-MediaPonderada([string]$chave, [switch]$SoPositivos) {
+        $linhas = @($m | Where-Object { $_.ContainsKey($chave) -and $_.ContainsKey('quadros') -and (-not $SoPositivos -or (Get-Numero $_ $chave) -ge 0) })
+        if ($linhas.Count -eq 0) { return $null }
+        $peso = ($linhas | ForEach-Object { Get-Numero $_ 'quadros' } | Measure-Object -Sum).Sum
+        if ($peso -le 0) { return $null }
+        return (($linhas | ForEach-Object { (Get-Numero $_ $chave) * (Get-Numero $_ 'quadros') } | Measure-Object -Sum).Sum / $peso)
+    }
+    $cpu = Get-MediaPonderada 'cpu_ms' -SoPositivos
+    $gpu = Get-MediaPonderada 'gpu_ms' -SoPositivos
+    if ($null -ne $cpu -and $null -ne $gpu -and ($cpu -gt 0 -or $gpu -gt 0)) { Write-Host ("CPU: {0:0.0} ms · GPU: {1:0.0} ms por quadro (média)" -f $cpu, $gpu) }
+    # O "1% pior" é calculado em cada janela de 10 s (o celular não manda cada quadro): mostra a média
+    # das janelas e a pior janela, para uma travada concentrada não sumir na média.
+    $pior1 = Get-MediaPonderada 'ms_1pct' -SoPositivos
+    if ($null -ne $pior1 -and $pior1 -gt 0) {
+        $pior1Max = ($m | Where-Object { $_.ContainsKey('ms_1pct') } | ForEach-Object { Get-Numero $_ 'ms_1pct' } | Measure-Object -Maximum).Maximum
+        Write-Host ("1% pior (por janela de 10 s): {0:0.0} ms em média (≈ {1:0} fps) · pior janela {2:0.0} ms (≈ {3:0} fps)" -f $pior1, (1000 / $pior1), $pior1Max, (1000 / [Math]::Max($pior1Max, 0.001)))
+    }
+    $desenhos = Get-MediaPonderada 'desenhos' -SoPositivos
+    if ($null -ne $desenhos) {
+        $desenhosMax = ($m | Where-Object { $_.ContainsKey('desenhos_max') } | ForEach-Object { Get-Numero $_ 'desenhos_max' } | Measure-Object -Maximum).Maximum
+        $triMil = Get-MediaPonderada 'tri_mil' -SoPositivos
+        Write-Host ("Desenho por quadro: {0:0} chamadas (pico {1:0}) · {2:0} lotes · {3:0} SetPass · {4:0} mil triângulos" -f $desenhos, $desenhosMax, (Get-MediaPonderada 'lotes' -SoPositivos), (Get-MediaPonderada 'setpass' -SoPositivos), $triMil)
+    } elseif (@($m | Where-Object { $_.ContainsKey('desenhos') }).Count -gt 0) {
+        Write-Host 'Desenho por quadro: o Unity não informou neste APK (use gerar-apk.ps1 -Desenvolvimento).' -ForegroundColor DarkGray
+    }
     if ($termicos.Count -gt 0) {
         $maxTermico = [int]($termicos | Measure-Object -Maximum).Maximum
         Write-Host "Aquecimento máximo: $maxTermico (0 normal, 1 leve, 2 moderado, 3 forte, 4 crítico)"

@@ -51,6 +51,10 @@ namespace Jogo.Qualidade
         public float MediaGpuMs { get; private set; }
         public float MediaTrabalhoMs { get; private set; }
 
+        /// <summary>Quantos trechos de 0,5 s já fecharam (muda a cada média nova) e quantos quadros teve o último.</summary>
+        public int TrechosFechados { get; private set; }
+        public int QuadrosDoUltimoTrecho { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Criar()
         {
@@ -124,6 +128,8 @@ namespace Jogo.Qualidade
             MediaTrabalhoMs = somaTrabalho / Mathf.Max(1, quadrosNoTrecho);
             MediaCpuMs = somaCpu / Mathf.Max(1, quadrosNoTrecho);
             MediaGpuMs = somaGpu / Mathf.Max(1, quadrosNoTrecho);
+            QuadrosDoUltimoTrecho = quadrosNoTrecho;
+            TrechosFechados++;
             relogioDecisao = 0f;
             quadrosNoTrecho = 0;
             somaTrabalho = somaCpu = somaGpu = 0f;

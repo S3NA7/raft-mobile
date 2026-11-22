@@ -63,7 +63,7 @@ function Medir([string]$celular, [string]$rotulo, [string]$apk, [int]$minutos, [
     $inicioMedida = Get-Date
     $medida = Rodar 'desempenho.ps1' @('-Minutos', "$minutos", '-Serial', $celular)
     Tirar-Print $celular "$rotulo-fim"
-    $linhas = ($medida.Texto -split "`r?`n") | Where-Object { $_ -match 'fps médio|Pior segundo|Pior quadro|Memória|Aquecimento|Bateria|META|ACEITÁVEL|ABAIXO|limitado' }
+    $linhas = ($medida.Texto -split "`r?`n") | Where-Object { $_ -match 'fps médio|Pior segundo|Pior quadro|1% pior|CPU:|Desenho por quadro|Memória|Aquecimento|Bateria|META|ACEITÁVEL|ABAIXO|limitado' }
     $linhas | ForEach-Object { $resumo.Add("  " + $_.Trim()) }
     switch ($medida.Codigo) {
         0 { }

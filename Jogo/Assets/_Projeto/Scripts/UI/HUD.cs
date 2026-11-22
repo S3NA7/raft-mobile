@@ -475,7 +475,10 @@ namespace Jogo.UI
 
         // ---------- Painéis ----------
 
-        private void AlternarMochila()
+        public bool MochilaAberta => painelMochila.activeSelf;
+        public bool ConstrucaoAberta => painelConstrucao.activeSelf;
+
+        public void AlternarMochila()
         {
             bool abrir = !painelMochila.activeSelf;
             FecharPaineis();
@@ -484,7 +487,7 @@ namespace Jogo.UI
             AtualizarBloqueio();
         }
 
-        private void AlternarConstrucao()
+        public void AlternarConstrucao()
         {
             bool abrir = !painelConstrucao.activeSelf;
             FecharPaineis();

@@ -46,10 +46,10 @@ As tarefas daqui usam o código **P** (ex.: `P2-03`). Quando uma tarefa P cobre 
 
 ## P0 — Linha de base e ferramentas de comparação
 
-- [ ] **P0-01** Terminar a **C0-07**: rodar `ferramentas\teste-celular.ps1` com o S24 FE conectado e guardar o resultado como **linha de base** (fps médio, pior 1%, ms de CPU e GPU, temperatura, memória) em `Capturas/linha-de-base.md`.
-- [ ] **P0-02** Fotógrafo automático com **3 vistas novas**: "HUD em jogo" (com interface), "mochila aberta" e "construção com fantasma". Todas na resolução do S24 FE (2340×1080).
-- [ ] **P0-03** **Comparativo automático:** ao tirar os prints, gerar também uma imagem "antes | depois" lado a lado pra cada vista. Os prints aprovados viram o novo "antes".
-- [ ] **P0-04** Contador no APK de teste: chamadas de desenho, triângulos e lotes (batches), pra achar o que pesa.
+- [x] **P0-01** Terminar a **C0-07**: rodar `ferramentas\teste-celular.ps1` com o S24 FE conectado e guardar o resultado como **linha de base** (fps médio, pior 1%, ms de CPU e GPU, temperatura, memória) em `Capturas/linha-de-base.md`.
+- [x] **P0-02** Fotógrafo automático com **3 vistas novas**: "HUD em jogo" (com interface), "mochila aberta" e "construção com fantasma". Todas na resolução do S24 FE (2340×1080).
+- [x] **P0-03** **Comparativo automático:** ao tirar os prints, gerar também uma imagem "antes | depois" lado a lado pra cada vista. Os prints aprovados viram o novo "antes".
+- [x] **P0-04** Contador no APK de teste: chamadas de desenho, triângulos e lotes (batches), pra achar o que pesa.
 
 ## P1 — Céu, luz e atmosfera (cobre C1-02, C1-05 e C1-09)
 

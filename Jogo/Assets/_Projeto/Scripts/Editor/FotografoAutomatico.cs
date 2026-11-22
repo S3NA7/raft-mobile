@@ -22,7 +22,7 @@ namespace Jogo.Ferramentas
             Iniciar(sairNoFim: false);
         }
 
-        /// <summary>Chamado pelo terminal (sem -quit): fecha o Unity com 0 (6 prints) ou 1 (falhou).</summary>
+        /// <summary>Chamado pelo terminal (sem -quit): fecha o Unity com 0 (9 prints) ou 1 (falhou).</summary>
         public static void TirarPeloTerminal() => Iniciar(sairNoFim: true);
 
         private static void Iniciar(bool sairNoFim)

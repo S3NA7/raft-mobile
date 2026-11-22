@@ -13,11 +13,16 @@ O Hub deste PC é um app empacotado do Windows e guarda a licença numa pasta s�
 | APK só com a cena de estresse (`Builds\jogo-estresse.apk`) | `powershell -ExecutionPolicy Bypass -File ferramentas\gerar-apk.ps1 -Estresse` |
 | Medir o desempenho no celular (5 minutos) | `powershell -ExecutionPolicy Bypass -File ferramentas\desempenho.ps1 -Minutos 5` |
 | Rodar os testes automáticos | `powershell -ExecutionPolicy Bypass -File ferramentas\testar.ps1` |
-| Tirar os prints das 6 vistas (`Capturas\ultimas\`) | `powershell -ExecutionPolicy Bypass -File ferramentas\fotografar.ps1` |
+| Tirar os prints das 9 vistas (`Capturas\ultimas\`) e comparar com o "antes" | `powershell -ExecutionPolicy Bypass -File ferramentas\fotografar.ps1` |
 | Rodar uma função de editor | `powershell -ExecutionPolicy Bypass -File ferramentas\rodar-no-unity.ps1 -Metodo Jogo.Ferramentas.Classe.Metodo` |
 | Rodar uma tarefa no Play (ex.: viagem de 10 km) | `powershell -ExecutionPolicy Bypass -File ferramentas\rodar-no-play.ps1 -Metodo Jogo.Ferramentas.TesteViagemAutomatico.RodarPeloTerminal` |
 | Medir o lixo de memória por quadro (Profiler) | `powershell -ExecutionPolicy Bypass -File ferramentas\medir-lixo.ps1` |
 | **Teste completo no celular (um comando, ~13 min)** | `powershell -ExecutionPolicy Bypass -File ferramentas\teste-celular.ps1` |
+| Montar as comparações "antes \| depois" (`Capturas\comparar\`) | `powershell -ExecutionPolicy Bypass -File ferramentas\comparar-prints.ps1` |
+| Os prints atuais viram o novo "antes" (só depois de o Arthur aprovar) | `powershell -ExecutionPolicy Bypass -File ferramentas\comparar-prints.ps1 -Aprovar` |
+| Pedir revisão ao Antigravity | `powershell -ExecutionPolicy Bypass -File ferramentas\revisar-antigravity.ps1 -Arquivo pedido.txt -ComDiff` |
+
+**Enquanto o celular mede, não abra o Unity** (nem pelos scripts): ele reinicia o adb e a medição cai.
 
 Códigos de saída: `0` deu certo · `1` erro · `2` só avisos (compilar) · `3` não deu para saber · `4` falta algo no celular (instalar).
 
