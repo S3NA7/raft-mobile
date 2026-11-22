@@ -32,7 +32,10 @@ try {
     Write-Host "Log completo: $($r.Log)" -ForegroundColor DarkGray
 
     if ($msgs.Erros.Count -gt 0) { Write-Host 'Não compilou.' -ForegroundColor Red; exit 1 }
-    if ($r.Codigo -eq 0) { Write-Host 'A tarefa deu certo.' -ForegroundColor Green; exit 0 }
+    # Código 0 sozinho não basta: a tarefa tem que ter terminado e o passo final não pode ter dado erro.
+    $terminou = @($msgs.Linhas | Where-Object { $_.StartsWith('[ExecutorNoPlay] Terminou:') }).Count -gt 0
+    $erroExecutor = @($msgs.Linhas | Where-Object { $_.StartsWith('[ExecutorNoPlay] ERRO') }).Count -gt 0
+    if ($r.Codigo -eq 0 -and $terminou -and -not $erroExecutor) { Write-Host 'A tarefa deu certo.' -ForegroundColor Green; exit 0 }
     Write-Host 'A tarefa FALHOU (veja acima).' -ForegroundColor Red
     exit 1
 } catch {

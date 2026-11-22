@@ -15,6 +15,9 @@ O Hub deste PC é um app empacotado do Windows e guarda a licença numa pasta s�
 | Rodar os testes automáticos | `powershell -ExecutionPolicy Bypass -File ferramentas\testar.ps1` |
 | Tirar os prints das 6 vistas (`Capturas\ultimas\`) | `powershell -ExecutionPolicy Bypass -File ferramentas\fotografar.ps1` |
 | Rodar uma função de editor | `powershell -ExecutionPolicy Bypass -File ferramentas\rodar-no-unity.ps1 -Metodo Jogo.Ferramentas.Classe.Metodo` |
+| Rodar uma tarefa no Play (ex.: viagem de 10 km) | `powershell -ExecutionPolicy Bypass -File ferramentas\rodar-no-play.ps1 -Metodo Jogo.Ferramentas.TesteViagemAutomatico.RodarPeloTerminal` |
+| Medir o lixo de memória por quadro (Profiler) | `powershell -ExecutionPolicy Bypass -File ferramentas\medir-lixo.ps1` |
+| **Teste completo no celular (um comando, ~13 min)** | `powershell -ExecutionPolicy Bypass -File ferramentas\teste-celular.ps1` |
 
 Códigos de saída: `0` deu certo · `1` erro · `2` só avisos (compilar) · `3` não deu para saber · `4` falta algo no celular (instalar).
 
