@@ -14,6 +14,8 @@ Escreva tudo em **português**: o dono do projeto (Arthur) não entende inglês 
 
 ## Fase atual: POLIMENTO (decisão do Arthur, 22/11/2026)
 
+> **Atualização (22/11/2026, Arthur):** a Frente 2 foi aprovada. Agora andam **em paralelo**: o **P7** (sensação), as **otimizações do P9** (atlas da interface e malhas combinadas da jangada) e a **E1** do GDD (v1.1: E1a save/pausa/eventos/origem → E1b dano/interação/itens → E1c protótipo técnico no S24 FE). A E1 é refatoração: o jogo continua igual por fora. Cada IA trabalha só nos arquivos combinados no pedido dela.
+
 - Depois da C0 vem a **fase de polimento** (**Plano-polimento.md**, tarefas P0 a P9), **antes de qualquer coisa nova**.
 - **Proibido criar funcionalidade nova** (itens, estações, criaturas, mecânicas) até o Arthur aprovar o fim da fase. Só refazer o visual, a interface, a sensação e o desempenho do que **já existe**. Exceção: o que o visual precisa (shaders, modelos, texturas, partículas, pós-processamento, animação).
 - As camadas **C3 em diante** do Plano-do-jogo.md **esperam** o fim desta fase. Quando uma tarefa P cobre uma tarefa C (ex.: P1 cobre C1-02), marcar as duas.

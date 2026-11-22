@@ -1,9 +1,9 @@
 # GDD — Documento de Design do Jogo
 
-**Versão 1.0 · 22 de novembro de 2026 · escrito pelo Claude a pedido do Arthur**
+**Versão 1.1 · 22 de novembro de 2026 · escrito pelo Claude a pedido do Arthur, revisado com as críticas técnicas do Codex e do Antigravity (seção 0)**
 **Para:** Arthur e as três IAs do terminal (Claude Code, Codex, Antigravity).
 
-> **Status:** plano aprovado para discussão. **Nenhum código desta expansão antes do Arthur aprovar o GDD** e antes de terminar a fase de polimento atual (Frente 2 do P6 e o que o Arthur ainda quiser do Plano-polimento.md).
+> **Status (22/11/2026):** o Arthur mandou começar a **E1** junto com o P7 e as otimizações do P9 (Frente 2 aprovada). As decisões da seção 27 seguem os **padrões recomendados** até ele responder (marcados como provisórios). A **seção 0** (revisão técnica) vale sobre o resto do texto onde houver conflito.
 
 **Como este GDD se encaixa nos outros documentos**
 
@@ -16,7 +16,85 @@
 
 ---
 
+## 0. Revisão técnica v1.1 (vale sobre o resto do texto onde conflitar)
+
+Revisão do Codex e do Antigravity contra o código real, conferida pelo Claude. Cada item corrige uma afirmação do texto abaixo.
+
+**0.1 O que o texto dizia errado sobre o projeto de hoje**
+- **Shader:** o `Jogo/Toon` não tem luz extra (pontual), nem emissão, nem lightmap. As qualidades Média e Baixa desligam luzes extras, HDR e bloom.
+  - A **tocha** será **uma luz pontual global calculada no próprio `Jogo/Toon`** (posição, cor e raio por `Shader.SetGlobal*`), funcionando igual nos 3 perfis.
+  - Cristais e lava usam um shader leve `Jogo/Emissivo`, bonito **sem bloom**.
+- **Distâncias de visão:** a câmera vê até 240 m, a neblina fecha em 190 m e o mar tem 200 m de raio. Todas as distâncias do texto foram ajustadas (0.3).
+- **Ilha em cena aditiva:**
+  - a `OrigemFlutuante` só move a cena ativa, então precisa de **registro de raízes**, e isso não é ajuste leve;
+  - o mar (`AguaGlobais`) só recorta **uma** ilha, com raio fixo;
+  - objetos **Static** não podem ser movidos, e a ilha muda de lugar.
+- **Coisas dadas como prontas que não existem:**
+  - não há item martelo; o reparo é pelo **Usar**, gastando tábua;
+  - paredes não têm vida;
+  - o kit de reviver não existe;
+  - fome e sede tiram vida por um caminho próprio (`StatusJogador`), que também precisa passar pelo sistema de dano;
+  - o pool **guarda** objetos e não libera memória;
+  - a pausa só bloqueia a entrada: fome, sede e mundo continuam.
+- **Itens e inventário:**
+  - o visual dos itens vem primeiro do prefab por ID (o enum `FormaItem` é a reserva);
+  - o inventário é um `Dictionary<string,int>`;
+  - a `Entrada` tem pressionar, segurar, soltar e ataque separado, então não basta renomear "Gancho".
+- **Assemblies:** `Jogo.Core` fica em `Core/Dados`, e mais `Itens/`, `Qualidade/Logica/` e `Inimigos/Logica/` por `.asmref`. `Partida` e `PoolObjetos` estão no assembly `Jogo`. Lógica pura nova vai em pastas `Logica/` com `.asmref` para `Jogo.Core`.
+
+**0.2 Regras técnicas novas (S24 FE)**
+- **Orçamento:** GPU ≤ 11,5 ms deixa só ~3 ms além dos 8,6 ms de hoje. Também valem:
+  - CPU ≤ 10 ms;
+  - memória do Unity ≤ 150 MB;
+  - 20 min sem aquecimento acima de "leve";
+  - transparência medida pelo tamanho na tela, não pelo número de sistemas.
+  - O atlas da interface e as malhas combinadas da jangada entram já (E0).
+- **Carregar ilha sem travar:**
+  - colisores simples ou `bakeCollisionMeshes` ligado;
+  - shaders aquecidos na abertura;
+  - ilha ligada em lotes por quadro;
+  - nada de `UnloadUnusedAssets` no meio do jogo;
+  - ativação medida separada do carregamento.
+- **Cena de ilha "muda":**
+  - sem câmera, luz direcional, `Volume`, `EventSystem` ou `RenderSettings` próprios;
+  - atmosfera só pela `SobrescritaAmbiente` lida pelo `CicloDia`;
+  - sem lightmap: sombra pintada nos vértices.
+- **Sem decals:** o círculo de impacto do canhão é um anel simples do pool, colado no piso da jangada ou na altura da onda.
+- **Piratas:**
+  - 1 material compartilhado e 2 ossos por vértice;
+  - sem sombra além de 15 m;
+  - `Animator` em `CullUpdateTransforms`;
+  - dano e decisões fora dos eventos de animação.
+- **Navio:**
+  - colisores do convés só com caixas;
+  - velas onduladas no shader;
+  - quase sem balanço depois de rendido, para a abordagem;
+  - ordem fixa a cada quadro: mover a plataforma, depois os passageiros, depois o visual.
+- **Save v3:**
+  - flags `temNavioAtivo` e `temDropAtivo` (o `JsonUtility` não salva nulo);
+  - plataforma do jogador e posição local;
+  - temporizadores como contagem regressiva, e `tempoDeJogo` em `double`;
+  - receitas já premiadas com XP;
+  - começo da janela do teto de XP;
+  - medir o salvamento com uma campanha cheia.
+
+**0.3 Distâncias ajustadas à visão real**
+- **Ilha liberada:** surge à frente a ~350 m. A cena carrega aos poucos a partir de ~350 m e fica visível a partir de ~190 m. A fumaça e as aves aparecem acima da neblina.
+- **Navio:** é avistado a ~200 m (silhueta escura que corta a neblina) e combate a 30–45 m.
+- **Avião:** passa a 60–110 m de altura. O sinalizador acerta se a distância horizontal até a rota for menor que 120 m.
+
+**0.4 Contratos**
+- `ContextoInteracao` não recebe o `JogadorControle` concreto: recebe capacidades e o item na mão, e devolve um resultado.
+- `Dano` leva também quem atacou, para o crédito de XP.
+- **Aliados:** Jogador e Jangada não se ferem.
+- Eventos são da **partida** (de instância), com inscrição, retirada e limpeza, em vez de estáticos.
+- `IPlataforma` precisa de identidade persistente, velocidade herdada e escolha entre pisos sobrepostos. Ela é desenhada só quando o navio existir (E9).
+
+---
+
 ## Índice
+
+0. Revisão técnica v1.1 (vale sobre o resto onde conflitar)
 
 **Parte I — O jogo**
 1. Visão em uma página
@@ -157,7 +235,7 @@ Cada atividade pede o que a outra dá. É isso que faz o jogador querer "só mai
 
 **4.6 Kit de Reviver Amigo.**
 - **Solução:** no singleplayer ele funciona como **"segunda chance"**. Se a vida zerar com um kit na mochila, você se levanta na hora com 50% de vida, no mesmo lugar e sem perder nada, e o kit é gasto.
-- No código, ele já é um item com o efeito "reviver" aplicado sobre um **alvo revivível**. O cooperativo depois só adiciona "outro jogador caído" como alvo, sem reescrever nada (seção 13).
+- No código, ele **será** um item com o efeito "reviver" aplicado sobre um **alvo revivível** (ainda não existe; o desmaio de hoje volta à cama ou, sem cama, a uma fundação). O cooperativo depois só adiciona "outro jogador caído" como alvo, sem reescrever nada (seção 13).
 
 **4.7 Regras globais do Arthur.** Todas foram incorporadas:
 - nada de arte por código: só prefabs com placeholder simples e substituível (seção 24);
@@ -473,7 +551,7 @@ Cada fundação e parede implementa `IDanificavel` por meio da `Jangada`. Os rep
 1. No nível 18+, a Ilha Vulcão rende o **Núcleo do Farol**.
 2. Com núcleo, titânio e obsidiana, fabrica-se o **Farol de Resgate**, uma estação na jangada.
 3. Ao ligar o farol à noite, chega o **avião tier 3** numa passagem especial.
-4. O jogador precisa disparar **3 sinalizadores** durante a passagem, enquanto um navio pirata tier 3 ataca, como prova final.
+4. O jogador precisa disparar **3 sinalizadores** durante a passagem, enquanto um navio pirata **tier 2** ataca, como prova final (v1.1: o tier 3 foi adiado).
 5. **Cena final:** o avião circula, e um bote de resgate encontra a jangada.
 6. Em seguida, **modo livre** liberado, com aviões e piratas continuando a aparecer.
 
@@ -751,33 +829,40 @@ equipamento: { maoAtual, roupa, cabeça, pés }
 Cada fase termina **testável no celular**, com APK, prints antes e depois, testes passando e medição de fps no fim. "Dono" é a sugestão de quem lidera: a outra IA revisa, e o Claude Code integra e faz os commits.
 
 ### E0 — Terminar o polimento atual (pré-requisito)
-- **Entra:** Frente 2 do prompt atual (tubarão polido, bug de "grudar" no jogador, âncora como item fabricável, mão, textura da folha, flutuadores, madeira, escala das estações, entulho com cara de barquinho, manchas brancas) e o que o Arthur quiser de P7 a P9.
+- **Entra:** Frente 2 (**feita e aprovada**: tubarão, flutuadores, madeira, estações, entulho e manchas da vista 06), **P7** (sensação), **atlas da interface e malhas combinadas da jangada** (P9 antecipado) e o resto do P9 que o Arthur quiser. "Âncora como item fabricável", "mão" e "textura da folha" esperam a decisão do Arthur (a folha já foi refeita na Frente 2).
 - **Pronto quando:** o Arthur aprovar.
 - **Risco de FPS:** baixo.
 - **Downloads:** nenhum.
 
-### E1 — Refatorações de base (o jogo continua igual por fora)
-- **Entra:**
-  - `Dano`, `IDanificavel`, `Vida`, `Faccao` (jogador, jangada e tubarão migrados);
-  - `IInteragivel` (itens, estações, peças migrados);
-  - `IPlataforma` + `PlataformaJangada` (o `JogadorControle` passa a usar a interface);
-  - `CorpoFlutuante` (a jangada usa);
-  - `ItemDefinicao` v2 + `EfeitoItem` (sem o enum `FormaItem`);
-  - `AcaoPrincipal` data-driven (fim da lista fixa de ferramentas);
-  - eventos de jogo + `EventoAudio` / `SistemaAudio` (vazio);
-  - registro na origem flutuante;
-  - save v3 com migração;
-  - `Partida` emagrecida.
+### E1 — Refatorações de base, em entregas pequenas (o jogo continua igual por fora)
+Cada entrega deixa o jogo jogável e passa nos testes antes da próxima.
+- **E1a — base de dados e mundo:**
+  - testes do comportamento atual (rede de segurança);
+  - **save v3** com migração (seção 22 + 0.2);
+  - **pausa real** (fome, sede e mundo param);
+  - "Jogo salvo" só quando salvou de verdade;
+  - eventos da partida + `EventoAudio` / `SistemaAudio` (vazio);
+  - `OrigemFlutuante` com **registro de raízes** para cenas aditivas.
+- **E1b — dano, interação e itens:**
+  - `Dano` (com atacante), `IDanificavel`, `Vida`, facções com aliados: jogador, fundações e tubarão migrados, **incluindo fome e sede**;
+  - `IInteragivel` com contexto sem classe concreta: itens, estações e peças migrados;
+  - `ItemDefinicao` v2 + `EfeitoItem`, migrando o carregamento do visual antes de tirar o `FormaItem`;
+  - `AcaoPrincipal` vinda do item, preservando pressionar, segurar e soltar, com cancelamento ao trocar de item ou abrir menu.
+- **Fica para a E9:** `IPlataforma`, `PlataformaJangada` e `CorpoFlutuante`, quando o navio existir como segundo caso de uso.
 - **Pronto quando:**
   - o jogo funciona **igualzinho**;
-  - os 67 testes antigos passam, e há testes novos de dano, interação, migração do save e plataforma;
+  - os testes antigos passam, com testes novos de save, migração, pausa, dano e interação;
   - as 9 vistas não mudaram.
-- **Risco de FPS:** nenhum.
+- **Risco de FPS:** baixo (eventos e save maiores: medir).
 - **Downloads:** nenhum.
-- **Donos:**
-  - Codex: Combate e Itens;
-  - Antigravity: Plataformas e Flutuação;
-  - Claude Code: save, eventos e integração.
+- **Donos:** Claude Code (E1a e integração), Codex (E1b), Antigravity (revisão e testes).
+
+### E1c — Protótipo técnico no S24 FE (1 a 2 dias, antes de produzir conteúdo)
+- **Entra:**
+  - cena aditiva de teste (~40 mil triângulos) carregando e descarregando com a origem flutuante;
+  - **tocha global** no `Jogo/Toon` + shader `Jogo/Emissivo` nos 3 perfis;
+  - **4 bonecos animados** CC0 com 1 material.
+- **Pronto quando:** medido no S24 FE com ativação < 50 ms, 60 fps e memória de volta ao normal. O que não passar muda o GDD antes da E4.
 
 ### E2 — Progressão (XP, nível, desbloqueios) + bússola + diário
 - **Entra:** `LogicaProgressao`, `SistemaProgressao`, fontes de XP com teto, desbloqueios, HUD do nível, faixa da bússola (aparece só com alvo), aba "Mapa e diário".
@@ -889,7 +974,7 @@ Cada fase termina **testável no celular**, com APK, prints antes e depois, test
 - **Entra:** ajuste de XP, loot e intervalos jogando; passe de otimização (atlas, LOD, lotes); colocar os sons nos ganchos (sons CC0); textos revisados.
 - **Pronto quando:** a campanha completa roda a 60 fps no S24 FE, e o Arthur joga do nível 1 ao final.
 
-**Ordem e paralelismo:** E0 → E1 → (E2 ∥ E3) → E4 → E5 → (E6 ∥ E7) → E8 → E9 → E10 → E11 → E12 → E13.
+**Ordem e paralelismo (v1.1):** E0 → E1a → E1b → E1c → (E2 ∥ E3) → E4 → E5 Savana → E6 combate → E7 aviões (usa as armas e projéteis da E6, então não é paralela) → **E9 navio tier 1** (antes da Caverna, para fechar cedo o ciclo ilha, navio, sinalizador e drop e calibrar XP e loot) → E8 Caverna (com **mergulho de verdade**, além do oxigênio) → E10 Ilha Pirata → E11 piratas tier 2 → E12 Vulcão + final → E13. **Piratas tier 3 (abordagem na jangada) ficam para depois da expansão** (decisão provisória da seção 27).
 
 ## 26. Lista mestra de downloads
 
@@ -920,3 +1005,12 @@ Cada fase termina **testável no celular**, com APK, prints antes e depois, test
 5. **Formato dos modelos:** só `.fbx` (recomendado) ou também `.glb` (precisa do pacote glTFast)?
 6. **Tema:** manter o sabor brasileiro nas comidas e nomes, ou deixar neutro?
 7. **Piratas tier 3** (abordagem na jangada): manter no plano ou cortar, se o desempenho apertar?
+
+**Padrões provisórios (v1.1), valendo até o Arthur responder:**
+1. GDD aprovado para começar a E1 (o Arthur mandou começar).
+2. Final: Farol de Resgate com o avião cargueiro.
+3. Ritmo: o da seção 5, ajustado na E13 jogando.
+4. Inventário limitado: **depois** da expansão.
+5. Modelos: **só `.fbx`**.
+6. Tema: **manter** o sabor atual (comidas e nomes como estão hoje).
+7. Piratas tier 3: **adiados** para depois da expansão (o final usa tier 2).
