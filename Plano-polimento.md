@@ -53,17 +53,17 @@ As tarefas daqui usam o código **P** (ex.: `P2-03`). Quando uma tarefa P cobre 
 
 ## P1 — Céu, luz e atmosfera (cobre C1-02, C1-05 e C1-09)
 
-- [ ] **P1-01** **Skybox próprio:**
+- [x] **P1-01** **Skybox próprio:**
   - degradê de 3 cores (topo, meio e horizonte);
   - disco do sol com brilho em volta, lua com halo e estrelas à noite;
   - **nuvens estilizadas** em 2 camadas que andam com o vento: textura pintada ou ruído barato no shader, com bordas fofas e sombra embaixo.
-- [ ] **P1-02** **Paleta dos 6 momentos do dia**, revisada contra a seção 4.2 do plano:
+- [x] **P1-02** **Paleta dos 6 momentos do dia**, revisada contra a seção 4.2 do plano:
   - pôr do sol de verdade, com céu laranja, rosa e roxo e **mar nunca verde**;
   - noite azulada legível (nunca preta), com a lua iluminando.
-- [ ] **P1-03** **Neblina com a cor do horizonte** em cada hora. A ilha fica visível ao longe, suave e não cinza.
-- [ ] **P1-04** **Luz:** cor e intensidade do sol por hora; ambiente em degradê (céu, horizonte, chão); sombras ligadas (curtas e suaves no Alto).
-- [ ] **P1-05** **Pós-processamento:** tonemapping neutro, ajuste de cor (saturação e contraste), bloom leve (sol, espuma, fogo), vinheta sutil. Medir o custo no celular.
-- [ ] **P1-06** **Tempestade** usando só o que já existe (chuva e ondas): céu escuro e pesado, ondas maiores, chuva fina e densa (sem riscos grossos), relâmpago clareando o céu de vez em quando.
+- [x] **P1-03** **Neblina com a cor do horizonte** em cada hora. A ilha fica visível ao longe, suave e não cinza.
+- [x] **P1-04** **Luz:** cor e intensidade do sol por hora; ambiente em degradê (céu, horizonte, chão); sombras ligadas (curtas e suaves no Alto).
+- [x] **P1-05** **Pós-processamento:** tonemapping neutro, ajuste de cor (saturação e contraste), bloom leve (sol, espuma, fogo), vinheta sutil. Medir o custo no celular.
+- [x] **P1-06** **Tempestade** usando só o que já existe (chuva e ondas): céu escuro e pesado, ondas maiores, chuva fina e densa (sem riscos grossos), relâmpago clareando o céu de vez em quando.
 
 ## P2 — Água (cobre C1-03 e C1-04)
 

@@ -659,10 +659,10 @@ Tamanho de cada camada: **P** (poucos dias), **M** (1 a 2 semanas) ou **G** (3 s
 **Objetivo:** o jogo passa a ter a "cara" final.
 
 - [ ] **C1-01** Shader `Jogo/Toon` + variante folhagem (4.4).
-- [ ] **C1-02** Céu com nuvens, sol, lua e estrelas + seis momentos do dia no `CicloDia` (4.6).
+- [x] **C1-02** Céu com nuvens, sol, lua e estrelas + seis momentos do dia no `CicloDia` (4.6).
 - [ ] **C1-03** Água v2: cores, horizonte, espuma na jangada e nas ilhas, respingos, rastro (4.7), com versão leve no perfil Baixo.
 - [ ] **C1-04** Embaixo d'água (base) (4.8).
-- [ ] **C1-05** Pós-processamento leve, com custo medido no S24 FE.
+- [x] **C1-05** Pós-processamento leve, com custo medido no S24 FE.
 - [ ] **C1-06** Gerador de texturas pintadas (madeira, plástico, folha, pano, metal enferrujado, pedra, areia).
 - [ ] **C1-07** Jangada nova: tábuas irregulares, barris e garrafões boiando por baixo, bordas chanfradas, variações pra não repetir.
 - [ ] **C1-08** Braço e mão em primeira pessoa + animações procedurais + modelos das ferramentas atuais (gancho, vara, lança).

@@ -238,3 +238,16 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - **Antigravity:** o Arthur pediu para usar o Antigravity nas revisões. O `ferramentas\revisar-antigravity.ps1` chama o `agy` sem janela (pedido pela entrada padrão; `-ComDiff` junta o diff, porque ele não pode rodar comandos). Revisões do P0: Codex (5 problemas) e depois Antigravity (5 problemas), todos corrigidos.
 - **Lição:** abrir o Unity (até em batchmode) enquanto o celular mede derruba o adb, e a medição cai. Anotado no AGENTS.md.
 - **Achado para o P2/P3:** nas vistas 07 e 09, **o mar cobre parte do convés** da jangada 10×10 (as ondas passam por cima das tábuas). Precisa de máscara da água embaixo da jangada ou jangada mais alta.
+
+## 2026-11-22 — Claude (terminal) — P1: céu, luz e atmosfera
+- **Codex sem limite** (o Arthur avisou). O Antigravity passou a implementar também: escreveu o `Ceu.shader` (P1-01) e o `GerarTexturaNuvens.cs`, e o Claude revisou. O resto foi escrito pelo Claude e revisado pelo Antigravity, que achou 11 problemas reais, todos corrigidos (lua no mesmo lado do sol, nuvens disparando com a mudança do vento, salto de luz sol/lua, alfa da cor na tempestade noturna, estáticos sem reset, `pow(0,4)` no mar, chuva sumindo ao recentrar).
+- **P1-01 a P1-06 feitos:**
+  - céu com degradê, sol, lua, estrelas e nuvens em 2 camadas;
+  - `PaletaCeu` com 6 momentos, mar azul-lilás no pôr do sol e noite azulada;
+  - neblina na cor do horizonte;
+  - luz e ambiente por hora;
+  - pós leve, **sem tonemapping** (o neutro lavava as cores);
+  - `Tempestade` com céu azul-ardósia, ondas 1,5×, chuva fina e relâmpagos. A cena de estresse liga a tempestade (pior caso) e a chuva provisória saiu.
+- O mar agora usa a cor da hora (`_AguaRasa`/`_AguaFunda`) e a luz só sombreia. Antes, multiplicar pela luz laranja deixava o mar **marrom** no pôr do sol.
+- **Medido no S24 FE:** 60,0 fps no jogo e no estresse; **+1 ms de GPU** (jogo 4,6 ms, estresse 6,5 ms). Tabela em `Capturas/linha-de-base.md`.
+- Ficou para depois: o mar está claro e saturado demais (o P2 refaz a água); as nuvens da noite ainda estão claras; as sondas de luz da C1-09 ficam para a ilha (P5-04).

@@ -40,6 +40,15 @@ Como o polimento vai pesar principalmente na GPU (céu, água, sombras e pós-pr
 - **A cena de estresse desenha uns 600 objetos separados por quadro, com pico de 975.** Cada entulho e cada peça é desenhado sozinho (lotes = chamadas de desenho). Instâncias, malhas combinadas e atlas (P3-07 e P9-02) devem baixar muito isso.
 - O "1% pior" de uns 18 ms vem de quadros soltos de 25 a 40 ms. Vale olhar no P9.
 
+## Depois de cada bloco
+
+| Bloco | Jogo normal: fps · CPU · GPU · desenhos | Estresse: fps · CPU · GPU · desenhos (pico) |
+|---|---|---|
+| Linha de base (P0) | 60,0 · 4,9 · 3,6 ms · 30 | 60,0 · 7,0 · 5,7 ms · 598 (975) |
+| P1 céu, luz, pós (22/11 12:20) | 60,0 · 5,6 · 4,6 ms · 41 | 60,0 · 7,2 · 6,5 ms · 634 (1124) |
+
+O P1 custou cerca de **+1 ms de GPU** (céu, nuvens, bloom e vinheta) e +11 chamadas de desenho (skybox e pós-processamento).
+
 ## Prints de referência ("antes")
 
 Ficam em `Capturas\antes\`. As vistas 01 a 06 são de 22/11 08:13 e as 07 a 09 (com a interface) de 22/11 11:18.
