@@ -87,6 +87,7 @@ namespace Jogo.UI
             CriarCalor(); // E4: termômetro
             CriarCentro();
             CriarBussola();
+            CriarAlvoVida();
             CriarColetas();
             // Os modais ficam acima de todos os controles e efeitos, no Canvas dinâmico.
             Image bloqueio = Imagem("Bloqueio dos paineis", dinamico, Meio, Vector2.zero, Vector2.zero, null, TemaUI.Sombra, true);
@@ -136,6 +137,7 @@ namespace Jogo.UI
             AtualizarAcoes();
             AtualizarFerramentas();
             AtualizarAlerta();
+            AtualizarAlvoVida();
             AtualizarBussola();
             AtualizarAvisos();
             AtualizarColetas();

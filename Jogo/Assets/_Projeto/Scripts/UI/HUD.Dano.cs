@@ -26,9 +26,37 @@ namespace Jogo.UI
         private int ultimoQuadroMordidaHud = -1;
         private string avisoMordidaHud;
         private int versaoAvisoMordidaHud = -1;
+        private Image telaReviver;
+        private Partida partidaReviver;
+        private float reviverRestante;
+
+        private void AoReviver() => reviverRestante = Jogo.Combate.ConfiguracaoCombate.Atual != null
+            ? Jogo.Combate.ConfiguracaoCombate.Atual.duracaoReviver : 1.5f;
+
+        private void AtualizarReviver(Partida partida)
+        {
+            if (partidaReviver != partida)
+            {
+                if (partidaReviver != null) partidaReviver.Eventos.JogadorRevivido -= AoReviver;
+                partidaReviver = partida;
+                if (partidaReviver != null) partidaReviver.Eventos.JogadorRevivido += AoReviver;
+            }
+            if (telaReviver == null) return;
+            bool mostrar = reviverRestante > 0f;
+            if (telaReviver.gameObject.activeSelf != mostrar) telaReviver.gameObject.SetActive(mostrar);
+            if (!mostrar) return;
+            float duracao = Jogo.Combate.ConfiguracaoCombate.Atual != null ? Jogo.Combate.ConfiguracaoCombate.Atual.duracaoReviver : 1.5f;
+            // Escurece imediatamente; sustenta a primeira metade e revela a cena na segunda.
+            telaReviver.color = new Color(0f, 0f, 0f, Mathf.Clamp01(reviverRestante / Mathf.Max(0.01f, duracao * 0.5f)));
+            reviverRestante = Mathf.Max(0f, reviverRestante - Time.unscaledDeltaTime);
+        }
 
         private void OnDisable()
         {
+            DesligarAlvoVida();
+            if (partidaReviver != null) partidaReviver.Eventos.JogadorRevivido -= AoReviver;
+            partidaReviver = null; reviverRestante = 0f;
+            if (telaReviver != null) telaReviver.gameObject.SetActive(false);
             if (inscritoMensagemDano && partidaLigada != null)
             {
                 partidaLigada.Mensagem -= AoReceberMensagemDano;
@@ -44,6 +72,7 @@ namespace Jogo.UI
             }
 
             Partida partida = Partida.Instancia;
+            AtualizarReviver(partida);
             if (partida != null && !inscritoMensagemDano)
             {
                 if (partidaLigada == null) partidaLigada = partida;
@@ -61,6 +90,12 @@ namespace Jogo.UI
         private void CriarVinhetaDano()
         {
             vinhetaDanoCriada = true;
+            RectTransform tela = Novo("Reviver", canvasRaiz.transform, Meio, Vector2.zero, Vector2.zero);
+            Esticar(tela);
+            telaReviver = tela.gameObject.AddComponent<Image>();
+            telaReviver.raycastTarget = false;
+            telaReviver.color = Color.black;
+            tela.gameObject.SetActive(false);
 
             CatalogoEfeitos catalogo = CatalogoEfeitos.Atual;
             Sprite sprite = catalogo != null ? catalogo.vinhetaDano : null;

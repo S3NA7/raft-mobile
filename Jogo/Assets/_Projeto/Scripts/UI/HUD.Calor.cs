@@ -26,6 +26,7 @@ namespace Jogo.UI
 
         private void AtualizarCalor()
         {
+            VerificarReceitasAprendidas(); // E5: blueprint aprendido aparece na mochila
             if (termometro == null) return;
             int nivel = SistemaCalor.NivelAtual;
             if (nivel != nivelCalorMostrado)

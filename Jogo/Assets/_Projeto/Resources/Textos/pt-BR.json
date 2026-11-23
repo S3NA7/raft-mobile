@@ -409,6 +409,14 @@
                        "texto":  "Horta"
                    },
                    {
+                       "chave":  "aviso.receita_bloqueada",
+                       "texto":  "Você ainda não aprendeu esta receita"
+                   },
+                   {
+                       "chave":  "aviso.caixa_no_mar",
+                       "texto":  "Já tem uma caixa boiando"
+                   },
+                   {
                        "chave":  "evento.abrir_caixa",
                        "texto":  "Abrir caixa"
                    },
@@ -667,6 +675,40 @@
     {"chave":"item.ancora","texto":"Âncora"},
     {"chave":"construcao.ancora","texto":"Âncora"},
     {"chave":"estacao.baixar_ancora","texto":"Baixar âncora"},
-    {"chave":"estacao.recolher_ancora","texto":"Recolher âncora"}
+    {"chave":"estacao.recolher_ancora","texto":"Recolher âncora"},
+    {"chave":"bioma.savana","texto":"Ilha Savana"},
+    {"chave":"item.pedra_sol","texto":"Pedra do Sol"},
+    {"chave":"item.pedra_lua","texto":"Pedra da Lua"},
+    {"chave":"item.pedra_onda","texto":"Pedra da Onda"},
+    {"chave":"item.pa","texto":"Pá"},
+    {"chave":"item.tocha","texto":"Tocha"},
+    {"chave":"item.blueprint_tocha","texto":"Projeto da tocha"},
+    {"chave":"item.fruta_seca","texto":"Fruta seca"},
+    {"chave":"item.madeira_seca","texto":"Madeira seca"},
+    {"chave":"item.fibra","texto":"Fibra"},
+    {"chave":"item.pistola_sinalizadora","texto":"Pistola sinalizadora"},
+    {"chave":"item.cartucho","texto":"Cartucho sinalizador"},
+    {"chave":"savana.ler_pintura","texto":"Observar pintura"},
+    {"chave":"savana.pintura_ordem","texto":"Ordem na pedra: Sol > Lua > Onda"},
+    {"chave":"savana.blueprint_aprendido","texto":"Receita aprendida: {0}"},
+    {"chave":"colecionavel.savana/pista_totens","texto":"Pista: Sol, Lua e Onda na laje"},
+    {"chave":"colecionavel.savana/pista_arvores","texto":"Pista: siga as marcas nos troncos"},
+    {"chave":"colecionavel.savana/pista_caverna","texto":"Nota: leve fogo para a próxima ilha"},
+    {"chave":"colecionavel.savana/artefato_estatua","texto":"Ídolo de arenito da Savana"},
+    {"chave":"colecionavel.savana/artefato_pingente","texto":"Pingente solar antigo"},
+    {"chave":"item.espada_sucata","texto":"Espada de sucata"},
+    {"chave":"item.arco","texto":"Arco"},
+    {"chave":"item.besta","texto":"Besta"},
+    {"chave":"item.flecha","texto":"Flecha"},
+    {"chave":"item.virote","texto":"Virote"},
+    {"chave":"item.bala_canhao","texto":"Bala de canhão"},
+    {"chave":"item.canhao","texto":"Canhão"},
+    {"chave":"construcao.canhao","texto":"Canhão"},
+    {"chave":"combate.usar_canhao","texto":"Assumir canhão"},
+    {"chave":"combate.sair_canhao","texto":"Sair do canhão"},
+    {"chave":"combate.sem_municao","texto":"Sem munição"},
+    {"chave":"combate.mirar","texto":"Mirar"},
+    {"chave":"combate.atirar","texto":"Atirar"},
+    {"chave":"combate.sinalizar","texto":"Sinalizar"}
   ]
 }

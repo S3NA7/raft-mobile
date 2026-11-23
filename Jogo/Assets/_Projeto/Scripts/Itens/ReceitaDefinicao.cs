@@ -27,5 +27,7 @@ namespace Jogo.Itens
 
         [Tooltip("Posição na lista da mochila (menor aparece primeiro).")]
         public int ordem;
+        [Tooltip("E5: só aparece e só fabrica depois de aprender o blueprint (EstadoJogo.receitasConhecidas).")]
+        public bool precisaBlueprint;
     }
 }

@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-6076823917300420552
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5cca527c93b66746b26df0db9aadb4d, type: 3}
+  m_Name: Efeito pistola_sinalizadora
+  m_EditorClassIdentifier: Jogo.Core::Jogo.Itens.EfeitoEquipar
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 728d2ce98928e214c9c67419561a3b4d, type: 3}
+  m_Name: pistola_sinalizadora
+  m_EditorClassIdentifier: Jogo.Core::Jogo.Itens.ItemDefinicao
+  id: pistola_sinalizadora
+  nome: Pistola sinalizadora
+  cor: {r: 0.92, g: 0.42, b: 0.18, a: 1}
+  forma: 0
+  versaoDados: 2
+  categoria: 3
+  pilhaMaxima: 1
+  equipavel: 1
+  sempreDisponivel: 0
+  ordemBarra: 40
+  acaoPrincipal: 5
+  efeitos:
+  - {fileID: -6076823917300420552}
+  prefabVisual: {fileID: 1793947510602248311, guid: 06a1d0392e7545d45bdec7710067bcc1, type: 3}
+  icone: {fileID: 0}
+  fome: 0
+  sede: 0
+  sobraAoUsar: 

@@ -354,7 +354,7 @@ namespace Jogo.Construcao
         public bool AdicionarEstacao(Vector2Int celula, string tipo, float angulo = 0f)
         {
             if (!PodeColocarEstacao(celula)) return false;
-            if (tipo == "ancora" && !PodeColocarAncora(celula, ((Mathf.RoundToInt(angulo / 90f) % 4) + 4) % 4)) return false;
+            if ((tipo == "ancora" || tipo == "canhao") && !PodeColocarAncora(celula, ((Mathf.RoundToInt(angulo / 90f) % 4) + 4) % 4)) return false;
             var nova = new DadosEstacao(celula.x, celula.y, tipo) { angulo = angulo };
             dados.estacoes.Add(nova);
             CriarEstacao(nova);
@@ -543,7 +543,7 @@ namespace Jogo.Construcao
             GameObject objeto = FabricaVisual.CriarEstacao(estacao.tipo, transform);
             objeto.transform.localPosition = PosicaoLocal(posicao);
             // A rede aponta para fora da jangada; as outras estações ficam alinhadas à grade.
-            objeto.transform.localRotation = (estacao.tipo == "rede" || estacao.tipo == "ancora") ? Quaternion.Euler(0f, estacao.angulo, 0f) : Quaternion.identity;
+            objeto.transform.localRotation = (estacao.tipo == "rede" || estacao.tipo == "ancora" || estacao.tipo == "canhao") ? Quaternion.Euler(0f, estacao.angulo, 0f) : Quaternion.identity;
             objeto.AddComponent<PecaJangada>().Configurar(this, posicao, true);
             objeto.AddComponent<EstacaoVisual>().Configurar(estacao, this);
             estacoes[posicao] = objeto;

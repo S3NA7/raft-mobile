@@ -25,6 +25,13 @@ namespace Jogo.Ferramentas
         /// <summary>Chamado pelo terminal (sem -quit): fecha o Unity com 0 (9 prints) ou 1 (falhou).</summary>
         public static void TirarPeloTerminal() => Iniciar(sairNoFim: true);
 
+        /// <summary>E5+: fotografa a ilha temática no jogo (FotografoIlha), carregada perto da jangada.</summary>
+        public static void TirarIlhaTematica()
+        {
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();
+            ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(FotografoIlha), true, 240f);
+        }
+
         /// <summary>Frente 2-A (portão): sequência do tubarão rodeando, atacando e recuando (FotografoTubarao).</summary>
         public static void TirarSequenciaTubarao()
         {

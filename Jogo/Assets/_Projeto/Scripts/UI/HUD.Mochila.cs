@@ -52,6 +52,16 @@ namespace Jogo.UI
         private string itemSelecionadoMochila;
         private ReceitaDefinicao receitaSelecionadaMochila;
         private bool mochilaSuja;
+        private int receitasConhecidasMostradas = -1;
+
+        // Aprender um blueprint não mexe no inventário: confere a contagem e marca a mochila para refazer.
+        // (Chamado a cada quadro pelo AtualizarCalor; o HUD.Dano já usa o LateUpdate.)
+        private void VerificarReceitasAprendidas()
+        {
+            Partida partida = Partida.Instancia;
+            if (partida != null && partida.Estado != null && partida.Estado.receitasConhecidas.Count != receitasConhecidasMostradas)
+                mochilaSuja = true;
+        }
 
         private static readonly Comparison<PilhaItem> PorNome =
             (a, b) => string.Compare(BancoItens.Nome(a.id), BancoItens.Nome(b.id), StringComparison.CurrentCulture);
@@ -151,7 +161,20 @@ namespace Jogo.UI
                 }
                 listaReceitas.sizeDelta = new Vector2(692f, Mathf.Max(622f, indice * 136f + 16f));
             }
-            for (int i = 0; i < linhasReceita.Count; i++) AtualizarLinhaReceita(linhasReceita[i], inventario);
+            // E5: receitas de blueprint só aparecem depois de aprendidas; as visíveis se reorganizam.
+            int visiveis = 0;
+            for (int i = 0; i < linhasReceita.Count; i++)
+            {
+                LinhaMochila linha = linhasReceita[i];
+                bool visivel = !linha.receita.precisaBlueprint || partida.ConheceReceita(linha.receita.resultado);
+                if (linha.fundo.gameObject.activeSelf != visivel) linha.fundo.gameObject.SetActive(visivel);
+                if (!visivel) continue;
+                linha.fundo.rectTransform.anchoredPosition = new Vector2(346f, -70f - visiveis * 136f);
+                visiveis++;
+                AtualizarLinhaReceita(linha, inventario);
+            }
+            listaReceitas.sizeDelta = new Vector2(692f, Mathf.Max(622f, visiveis * 136f + 16f));
+            receitasConhecidasMostradas = partida.Estado.receitasConhecidas.Count;
         }
 
         private CelulaMochila CriarCelulaItem(string id)

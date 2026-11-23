@@ -18,6 +18,8 @@ namespace Jogo.Combate
         {
             Desligar(); Estado = estado;
             Estado.Ferida += AoFerir; Estado.Morreu += AoMorrer; Estado.Curada += AoCurar;
+            var alvo = GetComponent<AlvoCombate>() ?? gameObject.AddComponent<AlvoCombate>();
+            alvo.Configurar(this);
         }
         public void ReceberDano(in Dano dano) { if (!Invencivel) Estado?.Receber(dano, Time.timeAsDouble); }
         public void Curar(float valor) => Estado?.Curar(valor);

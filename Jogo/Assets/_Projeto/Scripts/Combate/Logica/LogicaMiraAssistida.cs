@@ -26,7 +26,7 @@ namespace Jogo.Combate
     {
         /// <summary>
         /// Escolhe o melhor alvo dentro do cone de <paramref name="anguloConeGraus"/> e do alcance.
-        /// Desempata pelo menor ângulo; ângulos próximos (&lt; 1°) desempatam pela menor distância.
+        /// Prefere o mais próximo; empates de distância usam o menor ângulo.
         /// </summary>
         public static bool EscolherAlvo(
             Vector3 origem,
@@ -57,14 +57,13 @@ namespace Jogo.Combate
                 if (distancia <= 1e-4f || distancia - c.raio > alcanceMaximo) continue;
 
                 float anguloCentro = Vector3.Angle(frente, delta / distancia);
-                // Margem angular proporcional ao raio aparente do alvo, limitada para não abrir demais o cone.
-                float margemRaio = Mathf.Min(6f, Mathf.Atan2(c.raio, distancia) * Mathf.Rad2Deg * 0.5f);
-                float anguloEfetivo = Mathf.Max(0f, anguloCentro - margemRaio);
+                // O centro precisa estar no cone: alvos grandes não puxam a mira de fora dele.
+                float anguloEfetivo = anguloCentro;
                 if (anguloEfetivo > anguloConeGraus) continue;
 
                 bool melhor = indiceMelhor < 0
-                    || anguloEfetivo < anguloMelhor - 1f
-                    || (Mathf.Abs(anguloEfetivo - anguloMelhor) <= 1f && distancia < melhorDistancia);
+                    || distancia < melhorDistancia
+                    || (Mathf.Approximately(distancia, melhorDistancia) && anguloEfetivo < anguloMelhor);
                 if (melhor)
                 {
                     indiceMelhor = i;
@@ -100,7 +99,7 @@ namespace Jogo.Combate
             Vector3 dirAlvo = paraAlvo / Mathf.Sqrt(distSq);
 
             float angulo = Vector3.Angle(frente, dirAlvo);
-            if (angulo <= 0.001f || angulo > anguloConeGraus + 6f) return frente;
+            if (angulo <= 0.001f || angulo > anguloConeGraus) return frente;
 
             return Vector3.Slerp(frente, dirAlvo, f).normalized;
         }

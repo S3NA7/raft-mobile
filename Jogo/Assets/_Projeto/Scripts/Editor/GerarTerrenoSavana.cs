@@ -1,0 +1,619 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Jogo.Ferramentas
+{
+    /// <summary>
+    /// Gera a malha esculpida do terreno da Ilha Savana (E5) e salva em
+    /// <c>Assets/_Projeto/Modelos/Savana/TerrenoSavana.asset</c>.
+    ///
+    /// Características:
+    /// - Raio médio da praia na linha d'água = 22 m (coerente com BiomaDefinicao.raioPraia = 22),
+    ///   estendendo-se sob a água até 38 m (descendo suavemente até ~-3,4 m para o raso turquesa);
+    /// - Enseada larga ao Sul (-Z) para desembarque, amplo platô dourado central (~1,4 a 2,1 m),
+    ///   colina arenosa/terracota a Leste (~4,8 m, escalável) e afloramento a Noroeste (~4,1 m);
+    /// - Grade radial adaptativa (~3.400 triângulos), normais suaves na praia/platô e levemente
+    ///   facetadas nas encostas de arenito;
+    /// - Paleta seca e dourada de savana com cor de vértice em espaço Linear (compatível com Jogo/Toon).
+    /// </summary>
+    public static class GerarTerrenoSavana
+    {
+        private const string PastaRaiz = "Assets/_Projeto";
+        private const string PastaModelos = PastaRaiz + "/Modelos";
+        private const string PastaSavana = PastaModelos + "/Savana";
+        public const string CaminhoAssetMalha = PastaSavana + "/TerrenoSavana.asset";
+
+        /// <summary>Raio médio da linha d'água (m), usado no BiomaDefinicao.raioPraia.</summary>
+        public const float RaioPraiaMedio = 22f;
+        private const float RaioBordaExterna = 38f;
+        private const float MargemBaseInterpolacao = 8.5f;
+
+        // Sementes fixas: geração 100% determinística.
+        private const uint SementeCosta = 5107u;
+        private const uint SementeDegrau = 6311u;
+        private const uint SementeRelevo = 7417u;
+        private const uint SementeMorro = 8521u;
+        private const uint SementeCor = 9623u;
+        private const uint SementeJitter = 4219u;
+
+        // Paleta Savana (sRGB, alinhada ao modelar_savana.py: terra dourada/ocre + arenito terracota).
+        private static readonly Color CorAreiaFunda = CorHex(0xA8, 0x84, 0x4A);
+        private static readonly Color CorAreiaMolhada = CorHex(0xC4, 0x9B, 0x5D);
+        private static readonly Color CorAreiaSeca = CorHex(0xE8, 0xC8, 0x84);
+        private static readonly Color CorAreiaClara = CorHex(0xF1, 0xD7, 0x9A);
+
+        private static readonly Color CorTerraDourada = CorHex(0xD6, 0xA8, 0x58);
+        private static readonly Color CorTerraSol = CorHex(0xE2, 0xB7, 0x71);
+        private static readonly Color CorTerraSecaEscura = CorHex(0xB8, 0x84, 0x3E);
+        private static readonly Color CorPalhaOliva = CorHex(0xB5, 0x9B, 0x4C);
+
+        private static readonly Color CorArenitoBase = CorHex(0xB4, 0x62, 0x41);
+        private static readonly Color CorArenitoLuz = CorHex(0xD1, 0x7F, 0x58);
+        private static readonly Color CorArenitoSombra = CorHex(0x8C, 0x47, 0x30);
+
+        private enum ModoRaioAnel
+        {
+            FracaoCosta,
+            MargemExterna,
+            InterpolacaoBorda
+        }
+
+        private readonly struct DefinicaoAnel
+        {
+            public readonly int Setores;
+            public readonly ModoRaioAnel Modo;
+            public readonly float Valor;
+            public readonly float FatorJitter;
+
+            public DefinicaoAnel(int setores, ModoRaioAnel modo, float valor, float fatorJitter)
+            {
+                Setores = setores;
+                Modo = modo;
+                Valor = valor;
+                FatorJitter = fatorJitter;
+            }
+        }
+
+        private static readonly DefinicaoAnel[] Aneis =
+        {
+            // Miolo do platô central (16 setores)
+            new DefinicaoAnel(16, ModoRaioAnel.FracaoCosta, 0.070f, 0.40f),
+            new DefinicaoAnel(16, ModoRaioAnel.FracaoCosta, 0.140f, 0.65f),
+
+            // Transição 16 -> 32 (32 setores)
+            new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.210f, 0.80f),
+            new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.280f, 0.85f),
+            new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.345f, 0.90f),
+
+            // Platô, colinas, degrau, praia e linha d'água (64 setores)
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.405f, 0.95f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.465f, 0.95f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.525f, 0.95f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.585f, 0.90f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.640f, 0.85f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.695f, 0.80f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.745f, 0.72f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.795f, 0.65f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.840f, 0.55f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.882f, 0.45f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.920f, 0.32f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.955f, 0.18f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.980f, 0.08f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 1.000f, 0.00f), // linha d'água (y = 0)
+
+            // Água rasa arenosa (64 setores)
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 0.85f, 0.20f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 1.90f, 0.30f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 3.20f, 0.40f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 4.80f, 0.42f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 6.60f, 0.35f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 8.50f, 0.25f),
+
+            // Fundo externo até 38 m (32 setores)
+            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.28f, 0.20f),
+            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.56f, 0.15f),
+            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.80f, 0.08f),
+            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 1.00f, 0.00f)
+        };
+
+        /// <summary>Cria ou atualiza a malha do terreno da Savana preservando o mesmo GUID.</summary>
+        public static Mesh Gerar()
+        {
+            GarantirPasta(PastaRaiz, "Modelos");
+            GarantirPasta(PastaModelos, "Savana");
+
+            ConstruirGeometriaBase(out Vector3[] posicoesBase, out int[] indicesBase);
+            Vector3[] normaisSuaves = CalcularNormaisSuaves(posicoesBase, indicesBase);
+
+            ConstruirMalhaFinal(
+                posicoesBase,
+                indicesBase,
+                normaisSuaves,
+                out Vector3[] verticesFinais,
+                out Vector3[] normaisFinais,
+                out Color[] coresFinais,
+                out int[] triangulosFinais);
+
+            Mesh malha = AssetDatabase.LoadAssetAtPath<Mesh>(CaminhoAssetMalha);
+            bool existente = malha != null;
+            if (existente) malha.Clear(false);
+            else malha = new Mesh();
+
+            malha.name = "TerrenoSavana";
+            malha.indexFormat = verticesFinais.Length > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            malha.vertices = verticesFinais;
+            malha.normals = normaisFinais;
+            malha.colors = coresFinais;
+            malha.triangles = triangulosFinais;
+            malha.RecalculateBounds();
+            malha.Optimize();
+
+            if (existente) EditorUtility.SetDirty(malha);
+            else AssetDatabase.CreateAsset(malha, CaminhoAssetMalha);
+
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[GerarTerrenoSavana] Malha {(existente ? "atualizada" : "gerada")} em {CaminhoAssetMalha}: " +
+                      $"{triangulosFinais.Length / 3} triângulos, {verticesFinais.Length} vértices.");
+            return malha;
+        }
+
+        /// <summary>Altura exata (m, espaço local da ilha) da superfície do terreno da Savana em (x, z).</summary>
+        public static float Altura(float x, float z)
+        {
+            float r = Mathf.Sqrt(x * x + z * z);
+            float dirX = r > 1e-5f ? x / r : 1f;
+            float dirZ = r > 1e-5f ? z / r : 0f;
+
+            float rCosta = RaioCosta(dirX, dirZ);
+            float distCosta = r - rCosta;
+
+            if (distCosta >= 0f)
+            {
+                float tFundo = Mathf.Clamp01(distCosta / 16f);
+                float hAgua = -3.40f * (0.74f * tFundo + 0.26f * SuavizarQuintica(tFundo));
+                float pesoBanco = SuavizarQuintica(Mathf.Clamp01((distCosta - 1.0f) / 5.0f));
+                float bancoAreia = (Perlin2D(x * 0.08f + 5.1f, z * 0.08f + 9.7f, SementeRelevo + 31u) - 0.5f) * 0.24f;
+                return hAgua + bancoAreia * pesoBanco;
+            }
+
+            float dentro = -distCosta;
+
+            // 1. Praia larga e suave (0 até ~0,58 m).
+            float tPraia = Mathf.Clamp01(dentro / 5.2f);
+            float hPraia = 0.58f * Mathf.Sin(tPraia * (Mathf.PI * 0.5f));
+
+            // 2. Degrau suave para o platô dourado da savana (~1,55 m).
+            float ruidoDegrau = (Perlin2D(x * 0.09f + 13.4f, z * 0.09f + 7.2f, SementeDegrau) - 0.5f) * 1.8f;
+            float inicioDegrau = 3.4f + ruidoDegrau;
+            float fatorPlato = SuavizarQuintica(Mathf.Clamp01((dentro - inicioDegrau) / 3.8f));
+            float hPlato = 0.98f * fatorPlato;
+
+            // 3. Ondulação suave de dunas/savana no interior.
+            float ondulacao = (Perlin2D(x * 0.065f + 3.8f, z * 0.065f + 11.2f, SementeRelevo) - 0.5f) * 0.55f
+                            + (Perlin2D(x * 0.14f + 21.5f, z * 0.14f + 6.4f, SementeRelevo + 97u) - 0.5f) * 0.18f;
+            float pesoOndulacao = SuavizarQuintica(Mathf.Clamp01(dentro / 3.2f)) * (0.20f + 0.80f * fatorPlato);
+            float hOndulacao = ondulacao * pesoOndulacao;
+
+            // 4. Relevos de arenito da savana (colina Leste + afloramento Noroeste + lombinho Sudoeste).
+            float mascaraInterior = SuavizarQuintica(Mathf.Clamp01((dentro - 2.4f) / 4.2f));
+            float hMorros = AvaliarMorros(x, z) * mascaraInterior;
+
+            // 5. Clareira dos totens levemente nivelada em torno de (0, 2) para o puzzle ficar limpo.
+            float dClareira = Mathf.Sqrt(x * x + (z - 2.5f) * (z - 2.5f));
+            float pesoClareira = 1f - SuavizarCubica(Mathf.Clamp01((dClareira - 4.5f) / 4.5f));
+            float alturaBruta = hPraia + hPlato + hOndulacao + hMorros;
+            return Mathf.Lerp(alturaBruta, 1.72f, pesoClareira * 0.72f);
+        }
+
+        /// <summary>Raio da linha d'água (y = 0): média ~22 m, enseada ao Sul (-Z) para desembarque.</summary>
+        public static float RaioCosta(float dirX, float dirZ)
+        {
+            float raio = 21.8f + 1.4f * (dirX * dirX - dirZ * dirZ);
+
+            // Lóbulos naturais da ilha (Leste, Oeste, Norte)
+            raio += 2.6f * PesoDirecao(dirX, dirZ, 0.9659f, 0.2588f, 0.30f);   // Leste-Nordeste
+            raio += 2.2f * PesoDirecao(dirX, dirZ, -0.9397f, -0.3420f, 0.30f); // Oeste-Sudoeste
+            raio += 2.4f * PesoDirecao(dirX, dirZ, -0.2588f, 0.9659f, 0.32f);  // Norte-Noroeste
+            raio += 1.5f * PesoDirecao(dirX, dirZ, 0.5736f, -0.8192f, 0.45f);  // Cabo Sudeste
+
+            // Enseada acolhedora ao Sul (-Z) e reentrância suave a Nordeste
+            raio -= 4.2f * PesoDirecao(dirX, dirZ, -0.0872f, -0.9962f, 0.58f);
+            raio -= 1.8f * PesoDirecao(dirX, dirZ, 0.6428f, 0.7660f, 0.62f);
+
+            float irreg = (Perlin2D(dirX * 1.5f + 4.3f, dirZ * 1.5f + 8.7f, SementeCosta) - 0.5f) * 1.45f;
+            return raio + irreg;
+        }
+
+        private static float PesoDirecao(float dirX, float dirZ, float alvoX, float alvoZ, float cosAbertura)
+        {
+            float d = dirX * alvoX + dirZ * alvoZ;
+            if (d <= cosAbertura) return 0f;
+            return SuavizarQuintica((d - cosAbertura) / (1f - cosAbertura));
+        }
+
+        private static float AvaliarMorros(float x, float z)
+        {
+            // 1. Colina Leste (11.5, 3.0): ~+3,2 m acima do platô (rampa oeste suave, face leste mais íngreme).
+            float dx = x - 11.5f;
+            float dz = z - 3.0f;
+            float tLado = SuavizarQuintica(Mathf.Clamp01((dx + 2.0f) / 4.5f));
+            float rx = Mathf.Lerp(9.0f, 6.2f, tLado);
+            const float rz = 8.2f;
+            float q1 = Mathf.Sqrt((dx / rx) * (dx / rx) + (dz / rz) * (dz / rz));
+            float mod1 = 1f + (Perlin2D(x * 0.14f + 19.2f, z * 0.14f + 8.6f, SementeMorro) - 0.5f) * 0.18f;
+            float hLeste = 3.15f * SuavizarCubica(Mathf.Clamp01(1f - q1 * mod1));
+
+            // 2. Afloramento Noroeste (-9.5, 9.5): ~+2,4 m, emoldura o recanto do baú enterrado.
+            float ox = (x + 9.5f) / 7.8f;
+            float oz = (z - 9.5f) / 7.2f;
+            float q2 = Mathf.Sqrt(ox * ox + oz * oz);
+            float hNoroeste = 2.40f * SuavizarCubica(Mathf.Clamp01(1f - q2));
+
+            // 3. Lombinho suave Sudoeste (-10.5, -5.5): ~+1,05 m, equilibra a silhueta.
+            float lx = (x + 10.5f) / 6.8f;
+            float lz = (z + 5.5f) / 6.2f;
+            float q3 = Mathf.Sqrt(lx * lx + lz * lz);
+            float hSudoeste = 1.05f * SuavizarCubica(Mathf.Clamp01(1f - q3));
+
+            return hLeste + hNoroeste * (1f - 0.35f * (hLeste / 3.15f)) + hSudoeste;
+        }
+
+        // ---------- Construção da malha ----------
+
+        private static void ConstruirGeometriaBase(out Vector3[] posicoes, out int[] indices)
+        {
+            var listaPosicoes = new List<Vector3>(1900);
+            var listaIndices = new List<int>(10500);
+
+            listaPosicoes.Add(new Vector3(0f, Altura(0f, 0f), 0f));
+
+            int[] inicioAnel = new int[Aneis.Length];
+            for (int a = 0; a < Aneis.Length; a++)
+            {
+                DefinicaoAnel def = Aneis[a];
+                inicioAnel[a] = listaPosicoes.Count;
+                int setores = def.Setores;
+                float passoAng = (Mathf.PI * 2f) / setores;
+
+                for (int s = 0; s < setores; s++)
+                {
+                    float ang = s * passoAng;
+                    float dirX = Mathf.Cos(ang);
+                    float dirZ = Mathf.Sin(ang);
+                    float rCosta = RaioCosta(dirX, dirZ);
+
+                    float raio = CalcularRaioAnel(def, rCosta);
+                    float vx = dirX * raio;
+                    float vz = dirZ * raio;
+
+                    if (def.FatorJitter > 0f)
+                    {
+                        float amp = Mathf.Min(0.24f, passoAng * raio * 0.15f) * def.FatorJitter;
+                        float jx = (Hash01(a * 131 + s, 19, SementeJitter) - 0.5f) * 2f * amp;
+                        float jz = (Hash01(a * 131 + s, 47, SementeJitter) - 0.5f) * 2f * amp;
+                        vx += jx;
+                        vz += jz;
+                    }
+
+                    listaPosicoes.Add(new Vector3(vx, Altura(vx, vz), vz));
+                }
+            }
+
+            posicoes = listaPosicoes.ToArray();
+
+            int setoresMiolo = Aneis[0].Setores;
+            int baseAnel0 = inicioAnel[0];
+            for (int s = 0; s < setoresMiolo; s++)
+            {
+                int prox = (s + 1) % setoresMiolo;
+                AdicionarTrianguloCima(listaIndices, posicoes, 0, baseAnel0 + prox, baseAnel0 + s);
+            }
+
+            for (int a = 0; a < Aneis.Length - 1; a++)
+            {
+                int sInt = Aneis[a].Setores;
+                int sExt = Aneis[a + 1].Setores;
+                int bInt = inicioAnel[a];
+                int bExt = inicioAnel[a + 1];
+
+                if (sInt == sExt)
+                {
+                    for (int s = 0; s < sInt; s++)
+                    {
+                        int prox = (s + 1) % sInt;
+                        int i0 = bInt + s;
+                        int i1 = bInt + prox;
+                        int e0 = bExt + s;
+                        int e1 = bExt + prox;
+
+                        float dA = (posicoes[i1] - posicoes[e0]).sqrMagnitude;
+                        float dB = (posicoes[i0] - posicoes[e1]).sqrMagnitude;
+                        bool usarDiagA = Mathf.Abs(dA - dB) > 1e-4f ? (dA < dB) : (((a + s) & 1) == 0);
+
+                        if (usarDiagA)
+                        {
+                            AdicionarTrianguloCima(listaIndices, posicoes, i0, i1, e0);
+                            AdicionarTrianguloCima(listaIndices, posicoes, i1, e1, e0);
+                        }
+                        else
+                        {
+                            AdicionarTrianguloCima(listaIndices, posicoes, i0, i1, e1);
+                            AdicionarTrianguloCima(listaIndices, posicoes, i0, e1, e0);
+                        }
+                    }
+                }
+                else if (sExt == sInt * 2)
+                {
+                    for (int s = 0; s < sInt; s++)
+                    {
+                        int i0 = bInt + s;
+                        int i1 = bInt + (s + 1) % sInt;
+                        int e0 = bExt + (s * 2);
+                        int eM = bExt + (s * 2 + 1);
+                        int e1 = bExt + ((s * 2 + 2) % sExt);
+
+                        AdicionarTrianguloCima(listaIndices, posicoes, i0, eM, e0);
+                        AdicionarTrianguloCima(listaIndices, posicoes, i0, i1, eM);
+                        AdicionarTrianguloCima(listaIndices, posicoes, i1, e1, eM);
+                    }
+                }
+                else if (sInt == sExt * 2)
+                {
+                    for (int s = 0; s < sExt; s++)
+                    {
+                        int i0 = bInt + (s * 2);
+                        int iM = bInt + (s * 2 + 1);
+                        int i1 = bInt + ((s * 2 + 2) % sInt);
+                        int e0 = bExt + s;
+                        int e1 = bExt + (s + 1) % sExt;
+
+                        AdicionarTrianguloCima(listaIndices, posicoes, i0, iM, e0);
+                        AdicionarTrianguloCima(listaIndices, posicoes, iM, e1, e0);
+                        AdicionarTrianguloCima(listaIndices, posicoes, iM, i1, e1);
+                    }
+                }
+            }
+
+            indices = listaIndices.ToArray();
+        }
+
+        private static float CalcularRaioAnel(in DefinicaoAnel def, float rCosta)
+        {
+            switch (def.Modo)
+            {
+                case ModoRaioAnel.FracaoCosta: return rCosta * def.Valor;
+                case ModoRaioAnel.MargemExterna: return rCosta + def.Valor;
+                default: return Mathf.Lerp(rCosta + MargemBaseInterpolacao, RaioBordaExterna, def.Valor);
+            }
+        }
+
+        private static void AdicionarTrianguloCima(List<int> indices, Vector3[] posicoes, int a, int b, int c)
+        {
+            Vector3 normal = Vector3.Cross(posicoes[b] - posicoes[a], posicoes[c] - posicoes[a]);
+            if (normal.y < 0f)
+            {
+                indices.Add(a);
+                indices.Add(c);
+                indices.Add(b);
+            }
+            else
+            {
+                indices.Add(a);
+                indices.Add(b);
+                indices.Add(c);
+            }
+        }
+
+        private static Vector3[] CalcularNormaisSuaves(Vector3[] posicoes, int[] indices)
+        {
+            var normais = new Vector3[posicoes.Length];
+            for (int i = 0; i < indices.Length; i += 3)
+            {
+                int a = indices[i];
+                int b = indices[i + 1];
+                int c = indices[i + 2];
+                Vector3 nFace = Vector3.Cross(posicoes[b] - posicoes[a], posicoes[c] - posicoes[a]);
+                normais[a] += nFace;
+                normais[b] += nFace;
+                normais[c] += nFace;
+            }
+            for (int i = 0; i < normais.Length; i++)
+                normais[i] = normais[i].sqrMagnitude > 1e-8f ? normais[i].normalized : Vector3.up;
+            return normais;
+        }
+
+        private static void ConstruirMalhaFinal(
+            Vector3[] posicoesBase,
+            int[] indicesBase,
+            Vector3[] normaisSuaves,
+            out Vector3[] verticesFinais,
+            out Vector3[] normaisFinais,
+            out Color[] coresFinais,
+            out int[] triangulosFinais)
+        {
+            bool converterLinear = PlayerSettings.colorSpace == ColorSpace.Linear;
+            int qtdBase = posicoesBase.Length;
+            var mapaCompartilhado = new int[qtdBase];
+            for (int i = 0; i < qtdBase; i++) mapaCompartilhado[i] = -1;
+
+            var listaVertices = new List<Vector3>(qtdBase + 1600);
+            var listaNormais = new List<Vector3>(qtdBase + 1600);
+            var listaCores = new List<Color>(qtdBase + 1600);
+            triangulosFinais = new int[indicesBase.Length];
+
+            for (int i = 0; i < indicesBase.Length; i += 3)
+            {
+                int a = indicesBase[i];
+                int b = indicesBase[i + 1];
+                int c = indicesBase[i + 2];
+
+                Vector3 pa = posicoesBase[a];
+                Vector3 pb = posicoesBase[b];
+                Vector3 pc = posicoesBase[c];
+
+                Vector3 nFace = Vector3.Cross(pb - pa, pc - pa);
+                nFace = nFace.sqrMagnitude > 1e-8f ? nFace.normalized : Vector3.up;
+                float alturaMedia = (pa.y + pb.y + pc.y) * (1f / 3f);
+
+                float facetaAltura = SuavizarCubica(Mathf.Clamp01((alturaMedia - 2.2f) / 1.4f));
+                float facetaInclinacao = SuavizarCubica(Mathf.Clamp01((0.88f - nFace.y) / 0.14f))
+                                       * SuavizarCubica(Mathf.Clamp01((alturaMedia - 1.1f) / 0.6f));
+                float pesoFaceta = Mathf.Max(facetaAltura * 0.55f, facetaInclinacao * 0.68f);
+
+                if (pesoFaceta > 0.05f)
+                {
+                    triangulosFinais[i] = AdicionarVerticeFacetado(listaVertices, listaNormais, listaCores, pa, normaisSuaves[a], nFace, pesoFaceta, converterLinear);
+                    triangulosFinais[i + 1] = AdicionarVerticeFacetado(listaVertices, listaNormais, listaCores, pb, normaisSuaves[b], nFace, pesoFaceta, converterLinear);
+                    triangulosFinais[i + 2] = AdicionarVerticeFacetado(listaVertices, listaNormais, listaCores, pc, normaisSuaves[c], nFace, pesoFaceta, converterLinear);
+                }
+                else
+                {
+                    triangulosFinais[i] = ObterOuCriarVerticeSuave(a, mapaCompartilhado, listaVertices, listaNormais, listaCores, pa, normaisSuaves[a], converterLinear);
+                    triangulosFinais[i + 1] = ObterOuCriarVerticeSuave(b, mapaCompartilhado, listaVertices, listaNormais, listaCores, pb, normaisSuaves[b], converterLinear);
+                    triangulosFinais[i + 2] = ObterOuCriarVerticeSuave(c, mapaCompartilhado, listaVertices, listaNormais, listaCores, pc, normaisSuaves[c], converterLinear);
+                }
+            }
+
+            verticesFinais = listaVertices.ToArray();
+            normaisFinais = listaNormais.ToArray();
+            coresFinais = listaCores.ToArray();
+        }
+
+        private static int ObterOuCriarVerticeSuave(int indiceBase, int[] mapa,
+            List<Vector3> vertices, List<Vector3> normais, List<Color> cores,
+            Vector3 posicao, Vector3 normalSuave, bool converterLinear)
+        {
+            int existente = mapa[indiceBase];
+            if (existente >= 0) return existente;
+            int novo = vertices.Count;
+            mapa[indiceBase] = novo;
+            vertices.Add(posicao);
+            normais.Add(normalSuave);
+            cores.Add(CalcularCorVertice(posicao, normalSuave, normalSuave, converterLinear));
+            return novo;
+        }
+
+        private static int AdicionarVerticeFacetado(
+            List<Vector3> vertices, List<Vector3> normais, List<Color> cores,
+            Vector3 posicao, Vector3 normalSuave, Vector3 normalFace, float pesoFaceta, bool converterLinear)
+        {
+            int novo = vertices.Count;
+            Vector3 normalFinal = Vector3.Lerp(normalSuave, normalFace, pesoFaceta).normalized;
+            vertices.Add(posicao);
+            normais.Add(normalFinal);
+            cores.Add(CalcularCorVertice(posicao, normalSuave, normalFinal, converterLinear));
+            return novo;
+        }
+
+        private static Color CalcularCorVertice(Vector3 pos, Vector3 normalSuave, Vector3 normalFinal, bool converterLinear)
+        {
+            float x = pos.x;
+            float y = pos.y;
+            float z = pos.z;
+
+            float ruidoBorda = Perlin2D(x * 0.12f + 4.7f, z * 0.12f + 12.1f, SementeCor);
+            float ruidoGrande = Perlin2D(x * 0.09f + 18.3f, z * 0.09f + 6.9f, SementeCor + 101u);
+            float ruidoMedio = Perlin2D(x * 0.22f + 2.4f, z * 0.22f + 27.5f, SementeCor + 211u);
+            float ruidoArenito = Perlin2D(x * 0.18f + 31.1f, z * 0.18f + 9.8f, SementeCor + 307u);
+
+            // 1. Areia submersa -> molhada -> seca dourada
+            float tFunda = SuavizarCubica(Mathf.Clamp01((y + 2.8f) / 2.3f));
+            Color corAreia = Color.Lerp(CorAreiaFunda, CorAreiaMolhada, tFunda);
+
+            float linhaSeca = 0.24f + (ruidoBorda - 0.5f) * 0.12f;
+            float tSeca = SuavizarCubica(Mathf.Clamp01((y - (linhaSeca - 0.16f)) / 0.34f));
+            Color areiaSeca = Color.Lerp(CorAreiaSeca, CorAreiaClara, ruidoGrande * 0.32f);
+            corAreia = Color.Lerp(corAreia, areiaSeca, tSeca);
+
+            // 2. Solo seco e dourado da savana com manchas ocre escuras e toques palha-oliva
+            float sinal = ruidoGrande * 0.65f + ruidoMedio * 0.35f;
+            Color corSavana;
+            if (sinal < 0.42f)
+            {
+                float t = sinal / 0.42f;
+                corSavana = Color.Lerp(CorTerraSecaEscura, CorTerraDourada, SuavizarCubica(t));
+            }
+            else if (sinal < 0.76f)
+            {
+                float t = (sinal - 0.42f) / 0.34f;
+                corSavana = Color.Lerp(CorTerraDourada, CorTerraSol, SuavizarCubica(t) * 0.85f);
+            }
+            else
+            {
+                float t = (sinal - 0.76f) / 0.24f;
+                corSavana = Color.Lerp(CorTerraDourada, CorPalhaOliva, SuavizarCubica(t) * 0.75f);
+            }
+
+            float alturaSavana = 0.88f + (ruidoBorda - 0.5f) * 0.42f;
+            float pesoSavana = SuavizarCubica(Mathf.Clamp01((y - (alturaSavana - 0.28f)) / 0.56f));
+            Color cor = Color.Lerp(corAreia, corSavana, pesoSavana);
+
+            // 3. Arenito terracota nas encostas mais íngremes e topos rochosos
+            float normalYRef = normalSuave.y * 0.76f + normalFinal.y * 0.24f;
+            float mascaraAltura = SuavizarCubica(Mathf.Clamp01((y - 1.3f) / 0.85f));
+            float tInclinacao = SuavizarCubica(Mathf.Clamp01((0.91f - (normalYRef + (ruidoArenito - 0.5f) * 0.045f)) / 0.14f));
+            float pesoArenito = Mathf.Clamp01(tInclinacao * mascaraAltura + SuavizarCubica(Mathf.Clamp01((y - 3.6f) / 1.4f)) * 0.35f);
+
+            if (pesoArenito > 0.001f)
+            {
+                float tom = Mathf.Clamp01(ruidoArenito * 0.6f + Mathf.Clamp01((y - 2.0f) / 2.8f) * 0.4f);
+                Color corArenito = tom < 0.5f
+                    ? Color.Lerp(CorArenitoSombra, CorArenitoBase, tom * 2f)
+                    : Color.Lerp(CorArenitoBase, CorArenitoLuz, (tom - 0.5f) * 2f);
+                cor = Color.Lerp(cor, corArenito, pesoArenito);
+            }
+
+            Color corFinal = converterLinear ? cor.linear : cor;
+            corFinal.a = 1f;
+            return corFinal;
+        }
+
+        // ---------- Auxiliares ----------
+
+        private static void GarantirPasta(string pai, string nome)
+        {
+            string caminho = pai + "/" + nome;
+            if (!AssetDatabase.IsValidFolder(caminho)) AssetDatabase.CreateFolder(pai, nome);
+        }
+
+        private static Color CorHex(byte r, byte g, byte b) => new Color(r / 255f, g / 255f, b / 255f, 1f);
+        private static float SuavizarCubica(float t) => t * t * (3f - 2f * t);
+        private static float SuavizarQuintica(float t) => t * t * t * (t * (t * 6f - 15f) + 10f);
+
+        private static uint Hash(int x, int y, uint semente)
+        {
+            uint h = (uint)x * 374761393u + (uint)y * 668265263u + semente * 1442695041u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return h ^ (h >> 16);
+        }
+
+        private static float Hash01(int x, int y, uint semente) => (Hash(x, y, semente) & 0x00FFFFFFu) / 16777216f;
+
+        private static float Perlin2D(float x, float y, uint semente)
+        {
+            int x0 = Mathf.FloorToInt(x);
+            int y0 = Mathf.FloorToInt(y);
+            float fx = x - x0;
+            float fy = y - y0;
+            float sx = SuavizarQuintica(fx);
+            float sy = SuavizarQuintica(fy);
+
+            float n00 = ProdutoGradiente(x0, y0, fx, fy, semente);
+            float n10 = ProdutoGradiente(x0 + 1, y0, fx - 1f, fy, semente);
+            float n01 = ProdutoGradiente(x0, y0 + 1, fx, fy - 1f, semente);
+            float n11 = ProdutoGradiente(x0 + 1, y0 + 1, fx - 1f, fy - 1f, semente);
+
+            float nx0 = Mathf.Lerp(n00, n10, sx);
+            float nx1 = Mathf.Lerp(n01, n11, sx);
+            return Mathf.Clamp01(0.5f + Mathf.Lerp(nx0, nx1, sy) * 0.70710678f);
+        }
+
+        private static float ProdutoGradiente(int ix, int iy, float dx, float dy, uint semente)
+        {
+            float angulo = Hash01(ix, iy, semente) * (Mathf.PI * 2f);
+            return Mathf.Cos(angulo) * dx + Mathf.Sin(angulo) * dy;
+        }
+    }
+}

@@ -279,6 +279,11 @@ namespace Jogo.Core
 
         public void Fabricar(ReceitaDefinicao receita)
         {
+            if (receita.precisaBlueprint && !ConheceReceita(receita.resultado))
+            {
+                Avisar(Textos.T("aviso.receita_bloqueada"));
+                return;
+            }
             if (!Inventario.TemIngredientes(receita))
             {
                 Avisar(Textos.F("aviso.faltam_receita", BancoItens.Nome(receita.resultado)));

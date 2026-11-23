@@ -12,11 +12,9 @@ namespace Jogo.Jogador
         [SerializeField] private JogadorControle jogador;
         [SerializeField] private ConstrutorJogador construtor;
         [SerializeField] private float alcance = 3f;
-        [SerializeField] private float alcanceLanca = 4.5f;
         private IInteragivel alvo;
         private ContextoInteracao contexto;
         private FerramentasJogador ferramentas;
-        private AnimacaoMao animacaoMao;
         public string Rotulo { get; private set; }
         public bool PodeAtacar
         {
@@ -31,14 +29,18 @@ namespace Jogo.Jogador
         private void Awake()
         {
             ferramentas = GetComponent<FerramentasJogador>();
-            animacaoMao = GetComponentInChildren<AnimacaoMao>(true);
         }
         private void Update()
         {
             if (Entrada.AcaoBloqueada || (construtor != null && construtor.Ativo)) { alvo = null; Rotulo = null; return; }
+            if (ferramentas != null && ferramentas.Combate != null && ferramentas.Combate.Canhao != null)
+            {
+                alvo = null; Rotulo = Textos.T("combate.sair_canhao");
+                if (Entrada.Interagir) { ferramentas.Combate.SairDoCanhao(); Rotulo = null; }
+                return;
+            }
             EncontrarAlvo();
             if (Entrada.Interagir && alvo != null) { alvo.Interagir(contexto); alvo = null; Rotulo = null; }
-            if (Entrada.Atacar || (Entrada.AcaoPrincipalApertou && ferramentas != null && ferramentas.Acao == AcaoPrincipal.CorpoACorpo)) Atacar();
         }
         private void EncontrarAlvo()
         {
@@ -69,15 +71,6 @@ namespace Jogo.Jogador
                 { alvo = peca; contexto = c; }
             }
             if (alvo != null) Rotulo = alvo.Rotulo(contexto);
-        }
-        private void Atacar()
-        {
-            if (!PodeAtacar) return;
-            var partida = Partida.Instancia;
-            if (animacaoMao != null) animacaoMao.Golpear();
-            bool acertou = partida.Tubarao != null && partida.Tubarao.PodeSerAtingido(jogador.Cabeca, alcanceLanca);
-            SensacaoCamera.TremerGolpe(acertou);
-            if (acertou) partida.Tubarao.Atingir();
         }
     }
 }

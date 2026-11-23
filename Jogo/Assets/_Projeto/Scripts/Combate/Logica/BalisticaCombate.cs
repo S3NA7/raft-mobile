@@ -106,6 +106,7 @@ namespace Jogo.Combate
 
             if (distanciaHorizontal <= 0.001f)
             {
+                if (delta.sqrMagnitude <= 1e-8f || altura > velocidadeEscalar * velocidadeEscalar / (2f * gravidade)) return false;
                 velocidadeInicial = (altura >= 0f ? Vector3.up : Vector3.down) * velocidadeEscalar;
                 return true;
             }

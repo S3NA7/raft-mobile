@@ -1,0 +1,127 @@
+using System;
+using System.Collections;
+using System.IO;
+using Jogo.Construcao;
+using Jogo.Core;
+using Jogo.Jogador;
+using Jogo.Mundo;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Jogo.Qualidade
+{
+    /// <summary>
+    /// Fotografa a ilha temática (E5 em diante) no jogo de verdade: sobe o nível, traz a ilha para perto
+    /// (SistemaIlhas.TrazerParaPerto), espera a cena aditiva carregar e ligar, e tira prints de vários
+    /// ângulos em volta dela ao meio-dia e ao entardecer. Salva em Capturas\ilha-AAAAMMDD-HHMMSS\.
+    /// </summary>
+    public class FotografoIlha : TarefaDePlay
+    {
+        private const int Largura = 2340;
+        private const int Altura = 1080;
+
+        private IEnumerator Start()
+        {
+            string pasta = Path.Combine(PastaCapturas, "ilha-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            yield return new WaitForSeconds(2f);
+
+            Partida partida = Partida.Instancia;
+            Jangada jangada = FindAnyObjectByType<Jangada>();
+            Camera camera = Camera.main;
+            if (partida == null || jangada == null || camera == null)
+            {
+                Terminar(false, "faltou Partida, Jangada ou câmera");
+                yield break;
+            }
+            JogadorControle controle = FindAnyObjectByType<JogadorControle>();
+            if (controle != null) controle.enabled = false;
+            foreach (Renderer desenho in camera.GetComponentsInChildren<Renderer>()) desenho.enabled = false;
+            foreach (Transform filho in jangada.transform)
+                if (filho.name.StartsWith("Andar provisório")) filho.gameObject.SetActive(false);
+            Tempestade tempestade = FindAnyObjectByType<Tempestade>();
+            if (tempestade != null) { tempestade.Relampagos = false; tempestade.Definir(0f, imediato: true); }
+            partida.Invencivel = true;
+            partida.Estado.horaDoDia = 0.45f;
+
+            // Nível alto o bastante e a ilha perto.
+            var progressao = Jogo.Progressao.SistemaProgressao.Instancia;
+            for (int i = 0; i < 20 && progressao != null && progressao.Nivel < 3; i++)
+                progressao.GanharXP("fotografo", Mathf.Max(1, progressao.XPProximoNivel - progressao.XP));
+            float espera = 10f;
+            while (SistemaIlhas.Instancia == null && espera > 0f) { espera -= Time.deltaTime; yield return null; }
+            if (SistemaIlhas.Instancia == null) { Terminar(false, "sem SistemaIlhas (falta BiomaDefinicao em Resources/Biomas?)"); yield break; }
+            SistemaIlhas.Instancia.TrazerParaPerto();
+
+            espera = 40f;
+            Vector3 centro = default;
+            float raio = 0f;
+            while (espera > 0f && !SistemaIlhas.IlhaCarregada(out centro, out raio)) { espera -= Time.deltaTime; yield return null; }
+            if (raio <= 0f) { Terminar(false, "a ilha não carregou em 40 s"); yield break; }
+            yield return new WaitForSeconds(3f); // ativação em lotes e água assentando
+            Debug.Log($"[FotografoIlha] ilha carregada em {centro}, raio {raio:0.0} m");
+
+            Directory.CreateDirectory(pasta);
+            var textura = new RenderTexture(Largura, Altura, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var leitura = new Texture2D(Largura, Altura, TextureFormat.RGB24, false);
+            int fotos = 0;
+            try
+            {
+                // Aquecimento (primeira renderização sai incompleta).
+                Fotografar(camera, textura, leitura, null);
+                float[] horas = { 0.45f, 0.72f };
+                for (int h = 0; h < horas.Length; h++)
+                {
+                    partida.Estado.horaDoDia = horas[h];
+                    for (int a = 0; a < 4; a++)
+                    {
+                        if (SistemaIlhas.IlhaCarregada(out Vector3 c, out float r)) { centro = c; raio = r; }
+                        float angulo = a * 90f + 30f;
+                        Vector3 direcao = Quaternion.Euler(0f, angulo, 0f) * Vector3.forward;
+                        Vector3 posicao = centro + direcao * (raio + 28f) + Vector3.up * 9f;
+                        camera.transform.position = posicao;
+                        camera.transform.LookAt(centro + Vector3.up * 3f);
+                        for (int q = 0; q < 4; q++) yield return null;
+                        DynamicGI.UpdateEnvironment();
+                        Fotografar(camera, textura, leitura, Path.Combine(pasta, $"{h}{a}_ilha_{(h == 0 ? "meio-dia" : "entardecer")}_{a}.png"));
+                        fotos++;
+                    }
+                }
+                // Vista de dentro, na clareira (altura de jogador).
+                partida.Estado.horaDoDia = 0.45f;
+                camera.transform.position = centro + new Vector3(4f, 3.2f, -6f);
+                camera.transform.LookAt(centro + new Vector3(0f, 2f, 4f));
+                for (int q = 0; q < 4; q++) yield return null;
+                Fotografar(camera, textura, leitura, Path.Combine(pasta, "20_ilha_de_dentro.png"));
+                fotos++;
+            }
+            finally
+            {
+                textura.Release();
+                Destroy(textura);
+                Destroy(leitura);
+            }
+            Debug.Log($"[FotografoIlha] {fotos} fotos em {pasta}");
+            Terminar(fotos > 0, $"{fotos} fotos em {pasta}");
+        }
+
+        private static void Fotografar(Camera camera, RenderTexture textura, Texture2D leitura, string arquivo)
+        {
+            var pedido = new RenderPipeline.StandardRequest { destination = textura };
+            if (RenderPipeline.SupportsRenderRequest(camera, pedido)) RenderPipeline.SubmitRenderRequest(camera, pedido);
+            else
+            {
+                RenderTexture antes = camera.targetTexture;
+                camera.targetTexture = textura;
+                camera.Render();
+                camera.targetTexture = antes;
+            }
+            if (arquivo == null) return;
+            RenderTexture ativa = RenderTexture.active;
+            RenderTexture.active = textura;
+            leitura.ReadPixels(new Rect(0, 0, Largura, Altura), 0, 0);
+            leitura.Apply();
+            RenderTexture.active = ativa;
+            File.WriteAllBytes(arquivo, leitura.EncodeToPNG());
+        }
+    }
+}

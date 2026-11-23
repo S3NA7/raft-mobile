@@ -23,8 +23,11 @@ namespace Jogo.Jogador
         private readonly Dictionary<string, GameObject> modelos = new Dictionary<string, GameObject>();
 
         public string Selecionada { get; private set; } = "gancho";
+        public Jogo.Combate.Arma Combate { get; private set; }
+        public Transform PontoDaFerramenta(string id, string ponto = null) => modelos.TryGetValue(id, out var modelo) && modelo != null
+            ? (string.IsNullOrEmpty(ponto) ? modelo.transform : modelo.transform.Find(ponto)) : null;
 
-        public AcaoPrincipal Acao => BancoItens.Item(Selecionada)?.acaoPrincipal ?? AcaoPrincipal.Nenhuma;
+        public AcaoPrincipal Acao => Combate != null && Combate.Canhao != null ? AcaoPrincipal.Nenhuma : BancoItens.Item(Selecionada)?.acaoPrincipal ?? AcaoPrincipal.Nenhuma;
         private void Awake()
         {
             if (gancho == null) gancho = GetComponent<GanchoJogador>();
@@ -39,6 +42,7 @@ namespace Jogo.Jogador
                 foreach (string id in Todas) modelos[id] = FabricaVisual.CriarFerramenta(id, mao);
             }
             AtualizarModelo();
+            Combate = GetComponent<Jogo.Combate.Arma>() ?? gameObject.AddComponent<Jogo.Combate.Arma>();
         }
 
         public bool Disponivel(string id)
@@ -54,12 +58,14 @@ namespace Jogo.Jogador
         {
             if (id == Selecionada || !Disponivel(id)) return;
             CancelarAcao();
+            if (Combate != null) Combate.SairDoCanhao();
             Selecionada = id;
             AtualizarModelo();
         }
 
         public void CancelarAcao()
         {
+            if (Combate != null) Combate.Cancelar();
             if (gancho != null) gancho.Cancelar();
             if (pesca != null) pesca.Cancelar();
             Entrada.CancelarAcaoPrincipal();
@@ -80,7 +86,7 @@ namespace Jogo.Jogador
         {
             foreach (KeyValuePair<string, GameObject> par in modelos)
             {
-                bool visivel = par.Key == Selecionada;
+                bool visivel = par.Key == Selecionada && (Combate == null || Combate.Canhao == null);
                 // Com o gancho ou a linha lançados, a mão fica vazia.
                 if (visivel && Acao == AcaoPrincipal.Gancho && gancho != null && gancho.Fora) visivel = false;
                 if (par.Value.activeSelf != visivel) par.Value.SetActive(visivel);

@@ -49,6 +49,7 @@ namespace Jogo.Construcao
             new OpcaoConstrucao("horta", Textos.T("construcao.horta")),
             new OpcaoConstrucao("vela", Textos.T("construcao.vela")),
             new OpcaoConstrucao("ancora", Textos.T("construcao.ancora")),
+            new OpcaoConstrucao("canhao", Textos.T("construcao.canhao")),
             new OpcaoConstrucao("cama", Textos.T("construcao.cama")),
         };
 
@@ -199,6 +200,7 @@ namespace Jogo.Construcao
                     AlvoValido = jangada.PodeColocarParede(celula, lado);
                     break;
 
+                case "canhao":
                 case "ancora":
                 case "rede":
                     // A rede vai numa fundação da borda, apontando para a água.
@@ -248,6 +250,8 @@ namespace Jogo.Construcao
             {
                 copia = Instantiate(modelo);
                 copia.name = "Fantasma " + opcao;
+                foreach (var canhao in copia.GetComponentsInChildren<Jogo.Combate.CanhaoJangada>(true))
+                { canhao.enabled = false; Destroy(canhao); }
                 foreach (Collider c in copia.GetComponentsInChildren<Collider>(true))
                 {
                     c.enabled = false; // Destroy só vale no fim do quadro
@@ -308,7 +312,7 @@ namespace Jogo.Construcao
                     lugar += new Vector3(Jangada.Direcao(lado).x, 0f, Jangada.Direcao(lado).y) * (tc * 0.5f);
                     giro = lado == 1 || lado == 3 ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
                 }
-                else if (Opcao == "rede" || Opcao == "ancora")
+                else if (Opcao == "rede" || Opcao == "ancora" || Opcao == "canhao")
                 {
                     giro = Quaternion.Euler(0f, Mathf.Max(lado, 0) * 90f, 0f);
                 }
@@ -381,7 +385,7 @@ namespace Jogo.Construcao
 
                 default:
                     if (!inventario.Remover(Opcao)) return;
-                    float angulo = Opcao == "rede" || Opcao == "ancora" ? lado * 90f : 0f;
+                    float angulo = Opcao == "rede" || Opcao == "ancora" || Opcao == "canhao" ? lado * 90f : 0f;
                     if (!jangada.AdicionarEstacao(celula, Opcao, angulo)) { inventario.Adicionar(Opcao); return; }
                     if (Opcao == "cama") partida.DefinirCama(celula);
                     break;

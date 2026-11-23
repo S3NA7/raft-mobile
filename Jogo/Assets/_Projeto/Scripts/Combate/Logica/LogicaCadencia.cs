@@ -12,11 +12,11 @@ namespace Jogo.Combate
         private double proximoDisparo;
         private bool jaDisparou;
 
-        public bool PodeDisparar(double tempoAtual) => !jaDisparou || tempoAtual >= proximoDisparo;
+        public bool PodeDisparar(double tempoAtual) => !double.IsNaN(tempoAtual) && !double.IsInfinity(tempoAtual) && (!jaDisparou || tempoAtual >= proximoDisparo);
 
         public bool TentarDisparar(double tempoAtual, float intervaloSegundos)
         {
-            if (!PodeDisparar(tempoAtual)) return false;
+            if (!PodeDisparar(tempoAtual) || float.IsNaN(intervaloSegundos) || float.IsInfinity(intervaloSegundos)) return false;
             float intervalo = Mathf.Max(0f, intervaloSegundos);
             ultimoDisparo = tempoAtual;
             proximoDisparo = tempoAtual + intervalo;

@@ -180,6 +180,7 @@ namespace Jogo.Jogador
             SomarRespiracaoEPasso(ref alvoPosicao, ref alvoRotacao);
             SomarInerciaOlhar(dt, ref alvoPosicao, ref alvoRotacao);
             SomarGanchoEVara(dt, ref alvoPosicao, ref alvoRotacao);
+            SomarMiraArma(ref alvoPosicao, ref alvoRotacao);
             SomarGolpe(ref alvoPosicao, ref alvoRotacao);
             SomarConsumir(ref alvoPosicao, ref alvoRotacao);
             SomarTroca(ref alvoPosicao, ref alvoRotacao);
@@ -302,16 +303,7 @@ namespace Jogo.Jogador
                 pescaEstavaCarregando = carregando;
             }
 
-            // Lança: detecta o golpe pela entrada com a lança na mão (mesma condição do InteracaoJogador).
-            if (!Entrada.Bloqueado && (construtor == null || !construtor.Ativo))
-            {
-                bool lancaNaMao = ferramentas != null && ferramentas.Selecionada == "lanca";
-                bool pediuGolpe = lancaNaMao && (Entrada.GanchoApertou || Entrada.Atacar);
-                if (pediuGolpe && Partida.Instancia != null && Partida.Instancia.Inventario.Tem("lanca"))
-                {
-                    Golpear();
-                }
-            }
+            // A Arma anima somente os golpes aceitos pela cadência.
         }
 
         private void DispararArremesso(float forca, bool ehVara)
@@ -332,6 +324,14 @@ namespace Jogo.Jogador
         }
 
         // ---------- Camadas de movimento ----------
+
+        private void SomarMiraArma(ref Vector3 pos, ref Vector3 rot)
+        {
+            if (ferramentas == null || ferramentas.Combate == null) return;
+            float carga = ferramentas.Combate.Carga;
+            pos += new Vector3(-0.045f, 0.025f, -0.06f) * carga;
+            rot += new Vector3(5f, -12f, 4f) * carga;
+        }
 
         private void SomarRespiracaoEPasso(ref Vector3 pos, ref Vector3 rot)
         {
