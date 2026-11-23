@@ -67,6 +67,8 @@ namespace Jogo.Core
         public List<DadosIlhaTematica> ilhas = new List<DadosIlhaTematica>();
         public DadosEncontros encontros = new DadosEncontros();
         public DadosEquipamento equipamento = new DadosEquipamento();
+        /// <summary>Final do jogo (E12, GDD 14): etapa e se já foi resgatado (modo livre).</summary>
+        public DadosFinal final = new DadosFinal();
     }
 
     // ---------- Blocos do save v3 (ainda sem sistema que os use: entram nas fases E2 em diante) ----------
@@ -124,6 +126,16 @@ namespace Jogo.Core
         public DadosNavio navio = new DadosNavio();
         public bool temDropAtivo;
         public DadosDrop drop = new DadosDrop();
+    }
+
+    [Serializable]
+    public class DadosFinal
+    {
+        /// <summary>Nome de EtapaFinal; a passagem e o resgate não são retomados (voltam a "FarolLigado").</summary>
+        public string etapa = "Inativo";
+        public bool concluido;
+        /// <summary>Depuração e testes: o farol conta como construído e ligado sem a estação.</summary>
+        public bool farolForcado;
     }
 
     [Serializable]

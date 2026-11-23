@@ -44,13 +44,13 @@ namespace Jogo.Ferramentas
         private static readonly Color CorFundoProfundo = CorHex(0x46, 0x6A, 0x6B);
         private static readonly Color CorFundoBaia = CorHex(0x6D, 0x94, 0x8A);
         private static readonly Color CorAreiaSubmersa = CorHex(0xB8, 0xAB, 0x86);
-        private static readonly Color CorAreiaMolhada = CorHex(0xC9, 0xB4, 0x88);
-        private static readonly Color CorAreiaClara = CorHex(0xE8, 0xD9, 0xB8);
-        private static readonly Color CorAreiaLuz = CorHex(0xF0, 0xE3, 0xC6);
+        private static readonly Color CorAreiaMolhada = CorHex(0xB8, 0x9C, 0x6E);
+        private static readonly Color CorAreiaClara = CorHex(0xD6, 0xBC, 0x8C);
+        private static readonly Color CorAreiaLuz = CorHex(0xE2, 0xCB, 0x9C);
 
         private static readonly Color CorGramaCosteira = CorHex(0x74, 0x86, 0x46);
         private static readonly Color CorGramaEscura = CorHex(0x58, 0x69, 0x35);
-        private static readonly Color CorTrilhaAreia = CorHex(0xCE, 0xBA, 0x92);
+        private static readonly Color CorTrilhaAreia = CorHex(0xB8, 0x9A, 0x6C);
         private static readonly Color CorPedraForte = CorHex(0xB9, 0xAE, 0x97);
         private static readonly Color CorPedraEscura = CorHex(0x8E, 0x84, 0x70);
 

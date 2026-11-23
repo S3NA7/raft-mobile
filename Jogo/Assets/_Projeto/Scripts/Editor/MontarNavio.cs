@@ -27,7 +27,7 @@ namespace Jogo.Ferramentas
     /// Uso pelo terminal:
     ///   ferramentas\rodar-no-unity.ps1 -Metodo Jogo.Ferramentas.MontarNavio.Montar
     /// </summary>
-    public static class MontarNavio
+    public static partial class MontarNavio
     {
         private const string Marca = "[MontarNavio]";
         private const string Raiz = "Assets/_Projeto";
@@ -90,6 +90,7 @@ namespace Jogo.Ferramentas
             Material matAnel = ObterMaterialAnelImpacto();
 
             GarantirDefinicaoTier1();
+            GarantirDefinicaoTier2();
             GarantirReceitaCanhao();
             GarantirEventosAudio();
 
@@ -98,6 +99,7 @@ namespace Jogo.Ferramentas
             MontarPrefabParticula("FumacaCanhao", new Color(0.86f, 0.84f, 0.80f, 0.75f), 0.35f, 1.8f, 0.65f, 8);
             MontarPrefabParticula("BolhasNavio", new Color(0.84f, 0.96f, 1.0f, 0.80f), 0.22f, 2.2f, 0.90f, 10);
             MontarPrefabNavioTier1(matComum);
+            MontarPrefabNavioTier2(matComum); // E11: navio médio com atiradores (MontarNavio.Tier2.cs)
 
             AssetDatabase.SaveAssets();
             Debug.Log($"{Marca} Navio pirata tier 1, definição, prefabs de pool e receita do canhão montados em {PastaPiratas}.");
@@ -543,9 +545,11 @@ namespace Jogo.Ferramentas
 
         private static void ConfigurarImportadoresFbx()
         {
-            for (int i = 0; i < ModelosFbx.Length; i++)
+            string[][] listas = { ModelosFbx, ModelosFbxTier2 };
+            foreach (string[] lista in listas)
+            for (int i = 0; i < lista.Length; i++)
             {
-                string caminho = PastaModelos + ModelosFbx[i] + ".fbx";
+                string caminho = PastaModelos + lista[i] + ".fbx";
                 var imp = AssetImporter.GetAtPath(caminho) as ModelImporter;
                 if (imp == null) continue;
 

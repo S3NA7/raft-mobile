@@ -36,6 +36,12 @@ namespace Jogo.Inimigos.Piratas
         [SerializeField] private float alcance = 70f;
         [SerializeField] private uint semente = 1u;
 
+        /// <summary>Tiros disparados por todos os atiradores (estatística para a ProvaNavio).</summary>
+        public static int TirosDisparados { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ZerarContagem() => TirosDisparados = 0;
+
         private LogicaAtiradorPirata logica;
         private ConfigAtirador config;
         private Vida vida;
@@ -136,6 +142,7 @@ namespace Jogo.Inimigos.Piratas
 
         private void Disparar(Transform jogador, bool acertou)
         {
+            TirosDisparados++;
             Vector3 boca = cano != null ? cano.position : transform.position + Vector3.up * 1.4f;
             if (temAtirar) animador.SetTrigger(ParamAtirar);
             SistemaAudio.Tocar("pirata_tiro", boca);

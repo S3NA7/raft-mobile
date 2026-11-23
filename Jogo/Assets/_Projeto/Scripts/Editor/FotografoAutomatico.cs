@@ -53,6 +53,13 @@ namespace Jogo.Ferramentas
             ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(ProvaNavio), true, 360f);
         }
 
+        /// <summary>E12: prova o final (farol, passagem especial, sinais, resgate, modo livre) — ProvaFinal.</summary>
+        public static void ProvarFinal()
+        {
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();
+            ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(ProvaFinal), true, 480f);
+        }
+
         private static void Iniciar(bool sairNoFim)
         {
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();

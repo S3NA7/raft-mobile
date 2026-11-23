@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47ad3b8977d58cf43a59ef0ab50b1561, type: 3}
+  m_Name: navio_tier2
+  m_EditorClassIdentifier: Jogo::Jogo.Inimigos.Piratas.NavioPirataDefinicao
+  tier: 2
+  nivelMinimo: 11
+  vidaCanhao: 150
+  vidaMastro: 220
+  vidaLeme: 150
+  velocidadeAproximacao: 6
+  velocidadeCombate: 3.8
+  velocidadeEncostar: 4.5
+  velocidadeFuga: 7.5
+  velocidadeGiro: 28
+  velocidadeGiroLemeQuebrado: 32
+  distanciaAvistar: 200
+  distanciaCombate: 42
+  distanciaDesistencia: 250
+  folgaEncostar: 2.8
+  tempoAvisoAvistado: 6
+  tempoIgnorado: 300
+  tempoRendidoMaximo: 240
+  tempoAfundando: 12
+  intervaloTiro: 5.5
+  tempoAvisoTiro: 2
+  tempoVooBala: 2.2
+  gravidadeBala: 9.81
+  danoBalaJangada: 40
+  danoBalaJogador: 26
+  raioDanoBala: 2.4
+  chanceErroProposital: 0.4
+  raioErroProposital: 3.5
+  tabelaLoot:
+  - item: cartucho
+    minimo: 1
+    maximo: 2
+    chance: 0.85
+    nivelMinimo: 1
+  - item: peixe_assado
+    minimo: 1
+    maximo: 2
+    chance: 0.75
+    nivelMinimo: 1
+  - item: copo_agua
+    minimo: 1
+    maximo: 2
+    chance: 0.55
+    nivelMinimo: 1
+  - item: peca_motor
+    minimo: 2
+    maximo: 4
+    chance: 0.9
+    nivelMinimo: 1
+  - item: corda
+    minimo: 2
+    maximo: 4
+    chance: 0.8
+    nivelMinimo: 1
+  - item: bala_canhao
+    minimo: 1
+    maximo: 3
+    chance: 0.65
+    nivelMinimo: 1
+  - item: tabua
+    minimo: 3
+    maximo: 6
+    chance: 0.7
+    nivelMinimo: 1
+  idReceitaBlueprint: canhao
+  chanceMapa: 0.5
+  fonteXPRendicao: navio_t2
+  fonteXPSaque: navio_saquear

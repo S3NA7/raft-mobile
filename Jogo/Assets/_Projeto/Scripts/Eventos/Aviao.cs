@@ -39,7 +39,56 @@ namespace Jogo.Eventos
             }
         }
 
-        public bool Terminou => distanciaPercorrida >= percurso;
+        public bool Terminou => circulando ? tempoCirculo >= duracaoCirculo : distanciaPercorrida >= percurso;
+
+        // Passagem especial do final (E12): o avião circula a jangada em vez de cruzar em linha reta.
+        private bool circulando;
+        private Vector3 centroCirculo;
+        private float raioCirculo, anguloCirculo, tempoCirculo, duracaoCirculo;
+        public bool Circulando => circulando;
+
+        /// <summary>Final (E12): circula em volta do <paramref name="centro"/> por <paramref name="duracao"/> s.</summary>
+        public void IniciarCirculo(Vector3 centro, float raio, float altura, float duracao)
+        {
+            circulando = true;
+            raioCirculo = Mathf.Max(20f, raio);
+            duracaoCirculo = duracao;
+            tempoCirculo = 0f;
+            anguloCirculo = Random.Range(0f, Mathf.PI * 2f);
+            centroCirculo = new Vector3(centro.x, altura, centro.z);
+            pontoRota = centroCirculo;
+            soltou = false;
+            balancar = 0f;
+            PosicionarNoCirculo(0f);
+            SistemaAudio.Tocar("aviao_motor_longe", transform.position);
+        }
+
+        /// <summary>O centro acompanha a jangada (que deriva).</summary>
+        public void AtualizarCentro(Vector3 centro) => centroCirculo = new Vector3(centro.x, centroCirculo.y, centro.z);
+
+        /// <summary>Volta a voar reto e vai embora (fim do círculo).</summary>
+        public void IrEmbora()
+        {
+            if (!circulando) return;
+            circulando = false;
+            pontoRota = transform.position;
+            distanciaPercorrida = percurso * 0.5f; // sai pela metade que falta da rota
+        }
+
+        /// <summary>Balança as asas (viu o sinal) sem pedir drop.</summary>
+        public void BalancarAsas()
+        {
+            balancar = 2.2f;
+            SistemaAudio.Tocar("aviao_drop", transform.position);
+        }
+
+        private void PosicionarNoCirculo(float dt)
+        {
+            anguloCirculo += velocidade / raioCirculo * dt;
+            Vector3 radial = new Vector3(Mathf.Cos(anguloCirculo), 0f, Mathf.Sin(anguloCirculo));
+            transform.position = centroCirculo + radial * raioCirculo;
+            direcao = new Vector3(-radial.z, 0f, radial.x); // tangente (sentido anti-horário visto de cima)
+        }
 
         /// <summary>Começa o voo cruzando perto do <paramref name="pontoMaisPerto"/> na direção dada.</summary>
         public void Iniciar(Vector3 pontoMaisPerto, Vector3 direcaoVoo, float altura)
@@ -75,14 +124,26 @@ namespace Jogo.Eventos
 
         private void OnEnable() => OrigemFlutuante.Recentrou += AoRecentrar;
         private void OnDisable() => OrigemFlutuante.Recentrou -= AoRecentrar;
-        private void AoRecentrar(Vector3 deslocamento) => pontoRota += deslocamento;
+        private void AoRecentrar(Vector3 deslocamento)
+        {
+            pontoRota += deslocamento;
+            centroCirculo += deslocamento;
+        }
 
         private void Update()
         {
             float dt = Time.deltaTime;
-            float passo = velocidade * dt;
-            transform.position += direcao * passo;
-            distanciaPercorrida += passo;
+            if (circulando)
+            {
+                tempoCirculo += dt;
+                PosicionarNoCirculo(dt);
+            }
+            else
+            {
+                float passo = velocidade * dt;
+                transform.position += direcao * passo;
+                distanciaPercorrida += passo;
+            }
             for (int i = 0; i < helices.Length; i++) helices[i].Rotate(0f, 0f, 1800f * dt, Space.Self);
 
             float rolagem = 0f;

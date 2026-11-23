@@ -52,14 +52,30 @@ namespace Jogo.Qualidade
             yield return null;
             long memoriaAntes = Profiler.GetTotalAllocatedMemoryLong();
 
-            diretor.ForcarNavioAgora();
+            // Tier pedido por provar-navio.ps1 -Tier N (padrão 1).
+            int tier = int.TryParse(System.Environment.GetEnvironmentVariable("JOGO_TIER_NAVIO"), out int tierLido) ? Mathf.Clamp(tierLido, 1, 3) : 1;
+            if (tier >= 2)
+                for (int i = 0; i < 40 && progressao != null && progressao.Nivel < 11; i++)
+                    progressao.GanharXP("prova", Mathf.Max(1, progressao.XPProximoNivel - progressao.XP));
+            diretor.ForcarNavioAgora(tier);
             espera = 10f;
             while (diretor.NavioAtivo == null && espera > 0f) { espera -= Time.deltaTime; yield return null; }
             NavioPirata navio = diretor.NavioAtivo;
             if (navio == null) { Terminar(false, "o navio não surgiu (ForcarNavioAgora)"); yield break; }
-            rel.AppendLine($"surgiu a {Vector3.Distance(navio.transform.position, partida.Jangada.transform.position):0} m da jangada, estado {navio.EstadoAtual}");
+            rel.AppendLine($"tier {navio.Tier} (pedido {tier}) surgiu a {Vector3.Distance(navio.transform.position, partida.Jangada.transform.position):0} m da jangada, estado {navio.EstadoAtual}");
+            bool tierOk = navio.Tier == tier;
 
-            yield return new WaitForSeconds(3f);
+            if (tier >= 2)
+            {
+                // A tripulação atira de verdade enquanto o navio se aproxima e circula (com aviso).
+                int antes = AtiradorPirata.TirosDisparados;
+                float combate = Time.time;
+                while (AtiradorPirata.TirosDisparados - antes < 2 && Time.time - combate < 60f) yield return null;
+                int tirosTripulacao = AtiradorPirata.TirosDisparados - antes;
+                rel.AppendLine($"atiradores dispararam {tirosTripulacao} vez(es) em {Time.time - combate:0} s (estado {navio.EstadoAtual}) → {(tirosTripulacao >= 2 ? "OK" : "FALHOU")}");
+                tierOk &= tirosTripulacao >= 2;
+            }
+            else yield return new WaitForSeconds(3f);
             diretor.RenderNavioAtivo();
             float inicio = Time.time;
             while (navio != null && navio.EstadoAtual != EstadoNavio.Abordavel && Time.time - inicio < 150f) yield return null;
@@ -89,7 +105,9 @@ namespace Jogo.Qualidade
             rel.AppendLine($"parado 6 s no convés: escorregou {escorregou * 100f:0.0} cm → {(semEscorregar ? "OK" : "FALHOU")}");
 
             // Andando 12 s em várias direções (frente, trás, lados): nunca abaixo do piso, nunca cai na água.
-            Vector2[] direcoes = { Vector2.up, Vector2.down, Vector2.right, Vector2.left };
+            // 8 direções (as diagonais levam aos cantos e à proa, onde as amuradas deixavam frestas).
+            Vector2[] direcoes = { Vector2.up, Vector2.down, Vector2.right, Vector2.left,
+                new Vector2(0.7f, 0.7f), new Vector2(-0.7f, 0.7f), new Vector2(0.7f, -0.7f), new Vector2(-0.7f, -0.7f) };
             bool caiu = false;
             for (int d = 0; d < direcoes.Length; d++)
             {
@@ -103,7 +121,7 @@ namespace Jogo.Qualidade
             }
             mover = Vector2.zero;
             bool semAtravessar = abaixoDoPiso < 0.01f && !caiu;
-            rel.AppendLine($"andando 12 s (amuradas seguram): {(caiu ? "CAIU" : "ficou no convés")}, pior afundada no piso {abaixoDoPiso * 100f:0.0} cm → {(semAtravessar ? "OK" : "FALHOU")}");
+            rel.AppendLine($"andando 24 s em 8 direções (amuradas e bordas seguram): {(caiu ? "CAIU" : "ficou no convés")}, pior afundada no piso {abaixoDoPiso * 100f:0.0} cm → {(semAtravessar ? "OK" : "FALHOU")}");
 
             // Saquear tudo.
             int saqueados = 0, total = 0;
@@ -131,33 +149,44 @@ namespace Jogo.Qualidade
             yield return Limpar();
             long memoriaUm = Profiler.GetTotalAllocatedMemoryLong();
             rel.AppendLine($"memória do 1º navio (prefab + pools, uma vez só): {(memoriaUm - memoriaAntes) / 1048576f:+0.0;-0.0} MB");
-            diretor.ForcarNavioAgora();
-            espera = 10f;
-            while (diretor.NavioAtivo == null && espera > 0f) { espera -= Time.deltaTime; yield return null; }
-            NavioPirata segundo = diretor.NavioAtivo;
-            bool segundoOk = segundo != null;
-            if (segundoOk)
+            // 2 navios extras: o 2º ainda pode carregar coisas pela 1ª vez (itens novos do saque); vazamento de
+            // verdade cresce a CADA navio, então o critério é o 3º não somar (≤ 1 MB) — no editor a medida oscila.
+            bool extrasOk = true;
+            long memoriaAnterior = memoriaUm;
+            float ultimoAumento = 0f;
+            for (int extra = 2; extra <= 3; extra++)
             {
-                yield return new WaitForSeconds(2f);
-                diretor.RenderNavioAtivo();
-                inicio = Time.time;
-                while (segundo != null && !segundo.PodeSaquear && Time.time - inicio < 60f) yield return null;
-                foreach (ContainerSaqueNavio c in segundo.GetComponentsInChildren<ContainerSaqueNavio>(true))
+                diretor.ForcarNavioAgora(tier);
+                espera = 10f;
+                while (diretor.NavioAtivo == null && espera > 0f) { espera -= Time.deltaTime; yield return null; }
+                NavioPirata outro = diretor.NavioAtivo;
+                bool ok = outro != null;
+                if (ok)
                 {
-                    if (c.PodeInteragir(contexto)) c.Interagir(contexto);
-                    yield return null;
+                    yield return new WaitForSeconds(2f);
+                    diretor.RenderNavioAtivo();
+                    inicio = Time.time;
+                    while (outro != null && !outro.PodeSaquear && Time.time - inicio < 60f) yield return null;
+                    foreach (ContainerSaqueNavio c in outro.GetComponentsInChildren<ContainerSaqueNavio>(true))
+                    {
+                        if (c.PodeInteragir(contexto)) c.Interagir(contexto);
+                        yield return null;
+                    }
+                    inicio = Time.time;
+                    while (diretor.NavioAtivo != null && Time.time - inicio < 40f) yield return null;
+                    ok = diretor.NavioAtivo == null;
                 }
-                inicio = Time.time;
-                while (diretor.NavioAtivo != null && Time.time - inicio < 40f) yield return null;
-                segundoOk = diretor.NavioAtivo == null;
+                yield return Limpar();
+                long memoria = Profiler.GetTotalAllocatedMemoryLong();
+                ultimoAumento = (memoria - memoriaAnterior) / (1024f * 1024f);
+                rel.AppendLine($"{extra}º navio completo: {(ok ? "sumiu" : "NÃO sumiu")}; memória {memoriaAnterior / 1048576f:0.0} → {memoria / 1048576f:0.0} MB ({ultimoAumento:+0.0;-0.0} MB)");
+                memoriaAnterior = memoria;
+                extrasOk &= ok;
             }
-            yield return Limpar();
-            long memoriaDois = Profiler.GetTotalAllocatedMemoryLong();
-            float diferencaMb = (memoriaDois - memoriaUm) / (1024f * 1024f);
-            bool memoriaOk = segundoOk && diferencaMb < 2f;
-            rel.AppendLine($"2º navio completo: {(segundoOk ? "sumiu" : "NÃO sumiu")}; memória {memoriaUm / 1048576f:0.0} → {memoriaDois / 1048576f:0.0} MB ({diferencaMb:+0.0;-0.0} MB) → {(memoriaOk ? "OK (volta ao normal)" : "FALHOU")}");
+            bool memoriaOk = extrasOk && ultimoAumento <= 1f;
+            rel.AppendLine($"memória estável (o último navio não somou mais de 1 MB): {(memoriaOk ? "OK (volta ao normal)" : "FALHOU")}");
 
-            Fim(rel, semEscorregar && semAtravessar && saqueou && sumiu && jogadorLivre && memoriaOk);
+            Fim(rel, tierOk && semEscorregar && semAtravessar && saqueou && sumiu && jogadorLivre && memoriaOk);
         }
 
         private static IEnumerator Limpar()

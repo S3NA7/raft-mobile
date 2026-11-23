@@ -836,11 +836,14 @@ equipamento: { maoAtual, roupa, cabeça, pés }
 | E3 puzzles | ✅ lógica, gatilhos, controlador com save, colecionáveis, cena de teste; Usar ligado |
 | E4 biomas e calor | ✅ calor completo; ilhas temáticas por cena aditiva (Savana e Caverna usando) |
 | E5 Savana | ✅ cena, puzzles (totens, baú enterrado, pinturas), itens, tocha com blueprint; terreno com manchas ocre e trilhas |
-| E6 combate | 🟡 armas, mira, barra de vida do alvo, canhão da jangada (Codex); falta a prova no Play (`provar-combate.ps1`) |
+| E6 combate | ✅ armas, mira (compensa a queda), barra de vida do alvo, canhão da jangada; provado no Play (`provar-combate.ps1`) |
 | E7 aviões | ✅ regras, avião, drop, diretor, kit de reviver, pistola ligada ao botão |
-| E8 Caverna | 🔄 cena, puzzles (braseiros, engrenagens), minérios, pólvora e cartucho, mergulho com fôlego/afogamento/tanque/nadadeiras; falta fotografar e aprovar |
-| E9 navio tier 1 | 🔄 plataformas (`IPlataforma`, jangada e navio), `CorpoFlutuante`, lógica pura do navio/canhão/loot; navio, canhões, saque e diretor em andamento |
-| E10 a E13 | ⏳ E10: modelos da Ilha Pirata em andamento |
+| E8 Caverna | 🟡 cena (morro esculpido), braseiros, engrenagens, minérios, pólvora e cartucho, mergulho com fôlego/afogamento/tanque/nadadeiras; falta aprovar as vistas e medir no S24 FE |
+| E9 navio tier 1 | 🟡 plataformas, navio, canhões com aviso, prancha, saque, diretor; provado no Play (`provar-navio.ps1`); falta medir no S24 FE |
+| E10 Ilha Pirata | 🟡 cena, mapa rasgado, cofre do capitão, baía submersa, roupa térmica e besta; falta aprovar as vistas (areia clara demais) |
+| E11 piratas tier 2 | 🔄 atiradores (lógica, componente, rendição, save), navio médio montado; prova `-Tier 2` |
+| E12 Vulcão + final | 🔄 final pronto no código (`DiretorFinal`, provado com `provar-final.ps1`); modelos prontos; cena com o Antigravity |
+| E13 | ⏳ balanceamento, otimização e som |
 
 Cada fase termina **testável no celular**, com APK, prints antes e depois, testes passando e medição de fps no fim. "Dono" é a sugestão de quem lidera: a outra IA revisa, e o Claude Code integra e faz os commits.
 

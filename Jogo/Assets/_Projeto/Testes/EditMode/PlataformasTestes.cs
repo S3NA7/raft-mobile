@@ -86,6 +86,39 @@ namespace Jogo.Testes
         }
 
         [Test]
+        public void Navio_RampaInclinada_PisoNaMesmaVertical_QualquerAlturaDaConsulta()
+        {
+            PlataformaNavio p = Barco("Navio", new Vector3(3f, 0.2f, -2f), 25f, out a);
+            var rampaObj = new GameObject("Rampa");
+            rampaObj.transform.SetParent(a.transform, false);
+            rampaObj.transform.localPosition = new Vector3(0f, 2.0f, -3.55f);
+            rampaObj.transform.localRotation = Quaternion.Euler(42f, 0f, 0f);
+            var rampa = rampaObj.AddComponent<BoxCollider>();
+            rampa.size = new Vector3(0.8f, 0.2f, 1.55f);
+            rampa.enabled = false;
+            p.Configurar(new[] { rampa }, new BoxCollider[0], new Transform[0]);
+
+            // Altura esperada da tampa no z = -3,55 (centro): 2,0 + 0,1/cos(42°).
+            float esperado = 2.0f + 0.1f / Mathf.Cos(42f * Mathf.Deg2Rad);
+            Assert.IsTrue(p.PisoEm(new Vector3(0f, esperado, -3.55f), out float naTampa));
+            Assert.AreEqual(esperado, naTampa, 0.01f);
+            // Consultando 40 cm acima ou abaixo da tampa o piso tem de ser o MESMO (antes errava ~20 cm).
+            Assert.IsTrue(p.PisoEm(new Vector3(0f, esperado - 0.4f, -3.55f), out float abaixo));
+            Assert.AreEqual(esperado, abaixo, 0.01f);
+            Assert.IsTrue(p.PisoEm(new Vector3(0f, esperado + 0.3f, -3.55f), out float acima));
+            Assert.AreEqual(esperado, acima, 0.01f);
+        }
+
+        [Test]
+        public void Navio_BordaSemAmurada_NaoDeixaCairAndando_MasPulandoSim()
+        {
+            PlataformaNavio p = Barco("Navio", Vector3.zero, 0f, out a); // convés x ±2, topo 1,2, sem paredes
+            Assert.IsTrue(p.Bloqueia(new Vector3(1.6f, 1.2f, 0f), new Vector3(0.2f, 0f, 0f)), "andando para fora do piso: bloqueia");
+            Assert.IsFalse(p.Bloqueia(new Vector3(1.6f, 2.3f, 0f), new Vector3(0.2f, 0f, 0f)), "pulando alto: passa por cima da borda");
+            Assert.IsFalse(p.Bloqueia(new Vector3(0f, 1.2f, 0f), new Vector3(0.2f, 0f, 0f)), "no meio anda livre");
+        }
+
+        [Test]
         public void Escolher_TrocaDePlataforma_PreservaAPosicaoNoMundo()
         {
             PlataformaNavio navio = Barco("Navio", new Vector3(0f, 0f, 0f), 20f, out a);

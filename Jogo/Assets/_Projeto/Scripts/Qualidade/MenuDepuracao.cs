@@ -93,6 +93,7 @@ namespace Jogo.Qualidade
                 Par("Ilha temática perto", () => { if (SistemaIlhas.Instancia != null) SistemaIlhas.Instancia.TrazerParaPerto(); }),
                 Par("Navio pirata agora", () => { if (Jogo.Eventos.DiretorEncontros.Instancia != null) Jogo.Eventos.DiretorEncontros.Instancia.ForcarNavioAgora(); }),
                 Par("Render navio", () => { if (Jogo.Eventos.DiretorEncontros.Instancia != null) Jogo.Eventos.DiretorEncontros.Instancia.RenderNavioAtivo(); }),
+                Par("Final: farol + noite", () => { if (Jogo.Eventos.DiretorFinal.Instancia != null) Jogo.Eventos.DiretorFinal.Instancia.DepuracaoLigarFarol(); }),
                 Par("Fechar", AlternarPainel),
             };
 

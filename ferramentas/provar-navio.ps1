@@ -6,7 +6,10 @@
 # Abre a cena de estresse no Play, força o navio e simula o jogador (Qualidade/ProvaNavio.cs).
 # Relatório: Jogo\Logs\prova-navio.txt. Código de saída: 0 = tudo provado · 1 = alguma etapa falhou · 3 = problema no script.
 
+param([int]$Tier = 1) # -Tier 2: navio médio com atiradores (E11)
+
 . (Join-Path $PSScriptRoot '_comum.ps1')
+$env:JOGO_TIER_NAVIO = "$Tier"
 
 try {
     Write-Titulo 'Prova do navio pirata (E9)'

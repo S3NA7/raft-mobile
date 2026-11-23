@@ -217,6 +217,7 @@ namespace Jogo.Core
             if (estado.encontros.navio == null) estado.encontros.navio = new DadosNavio();
             if (estado.encontros.drop == null) estado.encontros.drop = new DadosDrop();
             if (estado.equipamento == null) estado.equipamento = new DadosEquipamento();
+            if (estado.final == null) estado.final = new DadosFinal();
             if (estado.encontros.drop.lootRestante == null) estado.encontros.drop.lootRestante = new List<PilhaItem>();
             if (estado.encontros.navio.vidaPontosFracos == null) estado.encontros.navio.vidaPontosFracos = new List<float>();
             if (estado.encontros.navio.bausSaqueados == null) estado.encontros.navio.bausSaqueados = new List<string>();

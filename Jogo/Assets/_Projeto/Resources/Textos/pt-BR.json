@@ -409,6 +409,30 @@
                        "texto":  "Horta"
                    },
                    {
+                       "chave":  "final.farol_ligado",
+                       "texto":  "Farol de Resgate ligado. Espere a noite"
+                   },
+                   {
+                       "chave":  "final.aviao_chegando",
+                       "texto":  "Um avião de carga viu o farol! Dispare 3 sinalizadores"
+                   },
+                   {
+                       "chave":  "final.sinais",
+                       "texto":  "Sinais vistos: {0}/{1}"
+                   },
+                   {
+                       "chave":  "final.tente_de_novo",
+                       "texto":  "O avião se foi. Ele volta: mantenha o farol ligado"
+                   },
+                   {
+                       "chave":  "final.resgate_vindo",
+                       "texto":  "O avião te viu! Um bote de resgate está vindo"
+                   },
+                   {
+                       "chave":  "final.resgatado",
+                       "texto":  "Você foi resgatado! Modo livre liberado"
+                   },
+                   {
                        "chave":  "aviso.sem_ar",
                        "texto":  "Sem ar! Suba"
                    },

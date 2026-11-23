@@ -29,9 +29,12 @@ namespace Jogo.Eventos
         private bool navioSalvoFalhou;
         private static readonly GameObject[] prefabsAviao = new GameObject[4];
         private static GameObject prefabDrop;
-        private static GameObject prefabNavioT1;
+        private static readonly GameObject[] prefabsNavio = new GameObject[4];
 
         public NavioPirata NavioAtivo => navio;
+
+        /// <summary>Final (E12): durante a passagem especial e o resgate, nada de aviões e piratas comuns.</summary>
+        public bool BloqueadoPeloFinal { get; set; }
 
         public bool CombatePirataAtivo =>
             LogicaDiretorPiratas.EmCombatePirata(navio != null && !navio.Encerrado,
@@ -42,7 +45,7 @@ namespace Jogo.Eventos
         {
             Instancia = null;
             prefabDrop = null;
-            prefabNavioT1 = null;
+            for (int i = 0; i < prefabsNavio.Length; i++) prefabsNavio[i] = null;
             for (int i = 0; i < prefabsAviao.Length; i++) prefabsAviao[i] = null;
         }
 
@@ -153,7 +156,7 @@ namespace Jogo.Eventos
             bool combatePirata = CombatePirataAtivo;
 
             // Agenda dos aviões em CONTAGEM REGRESSIVA (save v3): -1 = não agendado; nunca durante combate pirata.
-            int tierAviao = TierAviaoLiberado();
+            int tierAviao = BloqueadoPeloFinal ? 0 : TierAviaoLiberado();
             if (tierAviao > 0 && aviao == null)
             {
                 if (e.proximoAviaoEm < 0d) e.proximoAviaoEm = LogicaDiretorEncontros.PrimeiroAviaoApos;
@@ -171,7 +174,7 @@ namespace Jogo.Eventos
             }
 
             // Agenda dos piratas em CONTAGEM REGRESSIVA (save v3): nível 6+, máx. 1 navio, 15–25 min.
-            bool pirataLiberado = PirataTier1Liberado(out int nivelJogador);
+            bool pirataLiberado = PirataTier1Liberado(out int nivelJogador) && !BloqueadoPeloFinal;
             if (pirataLiberado && navio == null)
             {
                 if (e.proximoPirataEm < 0d) e.proximoPirataEm = LogicaDiretorPiratas.PrimeiroNavioApos;
@@ -218,11 +221,14 @@ namespace Jogo.Eventos
         }
 
         /// <summary>Menu de depuração (E9): faz surgir um navio pirata tier 1 a ~120 m, se não houver outro.</summary>
-        public void ForcarNavioAgora()
+        public void ForcarNavioAgora() => ForcarNavioAgora(0);
+
+        /// <summary>Depuração e final: navio do tier pedido (0 = sorteado pelo nível) a ~120 m.</summary>
+        public void ForcarNavioAgora(int tier)
         {
             Partida partida = Partida.Instancia;
             if (partida == null || partida.Jangada == null || navio != null) return;
-            LancarNavio(partida, 120f);
+            LancarNavio(partida, 120f, tier);
         }
 
         /// <summary>Menu de depuração (E9): zera os pontos fracos do navio ativo para testar rendição/abordagem.</summary>
@@ -231,13 +237,22 @@ namespace Jogo.Eventos
             if (navio != null && !navio.Encerrado) navio.ForcarRendicao();
         }
 
-        private bool LancarNavio(Partida partida, float distancia)
+        /// <summary>Tier do próximo navio: com os piratas tier 2 liberados (nível 11), 60% de chance de vir o médio.</summary>
+        private static int SortearTierNavio()
+        {
+            SistemaProgressao p = SistemaProgressao.Instancia;
+            bool tier2 = p != null && p.EstaDesbloqueado(DesbloqueiosProgressao.PiratasTier2);
+            return tier2 && Random.value < 0.6f ? 2 : 1;
+        }
+
+        private bool LancarNavio(Partida partida, float distancia, int tier = 0)
         {
             if (navio != null) return false;
-            NavioPirata criado = InstanciarNavioT1();
+            if (tier <= 0) tier = SortearTierNavio();
+            NavioPirata criado = InstanciarNavio(ref tier);
             if (criado == null) return false;
 
-            NavioPirataDefinicao def = NavioPirataDefinicao.Tier1;
+            NavioPirataDefinicao def = NavioPirataDefinicao.DoTier(tier);
             Vector3 centroJangada = partida.Jangada.CentroMundo;
 
             // Surge do lado oposto ao vento / à frente da jangada, dentro da neblina (~200 m).
@@ -270,26 +285,36 @@ namespace Jogo.Eventos
         private void RestaurarNavio(DadosNavio dados, bool jogadorNoNavio, Vector3 localJogador)
         {
             if (navio != null) return;
-            NavioPirata criado = InstanciarNavioT1();
+            int tier = Mathf.Max(1, dados.tier);
+            NavioPirata criado = InstanciarNavio(ref tier);
             if (criado == null) return;
 
             navio = criado;
             navio.EstadoMudou += AoMudarNavio;
             navio.Encerrou += AoEncerrarNavio;
-            navio.RestaurarDoSave(dados, NavioPirataDefinicao.Tier1, jogadorNoNavio, localJogador);
+            navio.RestaurarDoSave(dados, NavioPirataDefinicao.DoTier(tier), jogadorNoNavio, localJogador);
             navioSalvoFalhou = false;
             alvoNavio.Atualizar(navio != null && !navio.Encerrado ? navio.transform : null);
         }
 
-        private static NavioPirata InstanciarNavioT1()
+        /// <summary>Prefab Resources/Piratas/NavioPirata_T{tier}; sem ele, cai para o tier 1 (e corrige o tier).</summary>
+        private static NavioPirata InstanciarNavio(ref int tier)
         {
-            if (prefabNavioT1 == null) prefabNavioT1 = Resources.Load<GameObject>("Piratas/NavioPirata_T1");
-            if (prefabNavioT1 == null)
+            tier = Mathf.Clamp(tier, 1, 3);
+            if (prefabsNavio[tier] == null) prefabsNavio[tier] = Resources.Load<GameObject>("Piratas/NavioPirata_T" + tier);
+            if (prefabsNavio[tier] == null && tier > 1)
+            {
+                Debug.LogWarning($"[DiretorEncontros] Falta Resources/Piratas/NavioPirata_T{tier}: vem o tier 1.");
+                tier = 1;
+                if (prefabsNavio[1] == null) prefabsNavio[1] = Resources.Load<GameObject>("Piratas/NavioPirata_T1");
+            }
+            GameObject prefab = prefabsNavio[tier];
+            if (prefab == null)
             {
                 Debug.LogError("[DiretorEncontros] Falta o prefab Resources/Piratas/NavioPirata_T1 (rode MontarNavio).");
                 return null;
             }
-            GameObject objeto = Instantiate(prefabNavioT1);
+            GameObject objeto = Instantiate(prefab);
             var componente = objeto.GetComponent<NavioPirata>();
             if (componente == null)
             {
@@ -355,7 +380,7 @@ namespace Jogo.Eventos
 
         private void AoDisparar(Vector3 origem, Vector3 direcao)
         {
-            if (aviao == null) return;
+            if (aviao == null || BloqueadoPeloFinal) return; // no final quem conta os sinais é o DiretorFinal
             float distancia = RegraSinalizador.DistanciaAteRota(new Vector2(origem.x, origem.z), aviao.RotaA, aviao.RotaB);
             float inclinacao = RegraSinalizador.Inclinacao(direcao);
             if (!RegraSinalizador.AviaoVe(aviao.NaJanela, distancia, inclinacao)) return;

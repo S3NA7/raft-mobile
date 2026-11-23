@@ -59,7 +59,11 @@ namespace Jogo.Inimigos.Piratas
         private static NavioPirataDefinicao padraoTier1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Limpar() => padraoTier1 = null;
+        private static void Limpar()
+        {
+            padraoTier1 = null;
+            for (int i = 0; i < porTier.Length; i++) porTier[i] = null;
+        }
 
         /// <summary>Carrega Resources/Piratas/navio_tier1.asset ou usa um padrão em memória.</summary>
         public static NavioPirataDefinicao Tier1
@@ -73,6 +77,46 @@ namespace Jogo.Inimigos.Piratas
                 }
                 return padraoTier1;
             }
+        }
+
+        private static readonly NavioPirataDefinicao[] porTier = new NavioPirataDefinicao[4];
+
+        /// <summary>Definição do tier (Resources/Piratas/navio_tierN); sem o asset, o padrão do tier (ou o tier 1).</summary>
+        public static NavioPirataDefinicao DoTier(int tier)
+        {
+            if (tier <= 1) return Tier1;
+            tier = Mathf.Clamp(tier, 2, 3);
+            if (porTier[tier] == null)
+            {
+                porTier[tier] = Resources.Load<NavioPirataDefinicao>("Piratas/navio_tier" + tier);
+                if (porTier[tier] == null)
+                {
+                    var def = CreateInstance<NavioPirataDefinicao>();
+                    def.AplicarPadraoTier2();
+                    porTier[tier] = def;
+                }
+            }
+            return porTier[tier];
+        }
+
+        /// <summary>Tier 2 (GDD 11.4): navio médio, 3 canhões + 2 atiradores; mais vida e tiro mais frequente.</summary>
+        public void AplicarPadraoTier2()
+        {
+            AplicarPadraoTier1();
+            tier = 2;
+            nivelMinimo = 11;
+            vidaCanhao = 150f;
+            vidaMastro = 220f;
+            vidaLeme = 150f;
+            velocidadeAproximacao = 6.0f;
+            velocidadeCombate = 3.8f;
+            distanciaCombate = 42f;
+            intervaloTiro = 5.5f;
+            danoBalaJangada = 40f;
+            danoBalaJogador = 26f;
+            chanceErroProposital = 0.40f;
+            chanceMapa = 0.5f;
+            fonteXPRendicao = FontesXP.NavioTier2;
         }
 
         public static NavioPirataDefinicao CriarPadraoTier1()

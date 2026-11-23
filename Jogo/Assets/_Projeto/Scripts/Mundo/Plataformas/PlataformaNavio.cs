@@ -105,8 +105,11 @@ namespace Jogo.Mundo
                 if (c.y < meio.y - 0.1f && c.y + 1.7f > -meio.y) return true;
             }
 
-            // Degrau alto demais.
-            if (!PisoEm(localAtual, out _)) return false;
+            if (!PisoEm(localAtual, out float pisoAqui)) return false;
+            // Borda do convés: andando, não sai do piso (como se houvesse amurada em toda a volta — na proa e nos
+            // cantos as caixas de amurada deixavam frestas; a ProvaNavio caiu andando em diagonal). Pulando por cima
+            // (pés a 0,9 m+ do piso) ainda dá para sair para o mar.
+            if (localAtual.y - pisoAqui < 0.9f && !PisoEm(destino, out _)) return true;
             // Degrau alto demais: uma tampa entre um degrau e 1,6 m acima dos pés (um teto mais alto não bloqueia).
             return HaTampaEntre(destinoMundo, localAtual.y + Degrau, localAtual.y + 1.6f);
         }
@@ -147,9 +150,13 @@ namespace Jogo.Mundo
             topoLocal = 0f;
             Vector3 c = caixa.transform.InverseTransformPoint(mundo) - caixa.center;
             Vector3 meio = caixa.size * 0.5f;
-            if (Mathf.Abs(c.x) > meio.x + margem || Mathf.Abs(c.z) > meio.z + margem) return false;
-            Vector3 topoCaixa = caixa.center + new Vector3(c.x, meio.y, c.z);
-            topoLocal = transform.InverseTransformPoint(caixa.transform.TransformPoint(topoCaixa)).y;
+            // Cruza a VERTICAL do barco (o "para cima" do convés) com a tampa da caixa. Numa caixa inclinada
+            // (rampa) usar o X/Z do próprio ponto errava ~20 cm a 42° (ProvaNavio tier 2).
+            Vector3 vertical = caixa.transform.InverseTransformDirection(transform.up);
+            if (vertical.y < 0.2f) return false; // caixa deitada demais para servir de piso
+            Vector3 q = c + vertical * ((meio.y - c.y) / vertical.y);
+            if (Mathf.Abs(q.x) > meio.x + margem || Mathf.Abs(q.z) > meio.z + margem) return false;
+            topoLocal = transform.InverseTransformPoint(caixa.transform.TransformPoint(caixa.center + q)).y;
             return true;
         }
     }
