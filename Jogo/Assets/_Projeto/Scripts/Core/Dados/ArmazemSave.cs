@@ -217,6 +217,18 @@ namespace Jogo.Core
             if (estado.encontros.navio == null) estado.encontros.navio = new DadosNavio();
             if (estado.encontros.drop == null) estado.encontros.drop = new DadosDrop();
             if (estado.equipamento == null) estado.equipamento = new DadosEquipamento();
+            if (estado.encontros.drop.lootRestante == null) estado.encontros.drop.lootRestante = new List<PilhaItem>();
+            if (estado.encontros.navio.vidaPontosFracos == null) estado.encontros.navio.vidaPontosFracos = new List<float>();
+            if (estado.encontros.navio.bausSaqueados == null) estado.encontros.navio.bausSaqueados = new List<string>();
+            for (int i = estado.ilhas.Count - 1; i >= 0; i--)
+            {
+                DadosIlhaTematica ilha = estado.ilhas[i];
+                if (ilha == null) { estado.ilhas.RemoveAt(i); continue; }
+                if (ilha.coletados == null) ilha.coletados = new List<string>();
+                if (ilha.puzzlesResolvidos == null) ilha.puzzlesResolvidos = new List<string>();
+                if (ilha.gatilhos == null) ilha.gatilhos = new List<ValorGatilho>();
+                if (ilha.colecionaveis == null) ilha.colecionaveis = new List<string>();
+            }
             if (string.IsNullOrEmpty(estado.plataformaJogador))
                 estado.plataformaJogador = estado.jogadorNaJangada ? "jangada" : "mundo";
         }

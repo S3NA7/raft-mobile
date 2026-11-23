@@ -42,6 +42,7 @@ namespace Jogo.Eventos
 
         public static void Disparar(Vector3 origem, Vector3 direcao)
         {
+            if (direcao.sqrMagnitude < 1e-6f) direcao = Vector3.up;
             if (prefabSinal == null) prefabSinal = Resources.Load<GameObject>("Modelos/Ceu/SinalLuminoso");
             if (prefabSinal != null)
             {

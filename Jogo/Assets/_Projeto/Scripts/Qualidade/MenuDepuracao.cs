@@ -68,7 +68,7 @@ namespace Jogo.Qualidade
             painel.transform.SetParent(transform, false);
             var ret = (RectTransform)painel.transform;
             ret.anchorMin = ret.anchorMax = ret.pivot = new Vector2(0.5f, 0.5f);
-            ret.sizeDelta = new Vector2(860f, 620f);
+            ret.sizeDelta = new Vector2(860f, 940f);
             painel.GetComponent<Image>().color = new Color(0.05f, 0.07f, 0.1f, 0.92f);
 
             var acoes = new List<KeyValuePair<string, UnityAction>>
@@ -86,6 +86,11 @@ namespace Jogo.Qualidade
                 Par("Tubarão atacar agora", TubaraoAtacar),
                 Par("Qualidade", TrocarQualidade),
                 Par("Mostrar fps", AlternarFps),
+                // Expansão (E2, E4, E5, E7): testar no celular sem jogar horas.
+                Par("Subir 1 nível", SubirNivel),
+                Par("Avião agora", () => { if (Jogo.Eventos.DiretorEncontros.Instancia != null) Jogo.Eventos.DiretorEncontros.Instancia.ForcarAviaoAgora(); }),
+                Par("Dar sinalizador e kit", () => Dar("pistola_sinalizadora", 1, "cartucho", 3, "kit_reviver", 1)),
+                Par("Ilha temática perto", () => { if (SistemaIlhas.Instancia != null) SistemaIlhas.Instancia.TrazerParaPerto(); }),
                 Par("Fechar", AlternarPainel),
             };
 
@@ -93,7 +98,7 @@ namespace Jogo.Qualidade
             {
                 int coluna = i % 2;
                 int linha = i / 2;
-                Vector2 posicao = new Vector2(-205f + coluna * 410f, 250f - linha * 80f);
+                Vector2 posicao = new Vector2(-205f + coluna * 410f, 410f - linha * 80f);
                 Text rotulo = Botao(painel.transform, acoes[i].Key, new Vector2(0.5f, 0.5f), posicao, new Vector2(390f, 66f), acoes[i].Value);
                 if (acoes[i].Key == "Invencível") textoInvencivel = rotulo;
                 if (acoes[i].Key == "Qualidade") textoQualidade = rotulo;
@@ -105,6 +110,12 @@ namespace Jogo.Qualidade
         private static KeyValuePair<string, UnityAction> Par(string rotulo, UnityAction acao) => new KeyValuePair<string, UnityAction>(rotulo, acao);
 
         // ---------- Ações ----------
+
+        private static void SubirNivel()
+        {
+            Jogo.Progressao.SistemaProgressao p = Jogo.Progressao.SistemaProgressao.Instancia;
+            if (p != null) p.GanharXP("depuracao", Mathf.Max(1, p.XPProximoNivel - p.XP));
+        }
 
         private static void DarMateriais() => Dar("tabua", 30, "plastico", 30, "folha", 30, "corda", 15, "pedra", 10);
 

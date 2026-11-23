@@ -33,7 +33,7 @@ namespace Jogo.Core
         public void AvisarTubaraoAtingido(Jogo.Combate.Dano dano) => TubaraoAtingido?.Invoke(dano);
         public void Limpar()
         {
-            JogadorFerido = null; JogadorDesmaiou = null; Fabricou = null; Salvou = null;
+            JogadorFerido = null; JogadorDesmaiou = null; JogadorRevivido = null; Fabricou = null; Salvou = null;
             Construiu = null; PecaDestruida = null; TubaraoEspantado = null; TubaraoMorto = null; TubaraoAtingido = null;
         }
         public void AvisarJogadorFerido(float valor) => JogadorFerido?.Invoke(valor);

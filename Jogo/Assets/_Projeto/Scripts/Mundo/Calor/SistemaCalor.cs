@@ -21,6 +21,9 @@ namespace Jogo.Mundo
         public static float MultiplicadorSede => Instancia != null ? Instancia.multiplicadorSede : 1f;
         public static float DanoPorSegundo => Instancia != null ? Instancia.danoPorSegundo : 0f;
 
+        /// <summary>O calor está machucando agora (para a HUD só pulsar em vermelho com dano real).</summary>
+        public static bool TomandoDano => DanoPorSegundo > 0f;
+
         /// <summary>O nível mudou (para o termômetro da HUD e o som de alerta).</summary>
         public static event Action<int> Mudou;
 
@@ -43,6 +46,19 @@ namespace Jogo.Mundo
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void RegistrarCriacao()
+        {
+            // "Novo jogo" recarrega a cena: nasce de novo junto com a Partida (revisão do Antigravity).
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= AoCarregarCena;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += AoCarregarCena;
+            CriarSePrecisar();
+        }
+
+        private static void AoCarregarCena(UnityEngine.SceneManagement.Scene cena, UnityEngine.SceneManagement.LoadSceneMode modo)
+        {
+            if (modo == UnityEngine.SceneManagement.LoadSceneMode.Single) CriarSePrecisar();
+        }
+
         private static void CriarSePrecisar()
         {
             if (Instancia != null || FindAnyObjectByType<JogadorControle>() == null) return;

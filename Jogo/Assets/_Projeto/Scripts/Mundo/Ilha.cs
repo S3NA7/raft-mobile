@@ -15,6 +15,12 @@ namespace Jogo.Mundo
     /// </summary>
     public class Ilha : MonoBehaviour
     {
+        /// <summary>O jogador pisou na ilha comum pela primeira vez (E4: XP de descoberta, uma vez só).</summary>
+        public static event System.Action PrimeiraChegada;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void LimparEventos() => PrimeiraChegada = null;
+
         [SerializeField] private Transform jangada;
         [SerializeField] private FlutuacaoJangada flutuacao;
         [SerializeField] private JogadorControle jogador;
@@ -107,6 +113,7 @@ namespace Jogo.Mundo
                 {
                     estado.chegouNaIlha = true;
                     partida.Avisar(Textos.T("aviso.terra"));
+                    PrimeiraChegada?.Invoke();
                 }
                 partida.Salvar();
             }

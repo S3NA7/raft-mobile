@@ -21,6 +21,7 @@ namespace Jogo.Sobrevivencia
             EstadoJogo estado = partida.Estado;
             Balanceamento b = Balanceamento.Atual;
             float dt = Time.deltaTime;
+            if (PausaJogo.Pausado || dt <= 0f) return;
 
             if (partida.Invencivel)
             {

@@ -145,8 +145,14 @@ namespace Jogo.Mundo
             // Céu.
             Shader.SetGlobalColor(IdCeuTopo, Cor(m.ceuTopo));
             Shader.SetGlobalColor(IdCeuMeio, Cor(m.ceuMeio));
-            Shader.SetGlobalColor(IdCeuHorizonte, Cor(m.ceuHorizonte));
-            Shader.SetGlobalColor(IdHorizonte, Cor(m.ceuHorizonte));
+            // E4: perto de uma ilha temática o horizonte inteiro (céu, mar e neblina) puxa para o bioma,
+            // escurecido à noite pela claridade (revisão do Antigravity: sem emenda entre céu e neblina).
+            Color horizonteBioma = m.ceuHorizonte;
+            if (cameraPrincipal != null && !EmbaixoDagua.Submerso &&
+                SistemaIlhas.MisturaAmbiente(cameraPrincipal.transform.position, out Color corDoBioma, out float fatorDoBioma))
+                horizonteBioma = Color.Lerp(m.ceuHorizonte, corDoBioma * Mathf.Lerp(0.35f, 1f, claridade), fatorDoBioma);
+            Shader.SetGlobalColor(IdCeuHorizonte, Cor(horizonteBioma));
+            Shader.SetGlobalColor(IdHorizonte, Cor(horizonteBioma));
             Shader.SetGlobalVector(IdSolDirecao, paraOSol);
             Shader.SetGlobalColor(IdSolCor, Cor(m.solDisco) * 2.2f); // passa do limiar do bloom: só o disco brilha
             Shader.SetGlobalColor(IdSolBrilhoCor, Cor(m.solBrilhoCor));
@@ -172,7 +178,7 @@ namespace Jogo.Mundo
             Shader.SetGlobalColor(IdAguaSubmersa, Cor(submersa));
 
             // Neblina: a cor do horizonte, para o mar sumir no céu sem linha.
-            Color horizonte = m.ceuHorizonte;
+            Color horizonte = horizonteBioma; // já com a mistura do bioma (E4)
             if (Relampago > 0f) horizonte = Color.Lerp(horizonte, Color.white, Relampago * 0.35f);
             if (EmbaixoDagua.Submerso)
             {
@@ -186,12 +192,7 @@ namespace Jogo.Mundo
             }
             else
             {
-                // E4: perto de uma ilha temática, a neblina puxa suave para a cor do bioma (GDD 7.1/0.2).
-                Color neblinaAgora = horizonte;
-                if (cameraPrincipal != null &&
-                    SistemaIlhas.MisturaAmbiente(cameraPrincipal.transform.position, out Color corBioma, out float fatorBioma))
-                    neblinaAgora = Color.Lerp(horizonte, corBioma, fatorBioma);
-                RenderSettings.fogColor = neblinaAgora;
+                RenderSettings.fogColor = horizonte; // inclui a mistura do bioma (mesma cor do horizonte do céu)
                 RenderSettings.fogStartDistance = neblinaInicio;
                 RenderSettings.fogEndDistance = neblinaFim;
             }

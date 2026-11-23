@@ -22,11 +22,32 @@ namespace Jogo.Eventos
         private SupplyDrop drop;
         private AlvoEncontro alvoAviao, alvoDrop;
         private readonly List<PilhaItem> lootTemp = new List<PilhaItem>(6);
+        private bool dropSalvoFalhou;
+        private static readonly GameObject[] prefabsAviao = new GameObject[4];
+        private static GameObject prefabDrop;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Limpar() => Instancia = null;
+        private static void Limpar()
+        {
+            Instancia = null;
+            prefabDrop = null;
+            for (int i = 0; i < prefabsAviao.Length; i++) prefabsAviao[i] = null;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void RegistrarCriacao()
+        {
+            // "Novo jogo" recarrega a cena: nasce de novo junto com a Partida (revisão do Antigravity).
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= AoCarregarCena;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += AoCarregarCena;
+            CriarSePrecisar();
+        }
+
+        private static void AoCarregarCena(UnityEngine.SceneManagement.Scene cena, UnityEngine.SceneManagement.LoadSceneMode modo)
+        {
+            if (modo == UnityEngine.SceneManagement.LoadSceneMode.Single) CriarSePrecisar();
+        }
+
         private static void CriarSePrecisar()
         {
             if (Instancia != null || Partida.Instancia == null) return;
@@ -66,8 +87,11 @@ namespace Jogo.Eventos
             Partida partida = Partida.Instancia;
             if (partida == null) return;
             DadosEncontros e = partida.Estado.encontros;
-            if (e.temDropAtivo && e.drop.lootRestante.Count > 0)
+            if (e.temDropAtivo && e.drop.lootRestante != null && e.drop.lootRestante.Count > 0)
+            {
                 CriarDrop(e.drop.tier, OrigemFlutuante.Origem.ParaUnity(e.drop.x, e.drop.z, 0f), e.drop.lootRestante, true, (float)e.drop.tempoRestante);
+                dropSalvoFalhou = drop == null;
+            }
         }
 
         private int TierLiberado()
@@ -106,19 +130,23 @@ namespace Jogo.Eventos
                     if (e.proximoAviaoEm <= 0d)
                     {
                         const bool combatePirata = false; // entra na E9
-                        if (LogicaDiretorEncontros.PodeLancarAviao(true, 0d, 0d, false, combatePirata, out double adiar))
-                        {
-                            LancarAviao(partida, tier);
+                        if (LogicaDiretorEncontros.PodeLancarAviao(true, 0d, 0d, false, combatePirata, out double adiar)
+                            && LancarAviao(partida, tier))
                             e.proximoAviaoEm = LogicaDiretorEncontros.ProximoVoo(0d, Random.value);
-                        }
-                        else e.proximoAviaoEm = adiar;
+                        else e.proximoAviaoEm = LogicaDiretorEncontros.AdiamentoSeOcupado;
                     }
                 }
             }
 
             // Drop ativo vai para o save (posição absoluta e o que falta).
-            e.temDropAtivo = drop != null;
-            if (drop != null)
+            if (drop != null || !dropSalvoFalhou) e.temDropAtivo = drop != null;
+            if (drop != null) SalvarDrop(e);
+            alvoAviao.Atualizar(aviao != null ? aviao.transform : null);
+            alvoDrop.Atualizar(drop != null ? drop.transform : null);
+        }
+
+        private void SalvarDrop(DadosEncontros e)
+        {
             {
                 OrigemFlutuante.Origem.ParaAbsoluta(drop.transform.position, out e.drop.x, out e.drop.z);
                 e.drop.tier = drop.Tier;
@@ -126,24 +154,43 @@ namespace Jogo.Eventos
                 e.drop.lootRestante.Clear();
                 for (int i = 0; i < drop.Loot.Count; i++) e.drop.lootRestante.Add(drop.Loot[i]);
             }
-            alvoAviao.Atualizar(aviao != null ? aviao.transform : null);
-            alvoDrop.Atualizar(drop != null ? drop.transform : null);
         }
 
-        private void LancarAviao(Partida partida, int tier)
+        /// <summary>Menu de depuração: lança um avião já (tier liberado, no mínimo 1), se não houver outro no céu.</summary>
+        public void ForcarAviaoAgora()
         {
-            GameObject prefab = Resources.Load<GameObject>("Modelos/Ceu/Aviao_T" + tier);
-            if (prefab == null) return;
+            Partida partida = Partida.Instancia;
+            if (partida == null || partida.Jangada == null || aviao != null) return;
+            LancarAviao(partida, Mathf.Max(1, TierLiberado()));
+        }
+
+        private bool LancarAviao(Partida partida, int tier)
+        {
+            tier = Mathf.Clamp(tier, 1, 3);
+            if (prefabsAviao[tier] == null) prefabsAviao[tier] = Resources.Load<GameObject>("Modelos/Ceu/Aviao_T" + tier);
+            GameObject prefab = prefabsAviao[tier];
+            if (prefab == null)
+            {
+                Debug.LogError("[DiretorEncontros] Falta o prefab Modelos/Ceu/Aviao_T" + tier + " (rode MontarEventosCeu).");
+                return false;
+            }
             Vector3 jangada = partida.Jangada.transform.position;
             float angulo = Random.Range(0f, 360f);
             Vector3 direcao = Quaternion.Euler(0f, angulo, 0f) * Vector3.forward;
             Vector3 lado = new Vector3(-direcao.z, 0f, direcao.x);
             Vector3 maisPerto = jangada + lado * Random.Range(-60f, 60f);
             float altura = tier == 1 ? 70f : tier == 2 ? 90f : 105f;
-            aviao = Instantiate(prefab).GetComponent<Aviao>();
-            if (aviao == null) return;
+            GameObject objeto = Instantiate(prefab);
+            aviao = objeto.GetComponent<Aviao>();
+            if (aviao == null)
+            {
+                Debug.LogError("[DiretorEncontros] O prefab Aviao_T" + tier + " não tem o componente Aviao.");
+                Destroy(objeto);
+                return false;
+            }
             aviao.tier = tier;
             aviao.Iniciar(maisPerto, direcao, altura);
+            return true;
         }
 
         private void AoDisparar(Vector3 origem, Vector3 direcao)
@@ -152,10 +199,14 @@ namespace Jogo.Eventos
             float distancia = RegraSinalizador.DistanciaAteRota(new Vector2(origem.x, origem.z), aviao.RotaA, aviao.RotaB);
             float inclinacao = RegraSinalizador.Inclinacao(direcao);
             if (!RegraSinalizador.AviaoVe(aviao.NaJanela, distancia, inclinacao)) return;
-            if (!aviao.VerSinal()) return;
-
             Partida partida = Partida.Instancia;
             if (partida == null) return;
+            if (drop != null)
+            {
+                partida.Avisar(Textos.T("aviso.caixa_no_mar")); // no máximo 1 drop (GDD 23)
+                return;
+            }
+            if (!aviao.VerSinal()) return;
             Vector3 frente = partida.PosicaoIlhaAFrente() - partida.Jangada.transform.position;
             frente.y = 0f;
             frente = frente.sqrMagnitude > 0.01f ? frente.normalized : Vector3.forward;
@@ -183,12 +234,24 @@ namespace Jogo.Eventos
         private void CriarDrop(int tier, Vector3 posicao, IReadOnlyList<PilhaItem> itens, bool naAgua, float tempoRestante)
         {
             if (drop != null) return; // no máximo 1 drop (GDD 23)
-            GameObject prefab = Resources.Load<GameObject>("Modelos/Ceu/SupplyDrop");
-            if (prefab == null) return;
-            drop = Instantiate(prefab, posicao, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f)).GetComponent<SupplyDrop>();
-            if (drop == null) return;
+            if (prefabDrop == null) prefabDrop = Resources.Load<GameObject>("Modelos/Ceu/SupplyDrop");
+            if (prefabDrop == null)
+            {
+                Debug.LogError("[DiretorEncontros] Falta o prefab Modelos/Ceu/SupplyDrop (rode MontarEventosCeu).");
+                return;
+            }
+            GameObject objeto = Instantiate(prefabDrop, posicao, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            drop = objeto.GetComponent<SupplyDrop>();
+            if (drop == null) { Destroy(objeto); return; }
             drop.Configurar(tier, itens, naAgua, tempoRestante);
             drop.Terminou += AoTerminarDrop;
+            dropSalvoFalhou = false;
+            // Vai para o save na hora (um save no mesmo segundo não perde a caixa).
+            if (Partida.Instancia != null)
+            {
+                Partida.Instancia.Estado.encontros.temDropAtivo = true;
+                SalvarDrop(Partida.Instancia.Estado.encontros);
+            }
         }
 
         private void AoTerminarDrop(SupplyDrop terminado)

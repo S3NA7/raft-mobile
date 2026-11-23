@@ -15,6 +15,19 @@ namespace Jogo.Progressao
         private EventosPartida eventos;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void RegistrarCriacao()
+        {
+            // "Novo jogo" recarrega a cena: nasce de novo junto com a Partida (revisão do Antigravity).
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= AoCarregarCena;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += AoCarregarCena;
+            Criar();
+        }
+
+        private static void AoCarregarCena(UnityEngine.SceneManagement.Scene cena, UnityEngine.SceneManagement.LoadSceneMode modo)
+        {
+            if (modo == UnityEngine.SceneManagement.LoadSceneMode.Single) Criar();
+        }
+
         private static void Criar()
         {
             if (Partida.Instancia == null || FindAnyObjectByType<LigacoesProgressao>() != null) return;
@@ -25,6 +38,7 @@ namespace Jogo.Progressao
         {
             SistemaIlhas.LerNivel = LerNivel;
             SistemaIlhas.IlhaDescoberta += AoDescobrirIlha;
+            Ilha.PrimeiraChegada += AoChegarIlhaComum;
             alvoIlha = new AlvoIlhaTematica();
             RegistroBussola.Registrar(alvoIlha);
 
@@ -41,6 +55,8 @@ namespace Jogo.Progressao
         private void OnDisable()
         {
             SistemaIlhas.IlhaDescoberta -= AoDescobrirIlha;
+            Ilha.PrimeiraChegada -= AoChegarIlhaComum;
+            if (SistemaIlhas.LerNivel == (System.Func<int>)LerNivel) SistemaIlhas.LerNivel = () => 1;
             RegistroBussola.Remover(alvoIlha);
             if (eventos != null)
             {
@@ -57,6 +73,7 @@ namespace Jogo.Progressao
         }
 
         private static void AoConstruir(string tipo) => Ganhar(FontesXP.Construir);
+        private static void AoChegarIlhaComum() => Ganhar(FontesXP.Ilha, "ilha/comum");
         private static void AoEspantarTubarao() => Ganhar(FontesXP.TubaraoEspantar);
         private static void AoMatarTubarao() => Ganhar(FontesXP.TubaraoMatar);
 

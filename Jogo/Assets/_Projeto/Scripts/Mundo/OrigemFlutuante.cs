@@ -82,6 +82,7 @@ namespace Jogo.Mundo
         {
             if (Instancia != this) return;
             Instancia = null;
+            raizesRegistradas.Clear();
             Restaurar(0d, 0d); // não deixa o deslocamento da partida no mar do editor.
         }
 

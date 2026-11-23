@@ -826,6 +826,20 @@ equipamento: { maoAtual, roupa, cabeça, pés }
 
 ## 25. Fases E0 a E13
 
+**Situação (23/11/2026, atualizada a cada rodada):**
+
+| Fase | Situação |
+|---|---|
+| E0 polimento | ✅ Frente 1 e 2 aprovadas; P7 feito; P9 em parte (atlas e malhas combinadas). Falta: P8 (som), resto do P9 |
+| E1a / E1b / E1c | ✅ save v3, pausa real, eventos, áudio vazio, origem para cenas aditivas, dano, interação, itens v2, âncora fabricável; protótipo aprovado no S24 FE |
+| E2 progressão | ✅ XP, nível, teto anti-grind, bússola, diário (falta a fonte de XP dos puzzles da Savana na E5) |
+| E3 puzzles | ✅ lógica, gatilhos, controlador com save, colecionáveis, cena de teste; Usar ligado |
+| E4 biomas e calor | 🟡 calor completo; ilhas temáticas por cena aditiva; falta a primeira ilha temática real (E5) |
+| E5 Savana | 🔄 modelos prontos (Blender); cena, puzzles e itens em andamento |
+| E6 combate | 🔄 lógica pura pronta; armas, mira, alvo e canhão em andamento |
+| E7 aviões | 🟡 regras, avião, drop, diretor, kit de reviver prontos; falta ligar o disparo da pistola (vem com a E6) |
+| E8 a E13 | ⏳ não começadas |
+
 Cada fase termina **testável no celular**, com APK, prints antes e depois, testes passando e medição de fps no fim. "Dono" é a sugestão de quem lidera: a outra IA revisa, e o Claude Code integra e faz os commits.
 
 ### E0 — Terminar o polimento atual (pré-requisito)

@@ -34,6 +34,7 @@ namespace Jogo.Core
 
         /// <summary>Id do kit de reviver (GDD 13). Pilha máxima 3; vem dos drops dos aviões.</summary>
         public const string IdKitReviver = "kit_reviver";
+        private float protecaoReviverAte = -1f;
 
         /// <summary>
         /// "Segunda chance" do singleplayer: gasta 1 kit e devolve a fração de vida do EfeitoReviver
@@ -44,18 +45,24 @@ namespace Jogo.Core
         {
             if (Inventario.Quantidade(IdKitReviver) <= 0) return false;
             float fracao = 0.5f;
+            if (Time.time < protecaoReviverAte) return true; // já levantando: não gasta outro kit
             Jogo.Itens.ItemDefinicao kit = Jogo.Itens.BancoItens.Item(IdKitReviver);
             if (kit != null && kit.efeitos != null)
                 foreach (Jogo.Itens.EfeitoItem efeito in kit.efeitos)
                     if (efeito is Jogo.Itens.EfeitoReviver reviver) fracao = reviver.fracaoVida;
             Inventario.Remover(IdKitReviver, 1);
-            RestaurarVidaJogador(Balanceamento.Atual.vidaMaximaJogador * Mathf.Clamp01(fracao));
+            RestaurarVidaJogador(Balanceamento.Atual.vidaMaximaJogador * Mathf.Clamp(fracao, 0.05f, 1f));
+            // Levantar (GDD 13: 1,5 s) + folga: nenhum dano nesse tempo, nem de calor, fome ou sede.
+            protecaoReviverAte = Time.time + 3f;
+            Estado.fome = Mathf.Max(Estado.fome, 25f);
+            Estado.sede = Mathf.Max(Estado.sede, 25f);
             Avisar(Textos.T("aviso.kit_reviver_usado"));
             Eventos.AvisarRevivido();
             return true;
         }
         public void DanoNoJogador(in Dano dano, string aviso = null)
         {
+            if (Time.time < protecaoReviverAte) return; // acabou de levantar com o kit
             if (Invencivel) return;
             PrepararVidaJogador();
             avisoDano = aviso;

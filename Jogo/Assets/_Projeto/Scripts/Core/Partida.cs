@@ -164,6 +164,7 @@ namespace Jogo.Core
         {
             OrigemFlutuante.Recentrou -= AoRecentrar;
             Eventos.Limpar();
+            PausaJogo.Definir(false);
             if (Instancia == this) Instancia = null;
         }
 
@@ -394,6 +395,7 @@ namespace Jogo.Core
         /// <summary>Apaga o save e recomeça do zero.</summary>
         public void NovoJogo()
         {
+            PausaJogo.Definir(false); // a cena nova não pode nascer com o tempo parado
             naoSalvarMais = true;
             if (!usarSave)
             {

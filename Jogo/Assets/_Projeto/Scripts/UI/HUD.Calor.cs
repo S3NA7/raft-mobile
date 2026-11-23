@@ -32,10 +32,11 @@ namespace Jogo.UI
             {
                 nivelCalorMostrado = nivel;
                 termometro.gameObject.SetActive(nivel >= 1);
-                termometro.color = nivel >= 3 ? TemaUI.Perigo : nivel == 2 ? TemaUI.Latao : TemaUI.TextoClaro;
+                // Vermelho só com dano de verdade (roupa térmica no nível 3 = latão, sem pulsar).
+                termometro.color = SistemaCalor.TomandoDano ? TemaUI.Perigo : nivel >= 2 ? TemaUI.Latao : TemaUI.TextoClaro;
                 termometro.rectTransform.localScale = Vector3.one;
             }
-            if (nivel >= 3)
+            if (SistemaCalor.TomandoDano)
             {
                 float pulso = 1f + 0.12f * Mathf.Sin(Time.unscaledTime * 7f);
                 termometro.rectTransform.localScale = new Vector3(pulso, pulso, 1f);

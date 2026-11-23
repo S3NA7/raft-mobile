@@ -24,6 +24,8 @@ namespace Jogo.Eventos
         private float relogioAgua;
         private float relogioMurcho;
         private float fase;
+        private float rumo;
+        private bool encerrado;
 
         public int Tier { get; private set; }
         public bool Ativo => isActiveAndEnabled;
@@ -44,6 +46,8 @@ namespace Jogo.Eventos
             if (paraquedas != null) paraquedas.gameObject.SetActive(!jaNaAgua);
             if (paraquedasMurcho != null) paraquedasMurcho.gameObject.SetActive(false);
             fase = Random.value * 10f;
+            rumo = transform.eulerAngles.y;
+            encerrado = false;
         }
 
         private void OnEnable() => RegistroInteracao.RegistrarCone(this, transform);
@@ -60,7 +64,7 @@ namespace Jogo.Eventos
                 Vector3 p = transform.position;
                 p.y -= velocidadeQueda * dt;
                 transform.position = p;
-                transform.rotation = Quaternion.Euler(Mathf.Sin(fase * 1.3f) * 8f, transform.eulerAngles.y, Mathf.Cos(fase * 1.1f) * 8f);
+                transform.rotation = Quaternion.Euler(Mathf.Sin(fase * 1.3f) * 8f, rumo, Mathf.Cos(fase * 1.1f) * 8f);
                 if (p.y <= agua)
                 {
                     naAgua = true;
@@ -73,7 +77,8 @@ namespace Jogo.Eventos
                 return;
             }
 
-            // Boiando: acompanha a onda (pivô na linha d'água).
+            // Boiando: acompanha a onda (pivô na linha d'água) e volta a ficar nivelada.
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, rumo, 0f), 1f - Mathf.Exp(-3f * dt));
             Vector3 posicao = transform.position;
             posicao.y = Mathf.Lerp(posicao.y, agua, 1f - Mathf.Exp(-6f * dt));
             transform.position = posicao;
@@ -86,13 +91,13 @@ namespace Jogo.Eventos
             if (relogioAgua >= tempoNaAguaMaximo) Encerrar();
         }
 
-        public bool PodeInteragir(in ContextoInteracao contexto) => naAgua && loot.Count > 0;
+        public bool PodeInteragir(in ContextoInteracao contexto) => !encerrado && naAgua && loot.Count > 0;
 
         public string Rotulo(in ContextoInteracao contexto) => Textos.T("evento.abrir_caixa");
 
         public ResultadoInteracao Interagir(in ContextoInteracao contexto)
         {
-            if (!naAgua || loot.Count == 0) return ResultadoInteracao.Indisponivel;
+            if (encerrado || !naAgua || loot.Count == 0) return ResultadoInteracao.Indisponivel;
             for (int i = 0; i < loot.Count; i++) contexto.capacidades.Dar(loot[i].id, loot[i].quantidade);
             loot.Clear();
             SistemaAudio.Tocar("bau_abre", transform.position);
@@ -102,6 +107,9 @@ namespace Jogo.Eventos
 
         private void Encerrar()
         {
+            if (encerrado) return;
+            encerrado = true;
+            loot.Clear();
             Terminou?.Invoke(this);
             Destroy(gameObject);
         }

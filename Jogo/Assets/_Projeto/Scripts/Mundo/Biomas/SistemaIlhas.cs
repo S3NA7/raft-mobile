@@ -13,12 +13,14 @@ namespace Jogo.Mundo
     /// lotes. Longe (e sem o jogador nela), descarrega. Se a jangada passar direto, a ilha volta para a frente
     /// (sem perder o progresso). Uma ilha temática carregada por vez. Sem biomas em Resources/Biomas,
     /// não faz nada (o jogo de hoje continua igual).
+    /// Revisão do Antigravity: recriado a cada cena carregada; a ilha ativa não troca no meio de um
+    /// carregamento nem com a ilha carregada; não carrega duas vezes; cena com defeito não entra em laço.
     /// </summary>
     public class SistemaIlhas : MonoBehaviour
     {
         public static SistemaIlhas Instancia { get; private set; }
 
-        /// <summary>Nível do jogador (ligado ao SistemaProgressao na integração da E2). Padrão: 1.</summary>
+        /// <summary>Nível do jogador (ligado ao SistemaProgressao pelas LigacoesProgressao). Padrão: 1.</summary>
         public static Func<int> LerNivel = () => 1;
 
         /// <summary>O jogador pisou numa ilha temática pela primeira vez (id do bioma).</summary>
@@ -32,12 +34,14 @@ namespace Jogo.Mundo
 
         private readonly List<BiomaDefinicao> biomas = new List<BiomaDefinicao>();
         private readonly List<GameObject> raizesCena = new List<GameObject>(8);
+        private readonly HashSet<string> cenasComDefeito = new HashSet<string>();
         private float relogio;
         private DadosIlhaTematica ativa;
         private BiomaDefinicao biomaAtivo;
         private RaizIlha raizCarregada;
         private string cenaCarregada;
         private bool carregando;
+        private AsyncOperation descarregando;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Limpar()
@@ -48,6 +52,19 @@ namespace Jogo.Mundo
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Registrar()
+        {
+            SceneManager.sceneLoaded -= AoCarregarCena;
+            SceneManager.sceneLoaded += AoCarregarCena;
+            CriarSePrecisar();
+        }
+
+        // "Novo jogo" recarrega a cena: o sistema precisa nascer de novo junto com a Partida.
+        private static void AoCarregarCena(Scene cena, LoadSceneMode modo)
+        {
+            if (modo == LoadSceneMode.Single) CriarSePrecisar();
+        }
+
         private static void CriarSePrecisar()
         {
             if (Instancia != null || Partida.Instancia == null) return;
@@ -67,7 +84,30 @@ namespace Jogo.Mundo
         {
             if (Instancia != this) return;
             if (raizCarregada != null) OrigemFlutuante.RemoverRaiz(raizCarregada.transform);
+            // Destruído no meio (troca de cena): não deixa a cena aditiva órfã.
+            if (!string.IsNullOrEmpty(cenaCarregada) && SceneManager.GetSceneByName(cenaCarregada).isLoaded)
+                SceneManager.UnloadSceneAsync(cenaCarregada);
             Instancia = null;
+        }
+
+        /// <summary>
+        /// Menu de depuração: revela a próxima ilha temática (mesmo sem o nível) e a põe a ~140 m à frente,
+        /// para testar carregar, a mistura de ambiente, o calor e os puzzles sem jogar horas.
+        /// </summary>
+        public void TrazerParaPerto()
+        {
+            Partida partida = Partida.Instancia;
+            if (partida == null || partida.Jangada == null || biomas.Count == 0) return;
+            Func<int> antes = LerNivel;
+            LerNivel = () => 99;
+            RevelarLiberadas(partida);
+            LerNivel = antes;
+            if (ativa == null) return;
+            float distancia = distanciaSurgir;
+            distanciaSurgir = 140f;
+            PorAFrente(partida, ativa);
+            distanciaSurgir = distancia;
+            relogio = 0f;
         }
 
         /// <summary>Ilha temática carregada agora (centro Unity e raio da praia), para a água rasa do mar.</summary>
@@ -119,6 +159,8 @@ namespace Jogo.Mundo
             relogio = Intervalo;
             Partida partida = Partida.Instancia;
             if (partida == null || partida.Jangada == null || partida.Estado == null) return;
+            if (descarregando != null && !descarregando.isDone) return; // espera a cena anterior sair de vez
+            descarregando = null;
 
             RevelarLiberadas(partida);
             if (ativa == null || biomaAtivo == null || carregando) return;
@@ -141,7 +183,7 @@ namespace Jogo.Mundo
             switch (LogicaIlhas.Decidir(distancia, raizCarregada != null, jogadorNela, ativa.visitada,
                          distanciaCarregar, distanciaDescarregar, distanciaReposicionar))
             {
-                case AcaoIlha.Carregar: StartCoroutine(Carregar()); break;
+                case AcaoIlha.Carregar: StartCoroutine(Carregar(ativa, biomaAtivo)); break;
                 case AcaoIlha.Descarregar: Descarregar(); break;
                 case AcaoIlha.Reposicionar: PorAFrente(partida, ativa); break;
             }
@@ -161,16 +203,31 @@ namespace Jogo.Mundo
                 PorAFrente(partida, nova);
                 ilhas.Add(nova);
             }
-            // A ativa é a primeira ainda não visitada (na ordem do nível); senão a última visitada.
+
+            // Nunca troca a ativa no meio de um carregamento ou com a ilha carregada (o jogador pode estar
+            // nela): a troca só acontece depois que a atual descarregar por distância.
+            if (carregando || raizCarregada != null) return;
             if (ativa != null && !ativa.visitada) return;
+
+            // 1º: a primeira ainda não visitada (na ordem do nível); 2º: uma já visitada que esteja perto
+            // (save recarregado em cima da ilha, ou voltando a ela).
             DadosIlhaTematica escolhida = null;
             for (int i = 0; i < biomas.Count && escolhida == null; i++)
             {
                 DadosIlhaTematica d = Buscar(ilhas, biomas[i].id);
                 if (d != null && !d.visitada) escolhida = d;
             }
+            if (escolhida == null)
+            {
+                OrigemFlutuante.Origem.ParaAbsoluta(partida.Jangada.transform.position, out double jx, out double jz);
+                double melhor = distanciaCarregar;
+                for (int i = 0; i < ilhas.Count; i++)
+                {
+                    double d = LogicaIlhas.Distancia(jx, jz, ilhas[i].x, ilhas[i].z);
+                    if (d <= melhor && BuscarBioma(ilhas[i].bioma) != null) { melhor = d; escolhida = ilhas[i]; }
+                }
+            }
             if (escolhida == null || escolhida == ativa) return;
-            if (raizCarregada != null) Descarregar();
             ativa = escolhida;
             biomaAtivo = BuscarBioma(escolhida.bioma);
         }
@@ -187,14 +244,16 @@ namespace Jogo.Mundo
                 raizCarregada.transform.position = OrigemFlutuante.Origem.ParaUnity(dados.x, dados.z, 0f);
         }
 
-        private System.Collections.IEnumerator Carregar()
+        private System.Collections.IEnumerator Carregar(DadosIlhaTematica dados, BiomaDefinicao bioma)
         {
+            string nomeCena = bioma.nomeCena;
+            if (cenasComDefeito.Contains(nomeCena) || SceneManager.GetSceneByName(nomeCena).isLoaded) yield break;
             carregando = true;
-            string nomeCena = biomaAtivo.nomeCena;
             AsyncOperation operacao = SceneManager.LoadSceneAsync(nomeCena, LoadSceneMode.Additive);
             if (operacao == null)
             {
                 Debug.LogWarning($"[SistemaIlhas] A cena {nomeCena} não está no build.");
+                cenasComDefeito.Add(nomeCena);
                 carregando = false;
                 yield break;
             }
@@ -205,14 +264,19 @@ namespace Jogo.Mundo
             if (cena.IsValid()) cena.GetRootGameObjects(raizesCena);
             RaizIlha raiz = null;
             for (int i = 0; i < raizesCena.Count && raiz == null; i++) raiz = raizesCena[i].GetComponent<RaizIlha>();
-            if (raiz == null)
+            // Sem RaizIlha, ou a ilha ativa mudou durante o carregamento: descarrega e não insiste.
+            if (raiz == null || dados != ativa || bioma != biomaAtivo)
             {
-                Debug.LogWarning($"[SistemaIlhas] A cena {nomeCena} não tem RaizIlha na raiz: descarregando.");
-                SceneManager.UnloadSceneAsync(nomeCena);
+                if (raiz == null)
+                {
+                    Debug.LogWarning($"[SistemaIlhas] A cena {nomeCena} não tem RaizIlha na raiz: não vou carregar de novo.");
+                    cenasComDefeito.Add(nomeCena);
+                }
+                descarregando = SceneManager.UnloadSceneAsync(nomeCena);
                 carregando = false;
                 yield break;
             }
-            raiz.transform.position = OrigemFlutuante.Origem.ParaUnity(ativa.x, ativa.z, 0f);
+            raiz.transform.position = OrigemFlutuante.Origem.ParaUnity(dados.x, dados.z, 0f);
             OrigemFlutuante.RegistrarRaiz(raiz.transform);
             raiz.ComecarAtivacao();
             raizCarregada = raiz;
@@ -225,8 +289,9 @@ namespace Jogo.Mundo
             if (raizCarregada == null) return;
             OrigemFlutuante.RemoverRaiz(raizCarregada.transform);
             raizCarregada = null;
-            // Sem UnloadUnusedAssets no meio do jogo (GDD 0.2): o Unity solta os assets da cena aos poucos.
-            if (!string.IsNullOrEmpty(cenaCarregada)) SceneManager.UnloadSceneAsync(cenaCarregada);
+            // Sem UnloadUnusedAssets no meio do jogo (GDD 0.2). Guarda a operação: nada carrega até ela acabar.
+            if (!string.IsNullOrEmpty(cenaCarregada) && SceneManager.GetSceneByName(cenaCarregada).isLoaded)
+                descarregando = SceneManager.UnloadSceneAsync(cenaCarregada);
             cenaCarregada = null;
         }
 
