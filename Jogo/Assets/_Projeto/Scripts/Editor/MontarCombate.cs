@@ -155,17 +155,20 @@ namespace Jogo.Ferramentas
             d.audioAcerto = Audio(tipo == TipoArma.CorpoACorpo ? "golpe_acerto" : tipo == TipoArma.Canhao ? "canhao_impacto" : "flecha_acerto");
             d.audioErro = Audio("golpe_erro"); EditorUtility.SetDirty(d); return d;
         }
+        private static string ChaveDoItem(string id) => "item." + id;
+
         private static void Item(string id, GameObject visual, AcaoPrincipal acao, int ordem)
         {
             var item = Asset<ItemDefinicao>(Recursos + "Itens/" + id + ".asset", out bool novo);
             if (novo)
             {
-                item.id = id; item.nome = "item." + id; item.versaoDados = 2;
+                item.id = id; item.versaoDados = 2;
                 item.acaoPrincipal = acao; item.equipavel = acao != AcaoPrincipal.Nenhuma; item.ordemBarra = ordem;
                 item.categoria = id == "canhao" ? CategoriaItem.Estacao : item.equipavel ? CategoriaItem.Ferramenta : CategoriaItem.Material;
                 item.forma = id == "canhao" ? FormaItem.Estacao : FormaItem.Lanca;
                 item.pilhaMaxima = item.equipavel || id == "canhao" ? 1 : 99;
             }
+            item.nome = Textos.T(ChaveDoItem(id)); // o nome é o TEXTO da tabela, não a chave
             item.prefabVisual = visual; EditorUtility.SetDirty(item);
         }
         private static ReceitaDefinicao Receita(string id, int quantidade, Ingrediente[] ingredientes, bool teste = false)

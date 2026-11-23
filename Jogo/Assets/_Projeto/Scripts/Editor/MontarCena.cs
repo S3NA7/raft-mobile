@@ -116,6 +116,7 @@ namespace Jogo.Ferramentas
             var jangada = objetoJangada.AddComponent<Jangada>();
             Definir(jangada, "prefabFundacao", prefabFundacao);
             var flutuacao = objetoJangada.AddComponent<FlutuacaoJangada>();
+            objetoJangada.AddComponent<PlataformaJangada>(); // E9: o jogador anda nela pela IPlataforma
             objetoJangada.AddComponent<MascaraAguaJangada>(); // o mar não cobre o convés + espuma (P2-05)
 
             // Jogador

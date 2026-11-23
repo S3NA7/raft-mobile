@@ -43,21 +43,34 @@ namespace Jogo.Qualidade
             partida.Invencivel = true;
             partida.Estado.horaDoDia = 0.45f;
 
+            // Qual ilha (fotografar-ilha.ps1 -Bioma caverna); sem nada, a próxima da fila.
+            string biomaAlvo = Environment.GetEnvironmentVariable("JOGO_BIOMA_FOTO");
+            int nivelAlvo = 3;
+            if (!string.IsNullOrEmpty(biomaAlvo))
+            {
+                BiomaDefinicao def = Resources.Load<BiomaDefinicao>("Biomas/" + biomaAlvo);
+                if (def == null) { Terminar(false, $"não achei Resources/Biomas/{biomaAlvo}"); yield break; }
+                nivelAlvo = Mathf.Max(nivelAlvo, def.nivelMinimo);
+                Debug.Log($"[FotografoIlha] bioma pedido: {biomaAlvo} (nível {nivelAlvo})");
+            }
+
             // Nível alto o bastante e a ilha perto.
             var progressao = Jogo.Progressao.SistemaProgressao.Instancia;
-            for (int i = 0; i < 20 && progressao != null && progressao.Nivel < 3; i++)
+            for (int i = 0; i < 40 && progressao != null && progressao.Nivel < nivelAlvo; i++)
                 progressao.GanharXP("fotografo", Mathf.Max(1, progressao.XPProximoNivel - progressao.XP));
             float espera = 10f;
             while (SistemaIlhas.Instancia == null && espera > 0f) { espera -= Time.deltaTime; yield return null; }
             if (SistemaIlhas.Instancia == null) { Terminar(false, "sem SistemaIlhas (falta BiomaDefinicao em Resources/Biomas?)"); yield break; }
-            SistemaIlhas.Instancia.TrazerParaPerto();
+            if (!SistemaIlhas.Instancia.TrazerParaPerto(biomaAlvo)) { Terminar(false, $"não consegui trazer a ilha {biomaAlvo}"); yield break; }
 
             espera = 40f;
             Vector3 centro = default;
             float raio = 0f;
             while (espera > 0f && !SistemaIlhas.IlhaCarregada(out centro, out raio)) { espera -= Time.deltaTime; yield return null; }
             if (raio <= 0f) { Terminar(false, "a ilha não carregou em 40 s"); yield break; }
-            yield return new WaitForSeconds(3f); // ativação em lotes e água assentando
+            espera = 20f;
+            while (!SistemaIlhas.IlhaPronta && espera > 0f) { espera -= Time.deltaTime; yield return null; }
+            yield return new WaitForSeconds(1f); // água assentando
             Debug.Log($"[FotografoIlha] ilha carregada em {centro}, raio {raio:0.0} m");
 
             Directory.CreateDirectory(pasta);

@@ -161,6 +161,14 @@ namespace Jogo.Qualidade
             else Debug.Log("[Desempenho] pausa");
         }
 
+        private void OnApplicationFocus(bool focado)
+        {
+            // Perder o foco sem pausar (notificação, janela do sistema) congela o jogo do mesmo jeito:
+            // no celular deu um "quadro" de 7,7 s entre APP_CMD_LOST_FOCUS e GAINED_FOCUS. Não é travada do jogo.
+            if (focado) voltouDaPausa = true;
+            else Debug.Log("[Desempenho] sem foco");
+        }
+
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;

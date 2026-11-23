@@ -110,6 +110,40 @@ namespace Jogo.Mundo
             relogio = 0f;
         }
 
+        /// <summary>
+        /// Depuração e fotógrafo: traz para perto uma ilha ESPECÍFICA (ex.: "caverna"), mesmo com outra ainda não
+        /// visitada na frente da fila. Só funciona sem ilha carregada (nunca troca com o jogador em cima).
+        /// </summary>
+        private bool ativaForcada;
+
+        public bool TrazerParaPerto(string biomaId)
+        {
+            if (string.IsNullOrEmpty(biomaId)) { TrazerParaPerto(); return ativa != null; }
+            Partida partida = Partida.Instancia;
+            if (partida == null || partida.Jangada == null || carregando || raizCarregada != null) return false;
+            BiomaDefinicao bioma = BuscarBioma(biomaId);
+            if (bioma == null) return false;
+            // Só a ilha pedida entra no estado (as outras continuam presas ao nível).
+            DadosIlhaTematica dados = Buscar(partida.Estado.ilhas, biomaId);
+            if (dados == null)
+            {
+                dados = new DadosIlhaTematica { id = bioma.id, bioma = bioma.id };
+                partida.Estado.ilhas.Add(dados);
+            }
+            ativaForcada = true; // não troca de ilha até esta carregar e descarregar, mesmo se já foi visitada
+            ativa = dados;
+            biomaAtivo = bioma;
+            float distancia = distanciaSurgir;
+            distanciaSurgir = 140f;
+            PorAFrente(partida, ativa);
+            distanciaSurgir = distancia;
+            relogio = 0f;
+            return true;
+        }
+
+        /// <summary>A ilha carregada terminou de ligar todos os lotes (RaizIlha.Pronta).</summary>
+        public static bool IlhaPronta => Instancia != null && Instancia.raizCarregada != null && Instancia.raizCarregada.Pronta;
+
         /// <summary>Ilha temática carregada agora (centro Unity e raio da praia), para a água rasa do mar.</summary>
         public static bool IlhaCarregada(out Vector3 centro, out float raioPraia)
         {
@@ -207,6 +241,7 @@ namespace Jogo.Mundo
             // Nunca troca a ativa no meio de um carregamento ou com a ilha carregada (o jogador pode estar
             // nela): a troca só acontece depois que a atual descarregar por distância.
             if (carregando || raizCarregada != null) return;
+            if (ativaForcada) return; // depuração/fotógrafo pediu esta ilha: espera ela carregar
             if (ativa != null && !ativa.visitada) return;
 
             // 1º: a primeira ainda não visitada (na ordem do nível); 2º: uma já visitada que esteja perto
@@ -249,6 +284,7 @@ namespace Jogo.Mundo
             string nomeCena = bioma.nomeCena;
             if (cenasComDefeito.Contains(nomeCena) || SceneManager.GetSceneByName(nomeCena).isLoaded) yield break;
             carregando = true;
+            ativaForcada = false; // a ilha pedida começou a carregar: daqui em diante vale a regra normal
             AsyncOperation operacao = SceneManager.LoadSceneAsync(nomeCena, LoadSceneMode.Additive);
             if (operacao == null)
             {

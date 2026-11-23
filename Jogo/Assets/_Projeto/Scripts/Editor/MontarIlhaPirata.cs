@@ -1,0 +1,1976 @@
+using System;
+using System.Collections.Generic;
+using Jogo.Core;
+using Jogo.Itens;
+using Jogo.Mundo;
+using Jogo.Mundo.Caverna;
+using Jogo.Mundo.Pirata;
+using Jogo.Mundo.Savana;
+using Jogo.Progressao;
+using Jogo.Puzzles;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+namespace Jogo.Ferramentas
+{
+    /// <summary>
+    /// Fase E10 — Ilha Pirata (GDD seções 0.2, 7.2, 8, 23 e 25):
+    /// Editor determinístico e compatível com batchmode que gera:
+    /// 1. Prefabs em <c>Resources/Modelos/IlhaPirata/</c> a partir dos 34 FBX do Blender
+    ///    (CorDeVertice / Jogo/Toon; algas com _ONDULAR; colisores simples transitáveis; fallback placeholder se algum FBX faltar)
+    ///    + prefabs auxiliares low-poly salvos em disco (tecido, sucata rara, ouro, diário, roupa térmica, marca de alavanca);
+    /// 2. Itens (<c>ItemDefinicao</c> v2 em <c>Resources/Itens/</c>): tecido (se não existir), sucata_rara, ouro,
+    ///    diario_capitao, pedaco_mapa_a/b/c, roupa_termica, blueprint_roupa_termica e blueprint_besta;
+    ///    Receitas: <c>receita_roupa_termica</c> (precisaBlueprint = true) e marca <c>precisaBlueprint = true</c> em <c>receita_besta</c>;
+    /// 3. Terreno em meia-lua (<see cref="GerarTerrenoPirata"/>) com praia clara, colina do forte e BAÍA RASA (2–8 m de fundo),
+    ///    e cena aditiva "muda" <c>Cenas/Ilha_Pirata.unity</c> (≤ 60 mil triângulos, 0 Static, 1 MeshCollider de terreno,
+    ///    <see cref="RaizIlha"/> com 12 lotes, <c>PontoEstresse</c>, puzzles "O mapa rasgado" e "O cofre do capitão",
+    ///    7 colecionáveis com 3 submersos, baú submerso interativo e recursos coletáveis);
+    /// 4. <see cref="BiomaDefinicao"/> "pirata" em <c>Resources/Biomas/pirata.asset</c>
+    ///    (nível 13, pré-requisitos ["tanque_oxigenio", "nadadeiras"], neblina quente levemente dourada, calor 0);
+    /// 5. Inclusão de <c>Ilha_Pirata.unity</c> no <see cref="EditorBuildSettings"/> preservando as demais cenas.
+    ///
+    /// Uso pelo terminal:
+    ///   ferramentas\rodar-no-unity.ps1 -Metodo Jogo.Ferramentas.MontarIlhaPirata.Montar
+    /// </summary>
+    public static class MontarIlhaPirata
+    {
+        private const string Marca = "[MontarIlhaPirata]";
+        private const string Raiz = "Assets/_Projeto";
+
+        public const string CaminhoCena = Raiz + "/Cenas/Ilha_Pirata.unity";
+        private const string PastaModelosFbx = Raiz + "/Modelos/IlhaPirata";
+        private const string PastaPrefabs = Raiz + "/Resources/Modelos/IlhaPirata";
+        private const string PastaMateriais = Raiz + "/Materiais/IlhaPirata";
+        private const string PastaItens = Raiz + "/Resources/Itens";
+        private const string PastaReceitas = Raiz + "/Resources/Receitas";
+        private const string PastaBiomas = Raiz + "/Resources/Biomas";
+
+        private const string CaminhoMatCorVertice = Raiz + "/Materiais/CorDeVertice.mat";
+        private const string CaminhoMatTerreno = PastaMateriais + "/TerrenoPirata.mat";
+        private const string CaminhoMatAlga = PastaMateriais + "/AlgaPirata.mat";
+        private const string CaminhoMatBrilho = PastaMateriais + "/BrilhoPirata.mat";
+        private const string CaminhoMatMarca = PastaMateriais + "/MarcaAlavancaPirata.mat";
+        private const string CaminhoBioma = PastaBiomas + "/pirata.asset";
+
+        private const int LimiteTriangulos = 60000;
+
+        // Posições de encaixe exatas de ferramentas/blender/modelar_ilha_pirata.py (espaço local Unity).
+        private static readonly Vector3 EncaixeCofrePorta = new Vector3(-0.40f, 0.52f, 0.365f);
+        private static readonly Vector3 EncaixeCofreDisco1 = new Vector3(0.31f, 0.23f, 0.048f);
+        private static readonly Vector3 EncaixeCofreDisco2 = new Vector3(0.31f, 0.00f, 0.048f);
+        private static readonly Vector3 EncaixeCofreDisco3 = new Vector3(0.31f, -0.23f, 0.048f);
+        private static readonly Vector3 EncaixeAlavancaHaste = new Vector3(0.00f, 0.24f, 0.00f);
+        private static readonly Vector3 EncaixeMapaA = new Vector3(-0.32f, 0.855f, 0.00f);
+        private static readonly Vector3 EncaixeMapaB = new Vector3(0.00f, 0.855f, 0.00f);
+        private static readonly Vector3 EncaixeMapaC = new Vector3(0.32f, 0.855f, 0.00f);
+        private static readonly Vector3 EncaixeBauSubTampa = new Vector3(0.00f, 0.42f, -0.28f);
+
+        private enum TipoColisorPrefab
+        {
+            Nenhum,
+            CascoProa,
+            CascoPopa,
+            MuroReto,
+            MuroBrecha,
+            ArcoForte,
+            TorreOca,
+            CaixaAjustada,
+            CaixaCofre,
+            CaixaAlavanca,
+            CaixaMesaMapa,
+            CaixaBauSubmerso,
+            CapsulaPalmeira,
+            CaixaCanhao
+        }
+
+        private readonly struct SpecFbx
+        {
+            public readonly string Nome;
+            public readonly TipoColisorPrefab Colisor;
+            public readonly bool Sombra;
+            public readonly bool UsarAlgaOndulada;
+
+            public SpecFbx(string nome, TipoColisorPrefab colisor, bool sombra = true, bool usarAlgaOndulada = false)
+            {
+                Nome = nome;
+                Colisor = colisor;
+                Sombra = sombra;
+                UsarAlgaOndulada = usarAlgaOndulada;
+            }
+        }
+
+        // Todos os 34 FBX de ferramentas/blender/modelar_ilha_pirata.py.
+        private static readonly SpecFbx[] ModelosPirata =
+        {
+            new SpecFbx("NavioNaufragado_Proa", TipoColisorPrefab.CascoProa),
+            new SpecFbx("NavioNaufragado_Popa", TipoColisorPrefab.CascoPopa),
+            new SpecFbx("RuinaMuro_A", TipoColisorPrefab.MuroReto),
+            new SpecFbx("RuinaMuro_B", TipoColisorPrefab.MuroBrecha),
+            new SpecFbx("RuinaArco", TipoColisorPrefab.ArcoForte),
+            new SpecFbx("TorreForte", TipoColisorPrefab.TorreOca),
+            new SpecFbx("CanhaoVelho", TipoColisorPrefab.CaixaCanhao),
+            new SpecFbx("Cofre_Corpo", TipoColisorPrefab.CaixaCofre),
+            new SpecFbx("Cofre_Porta", TipoColisorPrefab.Nenhum),
+            new SpecFbx("Cofre_Disco_1", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("Cofre_Disco_2", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("Cofre_Disco_3", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("Alavanca_Base", TipoColisorPrefab.CaixaAlavanca),
+            new SpecFbx("Alavanca_Haste", TipoColisorPrefab.Nenhum),
+            new SpecFbx("PedacoMapa_A", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("PedacoMapa_B", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("PedacoMapa_C", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("MesaMapa", TipoColisorPrefab.CaixaMesaMapa),
+            new SpecFbx("DestrocoSubmerso_A", TipoColisorPrefab.CaixaAjustada),
+            new SpecFbx("DestrocoSubmerso_B", TipoColisorPrefab.CaixaAjustada),
+            new SpecFbx("BauSubmerso_Base", TipoColisorPrefab.CaixaBauSubmerso),
+            new SpecFbx("BauSubmerso_Tampa", TipoColisorPrefab.Nenhum),
+            new SpecFbx("Ancora", TipoColisorPrefab.CaixaAjustada),
+            new SpecFbx("Coral_A", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("Coral_B", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("Coral_C", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("Alga_A", TipoColisorPrefab.Nenhum, sombra: false, usarAlgaOndulada: true),
+            new SpecFbx("Alga_B", TipoColisorPrefab.Nenhum, sombra: false, usarAlgaOndulada: true),
+            new SpecFbx("Concha", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("PalmeiraTorta", TipoColisorPrefab.CapsulaPalmeira),
+            new SpecFbx("Caveira", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("BandeiraRasgada", TipoColisorPrefab.Nenhum),
+            new SpecFbx("BarrilQuebrado", TipoColisorPrefab.CaixaAjustada),
+            new SpecFbx("CordaEnrolada", TipoColisorPrefab.Nenhum, sombra: false),
+        };
+
+        [MenuItem("Jogo/Montar Ilha Pirata (E10)", priority = 57)]
+        public static void MontarMenu()
+        {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            Montar();
+        }
+
+        /// <summary>Monta prefabs, itens, receitas, terreno, cena Ilha_Pirata.unity, bioma e Build Settings.</summary>
+        public static void Montar()
+        {
+            Shader shaderToon = Shader.Find("Jogo/Toon")
+                ?? AssetDatabase.LoadAssetAtPath<Shader>(Raiz + "/Shaders/Toon.shader");
+            if (shaderToon == null)
+                throw new InvalidOperationException($"{Marca} Shader 'Jogo/Toon' não encontrado.");
+
+            Shader shaderEmissivo = Shader.Find("Jogo/Emissivo")
+                ?? AssetDatabase.LoadAssetAtPath<Shader>(Raiz + "/Shaders/Emissivo.shader");
+            if (shaderEmissivo == null)
+                throw new InvalidOperationException($"{Marca} Shader 'Jogo/Emissivo' não encontrado.");
+
+            GarantirPasta(Raiz + "/Cenas");
+            GarantirPasta(PastaModelosFbx);
+            GarantirPasta(PastaPrefabs);
+            GarantirPasta(PastaMateriais);
+            GarantirPasta(PastaItens);
+            GarantirPasta(PastaReceitas);
+            GarantirPasta(PastaBiomas);
+
+            // 1. Materiais compartilhados
+            Material matCorVertice = ObterMaterialCorDeVertice(shaderToon);
+            Material matTerreno = ObterMaterialTerreno(shaderToon);
+            Material matAlga = ObterMaterialAlga(shaderToon);
+            Material matBrilho = ObterMaterialEmissivo(
+                CaminhoMatBrilho, shaderEmissivo, "BrilhoPirata",
+                new Color(0.98f, 0.78f, 0.24f, 1f), new Color(1.00f, 0.96f, 0.72f, 1f),
+                intensidade: 1.75f, rolagem: new Vector4(0.05f, 0.10f, 1.8f, 1.8f),
+                ruidoForca: 0.45f, ruidoEscala: 3.0f, pulsoVel: 1.9f, pulsoAmp: 0.16f, borda: 0.48f);
+            Material matMarca = ObterMaterialEmissivo(
+                CaminhoMatMarca, shaderEmissivo, "MarcaAlavancaPirata",
+                new Color(1.00f, 0.64f, 0.18f, 1f), new Color(1.00f, 0.95f, 0.62f, 1f),
+                intensidade: 2.15f, rolagem: new Vector4(0.04f, 0.18f, 2.0f, 2.0f),
+                ruidoForca: 0.48f, ruidoEscala: 3.2f, pulsoVel: 2.6f, pulsoAmp: 0.20f, borda: 0.55f);
+
+            // 2. Prefabs dos 34 FBX (com fallback placeholder se algum FBX faltar) + prefabs auxiliares
+            int prefabsFbx = MontarPrefabsPirata(matCorVertice, matAlga, out int placeholders);
+            CriarPrefabsAuxiliares(matCorVertice, matMarca, matBrilho);
+
+            // 3. Itens (v2), Blueprints e Receitas (roupa térmica + besta com precisaBlueprint = true)
+            CriarItensEReceitasPirata();
+
+            // 4. Malha do terreno da Ilha Pirata
+            GerarTerrenoPirata.Gerar();
+
+            // 5. BiomaDefinicao "pirata"
+            CriarBiomaPirata();
+
+            AssetDatabase.SaveAssets();
+
+            // 6. Cena aditiva Ilha_Pirata.unity
+            MontarCenaAditiva(matTerreno, matAlga, matBrilho);
+
+            // 7. Build Settings (preservando as cenas já existentes)
+            AdicionarCenaNaBuild(CaminhoCena);
+
+            AssetDatabase.SaveAssets();
+            Debug.Log($"{Marca} Concluído: {prefabsFbx} prefabs FBX (+{placeholders} placeholders) em {PastaPrefabs}, " +
+                      $"itens/receitas, bioma {CaminhoBioma} e cena {CaminhoCena}.");
+        }
+
+        // ==================== 1. Prefabs dos 34 FBX ====================
+
+        private static int MontarPrefabsPirata(Material matCorVertice, Material matAlga, out int placeholders)
+        {
+            int feitos = 0;
+            placeholders = 0;
+
+            for (int i = 0; i < ModelosPirata.Length; i++)
+            {
+                SpecFbx spec = ModelosPirata[i];
+                string caminhoFbx = PastaModelosFbx + "/" + spec.Nome + ".fbx";
+                Material matUsado = spec.UsarAlgaOndulada ? matAlga : matCorVertice;
+
+                ConfigurarImportadorFbx(caminhoFbx);
+                GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(caminhoFbx);
+
+                var raiz = new GameObject(spec.Nome);
+                try
+                {
+                    if (fbx != null)
+                    {
+                        GameObject corpo = Object.Instantiate(fbx, raiz.transform, false);
+                        corpo.name = "Malha";
+                        corpo.transform.localPosition = Vector3.zero;
+                        corpo.transform.localRotation = Quaternion.identity;
+                        corpo.transform.localScale = Vector3.one;
+
+                        foreach (Collider c in corpo.GetComponentsInChildren<Collider>(true))
+                            Object.DestroyImmediate(c);
+
+                        foreach (MeshRenderer desenho in corpo.GetComponentsInChildren<MeshRenderer>(true))
+                        {
+                            var filtro = desenho.GetComponent<MeshFilter>();
+                            int slots = filtro != null && filtro.sharedMesh != null && filtro.sharedMesh.subMeshCount > 0
+                                ? filtro.sharedMesh.subMeshCount
+                                : Math.Max(1, desenho.sharedMaterials.Length);
+                            var mats = new Material[slots];
+                            for (int m = 0; m < slots; m++) mats[m] = matUsado;
+                            desenho.sharedMaterials = mats;
+                            desenho.shadowCastingMode = spec.Sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                            desenho.receiveShadows = true;
+                        }
+                        feitos++;
+                    }
+                    else
+                    {
+                        // Fallback limpo (GDD 24): salva malha placeholder em disco dentro do prefab.
+                        Debug.LogWarning($"{Marca} FBX ausente ({caminhoFbx}); salvando placeholder como prefab.");
+                        Mesh malhaPh = SalvarMalhaAsset(
+                            PastaModelosFbx + "/PH_" + spec.Nome + ".asset",
+                            ConstruirMalhaPlaceholder(spec.Nome));
+                        var visual = new GameObject("Visual");
+                        visual.transform.SetParent(raiz.transform, false);
+                        visual.AddComponent<MeshFilter>().sharedMesh = malhaPh;
+                        var r = visual.AddComponent<MeshRenderer>();
+                        r.sharedMaterial = matUsado;
+                        r.shadowCastingMode = spec.Sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                        r.receiveShadows = true;
+                        placeholders++;
+                    }
+
+                    AplicarColisorSimples(raiz, spec.Colisor);
+                    LimparFlagsStatic(raiz);
+
+                    string destino = PastaPrefabs + "/" + spec.Nome + ".prefab";
+                    PrefabUtility.SaveAsPrefabAsset(raiz, destino, out bool ok);
+                    if (!ok) throw new InvalidOperationException($"{Marca} Falha ao salvar {destino}");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(raiz);
+                }
+            }
+
+            return feitos;
+        }
+
+        private static void ConfigurarImportadorFbx(string caminhoFbx)
+        {
+            var importador = AssetImporter.GetAtPath(caminhoFbx) as ModelImporter;
+            if (importador == null) return;
+
+            bool mudou = importador.materialImportMode != ModelImporterMaterialImportMode.None
+                || importador.importCameras
+                || importador.importLights
+                || importador.importAnimation
+                || importador.animationType != ModelImporterAnimationType.None
+                || importador.meshCompression != ModelImporterMeshCompression.Medium
+                || importador.addCollider
+                || importador.isReadable;
+
+            if (!mudou) return;
+
+            importador.globalScale = 1f;
+            importador.useFileScale = true;
+            importador.importCameras = false;
+            importador.importLights = false;
+            importador.importAnimation = false;
+            importador.animationType = ModelImporterAnimationType.None;
+            importador.materialImportMode = ModelImporterMaterialImportMode.None;
+            importador.isReadable = false;
+            importador.meshCompression = ModelImporterMeshCompression.Medium;
+            importador.addCollider = false;
+            importador.SaveAndReimport();
+        }
+
+        private static void AplicarColisorSimples(GameObject raiz, TipoColisorPrefab tipo)
+        {
+            switch (tipo)
+            {
+                case TipoColisorPrefab.CascoProa:
+                    // Deixa a seção partida (z = 0) e o rombo lateral de estibordo abertos para entrar andando!
+                    AdicionarCaixaColisorFilho(raiz, "Col_Piso", new Vector3(0.00f, 0.80f, 3.60f), new Vector3(4.10f, 0.30f, 7.40f), new Vector3(-4f, 0f, 14f));
+                    AdicionarCaixaColisorFilho(raiz, "Col_RampaEntrada", new Vector3(0.00f, 0.45f, -0.35f), new Vector3(3.40f, 0.24f, 1.40f), new Vector3(-16f, 0f, 10f));
+                    AdicionarCaixaColisorFilho(raiz, "Col_ParedeBombordo", new Vector3(-2.65f, 2.05f, 3.80f), new Vector3(0.45f, 2.50f, 7.60f), new Vector3(-4f, 0f, 14f));
+                    AdicionarCaixaColisorFilho(raiz, "Col_ParedeEstibordoFrente", new Vector3(2.00f, 2.40f, 6.20f), new Vector3(0.45f, 2.50f, 4.40f), new Vector3(-4f, 0f, 14f));
+                    AdicionarCaixaColisorFilho(raiz, "Col_Bico", new Vector3(0.00f, 2.40f, 8.70f), new Vector3(1.80f, 3.20f, 1.30f), new Vector3(-4f, 0f, 14f));
+                    break;
+
+                case TipoColisorPrefab.CascoPopa:
+                    // Seção partida (z = 0) aberta + interior da cabine caminhável até o Diário do Capitão!
+                    AdicionarCaixaColisorFilho(raiz, "Col_Piso", new Vector3(0.00f, 0.85f, -4.10f), new Vector3(4.10f, 0.30f, 8.20f), new Vector3(4f, 0f, -15f));
+                    AdicionarCaixaColisorFilho(raiz, "Col_RampaEntrada", new Vector3(0.00f, 0.46f, 0.35f), new Vector3(3.40f, 0.24f, 1.40f), new Vector3(16f, 0f, -10f));
+                    AdicionarCaixaColisorFilho(raiz, "Col_ParedeEstibordo", new Vector3(2.65f, 2.15f, -4.20f), new Vector3(0.45f, 2.60f, 8.20f), new Vector3(4f, 0f, -15f));
+                    AdicionarCaixaColisorFilho(raiz, "Col_ParedeBombordoFundo", new Vector3(-2.40f, 2.35f, -6.20f), new Vector3(0.45f, 2.80f, 5.20f), new Vector3(4f, 0f, -15f));
+                    AdicionarCaixaColisorFilho(raiz, "Col_EspelhoPopa", new Vector3(0.00f, 2.65f, -8.80f), new Vector3(4.60f, 3.80f, 0.60f), new Vector3(4f, 0f, -15f));
+                    break;
+
+                case TipoColisorPrefab.MuroReto:
+                    AdicionarCaixaColisor(raiz, new Vector3(0f, 1.45f, 0f), new Vector3(4.00f, 2.90f, 0.96f));
+                    break;
+
+                case TipoColisorPrefab.MuroBrecha:
+                    // Dois blocos laterais altos + mureta baixa no meio (possível pular a brecha).
+                    AdicionarCaixaColisor(raiz, new Vector3(-1.35f, 1.35f, 0f), new Vector3(1.30f, 2.70f, 0.94f));
+                    AdicionarCaixaColisor(raiz, new Vector3(1.35f, 1.35f, 0f), new Vector3(1.30f, 2.70f, 0.94f));
+                    AdicionarCaixaColisor(raiz, new Vector3(0f, 0.52f, 0f), new Vector3(1.50f, 1.04f, 0.90f));
+                    break;
+
+                case TipoColisorPrefab.ArcoForte:
+                    // Vão livre x in [-1.05, +1.05], y in [0, 2.55] 100% transitável!
+                    AdicionarCaixaColisor(raiz, new Vector3(-1.53f, 1.75f, 0f), new Vector3(0.95f, 3.50f, 1.00f));
+                    AdicionarCaixaColisor(raiz, new Vector3(1.53f, 1.75f, 0f), new Vector3(0.95f, 3.50f, 1.00f));
+                    AdicionarCaixaColisor(raiz, new Vector3(0f, 3.18f, 0f), new Vector3(2.20f, 0.95f, 1.00f));
+                    break;
+
+                case TipoColisorPrefab.TorreOca:
+                    // Interior oco com abertura da porta em +Z (x in [-1.05, +1.05], y in [0, 2.55]) 100% transitável!
+                    AdicionarCaixaColisor(raiz, new Vector3(-2.15f, 2.90f, 0.00f), new Vector3(0.85f, 5.80f, 4.40f));
+                    AdicionarCaixaColisor(raiz, new Vector3(2.15f, 2.90f, 0.00f), new Vector3(0.85f, 5.80f, 4.40f));
+                    AdicionarCaixaColisor(raiz, new Vector3(0.00f, 2.90f, -2.15f), new Vector3(4.20f, 5.80f, 0.85f));
+                    AdicionarCaixaColisor(raiz, new Vector3(-1.55f, 2.90f, 2.10f), new Vector3(1.10f, 5.80f, 0.80f));
+                    AdicionarCaixaColisor(raiz, new Vector3(1.55f, 2.90f, 2.10f), new Vector3(1.10f, 5.80f, 0.80f));
+                    AdicionarCaixaColisor(raiz, new Vector3(0.00f, 4.30f, 2.10f), new Vector3(2.40f, 3.00f, 0.80f));
+                    break;
+
+                case TipoColisorPrefab.CaixaAjustada:
+                    Bounds b = LimitesLocais(raiz);
+                    if (b.size.sqrMagnitude > 1e-4f)
+                        AdicionarCaixaColisor(raiz, b.center, b.size * 0.84f);
+                    break;
+
+                case TipoColisorPrefab.CaixaCofre:
+                    AdicionarCaixaColisor(raiz, new Vector3(0f, 0.54f, 0f), new Vector3(1.00f, 1.08f, 0.78f));
+                    break;
+
+                case TipoColisorPrefab.CaixaAlavanca:
+                    AdicionarCaixaColisor(raiz, new Vector3(0f, 0.45f, 0f), new Vector3(0.62f, 0.90f, 0.62f));
+                    break;
+
+                case TipoColisorPrefab.CaixaMesaMapa:
+                    AdicionarCaixaColisor(raiz, new Vector3(0f, 0.46f, 0f), new Vector3(1.60f, 0.92f, 1.04f));
+                    break;
+
+                case TipoColisorPrefab.CaixaBauSubmerso:
+                    AdicionarCaixaColisor(raiz, new Vector3(0f, 0.34f, 0f), new Vector3(0.98f, 0.68f, 0.62f));
+                    break;
+
+                case TipoColisorPrefab.CapsulaPalmeira:
+                    var cap = raiz.AddComponent<CapsuleCollider>();
+                    cap.radius = 0.32f;
+                    cap.height = 4.6f;
+                    cap.center = new Vector3(0.15f, 2.3f, 0f);
+                    break;
+
+                case TipoColisorPrefab.CaixaCanhao:
+                    AdicionarCaixaColisor(raiz, new Vector3(0f, 0.46f, 0.08f), new Vector3(1.00f, 0.92f, 1.85f));
+                    break;
+            }
+        }
+
+        private static void AdicionarCaixaColisor(GameObject obj, Vector3 centro, Vector3 tamanho)
+        {
+            var box = obj.AddComponent<BoxCollider>();
+            box.center = centro;
+            box.size = tamanho;
+        }
+
+        private static void AdicionarCaixaColisorFilho(GameObject pai, string nome, Vector3 pos, Vector3 tamanho, Vector3 rotEuler)
+        {
+            var filho = new GameObject(nome);
+            filho.transform.SetParent(pai.transform, false);
+            filho.transform.localPosition = pos;
+            filho.transform.localRotation = Quaternion.Euler(rotEuler);
+            var box = filho.AddComponent<BoxCollider>();
+            box.size = tamanho;
+        }
+
+        /// <summary>
+        /// Cria pequenos assets low-poly salvos em disco (zero primitivas em runtime) para os itens exclusivos
+        /// da E10 e os marcadores das alavancas nas ruínas.
+        /// </summary>
+        private static void CriarPrefabsAuxiliares(Material matCorVertice, Material matMarca, Material matBrilho)
+        {
+            SalvarPrefabDeMalha("TecidoPirata",
+                SalvarMalhaAsset(PastaModelosFbx + "/TecidoPirata.asset", ConstruirMalhaTecido()),
+                matCorVertice, sombra: true, recebeSombra: true);
+
+            SalvarPrefabDeMalha("SucataRaraPirata",
+                SalvarMalhaAsset(PastaModelosFbx + "/SucataRaraPirata.asset", ConstruirMalhaSucataRara()),
+                matCorVertice, sombra: true, recebeSombra: true);
+
+            SalvarPrefabDeMalha("OuroPirata",
+                SalvarMalhaAsset(PastaModelosFbx + "/OuroPirata.asset", ConstruirMalhaOuro()),
+                matCorVertice, sombra: true, recebeSombra: true);
+
+            SalvarPrefabDeMalha("DiarioCapitao",
+                SalvarMalhaAsset(PastaModelosFbx + "/DiarioCapitao.asset", ConstruirMalhaDiarioCapitao()),
+                matCorVertice, sombra: true, recebeSombra: true);
+
+            SalvarPrefabDeMalha("RoupaTermica",
+                SalvarMalhaAsset(PastaModelosFbx + "/RoupaTermica.asset", ConstruirMalhaRoupaTermica()),
+                matCorVertice, sombra: true, recebeSombra: true);
+
+            SalvarPrefabDeMalha("MarcaAlavanca",
+                SalvarMalhaAsset(PastaModelosFbx + "/MarcaAlavancaPirata.asset", ConstruirMalhaMarcaAlavanca()),
+                matMarca, sombra: false, recebeSombra: false);
+
+            SalvarPrefabDeMalha("BrilhoEsferaPirata",
+                SalvarMalhaAsset(PastaModelosFbx + "/BrilhoEsferaPirata.asset", ConstruirMalhaOctaedro("BrilhoEsferaPirata", 0.5f)),
+                matBrilho, sombra: false, recebeSombra: false);
+        }
+
+        private static void SalvarPrefabDeMalha(string nome, Mesh malha, Material mat, bool sombra, bool recebeSombra)
+        {
+            var raiz = new GameObject(nome);
+            try
+            {
+                raiz.AddComponent<MeshFilter>().sharedMesh = malha;
+                var r = raiz.AddComponent<MeshRenderer>();
+                r.sharedMaterial = mat;
+                r.shadowCastingMode = sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                r.receiveShadows = recebeSombra;
+                LimparFlagsStatic(raiz);
+                PrefabUtility.SaveAsPrefabAsset(raiz, PastaPrefabs + "/" + nome + ".prefab");
+            }
+            finally
+            {
+                Object.DestroyImmediate(raiz);
+            }
+        }
+
+        // ==================== 2. Itens (v2), Blueprints e Receitas ====================
+
+        private static void CriarItensEReceitasPirata()
+        {
+            GameObject pTecido = CarregarPrefabPirata("TecidoPirata");
+            GameObject pSucata = CarregarPrefabPirata("SucataRaraPirata");
+            GameObject pOuro = CarregarPrefabPirata("OuroPirata");
+            GameObject pDiario = CarregarPrefabPirata("DiarioCapitao");
+            GameObject pRoupa = CarregarPrefabPirata("RoupaTermica");
+            GameObject pMapaA = CarregarPrefabPirata("PedacoMapa_A");
+            GameObject pMapaB = CarregarPrefabPirata("PedacoMapa_B");
+            GameObject pMapaC = CarregarPrefabPirata("PedacoMapa_C");
+
+            Sprite icFolha = AssetDatabase.LoadAssetAtPath<Sprite>(Raiz + "/UI/Icones/ic_folha.png");
+            Sprite icMotor = AssetDatabase.LoadAssetAtPath<Sprite>(Raiz + "/UI/Icones/ic_peca_motor.png");
+            Sprite icDiario = AssetDatabase.LoadAssetAtPath<Sprite>(Raiz + "/UI/Icones/ic_diario.png");
+            Sprite icPlastico = AssetDatabase.LoadAssetAtPath<Sprite>(Raiz + "/UI/Icones/ic_plastico.png");
+            Sprite icSinalizador = AssetDatabase.LoadAssetAtPath<Sprite>(Raiz + "/UI/Icones/ic_sinalizador.png");
+            Sprite icLanca = AssetDatabase.LoadAssetAtPath<Sprite>(Raiz + "/UI/Icones/ic_lanca.png");
+
+            // Todos os nomes batem caractere por caractere com item.<id> em Resources/Textos/pt-BR.json (TextosTestes).
+            if (AssetDatabase.LoadAssetAtPath<ItemDefinicao>(PastaItens + "/tecido.asset") == null)
+            {
+                SalvarItem("tecido", "Tecido", new Color(0.86f, 0.80f, 0.66f),
+                    CategoriaItem.Material, pilha: 99, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
+                    prefab: pTecido, icone: icFolha);
+            }
+
+            SalvarItem("sucata_rara", "Sucata rara", new Color(0.76f, 0.60f, 0.30f),
+                CategoriaItem.Material, pilha: 99, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
+                prefab: pSucata, icone: icMotor);
+
+            SalvarItem("ouro", "Ouro pirata", new Color(0.96f, 0.78f, 0.22f),
+                CategoriaItem.Material, pilha: 99, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
+                prefab: pOuro, icone: icMotor);
+
+            SalvarItem("diario_capitao", "Diário do capitão", new Color(0.56f, 0.34f, 0.20f),
+                CategoriaItem.Material, pilha: 1, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
+                prefab: pDiario, icone: icDiario != null ? icDiario : icFolha);
+
+            SalvarItem("pedaco_mapa_a", "Pedaço do mapa (oeste)", new Color(0.88f, 0.78f, 0.56f),
+                CategoriaItem.Material, pilha: 1, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
+                prefab: pMapaA, icone: icDiario != null ? icDiario : icFolha);
+
+            SalvarItem("pedaco_mapa_b", "Pedaço do mapa (centro)", new Color(0.86f, 0.76f, 0.54f),
+                CategoriaItem.Material, pilha: 1, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
+                prefab: pMapaB, icone: icDiario != null ? icDiario : icFolha);
+
+            SalvarItem("pedaco_mapa_c", "Pedaço do mapa (submerso)", new Color(0.84f, 0.74f, 0.52f),
+                CategoriaItem.Material, pilha: 1, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
+                prefab: pMapaC, icone: icDiario != null ? icDiario : icFolha);
+
+            // Roupa térmica (protege contra o calor nível 3 da Ilha Vulcão; ProtecaoCalor.RoupaTermica).
+            SalvarItem("roupa_termica", "Roupa térmica", new Color(0.92f, 0.44f, 0.18f),
+                CategoriaItem.Equipamento, pilha: 1, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
+                prefab: pRoupa, icone: icPlastico);
+
+            // Blueprints entregues pelo Cofre do Capitão.
+            ItemDefinicao bpRoupa = SalvarItem("blueprint_roupa_termica", "Projeto da roupa térmica",
+                new Color(0.94f, 0.54f, 0.24f), CategoriaItem.Receita, pilha: 1, equipavel: false,
+                ordemBarra: 0, acao: AcaoPrincipal.Nenhuma, prefab: pRoupa, icone: icPlastico);
+            GarantirEfeito<EfeitoAprenderReceita>(bpRoupa, "Efeito blueprint_roupa_termica", e => e.receita = "roupa_termica");
+
+            ItemDefinicao itemBestaExistente = AssetDatabase.LoadAssetAtPath<ItemDefinicao>(PastaItens + "/besta.asset");
+            GameObject prefabBesta = itemBestaExistente != null && itemBestaExistente.prefabVisual != null
+                ? itemBestaExistente.prefabVisual : pSucata;
+            Sprite iconeBesta = itemBestaExistente != null && itemBestaExistente.icone != null
+                ? itemBestaExistente.icone : icLanca;
+
+            ItemDefinicao bpBesta = SalvarItem("blueprint_besta", "Projeto da besta",
+                new Color(0.76f, 0.62f, 0.36f), CategoriaItem.Receita, pilha: 1, equipavel: false,
+                ordemBarra: 0, acao: AcaoPrincipal.Nenhuma, prefab: prefabBesta, icone: iconeBesta);
+            GarantirEfeito<EfeitoAprenderReceita>(bpBesta, "Efeito blueprint_besta", e => e.receita = "besta");
+
+            // Garante polvora e cartucho caso a Caverna/Savana ainda não tenham rodado neste workspace.
+            if (AssetDatabase.LoadAssetAtPath<ItemDefinicao>(PastaItens + "/polvora.asset") == null)
+            {
+                SalvarItem("polvora", "Pólvora", new Color(0.30f, 0.30f, 0.34f),
+                    CategoriaItem.Material, pilha: 99, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
+                    prefab: pSucata, icone: icSinalizador);
+            }
+            if (AssetDatabase.LoadAssetAtPath<ItemDefinicao>(PastaItens + "/cartucho.asset") == null)
+            {
+                SalvarItem("cartucho", "Cartucho sinalizador", new Color(0.86f, 0.26f, 0.22f),
+                    CategoriaItem.Material, pilha: 20, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
+                    prefab: pSucata, icone: icSinalizador);
+            }
+
+            // Receita da roupa térmica (exige blueprint do Cofre do Capitão)
+            SalvarReceita("roupa_termica", quantidade: 1, ordem: 19, precisaBlueprint: true,
+                new Ingrediente("tecido", 4),
+                new Ingrediente("sucata_rara", 2),
+                new Ingrediente("corda", 2));
+
+            // Receita da besta (já existe pela E6): marcar precisaBlueprint = true; se faltar, criar.
+            string caminhoReceitaBesta = PastaReceitas + "/receita_besta.asset";
+            var receitaBesta = AssetDatabase.LoadAssetAtPath<ReceitaDefinicao>(caminhoReceitaBesta);
+            if (receitaBesta != null)
+            {
+                if (!receitaBesta.precisaBlueprint)
+                {
+                    receitaBesta.precisaBlueprint = true;
+                    EditorUtility.SetDirty(receitaBesta);
+                }
+            }
+            else
+            {
+                SalvarReceita("besta", quantidade: 1, ordem: 50, precisaBlueprint: true,
+                    new Ingrediente("tabua", 4),
+                    new Ingrediente("peca_motor", 4),
+                    new Ingrediente("corda", 3));
+            }
+        }
+
+        private static ItemDefinicao SalvarItem(string id, string nome, Color cor,
+            CategoriaItem categoria, int pilha, bool equipavel, int ordemBarra, AcaoPrincipal acao,
+            GameObject prefab, Sprite icone, float fome = 0f, float sede = 0f)
+        {
+            string caminho = PastaItens + "/" + id + ".asset";
+            var item = AssetDatabase.LoadAssetAtPath<ItemDefinicao>(caminho);
+            if (item == null)
+            {
+                item = ScriptableObject.CreateInstance<ItemDefinicao>();
+                AssetDatabase.CreateAsset(item, caminho);
+            }
+
+            item.id = id;
+            item.nome = nome;
+            item.cor = cor;
+            item.versaoDados = 2;
+            item.categoria = categoria;
+            item.pilhaMaxima = Mathf.Max(1, pilha);
+            item.equipavel = equipavel;
+            item.sempreDisponivel = false;
+            item.ordemBarra = ordemBarra;
+            item.acaoPrincipal = acao;
+            item.fome = fome;
+            item.sede = sede;
+            item.sobraAoUsar = "";
+            if (prefab != null) item.prefabVisual = prefab;
+
+            Sprite iconeProprio = AssetDatabase.LoadAssetAtPath<Sprite>(Raiz + "/UI/Icones/ic_" + id + ".png");
+            item.icone = iconeProprio != null ? iconeProprio : icone;
+
+            EditorUtility.SetDirty(item);
+            return item;
+        }
+
+        private static void SalvarReceita(string idResultado, int quantidade, int ordem, bool precisaBlueprint,
+            params Ingrediente[] ingredientes)
+        {
+            string caminho = PastaReceitas + "/receita_" + idResultado + ".asset";
+            var receita = AssetDatabase.LoadAssetAtPath<ReceitaDefinicao>(caminho);
+            if (receita == null)
+            {
+                receita = ScriptableObject.CreateInstance<ReceitaDefinicao>();
+                AssetDatabase.CreateAsset(receita, caminho);
+            }
+
+            receita.resultado = idResultado;
+            receita.quantidade = Mathf.Max(1, quantidade);
+            receita.ordem = ordem;
+            receita.precisaBlueprint = precisaBlueprint;
+            receita.ingredientes = ingredientes;
+            EditorUtility.SetDirty(receita);
+        }
+
+        private static void GarantirEfeito<T>(ItemDefinicao item, string nomeEfeito, Action<T> configurar) where T : EfeitoItem
+        {
+            T efeito = null;
+            if (item.efeitos != null && item.efeitos.Length == 1 && item.efeitos[0] is T existente)
+            {
+                efeito = existente;
+            }
+            else
+            {
+                string caminho = AssetDatabase.GetAssetPath(item);
+                foreach (Object sub in AssetDatabase.LoadAllAssetsAtPath(caminho))
+                {
+                    if (sub is EfeitoItem antigo) Object.DestroyImmediate(antigo, allowDestroyingAssets: true);
+                }
+                efeito = ScriptableObject.CreateInstance<T>();
+                efeito.name = nomeEfeito;
+                AssetDatabase.AddObjectToAsset(efeito, item);
+                item.efeitos = new EfeitoItem[] { efeito };
+            }
+
+            configurar?.Invoke(efeito);
+            EditorUtility.SetDirty(efeito);
+            EditorUtility.SetDirty(item);
+        }
+
+        // ==================== 3. BiomaDefinicao ====================
+
+        private static void CriarBiomaPirata()
+        {
+            var bioma = AssetDatabase.LoadAssetAtPath<BiomaDefinicao>(CaminhoBioma);
+            if (bioma == null)
+            {
+                bioma = ScriptableObject.CreateInstance<BiomaDefinicao>();
+                AssetDatabase.CreateAsset(bioma, CaminhoBioma);
+            }
+
+            bioma.id = "pirata";
+            bioma.chaveNome = "bioma.pirata";
+            bioma.nivelMinimo = 13;
+            bioma.preRequisitos = new[] { "tanque_oxigenio", "nadadeiras" };
+            bioma.nomeCena = "Ilha_Pirata";
+            bioma.raioPraia = GerarTerrenoPirata.RaioPraiaMedio; // 25 m
+            bioma.sobrescreverAmbiente = true;
+            bioma.corNeblina = new Color(0.92f, 0.85f, 0.69f, 1f); // neblina quente levemente dourada
+            bioma.forcaAmbiente = 0.42f;
+            bioma.calorBase = 0;
+            bioma.recursos = new[] { "sucata_rara", "tecido", "polvora", "cartucho", "corda" };
+            bioma.puzzles = new[] { "pirata/mapa_rasgado", "pirata/cofre_capitao" };
+            bioma.colecionaveis = new[]
+            {
+                "pirata/mapa_a",
+                "pirata/mapa_b",
+                "pirata/mapa_c",
+                "pirata/pista_casco",
+                "pirata/pista_baia",
+                "pirata/artefato_ancora",
+                "pirata/pista_vulcao",
+            };
+            bioma.musica = "";
+
+            EditorUtility.SetDirty(bioma);
+        }
+
+        // ==================== 4. Cena aditiva Ilha_Pirata.unity ====================
+
+        private static void MontarCenaAditiva(Material matTerreno, Material matAlga, Material matBrilho)
+        {
+            Scene cena = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            // Cena aditiva "muda" (GDD 0.2): sem câmera, luz, Volume, EventSystem nem RenderSettings próprios.
+            RenderSettings.skybox = null;
+            RenderSettings.sun = null;
+            RenderSettings.fog = false;
+
+            Mesh malhaTerreno = AssetDatabase.LoadAssetAtPath<Mesh>(GerarTerrenoPirata.CaminhoAssetMalha);
+            matTerreno = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatTerreno);
+            matAlga = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatAlga);
+            matBrilho = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatBrilho);
+
+            var raizObj = new GameObject("Raiz IlhaPirata");
+            var raizIlha = raizObj.AddComponent<RaizIlha>();
+            raizIlha.idBioma = "pirata";
+            raizIlha.filhosPorQuadro = 3;
+
+            Transform raiz = raizObj.transform;
+
+            // 12 lotes filhos (ativação progressiva pelo RaizIlha sem engasgar no S24 FE).
+            Transform loteTerreno = CriarLote(raiz, "Lote_01_Terreno_PontoEstresse");
+            Transform loteNaufragio = CriarLote(raiz, "Lote_02_NavioNaufragado");
+            Transform loteForte = CriarLote(raiz, "Lote_03_Forte_Muralhas");
+            Transform loteDestrocosBaia = CriarLote(raiz, "Lote_04_Baia_Destrocos");
+            Transform loteCorais = CriarLote(raiz, "Lote_05_Baia_Corais");
+            Transform loteAlgas = CriarLote(raiz, "Lote_06_Baia_Algas");
+            Transform lotePalmeiras = CriarLote(raiz, "Lote_07_Palmeiras_Bandeiras");
+            Transform loteDecorPraia = CriarLote(raiz, "Lote_08_Decoracao_Praia");
+            Transform lotePuzzleMapa = CriarLote(raiz, "Lote_09_Puzzle_MapaRasgado");
+            Transform lotePuzzleCofre = CriarLote(raiz, "Lote_10_Puzzle_CofreCapitao");
+            Transform loteColecionaveis = CriarLote(raiz, "Lote_11_Colecionaveis_7");
+            Transform loteRecursos = CriarLote(raiz, "Lote_12_Recursos");
+
+            MontarTerrenoEPontoEstresse(loteTerreno, malhaTerreno, matTerreno, matAlga);
+            MontarNavioNaufragadoEDiario(loteNaufragio, matBrilho);
+            MontarRuinasDoForte(loteForte);
+            MontarDestrocosEBauSubmerso(loteDestrocosBaia, matBrilho);
+            MontarCorais(loteCorais);
+            MontarAlgas(loteAlgas);
+            MontarPalmeirasEBandeiras(lotePalmeiras);
+            MontarDecoracaoPraiaEForte(loteDecorPraia);
+
+            // Monta o Cofre + 3 Alavancas primeiro para entregar as 3 marcas luminosas ao puzzle do Mapa Rasgado.
+            GameObject[] marcasAlavancas = MontarPuzzleCofreCapitao(lotePuzzleCofre, matBrilho);
+            MontarPuzzleMapaRasgado(lotePuzzleMapa, marcasAlavancas);
+
+            MontarColecionaveis(loteColecionaveis, matBrilho);
+            MontarRecursos(loteRecursos);
+
+            // Validação: zero Static, exatamente 1 MeshCollider (só Terreno_Pirata) e ≤ 60.000 triângulos.
+            ValidarELimparCena(raizObj, out int triangulosTotais, out int meshColliders);
+
+            // Salva os lotes filhos desligados para o RaizIlha ligar em lotes sem travar (GDD 0.2).
+            for (int i = 0; i < raiz.childCount; i++)
+                raiz.GetChild(i).gameObject.SetActive(false);
+            raizObj.SetActive(true);
+
+            EditorSceneManager.SaveScene(cena, CaminhoCena);
+            Debug.Log($"{Marca} Cena salva em {CaminhoCena}: {triangulosTotais} triângulos (limite {LimiteTriangulos}), " +
+                      $"{raiz.childCount} lotes, {meshColliders} MeshCollider (só terreno), 0 Static.");
+        }
+
+        private static void MontarTerrenoEPontoEstresse(Transform pai, Mesh malhaTerreno, Material matTerreno, Material matAlga)
+        {
+            var terreno = new GameObject("Terreno_Pirata");
+            terreno.transform.SetParent(pai, false);
+            terreno.AddComponent<MeshFilter>().sharedMesh = malhaTerreno;
+            var renderer = terreno.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = matTerreno;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = true;
+            // Único MeshCollider da cena (GDD 0.2 e 24).
+            terreno.AddComponent<MeshCollider>().sharedMesh = malhaTerreno;
+
+            // Controlador único que anima _OndulacaoFase do material compartilhado AlgaPirata.mat (0 lixo).
+            var ondaAlgasObj = new GameObject("Controlador_OndulacaoAlgas");
+            ondaAlgasObj.transform.SetParent(pai, false);
+            var ondaAlgas = ondaAlgasObj.AddComponent<OndulacaoAlgasPirata>();
+            var soOnda = new SerializedObject(ondaAlgas);
+            soOnda.FindProperty("materialAlgas").objectReferenceValue = matAlga;
+            soOnda.FindProperty("velocidadeFase").floatValue = 1.65f;
+            soOnda.ApplyModifiedPropertiesWithoutUndo();
+
+            // PontoEstresse (Requisito 8): dentro da baía rasa olhando para o naufrágio e as ruínas no morro.
+            // EstresseIlha soma +1.5 m em Y ao posicionar o jogador, ficando na lâmina d'água com visão total da ilha.
+            var pontoEstresse = new GameObject("PontoEstresse");
+            pontoEstresse.transform.SetParent(pai, false);
+            pontoEstresse.transform.localPosition = new Vector3(-4.5f, -0.8f, -15.5f);
+            Vector3 direcaoOlhar = (new Vector3(0.5f, 2.5f, 8.0f) - pontoEstresse.transform.localPosition).normalized;
+            pontoEstresse.transform.localRotation = Quaternion.LookRotation(direcaoOlhar, Vector3.up);
+        }
+
+        private static void MontarNavioNaufragadoEDiario(Transform pai, Material matBrilho)
+        {
+            // Galeão partido em dois e tombado na praia clara oeste (ambos os cascos abertos em z=0 e acessíveis!).
+            // Afundados ~0.52 m na areia para eliminar degrau alto na entrada do porão.
+            Vector2 posPopa = new Vector2(-10.2f, -1.0f);
+            GameObject popa = ColocarNoChao(pai, "NavioNaufragado_Popa", "NavioNaufragado_Popa",
+                posPopa, giroY: 42f, escala: 1.0f, afundar: 0.52f);
+
+            Vector2 posProa = new Vector2(-5.4f, 5.4f);
+            ColocarNoChao(pai, "NavioNaufragado_Proa", "NavioNaufragado_Proa",
+                posProa, giroY: 16f, escala: 1.0f, afundar: 0.52f);
+
+            // Barril de apoio + Diário do Capitão dentro da cabine da popa (acessível caminhando pela seção aberta!).
+            GameObject barrilApoio = InstanciarPrefab(popa.transform, "BarrilQuebrado", "Barril_ApoioDiario",
+                new Vector3(0.35f, 0.92f, -5.20f), new Vector3(4f, 25f, -14f), 0.85f);
+            foreach (Collider c in barrilApoio.GetComponentsInChildren<Collider>(true))
+                Object.DestroyImmediate(c);
+
+            var diarioObj = new GameObject("Diario_Do_Capitao");
+            diarioObj.transform.SetParent(popa.transform, false);
+            diarioObj.transform.localPosition = new Vector3(0.35f, 1.52f, -5.15f);
+            diarioObj.transform.localRotation = Quaternion.Euler(4f, 18f, -14f);
+
+            GameObject visualDiario = InstanciarPrefab(diarioObj.transform, "DiarioCapitao", "Visual",
+                Vector3.zero, Vector3.zero, 1.25f);
+            foreach (Collider c in visualDiario.GetComponentsInChildren<Collider>(true))
+                Object.DestroyImmediate(c);
+
+            GameObject brilhoDiario = InstanciarBrilho(diarioObj.transform, "BrilhoDiario", new Vector3(0f, 0.24f, 0f), 0.24f, matBrilho);
+
+            var compDiario = diarioObj.AddComponent<InteragivelDiarioCapitao>();
+            var soDiario = new SerializedObject(compDiario);
+            soDiario.FindProperty("idIlha").stringValue = "pirata";
+            soDiario.FindProperty("idColetaItem").stringValue = "pirata/diario_capitao";
+            soDiario.FindProperty("idItemEntregue").stringValue = "diario_capitao";
+            soDiario.FindProperty("chaveRotulo").stringValue = "pirata.ler_diario";
+            soDiario.FindProperty("chaveMensagem").stringValue = "pirata.diario_combinacao";
+            soDiario.FindProperty("rendererBrilho").objectReferenceValue = brilhoDiario.GetComponent<Renderer>();
+            soDiario.FindProperty("distanciaBrilho").floatValue = 6f;
+            soDiario.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void MontarRuinasDoForte(Transform pai)
+        {
+            // Pátio do forte nivelado em y = AlturaPatioForte (4.45 m), x in [-2.8, +12.8], z in [+10.5, +19.6].
+            // Muros de 4.0 m exatos encaixados em perímetro de forte costeiro, com RuinaArco no alto da rampa!
+            float yForte = GerarTerrenoPirata.AlturaPatioForte - 0.08f;
+
+            // 1. Portal de entrada (RuinaArco) exatamente no topo da rampa em (3.6, 10.6)
+            InstanciarPrefab(pai, "RuinaArco", "Forte_ArcoEntrada",
+                new Vector3(3.6f, yForte, 10.6f), new Vector3(0f, 0f, 0f), 1.0f);
+
+            // 2. Muralha Sul (frente para a praia e baía, flanqueando o arco a cada 4.0 m exatos!)
+            InstanciarPrefab(pai, "RuinaMuro_A", "Forte_MuroSul_Oeste",
+                new Vector3(-0.4f, yForte, 10.6f), new Vector3(0f, 0f, 0f), 1.0f);
+            InstanciarPrefab(pai, "RuinaMuro_B", "Forte_MuroSul_Leste1",
+                new Vector3(7.6f, yForte, 10.6f), new Vector3(0f, 0f, 0f), 1.0f);
+            InstanciarPrefab(pai, "RuinaMuro_A", "Forte_MuroSul_Leste2",
+                new Vector3(11.6f, yForte, 10.6f), new Vector3(0f, 0f, 0f), 1.0f);
+
+            // 3. Muralha Oeste (bastião dos canhões virado para o naufrágio e a baía)
+            InstanciarPrefab(pai, "RuinaMuro_B", "Forte_MuroOeste_1",
+                new Vector3(-2.4f, yForte, 12.6f), new Vector3(0f, 90f, 0f), 1.0f);
+            InstanciarPrefab(pai, "RuinaMuro_A", "Forte_MuroOeste_2",
+                new Vector3(-2.4f, yForte, 16.6f), new Vector3(0f, 90f, 0f), 1.0f);
+
+            // 4. Muralha Norte (fundo do pátio, ligando até a TorreForte)
+            InstanciarPrefab(pai, "RuinaMuro_A", "Forte_MuroNorte_1",
+                new Vector3(-0.4f, yForte, 18.6f), new Vector3(0f, 0f, 0f), 1.0f);
+            InstanciarPrefab(pai, "RuinaMuro_B", "Forte_MuroNorte_2",
+                new Vector3(3.6f, yForte, 18.6f), new Vector3(0f, 0f, 0f), 1.0f);
+
+            // 5. Muralha Leste (entre a muralha sul e a torre)
+            InstanciarPrefab(pai, "RuinaMuro_B", "Forte_MuroLeste_1",
+                new Vector3(13.2f, yForte, 13.0f), new Vector3(0f, 90f, 0f), 1.0f);
+
+            // 6. Torre do Forte (oco, porta em +Z girada -135° para olhar diagonalmente para o centro do pátio!)
+            InstanciarPrefab(pai, "TorreForte", "Forte_TorrePrincipal",
+                new Vector3(9.4f, yForte, 17.0f), new Vector3(0f, -135f, 0f), 1.0f);
+
+            // 7. 3 Canhões velhos nas brechas/ameias apontando para a baía e o horizonte
+            InstanciarPrefab(pai, "CanhaoVelho", "Canhao_Sul",
+                new Vector3(7.4f, yForte + 0.05f, 12.2f), new Vector3(0f, 182f, 0f), 1.0f);
+            InstanciarPrefab(pai, "CanhaoVelho", "Canhao_Oeste",
+                new Vector3(-0.9f, yForte + 0.05f, 15.2f), new Vector3(0f, -108f, 0f), 1.0f);
+            ColocarNoChao(pai, "CanhaoVelho", "Canhao_PraiaLeste",
+                new Vector2(14.5f, -3.5f), giroY: 145f, escala: 1.0f, afundar: 0.08f);
+        }
+
+        private static void MontarDestrocosEBauSubmerso(Transform pai, Material matBrilho)
+        {
+            // Destroços submersos formando cenário rico no fundo da BAÍA RASA (y entre -2.8 e -6.6 m).
+            ColocarNoChao(pai, "DestrocoSubmerso_A", "DestrocoSub_1",
+                new Vector2(-9.2f, -12.5f), giroY: 28f, escala: 1.05f, afundar: 0.14f);
+            ColocarNoChao(pai, "DestrocoSubmerso_B", "DestrocoSub_2",
+                new Vector2(-1.2f, -14.8f), giroY: -52f, escala: 1.00f, afundar: 0.14f);
+            ColocarNoChao(pai, "DestrocoSubmerso_A", "DestrocoSub_3",
+                new Vector2(-7.8f, -20.6f), giroY: 158f, escala: 0.96f, afundar: 0.14f);
+            ColocarNoChao(pai, "DestrocoSubmerso_B", "DestrocoSub_4",
+                new Vector2(2.8f, -18.5f), giroY: 112f, escala: 0.92f, afundar: 0.14f);
+
+            // 2 Âncoras velhas no fundo da baía (uma delas guarda o colecionável submerso da âncora)
+            ColocarNoChao(pai, "Ancora", "Ancora_BaiaOeste",
+                new Vector2(-12.2f, -15.8f), giroY: 44f, escala: 1.15f, afundar: 0.06f);
+            ColocarNoChao(pai, "Ancora", "Ancora_BaiaLeste",
+                new Vector2(5.4f, -13.2f), giroY: -68f, escala: 1.00f, afundar: 0.06f);
+
+            // Baú Submerso interativo no coração da baía (-5.5, -17.5 -> y ≈ -5.7 m):
+            // Base + Tampa na dobradiça exata (0.0, 0.42, -0.28) + brilho dourado.
+            Vector2 posBau = new Vector2(-5.2f, -17.4f);
+            GameObject bau = ColocarNoChao(pai, "BauSubmerso_Base", "BauSubmerso",
+                posBau, giroY: 22f, escala: 1.05f, afundar: 0.05f);
+
+            GameObject tampa = InstanciarPrefab(bau.transform, "BauSubmerso_Tampa", "BauSubmerso_Tampa",
+                EncaixeBauSubTampa, Vector3.zero, 1.0f);
+            GameObject brilhoBau = InstanciarBrilho(bau.transform, "BrilhoBauSubmerso",
+                new Vector3(0f, 0.56f, 0f), 0.28f, matBrilho);
+
+            var compBau = bau.AddComponent<BauSubmersoInteragivel>();
+            var soBau = new SerializedObject(compBau);
+            soBau.FindProperty("idIlha").stringValue = "pirata";
+            soBau.FindProperty("idColeta").stringValue = "pirata/bau_submerso";
+            soBau.FindProperty("tampa").objectReferenceValue = tampa.transform;
+            soBau.FindProperty("rotacaoAbertaExtra").vector3Value = new Vector3(-75f, 0f, 0f);
+            soBau.FindProperty("duracao").floatValue = 0.65f;
+            soBau.FindProperty("visualBrilho").objectReferenceValue = brilhoBau;
+            soBau.FindProperty("chaveRotulo").stringValue = "pirata.abrir_bau_submerso";
+
+            SerializedProperty propItens = soBau.FindProperty("itens");
+            (string id, int qtd)[] saqueBau = { ("sucata_rara", 2), ("polvora", 2), ("cartucho", 1) };
+            propItens.arraySize = saqueBau.Length;
+            for (int i = 0; i < saqueBau.Length; i++)
+            {
+                SerializedProperty el = propItens.GetArrayElementAtIndex(i);
+                el.FindPropertyRelative("id").stringValue = saqueBau[i].id;
+                el.FindPropertyRelative("quantidade").intValue = saqueBau[i].qtd;
+            }
+            soBau.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void MontarCorais(Transform pai)
+        {
+            // 15 corais coloridos (salmão, lilás, amarelo) formando recifes naturais na baía rasa (-1.8 a -6.8 m).
+            (string modelo, Vector2 pos, float giro, float escala)[] corais =
+            {
+                ("Coral_A", new Vector2(-11.4f, -10.8f), 15f, 1.15f),
+                ("Coral_B", new Vector2(-10.2f, -11.6f), 140f, 1.05f),
+                ("Coral_C", new Vector2(-8.2f,  -10.2f), 220f, 1.10f),
+                ("Coral_A", new Vector2(-12.6f, -14.2f), 65f, 1.25f),
+                ("Coral_C", new Vector2(-7.0f,  -16.0f), 310f, 1.20f),
+                ("Coral_B", new Vector2(-3.4f,  -16.6f), 90f, 1.18f),
+                ("Coral_A", new Vector2(-6.4f,  -19.2f), 195f, 1.30f),
+                ("Coral_C", new Vector2(-2.6f,  -20.4f), 40f, 1.22f),
+                ("Coral_B", new Vector2(0.8f,   -17.2f), 255f, 1.15f),
+                ("Coral_A", new Vector2(1.6f,   -13.4f), 120f, 1.10f),
+                ("Coral_C", new Vector2(4.2f,   -15.6f), 280f, 1.18f),
+                ("Coral_B", new Vector2(6.2f,   -11.4f), 35f, 1.05f),
+                ("Coral_A", new Vector2(-4.8f,  -11.8f), 175f, 0.95f),
+                ("Coral_C", new Vector2(-10.0f, -18.8f), 330f, 1.28f),
+                ("Coral_B", new Vector2(3.6f,   -21.0f), 80f, 1.20f),
+            };
+
+            for (int i = 0; i < corais.Length; i++)
+            {
+                var c = corais[i];
+                ColocarNoChao(pai, c.modelo, $"Coral_{i + 1:00}", c.pos, c.giro, c.escala, afundar: 0.08f);
+            }
+        }
+
+        private static void MontarAlgas(Transform pai)
+        {
+            // 20 tufos de algas (Alga_A/B com material AlgaPirata.mat + _ONDULAR) balançando na baía rasa.
+            (string modelo, Vector2 pos, float giro, float escala)[] algas =
+            {
+                ("Alga_A", new Vector2(-10.8f, -13.2f), 22f, 1.15f),
+                ("Alga_B", new Vector2(-9.6f,  -14.4f), 110f, 1.05f),
+                ("Alga_A", new Vector2(-8.6f,  -16.8f), 205f, 1.25f),
+                ("Alga_B", new Vector2(-7.2f,  -13.8f), 310f, 1.10f),
+                ("Alga_A", new Vector2(-5.8f,  -15.2f), 45f, 1.20f),
+                ("Alga_B", new Vector2(-4.0f,  -18.8f), 165f, 1.15f),
+                ("Alga_A", new Vector2(-6.8f,  -21.8f), 260f, 1.30f),
+                ("Alga_B", new Vector2(-3.2f,  -13.2f), 80f, 1.00f),
+                ("Alga_A", new Vector2(-1.6f,  -16.8f), 190f, 1.22f),
+                ("Alga_B", new Vector2(0.2f,   -19.6f), 295f, 1.18f),
+                ("Alga_A", new Vector2(1.8f,   -16.0f), 35f, 1.15f),
+                ("Alga_B", new Vector2(3.4f,   -13.8f), 145f, 1.05f),
+                ("Alga_A", new Vector2(4.8f,   -17.4f), 235f, 1.24f),
+                ("Alga_B", new Vector2(6.8f,   -14.2f), 340f, 1.10f),
+                ("Alga_A", new Vector2(-13.4f, -16.6f), 70f, 1.28f),
+                ("Alga_B", new Vector2(-11.8f, -18.2f), 185f, 1.12f),
+                ("Alga_A", new Vector2(-8.8f,  -19.4f), 285f, 1.25f),
+                ("Alga_B", new Vector2(-0.6f,  -12.4f), 15f, 0.95f),
+                ("Alga_A", new Vector2(2.6f,   -20.2f), 125f, 1.20f),
+                ("Alga_B", new Vector2(-5.0f,  -20.6f), 245f, 1.14f),
+            };
+
+            for (int i = 0; i < algas.Length; i++)
+            {
+                var a = algas[i];
+                ColocarNoChao(pai, a.modelo, $"Alga_{i + 1:00}", a.pos, a.giro, a.escala, afundar: 0.06f);
+            }
+        }
+
+        private static void MontarPalmeirasEBandeiras(Transform pai)
+        {
+            // 7 palmeiras tortas emoldurando a praia clara e a colina (deixando (4, 3.2, -6) livre para o FotografoIlha!)
+            (Vector2 pos, float giro, float escala)[] palmeiras =
+            {
+                (new Vector2(-14.2f, -5.2f), 35f, 1.05f),   // ponta oeste da baía
+                (new Vector2(-14.6f, 6.8f),  115f, 1.10f),  // atrás do naufrágio
+                (new Vector2(-1.8f,  -2.2f), 210f, 0.96f),  // sombra junto à MesaMapa
+                (new Vector2(10.8f,  -4.6f), 315f, 1.08f),  // praia clara leste
+                (new Vector2(15.6f,  2.2f),  250f, 1.02f),  // promontório leste
+                (new Vector2(14.8f,  8.8f),  165f, 0.94f),  // encosta leste do forte
+                (new Vector2(-6.5f,  15.6f), 48f, 1.00f),   // flanco oeste do forte
+            };
+            for (int i = 0; i < palmeiras.Length; i++)
+            {
+                var p = palmeiras[i];
+                ColocarNoChao(pai, "PalmeiraTorta", $"Palmeira_{i + 1}", p.pos, p.giro, p.escala, afundar: 0.14f);
+            }
+
+            // 3 Bandeiras piratas rasgadas (praia junto ao naufrágio, entrada do forte e pátio da torre)
+            ColocarNoChao(pai, "BandeiraRasgada", "Bandeira_Praia",
+                new Vector2(-2.8f, 1.6f), giroY: 20f, escala: 1.05f, afundar: 0.10f);
+            InstanciarPrefab(pai, "BandeiraRasgada", "Bandeira_ForteEntrada",
+                new Vector3(1.1f, GerarTerrenoPirata.AlturaPatioForte - 0.08f, 11.4f), new Vector3(0f, 165f, 0f), 1.05f);
+            InstanciarPrefab(pai, "BandeiraRasgada", "Bandeira_ForteTorre",
+                new Vector3(6.4f, GerarTerrenoPirata.AlturaPatioForte - 0.08f, 16.8f), new Vector3(0f, 215f, 0f), 1.10f);
+        }
+
+        private static void MontarDecoracaoPraiaEForte(Transform pai)
+        {
+            // Barris quebrados, cordas enroladas, caveiras e conchas dando storytelling autoral.
+            (Vector2 pos, float giro, float escala)[] barris =
+            {
+                (new Vector2(-4.4f, -1.6f), 25f, 1.00f),
+                (new Vector2(2.8f,  0.4f),  140f, 0.95f),
+                (new Vector2(12.2f, -2.0f), 235f, 1.05f),
+                (new Vector2(-8.0f, 9.2f),  70f, 0.98f),
+                (new Vector2(5.4f,  12.4f), 310f, 1.00f),
+                (new Vector2(1.2f,  17.2f), 185f, 0.96f),
+            };
+            for (int i = 0; i < barris.Length; i++)
+                ColocarNoChao(pai, "BarrilQuebrado", $"Barril_{i + 1}", barris[i].pos, barris[i].giro, barris[i].escala, afundar: 0.06f);
+
+            (Vector2 pos, float giro, float escala)[] cordas =
+            {
+                (new Vector2(-3.4f, 0.2f),  40f, 1.10f),
+                (new Vector2(0.4f,  2.2f),  155f, 1.00f),
+                (new Vector2(13.2f, -4.6f), 275f, 1.05f),
+                (new Vector2(4.8f,  16.2f), 90f, 1.00f),
+            };
+            for (int i = 0; i < cordas.Length; i++)
+                ColocarNoChao(pai, "CordaEnrolada", $"CordaDecor_{i + 1}", cordas[i].pos, cordas[i].giro, cordas[i].escala, afundar: 0.03f);
+
+            (Vector2 pos, float giro, float escala)[] caveiras =
+            {
+                (new Vector2(-6.2f, -4.6f), 160f, 1.35f),
+                (new Vector2(1.9f,  10.0f), 195f, 1.40f),
+                (new Vector2(7.6f,  14.8f), 230f, 1.35f),
+                (new Vector2(-3.8f, -17.2f), 45f, 1.45f), // submersa perto do baú!
+            };
+            for (int i = 0; i < caveiras.Length; i++)
+                ColocarNoChao(pai, "Caveira", $"Caveira_{i + 1}", caveiras[i].pos, caveiras[i].giro, caveiras[i].escala, afundar: 0.02f);
+
+            (Vector2 pos, float giro, float escala)[] conchas =
+            {
+                (new Vector2(-1.4f, -6.2f), 20f, 1.30f),
+                (new Vector2(5.2f,  -4.8f), 135f, 1.25f),
+                (new Vector2(8.8f,  -6.0f), 240f, 1.35f),
+                (new Vector2(-12.6f, -7.4f), 65f, 1.20f),
+                (new Vector2(15.2f, -1.8f), 310f, 1.25f),
+                (new Vector2(-2.2f, -10.8f), 190f, 1.40f),
+                (new Vector2(-7.6f, -14.2f), 85f, 1.35f),
+                (new Vector2(2.0f,  -15.4f), 270f, 1.30f),
+            };
+            for (int i = 0; i < conchas.Length; i++)
+                ColocarNoChao(pai, "Concha", $"Concha_{i + 1}", conchas[i].pos, conchas[i].giro, conchas[i].escala, afundar: 0.01f);
+        }
+
+        // ---------- Puzzle 1: "O mapa rasgado" (3 PedacoMapa na MesaMapa -> revela as 3 alavancas nas ruínas) ----------
+
+        private static void MontarPuzzleMapaRasgado(Transform pai, GameObject[] marcasAlavancas)
+        {
+            var setor = new GameObject("Puzzle_MapaRasgado");
+            setor.transform.SetParent(pai, false);
+
+            // MesaMapa na praia central clara (fácil de ver na chegada e na vista 20_ilha_de_dentro.png!)
+            GameObject mesa = ColocarNoChao(setor.transform, "MesaMapa", "MesaMapa",
+                new Vector2(1.4f, 0.8f), giroY: 168f, escala: 1.0f, afundar: 0.04f);
+
+            GatilhoEncaixe encA = CriarEncaixeMapa(mesa.transform, "Encaixe_Mapa_A", "pirata/mapa/pedaco_a",
+                "pedaco_mapa_a", "PedacoMapa_A", EncaixeMapaA);
+            GatilhoEncaixe encB = CriarEncaixeMapa(mesa.transform, "Encaixe_Mapa_B", "pirata/mapa/pedaco_b",
+                "pedaco_mapa_b", "PedacoMapa_B", EncaixeMapaB);
+            GatilhoEncaixe encC = CriarEncaixeMapa(mesa.transform, "Encaixe_Mapa_C", "pirata/mapa/pedaco_c",
+                "pedaco_mapa_c", "PedacoMapa_C", EncaixeMapaC);
+
+            // Recompensa: acende as 3 marcas sobre as alavancas nas ruínas + texto curto + 120 XP.
+            var recRevelar = setor.AddComponent<RecompensaRevelarMapa>();
+            var soRev = new SerializedObject(recRevelar);
+            SerializedProperty propMarcas = soRev.FindProperty("marcasAlavancas");
+            propMarcas.arraySize = marcasAlavancas.Length;
+            for (int i = 0; i < marcasAlavancas.Length; i++)
+                propMarcas.GetArrayElementAtIndex(i).objectReferenceValue = marcasAlavancas[i];
+            soRev.FindProperty("chaveAviso").stringValue = "pirata.mapa_revelado";
+            soRev.ApplyModifiedPropertiesWithoutUndo();
+
+            var recXP = setor.AddComponent<RecompensaDarXP>();
+            ConfigurarDarXP(recXP, 120, FontesXP.Puzzle);
+
+            var controlador = setor.AddComponent<ControladorPuzzle>();
+            ConfigurarControlador(
+                controlador,
+                "pirata/mapa_rasgado",
+                "pirata",
+                TipoCondicaoPuzzle.Todas,
+                new (Gatilho, int)[] { (encA, 1), (encB, 1), (encC, 1) },
+                new RecompensaPuzzle[] { recRevelar, recXP },
+                reiniciarAoErrar: false);
+        }
+
+        private static GatilhoEncaixe CriarEncaixeMapa(Transform paiMesa, string nome, string idGatilho,
+            string idItem, string prefabPedaco, Vector3 posLocal)
+        {
+            var encObj = new GameObject(nome);
+            encObj.transform.SetParent(paiMesa, false);
+            encObj.transform.localPosition = posLocal;
+            encObj.transform.localRotation = Quaternion.identity;
+
+            var col = encObj.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.size = new Vector3(0.34f, 0.36f, 0.68f);
+
+            GameObject visual = InstanciarPrefab(encObj.transform, prefabPedaco, "VisualEncaixado",
+                Vector3.zero, Vector3.zero, 1.0f);
+            visual.SetActive(false);
+
+            var encaixe = encObj.AddComponent<GatilhoEncaixe>();
+            ConfigurarGatilhoEncaixe(encaixe, idGatilho, idItem, valorAlvo: 1, consumirItem: true, visualEncaixado: visual);
+            // Remove do cone de mira assim que preenchido, facilitando encaixar o pedaço vizinho no celular.
+            encObj.AddComponent<DesativarInteracaoAoPreencher>();
+            return encaixe;
+        }
+
+        // ---------- Puzzle 2: "O cofre do capitão" (Combinação 1, 0, 1 nas 3 alavancas -> abre Cofre + blueprints + ouro + XP) ----------
+
+        private static GameObject[] MontarPuzzleCofreCapitao(Transform pai, Material matBrilho)
+        {
+            var setor = new GameObject("Puzzle_CofreCapitao");
+            setor.transform.SetParent(pai, false);
+
+            float yForte = GerarTerrenoPirata.AlturaPatioForte - 0.05f;
+
+            // 1. As 3 Alavancas nas ruínas do forte (Arco, Canhão, Torre).
+            // Estado inicial: Arco = 0, Canhão = 1 (já puxada!), Torre = 0.
+            // Combinação no Diário do Capitão: Arco = 1, Canhão = 0, Torre = 1 (exige ler o diário e ajustar todas as 3!).
+            (string nome, string idGatilho, Vector3 pos, float giroY, int valorInicial, int valorAlvo)[] alavancasSpec =
+            {
+                ("Alavanca_1_Arco",   "pirata/cofre/alavanca_1", new Vector3(-0.2f, yForte, 11.7f), 175f, 0, 1),
+                ("Alavanca_2_Canhao", "pirata/cofre/alavanca_2", new Vector3(-1.1f, yForte, 16.9f),  92f, 1, 0),
+                ("Alavanca_3_Torre",  "pirata/cofre/alavanca_3", new Vector3(11.9f, yForte, 12.8f), -82f, 0, 1),
+            };
+
+            var gatilhos = new GatilhoAlavanca[alavancasSpec.Length];
+            var marcas = new GameObject[alavancasSpec.Length];
+
+            for (int i = 0; i < alavancasSpec.Length; i++)
+            {
+                var a = alavancasSpec[i];
+                GameObject baseObj = InstanciarPrefab(setor.transform, "Alavanca_Base", a.nome,
+                    a.pos, new Vector3(0f, a.giroY, 0f), 1.05f);
+
+                GameObject hasteObj = InstanciarPrefab(baseObj.transform, "Alavanca_Haste", "Alavanca_Haste",
+                    EncaixeAlavancaHaste, new Vector3(a.valorInicial != 0 ? 35f : -35f, 0f, 0f), 1.0f);
+
+                // Marca luminosa emissiva acima da alavanca (nasce desligada; acende quando "O mapa rasgado" é resolvido!).
+                GameObject marcaObj = InstanciarPrefab(baseObj.transform, "MarcaAlavanca", $"MarcaAlavanca_{i + 1}",
+                    new Vector3(0f, 1.55f, 0f), Vector3.zero, 1.0f);
+                marcaObj.SetActive(false);
+                marcas[i] = marcaObj;
+
+                var alavanca = baseObj.AddComponent<GatilhoAlavanca>();
+                ConfigurarGatilhoAlavanca(alavanca, a.idGatilho, a.valorInicial, hasteObj.transform);
+                gatilhos[i] = alavanca;
+            }
+
+            // 2. Cofre do Capitão dentro da TorreForte (visível e acessível pela porta aberta da torre voltada para o pátio!).
+            GameObject cofre = InstanciarPrefab(setor.transform, "Cofre_Corpo", "Cofre_Do_Capitao",
+                new Vector3(9.4f, yForte + 0.14f, 17.0f), new Vector3(0f, -135f, 0f), 1.10f);
+
+            GameObject porta = InstanciarPrefab(cofre.transform, "Cofre_Porta", "Cofre_Porta",
+                EncaixeCofrePorta, Vector3.zero, 1.0f);
+
+            GameObject disco1 = InstanciarPrefab(porta.transform, "Cofre_Disco_1", "Cofre_Disco_1",
+                EncaixeCofreDisco1, Vector3.zero, 1.0f);
+            GameObject disco2 = InstanciarPrefab(porta.transform, "Cofre_Disco_2", "Cofre_Disco_2",
+                EncaixeCofreDisco2, Vector3.zero, 1.0f);
+            GameObject disco3 = InstanciarPrefab(porta.transform, "Cofre_Disco_3", "Cofre_Disco_3",
+                EncaixeCofreDisco3, Vector3.zero, 1.0f);
+
+            // Sincroniza os 3 discos na porta do cofre conforme o jogador mexe nas alavancas.
+            var syncDiscos = cofre.AddComponent<SincronizarDiscosCofre>();
+            var soSync = new SerializedObject(syncDiscos);
+            SerializedProperty propAlav = soSync.FindProperty("alavancas");
+            SerializedProperty propDisc = soSync.FindProperty("discos");
+            propAlav.arraySize = 3;
+            propDisc.arraySize = 3;
+            propAlav.GetArrayElementAtIndex(0).objectReferenceValue = gatilhos[0];
+            propAlav.GetArrayElementAtIndex(1).objectReferenceValue = gatilhos[1];
+            propAlav.GetArrayElementAtIndex(2).objectReferenceValue = gatilhos[2];
+            propDisc.GetArrayElementAtIndex(0).objectReferenceValue = disco1.transform;
+            propDisc.GetArrayElementAtIndex(1).objectReferenceValue = disco2.transform;
+            propDisc.GetArrayElementAtIndex(2).objectReferenceValue = disco3.transform;
+            soSync.ApplyModifiedPropertiesWithoutUndo();
+
+            // Tesouro visível dentro do cofre (pilha de ouro + brilho dourado que acende ao abrir).
+            GameObject ouroDentro = InstanciarPrefab(cofre.transform, "OuroPirata", "Ouro_InteriorCofre",
+                new Vector3(0f, 0.54f, 0.02f), new Vector3(0f, 18f, 0f), 1.15f);
+            GameObject brilhoCofre = InstanciarBrilho(cofre.transform, "BrilhoTesouroCofre",
+                new Vector3(0f, 0.72f, 0.08f), 0.28f, matBrilho);
+            brilhoCofre.SetActive(false);
+
+            // 3. Recompensas do Cofre do Capitão:
+            //    - Porta do cofre gira -105° em Y local;
+            //    - Acende brilho interno do ouro;
+            //    - Blueprint da Roupa Térmica + Blueprint da Besta;
+            //    - Ouro (x3) + Sucata rara (x2);
+            //    - 200 XP (FontesXP.Puzzle).
+            var recPorta = porta.AddComponent<RecompensaAbrirPorta>();
+            ConfigurarAbrirPorta(recPorta, porta.transform,
+                deslocamento: Vector3.zero, rotacaoExtra: new Vector3(0f, -105f, 0f),
+                duracao: 1.0f, colisorBloqueio: null);
+
+            var recBrilho = setor.AddComponent<RecompensaAtivarObjeto>();
+            ConfigurarAtivarObjetos(recBrilho, new[] { brilhoCofre, ouroDentro }, estadoAtivo: true);
+
+            var recBpRoupa = setor.AddComponent<RecompensaDarBlueprint>();
+            ConfigurarRecompensaBlueprint(recBpRoupa, "roupa_termica", "blueprint_roupa_termica",
+                aprenderNaHora: true, Array.Empty<string>());
+
+            var recBpBesta = setor.AddComponent<RecompensaDarBlueprint>();
+            ConfigurarRecompensaBlueprint(recBpBesta, "besta", "blueprint_besta",
+                aprenderNaHora: true, Array.Empty<string>());
+
+            var recOuro = setor.AddComponent<RecompensaDarItem>();
+            ConfigurarDarItens(recOuro, new (string, int)[]
+            {
+                ("ouro", 3),
+                ("sucata_rara", 2),
+            });
+
+            var recXP = setor.AddComponent<RecompensaDarXP>();
+            ConfigurarDarXP(recXP, 200, FontesXP.Puzzle);
+
+            var controlador = setor.AddComponent<ControladorPuzzle>();
+            ConfigurarControlador(
+                controlador,
+                "pirata/cofre_capitao",
+                "pirata",
+                TipoCondicaoPuzzle.Combinacao,
+                new (Gatilho, int)[]
+                {
+                    (gatilhos[0], alavancasSpec[0].valorAlvo),
+                    (gatilhos[1], alavancasSpec[1].valorAlvo),
+                    (gatilhos[2], alavancasSpec[2].valorAlvo),
+                },
+                new RecompensaPuzzle[] { recPorta, recBrilho, recBpRoupa, recBpBesta, recOuro, recXP },
+                reiniciarAoErrar: false);
+
+            return marcas;
+        }
+
+        // ---------- 7 Colecionáveis (3 Pedaços de Mapa chave + 4 pistas/artefatos; 3 submersos na baía!) ----------
+
+        private static void MontarColecionaveis(Transform pai, Material matBrilho)
+        {
+            (string nome, string id, TipoColecionavel tipo, string idItem, string prefab, Vector3 pos, Vector3 rot, float escala, bool relativoChao)[] lista =
+            {
+                // 3 Pedaços do Mapa (TipoColecionavel.Chave -> entregam pedaco_mapa_a/b/c na mochila!)
+                // 1) PedacoMapa_A: dentro do casco aberto da proa do navio naufragado
+                ("Colecionavel_MapaA", "pirata/mapa_a", TipoColecionavel.Chave, "pedaco_mapa_a", "PedacoMapa_A",
+                    new Vector3(-5.0f, 0.55f, 8.2f), new Vector3(12f, 35f, 0f), 1.35f, true),
+
+                // 2) PedacoMapa_B: junto ao canhão caído na praia leste
+                ("Colecionavel_MapaB", "pirata/mapa_b", TipoColecionavel.Chave, "pedaco_mapa_b", "PedacoMapa_B",
+                    new Vector3(13.8f, 0.16f, -2.6f), new Vector3(14f, 210f, 0f), 1.35f, true),
+
+                // 3) PedacoMapa_C (SUBMERSO, ~-5.5 m): ao lado do Baú Submerso no fundo da baía (exige mergulhar!)
+                ("Colecionavel_MapaC_Submerso", "pirata/mapa_c", TipoColecionavel.Chave, "pedaco_mapa_c", "PedacoMapa_C",
+                    new Vector3(-4.2f, 0.22f, -16.9f), new Vector3(18f, 120f, 0f), 1.45f, true),
+
+                // 4) Pista do Casco (perto da entrada da popa do navio naufragado)
+                ("Colecionavel_PistaCasco", "pirata/pista_casco", TipoColecionavel.Pista, "", "Concha",
+                    new Vector3(-7.6f, 0.14f, 1.4f), new Vector3(0f, 55f, 0f), 1.45f, true),
+
+                // 5) Pista da Baía (SUBMERSO, ~-4.0 m): entre os destroços e corais submersos
+                ("Colecionavel_PistaBaia_Submerso", "pirata/pista_baia", TipoColecionavel.Pista, "", "Concha",
+                    new Vector3(-1.4f, 0.22f, -14.2f), new Vector3(0f, 145f, 0f), 1.55f, true),
+
+                // 6) Artefato da Âncora (SUBMERSO, ~-4.8 m): relíquia dourada presa junto à âncora oeste da baía
+                ("Colecionavel_ArtefatoAncora_Submerso", "pirata/artefato_ancora", TipoColecionavel.Artefato, "", "OuroPirata",
+                    new Vector3(-11.4f, 0.20f, -15.4f), new Vector3(0f, 25f, 0f), 1.15f, true),
+
+                // 7) Pista do Vulcão (no alto do forte, apontando o preparo de roupa térmica para a próxima ilha)
+                ("Colecionavel_PistaVulcao", "pirata/pista_vulcao", TipoColecionavel.Pista, "", "Caveira",
+                    new Vector3(3.4f, GerarTerrenoPirata.AlturaPatioForte + 0.08f, 17.6f), new Vector3(0f, 180f, 0f), 1.35f, false),
+            };
+
+            for (int i = 0; i < lista.Length; i++)
+            {
+                var c = lista[i];
+                var obj = new GameObject(c.nome);
+                obj.transform.SetParent(pai, false);
+                float y = c.relativoChao ? GerarTerrenoPirata.Altura(c.pos.x, c.pos.z) + c.pos.y : c.pos.y;
+                obj.transform.localPosition = new Vector3(c.pos.x, y, c.pos.z);
+
+                var colisor = obj.AddComponent<SphereCollider>();
+                colisor.isTrigger = true;
+                colisor.center = new Vector3(0f, 0.36f, 0f);
+                colisor.radius = 1.25f;
+
+                GameObject visual = InstanciarPrefab(obj.transform, c.prefab, "Visual",
+                    new Vector3(0f, 0.10f, 0f), c.rot, c.escala);
+                foreach (Collider colFilho in visual.GetComponentsInChildren<Collider>(true))
+                    Object.DestroyImmediate(colFilho);
+
+                GameObject brilho = InstanciarBrilho(obj.transform, "Brilho", new Vector3(0f, 0.52f, 0f), 0.26f, matBrilho);
+                var comp = obj.AddComponent<Colecionavel>();
+                ConfigurarColecionavel(comp, c.id, "pirata", c.tipo, "colecionavel." + c.id,
+                    idItemOuReceita: c.idItem, quantidade: 1, xp: 30, distanciaBrilho: 6.5f,
+                    rendererBrilho: brilho.GetComponent<Renderer>(), coletarPorProximidade: true);
+            }
+        }
+
+        // ---------- Recursos coletáveis (sucata_rara, tecido, polvora, cartucho, corda) ----------
+
+        private static void MontarRecursos(Transform pai)
+        {
+            // 4 Sucatas raras (naufrágio, baía submersa e ruínas do forte)
+            Vector2[] posSucata =
+            {
+                new Vector2(-7.8f,  3.4f),
+                new Vector2(-8.4f, -13.2f), // submersa junto ao destroço A
+                new Vector2(6.2f,  13.2f),
+                new Vector2(0.8f,  15.6f),
+            };
+            for (int i = 0; i < posSucata.Length; i++)
+                CriarColetavelIlha(pai, $"SucataRara_{i + 1}", $"pirata/sucata_rara_{i + 1}", "sucata_rara", 1,
+                    "SucataRaraPirata", posSucata[i], 0.06f, new Vector3(0f, i * 74f, 0f), 1.05f);
+
+            // 4 Tecidos (praia do naufrágio, praia leste e forte)
+            Vector2[] posTecido =
+            {
+                new Vector2(-4.8f, -0.4f),
+                new Vector2(6.4f,  -1.8f),
+                new Vector2(12.6f,  2.4f),
+                new Vector2(4.2f,  14.0f),
+            };
+            for (int i = 0; i < posTecido.Length; i++)
+                CriarColetavelIlha(pai, $"Tecido_{i + 1}", $"pirata/tecido_{i + 1}", "tecido", 1,
+                    "TecidoPirata", posTecido[i], 0.05f, new Vector3(0f, i * 62f + 15f, 0f), 1.05f);
+
+            // 4 Pólvoras (perto dos canhões e barris)
+            Vector2[] posPolvora =
+            {
+                new Vector2(8.4f,  11.8f),
+                new Vector2(-0.6f, 14.0f),
+                new Vector2(14.8f, -4.4f),
+                new Vector2(-3.8f, -2.4f),
+            };
+            for (int i = 0; i < posPolvora.Length; i++)
+                CriarColetavelIlha(pai, $"Polvora_{i + 1}", $"pirata/polvora_{i + 1}", "polvora", 2,
+                    "BarrilQuebrado", posPolvora[i], 0.02f, new Vector3(0f, i * 85f, 0f), 0.42f);
+
+            // 3 Cartuchos sinalizadores (forte e praia do naufrágio)
+            Vector2[] posCartucho =
+            {
+                new Vector2(2.6f,  12.6f),
+                new Vector2(10.8f, 13.8f),
+                new Vector2(-11.2f, 3.8f),
+            };
+            for (int i = 0; i < posCartucho.Length; i++)
+                CriarColetavelIlha(pai, $"Cartucho_{i + 1}", $"pirata/cartucho_{i + 1}", "cartucho", 1,
+                    "SucataRaraPirata", posCartucho[i], 0.05f, new Vector3(0f, i * 95f, 0f), 0.72f);
+
+            // 4 Cordas (praia e forte)
+            Vector2[] posCorda =
+            {
+                new Vector2(-1.6f, -3.4f),
+                new Vector2(9.2f,  -3.2f),
+                new Vector2(2.2f,   6.4f),
+                new Vector2(10.6f, 11.8f),
+            };
+            for (int i = 0; i < posCorda.Length; i++)
+                CriarColetavelIlha(pai, $"Corda_{i + 1}", $"pirata/corda_{i + 1}", "corda", 1,
+                    "CordaEnrolada", posCorda[i], 0.04f, new Vector3(0f, i * 58f, 0f), 1.00f);
+        }
+
+        private static void CriarColetavelIlha(Transform pai, string nome, string idColeta, string idItem, int qtd,
+            string nomePrefab, Vector2 pos, float alturaExtra, Vector3 rotacao, float escala)
+        {
+            var obj = new GameObject(nome);
+            obj.transform.SetParent(pai, false);
+            float y = GerarTerrenoPirata.Altura(pos.x, pos.y);
+            obj.transform.localPosition = new Vector3(pos.x, y + alturaExtra, pos.y);
+
+            GameObject visual = InstanciarPrefab(obj.transform, nomePrefab, "Visual", Vector3.zero, rotacao, escala);
+            foreach (Collider c in visual.GetComponentsInChildren<Collider>(true))
+                Object.DestroyImmediate(c);
+
+            var comp = obj.AddComponent<ColetavelIlha>();
+            var so = new SerializedObject(comp);
+            so.FindProperty("idColeta").stringValue = idColeta;
+            so.FindProperty("idIlha").stringValue = "pirata";
+            so.FindProperty("idItem").stringValue = idItem;
+            so.FindProperty("quantidade").intValue = qtd;
+            so.FindProperty("rendererBrilho").objectReferenceValue = null;
+            so.FindProperty("distanciaBrilho").floatValue = 6f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // ==================== Auxiliares de cena, serialização e Build ====================
+
+        private static Transform CriarLote(Transform raiz, string nome)
+        {
+            var lote = new GameObject(nome);
+            lote.transform.SetParent(raiz, false);
+            return lote.transform;
+        }
+
+        private static GameObject ColocarNoChao(Transform pai, string nomePrefab, string nomeObjeto,
+            Vector2 pos, float giroY, float escala, float afundar = 0.05f)
+        {
+            float y = GerarTerrenoPirata.Altura(pos.x, pos.y) - afundar;
+            return InstanciarPrefab(pai, nomePrefab, nomeObjeto, new Vector3(pos.x, y, pos.y), new Vector3(0f, giroY, 0f), escala);
+        }
+
+        private static GameObject InstanciarPrefab(Transform pai, string nomePrefab, string nomeObjeto,
+            Vector3 posLocal, Vector3 rotEuler, float escala)
+        {
+            GameObject prefab = CarregarPrefabPirata(nomePrefab);
+            var obj = (GameObject)PrefabUtility.InstantiatePrefab(prefab, pai);
+            obj.name = nomeObjeto;
+            obj.transform.localPosition = posLocal;
+            obj.transform.localRotation = Quaternion.Euler(rotEuler);
+            obj.transform.localScale = Vector3.one * escala;
+            return obj;
+        }
+
+        private static GameObject InstanciarBrilho(Transform pai, string nome, Vector3 posLocal, float diametro, Material matBrilho)
+        {
+            GameObject brilho = InstanciarPrefab(pai, "BrilhoEsferaPirata", nome, posLocal, Vector3.zero, diametro);
+            var r = brilho.GetComponent<MeshRenderer>();
+            if (r != null && matBrilho != null)
+            {
+                r.sharedMaterial = matBrilho;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+            return brilho;
+        }
+
+        private static GameObject CarregarPrefabPirata(string nome)
+        {
+            string caminho = PastaPrefabs + "/" + nome + ".prefab";
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(caminho);
+            if (prefab == null)
+                throw new InvalidOperationException($"{Marca} Prefab não encontrado: {caminho}");
+            return prefab;
+        }
+
+        private static void ValidarELimparCena(GameObject raiz, out int triangulos, out int meshColliders)
+        {
+            triangulos = 0;
+            meshColliders = 0;
+
+            foreach (Transform t in raiz.GetComponentsInChildren<Transform>(true))
+            {
+                GameObject go = t.gameObject;
+                go.isStatic = false;
+                GameObjectUtility.SetStaticEditorFlags(go, 0);
+
+                var filtro = go.GetComponent<MeshFilter>();
+                if (filtro != null && filtro.sharedMesh != null)
+                    triangulos += filtro.sharedMesh.triangles.Length / 3;
+
+                var mc = go.GetComponent<MeshCollider>();
+                if (mc != null)
+                {
+                    if (go.name == "Terreno_Pirata")
+                    {
+                        meshColliders++;
+                    }
+                    else
+                    {
+                        if (PrefabUtility.IsPartOfPrefabInstance(mc)) mc.enabled = false;
+                        else Object.DestroyImmediate(mc);
+                    }
+                }
+            }
+
+            if (triangulos > LimiteTriangulos)
+                Debug.LogWarning($"{Marca} Atenção: cena passou do orçamento de {LimiteTriangulos} triângulos ({triangulos}).");
+        }
+
+        private static void AdicionarCenaNaBuild(string caminhoCena)
+        {
+            var cenas = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            int indice = cenas.FindIndex(c => string.Equals(c.path, caminhoCena, StringComparison.OrdinalIgnoreCase));
+            if (indice >= 0)
+                cenas[indice].enabled = true;
+            else
+                cenas.Add(new EditorBuildSettingsScene(caminhoCena, true));
+            EditorBuildSettings.scenes = cenas.ToArray();
+        }
+
+        private static void ConfigurarGatilhoEncaixe(GatilhoEncaixe gatilho, string id, string idItemExigido,
+            int valorAlvo, bool consumirItem, GameObject visualEncaixado)
+        {
+            var so = new SerializedObject(gatilho);
+            so.FindProperty("id").stringValue = id;
+            so.FindProperty("valorInicial").intValue = 0;
+            so.FindProperty("idItemExigido").stringValue = idItemExigido;
+            so.FindProperty("valorQuandoEncaixado").intValue = valorAlvo;
+            so.FindProperty("consumirItem").boolValue = consumirItem;
+            so.FindProperty("visualEncaixado").objectReferenceValue = visualEncaixado;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void ConfigurarGatilhoAlavanca(GatilhoAlavanca alavanca, string id, int valorInicial, Transform haste)
+        {
+            var so = new SerializedObject(alavanca);
+            so.FindProperty("id").stringValue = id;
+            so.FindProperty("valorInicial").intValue = valorInicial;
+            so.FindProperty("haste").objectReferenceValue = haste;
+            so.FindProperty("anguloDesligado").floatValue = -35f;
+            so.FindProperty("anguloLigado").floatValue = 35f;
+            so.FindProperty("duracaoTransicao").floatValue = 0.20f;
+            so.FindProperty("travarAposAtivar").boolValue = false;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void ConfigurarAbrirPorta(RecompensaAbrirPorta rec, Transform alvo,
+            Vector3 deslocamento, Vector3 rotacaoExtra, float duracao, Collider colisorBloqueio)
+        {
+            var so = new SerializedObject(rec);
+            so.FindProperty("alvo").objectReferenceValue = alvo;
+            so.FindProperty("deslocamentoLocal").vector3Value = deslocamento;
+            so.FindProperty("rotacaoLocalExtra").vector3Value = rotacaoExtra;
+            so.FindProperty("duracao").floatValue = duracao;
+            so.FindProperty("colisorBloqueio").objectReferenceValue = colisorBloqueio;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void ConfigurarControlador(ControladorPuzzle controlador, string idPuzzle, string idIlha,
+            TipoCondicaoPuzzle condicao, (Gatilho gatilho, int valorAlvo)[] entradas, RecompensaPuzzle[] recompensas,
+            bool reiniciarAoErrar)
+        {
+            var so = new SerializedObject(controlador);
+            so.FindProperty("idPuzzle").stringValue = idPuzzle;
+            so.FindProperty("idIlha").stringValue = idIlha;
+            so.FindProperty("tipoCondicao").enumValueIndex = (int)condicao;
+            so.FindProperty("reiniciarGatilhosAoErrarSequencia").boolValue = reiniciarAoErrar;
+
+            SerializedProperty propEntradas = so.FindProperty("entradas");
+            propEntradas.arraySize = entradas.Length;
+            for (int i = 0; i < entradas.Length; i++)
+            {
+                SerializedProperty el = propEntradas.GetArrayElementAtIndex(i);
+                el.FindPropertyRelative("gatilho").objectReferenceValue = entradas[i].gatilho;
+                el.FindPropertyRelative("valorAlvo").intValue = entradas[i].valorAlvo;
+            }
+
+            SerializedProperty propRecs = so.FindProperty("recompensas");
+            propRecs.arraySize = recompensas.Length;
+            for (int i = 0; i < recompensas.Length; i++)
+                propRecs.GetArrayElementAtIndex(i).objectReferenceValue = recompensas[i];
+
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void ConfigurarRecompensaBlueprint(RecompensaDarBlueprint rec, string idReceita,
+            string idItemBlueprint, bool aprenderNaHora, string[] consumirAoResolver)
+        {
+            var so = new SerializedObject(rec);
+            so.FindProperty("idReceita").stringValue = idReceita;
+            so.FindProperty("idItemBlueprint").stringValue = idItemBlueprint;
+            so.FindProperty("aprenderNaHora").boolValue = aprenderNaHora;
+            SerializedProperty prop = so.FindProperty("consumirItensAoResolver");
+            prop.arraySize = consumirAoResolver.Length;
+            for (int i = 0; i < consumirAoResolver.Length; i++)
+                prop.GetArrayElementAtIndex(i).stringValue = consumirAoResolver[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void ConfigurarAtivarObjetos(RecompensaAtivarObjeto rec, GameObject[] alvos, bool estadoAtivo)
+        {
+            var so = new SerializedObject(rec);
+            so.FindProperty("estadoAtivo").boolValue = estadoAtivo;
+            SerializedProperty prop = so.FindProperty("alvos");
+            prop.arraySize = alvos.Length;
+            for (int i = 0; i < alvos.Length; i++)
+                prop.GetArrayElementAtIndex(i).objectReferenceValue = alvos[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void ConfigurarDarItens(RecompensaDarItem rec, (string id, int qtd)[] itens)
+        {
+            var so = new SerializedObject(rec);
+            SerializedProperty prop = so.FindProperty("itens");
+            prop.arraySize = itens.Length;
+            for (int i = 0; i < itens.Length; i++)
+            {
+                SerializedProperty el = prop.GetArrayElementAtIndex(i);
+                el.FindPropertyRelative("id").stringValue = itens[i].id;
+                el.FindPropertyRelative("quantidade").intValue = itens[i].qtd;
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void ConfigurarDarXP(RecompensaDarXP rec, int xp, string fonte)
+        {
+            var so = new SerializedObject(rec);
+            so.FindProperty("xp").intValue = xp;
+            so.FindProperty("fonte").stringValue = fonte;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void ConfigurarColecionavel(Colecionavel col, string id, string idIlha, TipoColecionavel tipo,
+            string chaveNome, string idItemOuReceita, int quantidade, int xp, float distanciaBrilho,
+            Renderer rendererBrilho, bool coletarPorProximidade)
+        {
+            var so = new SerializedObject(col);
+            so.FindProperty("id").stringValue = id;
+            so.FindProperty("idIlha").stringValue = idIlha;
+            so.FindProperty("tipo").enumValueIndex = (int)tipo;
+            so.FindProperty("chaveNome").stringValue = chaveNome;
+            so.FindProperty("idItemOuReceita").stringValue = idItemOuReceita;
+            so.FindProperty("quantidadeItem").intValue = quantidade;
+            so.FindProperty("xpAoColetar").intValue = xp;
+            so.FindProperty("distanciaBrilho").floatValue = distanciaBrilho;
+            so.FindProperty("rendererBrilho").objectReferenceValue = rendererBrilho;
+            so.FindProperty("coletarPorProximidade").boolValue = coletarPorProximidade;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // ==================== Materiais ====================
+
+        private static Material ObterMaterialCorDeVertice(Shader shaderToon)
+        {
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatCorVertice);
+            if (mat == null)
+            {
+                GarantirPasta(Raiz + "/Materiais");
+                mat = new Material(shaderToon) { name = "CorDeVertice" };
+                AssetDatabase.CreateAsset(mat, CaminhoMatCorVertice);
+            }
+            mat.shader = shaderToon;
+            mat.SetTexture("_BaseMap", null);
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetFloat("_Suavidade", 0.12f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material ObterMaterialTerreno(Shader shaderToon)
+        {
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatTerreno);
+            if (mat == null)
+            {
+                mat = new Material(shaderToon) { name = "TerrenoPirata" };
+                AssetDatabase.CreateAsset(mat, CaminhoMatTerreno);
+            }
+            mat.shader = shaderToon;
+            mat.SetTexture("_BaseMap", null);
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetFloat("_Suavidade", 0.08f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material ObterMaterialAlga(Shader shaderToon)
+        {
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatAlga);
+            if (mat == null)
+            {
+                mat = new Material(shaderToon) { name = "AlgaPirata" };
+                AssetDatabase.CreateAsset(mat, CaminhoMatAlga);
+            }
+            mat.shader = shaderToon;
+            mat.SetTexture("_BaseMap", null);
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetFloat("_Suavidade", 0.14f);
+            // Liga _ONDULAR do Jogo/Toon para as algas submersas balançarem com a correnteza.
+            mat.SetFloat("_UsarOndulacao", 1f);
+            mat.EnableKeyword("_ONDULAR");
+            mat.SetFloat("_OndulacaoForca", 0.26f);
+            mat.SetFloat("_OndulacaoFrequencia", 2.4f);
+            mat.SetFloat("_OndulacaoIntensidade", 1.15f);
+            mat.SetFloat("_OndulacaoFase", 0f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material ObterMaterialEmissivo(string caminho, Shader shaderEmissivo, string nome,
+            Color corBase, Color corBrilho, float intensidade, Vector4 rolagem,
+            float ruidoForca, float ruidoEscala, float pulsoVel, float pulsoAmp, float borda)
+        {
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(caminho);
+            if (mat == null)
+            {
+                mat = new Material(shaderEmissivo) { name = nome };
+                AssetDatabase.CreateAsset(mat, caminho);
+            }
+            mat.shader = shaderEmissivo;
+            mat.SetColor("_CorBase", corBase);
+            mat.SetColor("_CorBrilho", corBrilho);
+            mat.SetFloat("_Intensidade", intensidade);
+            mat.SetVector("_RolagemUV", rolagem);
+            mat.SetFloat("_RuidoForca", ruidoForca);
+            mat.SetFloat("_RuidoEscala", ruidoEscala);
+            mat.SetFloat("_PulsoVelocidade", pulsoVel);
+            mat.SetFloat("_PulsoAmplitude", pulsoAmp);
+            mat.SetFloat("_BordaForca", borda);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        // ==================== Malhas Auxiliares Low-Poly ====================
+
+        private static Mesh SalvarMalhaAsset(string caminho, Mesh origem)
+        {
+            Mesh malha = AssetDatabase.LoadAssetAtPath<Mesh>(caminho);
+            bool existe = malha != null;
+            if (existe) malha.Clear(false);
+            else malha = new Mesh();
+
+            malha.name = origem.name;
+            malha.indexFormat = origem.vertexCount > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            malha.vertices = origem.vertices;
+            malha.normals = origem.normals;
+            malha.colors = origem.colors;
+            malha.triangles = origem.triangles;
+            malha.RecalculateBounds();
+            malha.Optimize();
+            Object.DestroyImmediate(origem);
+
+            if (existe) EditorUtility.SetDirty(malha);
+            else AssetDatabase.CreateAsset(malha, caminho);
+            return malha;
+        }
+
+        private static Mesh ConstruirMalhaPlaceholder(string nome)
+        {
+            var c = new ConstrutorMalhaCor("PH_" + nome);
+            Color cinza = CorLinear(0x98, 0x9C, 0xA2);
+            c.AdicionarCaixa(new Vector3(0f, 0.45f, 0f), new Vector3(0.90f, 0.90f, 0.90f), cinza, Vector3.zero);
+            return c.Finalizar();
+        }
+
+        private static Mesh ConstruirMalhaTecido()
+        {
+            var c = new ConstrutorMalhaCor("TecidoPirata");
+            Color pano = CorLinear(0xE2, 0xD4, 0xB4);
+            Color dobra = CorLinear(0xC2, 0xB0, 0x8C);
+            Color fita = CorLinear(0x8C, 0x3A, 0x2B);
+            c.AdicionarCaixa(new Vector3(0f, 0.08f, 0f), new Vector3(0.42f, 0.14f, 0.28f), pano, new Vector3(0f, 6f, 0f));
+            c.AdicionarCaixa(new Vector3(0.02f, 0.16f, 0f), new Vector3(0.36f, 0.08f, 0.24f), dobra, new Vector3(0f, -4f, 0f));
+            c.AdicionarCaixa(new Vector3(0f, 0.12f, 0f), new Vector3(0.08f, 0.19f, 0.30f), fita, Vector3.zero);
+            return c.Finalizar();
+        }
+
+        private static Mesh ConstruirMalhaSucataRara()
+        {
+            var c = new ConstrutorMalhaCor("SucataRaraPirata");
+            Color ferro = CorLinear(0x52, 0x58, 0x60);
+            Color latao = CorLinear(0xC9, 0xA3, 0x54);
+            Color cobre = CorLinear(0x5C, 0x86, 0x78);
+            c.AdicionarCaixa(new Vector3(0f, 0.06f, 0f), new Vector3(0.42f, 0.09f, 0.32f), ferro, new Vector3(0f, 12f, 0f));
+            c.AdicionarCaixa(new Vector3(0.06f, 0.14f, 0.02f), new Vector3(0.24f, 0.08f, 0.24f), latao, new Vector3(6f, 45f, -4f));
+            c.AdicionarCaixa(new Vector3(-0.10f, 0.13f, -0.04f), new Vector3(0.14f, 0.12f, 0.14f), cobre, new Vector3(-5f, 18f, 8f));
+            return c.Finalizar();
+        }
+
+        private static Mesh ConstruirMalhaOuro()
+        {
+            var c = new ConstrutorMalhaCor("OuroPirata");
+            Color ouroClaro = CorLinear(0xF5, 0xCE, 0x48);
+            Color ouroBase = CorLinear(0xD8, 0xA4, 0x26);
+            Color ouroEscuro = CorLinear(0xA6, 0x78, 0x18);
+            // 3 barras/lingotes empilhados + moedas ao redor
+            c.AdicionarCaixa(new Vector3(-0.08f, 0.05f, 0f), new Vector3(0.12f, 0.08f, 0.24f), ouroBase, new Vector3(0f, 10f, 0f));
+            c.AdicionarCaixa(new Vector3(0.08f, 0.05f, 0.02f), new Vector3(0.12f, 0.08f, 0.24f), ouroEscuro, new Vector3(0f, -8f, 0f));
+            c.AdicionarCaixa(new Vector3(0.00f, 0.13f, 0.00f), new Vector3(0.12f, 0.08f, 0.24f), ouroClaro, new Vector3(0f, 4f, 0f));
+            c.AdicionarCaixa(new Vector3(-0.16f, 0.03f, 0.12f), new Vector3(0.08f, 0.04f, 0.08f), ouroClaro, new Vector3(0f, 30f, 0f));
+            c.AdicionarCaixa(new Vector3(0.16f, 0.03f, -0.10f), new Vector3(0.08f, 0.04f, 0.08f), ouroBase, new Vector3(0f, 52f, 0f));
+            return c.Finalizar();
+        }
+
+        private static Mesh ConstruirMalhaDiarioCapitao()
+        {
+            var c = new ConstrutorMalhaCor("DiarioCapitao");
+            Color couro = CorLinear(0x5A, 0x32, 0x1E);
+            Color pagina = CorLinear(0xE8, 0xD8, 0xB4);
+            Color latao = CorLinear(0xC9, 0xA3, 0x54);
+            c.AdicionarCaixa(new Vector3(0f, 0.04f, 0f), new Vector3(0.32f, 0.07f, 0.42f), couro, Vector3.zero);
+            c.AdicionarCaixa(new Vector3(0.01f, 0.045f, 0f), new Vector3(0.28f, 0.052f, 0.38f), pagina, Vector3.zero);
+            c.AdicionarCaixa(new Vector3(0.16f, 0.045f, 0f), new Vector3(0.03f, 0.06f, 0.09f), latao, Vector3.zero);
+            return c.Finalizar();
+        }
+
+        private static Mesh ConstruirMalhaRoupaTermica()
+        {
+            var c = new ConstrutorMalhaCor("RoupaTermica");
+            Color laranja = CorLinear(0xD8, 0x58, 0x24);
+            Color prata = CorLinear(0xCC, 0xD4, 0xDC);
+            Color escuro = CorLinear(0x36, 0x3C, 0x44);
+            c.AdicionarCaixa(new Vector3(0f, 0.12f, 0f), new Vector3(0.46f, 0.22f, 0.34f), laranja, Vector3.zero);
+            c.AdicionarCaixa(new Vector3(0f, 0.14f, 0f), new Vector3(0.48f, 0.06f, 0.36f), prata, Vector3.zero);
+            c.AdicionarCaixa(new Vector3(0f, 0.23f, -0.04f), new Vector3(0.22f, 0.07f, 0.16f), escuro, Vector3.zero);
+            return c.Finalizar();
+        }
+
+        private static Mesh ConstruirMalhaMarcaAlavanca()
+        {
+            // Losango/farol vertical emissivo que acende acima de cada alavanca ao resolver "O mapa rasgado".
+            var c = new ConstrutorMalhaCor("MarcaAlavancaPirata");
+            Color ouro = CorLinear(0xFF, 0xD4, 0x5A);
+            c.AdicionarCaixa(new Vector3(0f, 0.38f, 0f), new Vector3(0.18f, 0.42f, 0.18f), ouro, new Vector3(0f, 45f, 0f));
+            c.AdicionarCaixa(new Vector3(0f, 0.05f, 0f), new Vector3(0.10f, 0.22f, 0.10f), ouro, new Vector3(0f, 45f, 0f));
+            return c.Finalizar();
+        }
+
+        private static Mesh ConstruirMalhaOctaedro(string nome, float raio)
+        {
+            Vector3[] p =
+            {
+                new Vector3(0f, raio, 0f),
+                new Vector3(0f, -raio, 0f),
+                new Vector3(raio, 0f, 0f),
+                new Vector3(-raio, 0f, 0f),
+                new Vector3(0f, 0f, raio),
+                new Vector3(0f, 0f, -raio),
+            };
+            int[] f =
+            {
+                0, 4, 2,  0, 2, 5,  0, 5, 3,  0, 3, 4,
+                1, 2, 4,  1, 5, 2,  1, 3, 5,  1, 4, 3,
+            };
+            var verts = new Vector3[f.Length];
+            var norms = new Vector3[f.Length];
+            var cols = new Color[f.Length];
+            var tris = new int[f.Length];
+            for (int i = 0; i < f.Length; i += 3)
+            {
+                Vector3 a = p[f[i]], b = p[f[i + 1]], d = p[f[i + 2]];
+                Vector3 n = Vector3.Cross(b - a, d - a).normalized;
+                verts[i] = a; verts[i + 1] = b; verts[i + 2] = d;
+                norms[i] = n; norms[i + 1] = n; norms[i + 2] = n;
+                cols[i] = Color.white; cols[i + 1] = Color.white; cols[i + 2] = Color.white;
+                tris[i] = i; tris[i + 1] = i + 1; tris[i + 2] = i + 2;
+            }
+            var malha = new Mesh { name = nome };
+            malha.vertices = verts;
+            malha.normals = norms;
+            malha.colors = cols;
+            malha.triangles = tris;
+            malha.RecalculateBounds();
+            return malha;
+        }
+
+        private static Color CorLinear(byte r, byte g, byte b)
+        {
+            var c = new Color(r / 255f, g / 255f, b / 255f, 1f);
+            return PlayerSettings.colorSpace == ColorSpace.Linear ? c.linear : c;
+        }
+
+        private static Bounds LimitesLocais(GameObject objeto)
+        {
+            var limites = new Bounds(Vector3.zero, Vector3.zero);
+            bool primeiro = true;
+            foreach (MeshFilter filtro in objeto.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filtro.sharedMesh == null) continue;
+                Bounds b = filtro.sharedMesh.bounds;
+                Matrix4x4 m = objeto.transform.worldToLocalMatrix * filtro.transform.localToWorldMatrix;
+                Vector3 c = m.MultiplyPoint3x4(b.center);
+                Vector3 e = new Vector3(
+                    Mathf.Abs(m.m00) * b.extents.x + Mathf.Abs(m.m01) * b.extents.y + Mathf.Abs(m.m02) * b.extents.z,
+                    Mathf.Abs(m.m10) * b.extents.x + Mathf.Abs(m.m11) * b.extents.y + Mathf.Abs(m.m12) * b.extents.z,
+                    Mathf.Abs(m.m20) * b.extents.x + Mathf.Abs(m.m21) * b.extents.y + Mathf.Abs(m.m22) * b.extents.z);
+                var local = new Bounds(c, e * 2f);
+                if (primeiro) { limites = local; primeiro = false; }
+                else limites.Encapsulate(local);
+            }
+            return limites;
+        }
+
+        private static void LimparFlagsStatic(GameObject raiz)
+        {
+            foreach (Transform t in raiz.GetComponentsInChildren<Transform>(true))
+            {
+                t.gameObject.isStatic = false;
+                GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
+            }
+        }
+
+        private static void GarantirPasta(string caminho)
+        {
+            if (AssetDatabase.IsValidFolder(caminho)) return;
+            int barra = caminho.LastIndexOf('/');
+            string pai = caminho.Substring(0, barra);
+            GarantirPasta(pai);
+            AssetDatabase.CreateFolder(pai, caminho.Substring(barra + 1));
+        }
+
+        private sealed class ConstrutorMalhaCor
+        {
+            private readonly string nome;
+            private readonly List<Vector3> vertices = new List<Vector3>(128);
+            private readonly List<Vector3> normais = new List<Vector3>(128);
+            private readonly List<Color> cores = new List<Color>(128);
+            private readonly List<int> indices = new List<int>(192);
+
+            private static readonly Vector3[] NormaisFace =
+            {
+                Vector3.forward, Vector3.back, Vector3.up, Vector3.down, Vector3.right, Vector3.left
+            };
+
+            private static readonly Vector3[][] CantosFace =
+            {
+                new[] { new Vector3(-0.5f, -0.5f, 0.5f), new Vector3(0.5f, -0.5f, 0.5f), new Vector3(0.5f, 0.5f, 0.5f), new Vector3(-0.5f, 0.5f, 0.5f) },
+                new[] { new Vector3(0.5f, -0.5f, -0.5f), new Vector3(-0.5f, -0.5f, -0.5f), new Vector3(-0.5f, 0.5f, -0.5f), new Vector3(0.5f, 0.5f, -0.5f) },
+                new[] { new Vector3(-0.5f, 0.5f, 0.5f), new Vector3(0.5f, 0.5f, 0.5f), new Vector3(0.5f, 0.5f, -0.5f), new Vector3(-0.5f, 0.5f, -0.5f) },
+                new[] { new Vector3(-0.5f, -0.5f, -0.5f), new Vector3(0.5f, -0.5f, -0.5f), new Vector3(0.5f, -0.5f, 0.5f), new Vector3(-0.5f, -0.5f, 0.5f) },
+                new[] { new Vector3(0.5f, -0.5f, 0.5f), new Vector3(0.5f, -0.5f, -0.5f), new Vector3(0.5f, 0.5f, -0.5f), new Vector3(0.5f, 0.5f, 0.5f) },
+                new[] { new Vector3(-0.5f, -0.5f, -0.5f), new Vector3(-0.5f, -0.5f, 0.5f), new Vector3(-0.5f, 0.5f, 0.5f), new Vector3(-0.5f, 0.5f, -0.5f) },
+            };
+
+            public ConstrutorMalhaCor(string nome) => this.nome = nome;
+
+            public void AdicionarCaixa(Vector3 centro, Vector3 tamanho, Color cor, Vector3 rotEuler)
+            {
+                Quaternion rot = Quaternion.Euler(rotEuler);
+                for (int f = 0; f < 6; f++)
+                {
+                    int b = vertices.Count;
+                    Vector3 n = rot * NormaisFace[f];
+                    for (int c = 0; c < 4; c++)
+                    {
+                        Vector3 p = Vector3.Scale(CantosFace[f][c], tamanho);
+                        vertices.Add(rot * p + centro);
+                        normais.Add(n);
+                        cores.Add(cor);
+                    }
+                    indices.Add(b); indices.Add(b + 1); indices.Add(b + 2);
+                    indices.Add(b); indices.Add(b + 2); indices.Add(b + 3);
+                }
+            }
+
+            public Mesh Finalizar()
+            {
+                var malha = new Mesh { name = nome };
+                malha.SetVertices(vertices);
+                malha.SetNormals(normais);
+                malha.SetColors(cores);
+                malha.SetTriangles(indices, 0);
+                malha.RecalculateBounds();
+                return malha;
+            }
+        }
+    }
+}

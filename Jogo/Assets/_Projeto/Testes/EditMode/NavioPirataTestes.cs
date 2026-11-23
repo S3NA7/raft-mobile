@@ -52,8 +52,14 @@ namespace Jogo.Testes
             Assert.AreEqual(EstadoNavio.Afundando, LogicaNavioPirata.Proximo(EstadoNavio.Abordavel, s, c));
             s.tempoNoEstado = 13f;
             Assert.AreEqual(EstadoNavio.Removido, LogicaNavioPirata.Proximo(EstadoNavio.Afundando, s, c));
-            SituacaoNavio esquecido = Situacao(10f, 241f, 0);
+            SituacaoNavio esquecido = Situacao(10f, 0f, 0);
+            esquecido.tempoDesdeRendicao = 241f;
             Assert.AreEqual(EstadoNavio.Afundando, LogicaNavioPirata.Proximo(EstadoNavio.Rendido, esquecido, c), "4 min rendido afunda");
+            // Os 4 minutos contam desde a rendição: ficar abordável não zera o prazo.
+            SituacaoNavio abordavelTarde = Situacao(5f, 1f, 0);
+            abordavelTarde.encostado = true;
+            abordavelTarde.tempoDesdeRendicao = 241f;
+            Assert.AreEqual(EstadoNavio.Afundando, LogicaNavioPirata.Proximo(EstadoNavio.Abordavel, abordavelTarde, c));
         }
 
         [Test]

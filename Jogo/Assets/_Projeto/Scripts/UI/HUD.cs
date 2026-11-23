@@ -85,6 +85,7 @@ namespace Jogo.UI
             CriarStatus();
             CriarNivel();
             CriarCalor(); // E4: termômetro
+            CriarOxigenio(); // E8: fôlego no mergulho
             CriarCentro();
             CriarBussola();
             CriarAlvoVida();
@@ -134,6 +135,7 @@ namespace Jogo.UI
             AtualizarStatus(sede, partida.Estado.sede);
             AtualizarNivel();
             AtualizarCalor();
+            AtualizarOxigenio();
             AtualizarAcoes();
             AtualizarFerramentas();
             AtualizarAlerta();

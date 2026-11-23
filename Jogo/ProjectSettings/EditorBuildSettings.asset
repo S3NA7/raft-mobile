@@ -11,6 +11,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Projeto/Cenas/Ilha_Savana.unity
     guid: 21bfceea3370b664fabca554a0bce978
+  - enabled: 1
+    path: Assets/_Projeto/Cenas/Ilha_Caverna.unity
+    guid: e77af63443b6dc0499bb6c87684c6e86
+  - enabled: 1
+    path: Assets/_Projeto/Cenas/Ilha_Pirata.unity
+    guid: 0136dad10417408489fd5681a5912704
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

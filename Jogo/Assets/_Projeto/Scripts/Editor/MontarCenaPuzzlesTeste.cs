@@ -379,8 +379,12 @@ namespace Jogo.Ferramentas
             Transform visual = CriarFilhoVisual(pai.transform);
             CriarBlocoVisual(visual, "Objeto", PrimitiveType.Cube, new Vector3(0f, 0.28f, 0f), new Vector3(0.42f, 0.56f, 0.42f), matPH);
 
-            GameObject brilho = CriarBlocoVisual(visual, "Brilho", PrimitiveType.Sphere, new Vector3(0f, 0.72f, 0f), new Vector3(0.24f, 0.24f, 0.24f), matBrilho, semSombra: true);
-            var rendererBrilho = brilho.GetComponent<Renderer>();
+            Renderer rendererBrilho = null;
+            if (matBrilho != null)
+            {
+                GameObject brilho = CriarBlocoVisual(visual, "Brilho", PrimitiveType.Sphere, new Vector3(0f, 0.72f, 0f), new Vector3(0.24f, 0.24f, 0.24f), matBrilho, semSombra: true);
+                if (brilho != null) rendererBrilho = brilho.GetComponent<Renderer>();
+            }
             DefinirRef(comp, "rendererBrilho", rendererBrilho);
 
             SalvarPrefabLimpo(pai, PrefabColecionavel);

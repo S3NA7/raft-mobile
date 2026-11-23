@@ -1300,10 +1300,10 @@ def _construir_engrenagem(nome, n_dentes, lados_aro, r_furo, r_cubo, r_aro_in, r
     # Aro externo vazado (8 * lados_aro tri)
     adicionar_anel_z(m, (0.0, 0.0, 0.0), r_aro_in, r_aro_out, -esp_aro * 0.5, esp_aro * 0.5, lados_aro, cor_f)
 
-    # Dentes trapezoidais nítidos (n_dentes × 12 tri)
+    # Dentes trapezoidais nítidos com folga de engrenamento (n_dentes × 12 tri)
     passo = math.tau / n_dentes
-    meia_base = passo * 0.27
-    meia_topo = passo * 0.16
+    meia_base = passo * 0.24
+    meia_topo = passo * 0.135
     r_raiz = r_aro_out - 0.012
     for i in range(n_dentes):
         ang = i * passo
@@ -1337,7 +1337,7 @@ def engrenagem_grande():
     return _construir_engrenagem(
         "Engrenagem_Grande",
         n_dentes=12, lados_aro=24,
-        r_furo=0.065, r_cubo=0.125, r_aro_in=0.230, r_aro_out=0.326, r_ponta=0.410,
+        r_furo=0.065, r_cubo=0.120, r_aro_in=0.215, r_aro_out=0.298, r_ponta=0.408,
     )
 
 
@@ -1346,7 +1346,7 @@ def engrenagem_pequena():
     return _construir_engrenagem(
         "Engrenagem_Pequena",
         n_dentes=8, lados_aro=16,
-        r_furo=0.065, r_cubo=0.112, r_aro_in=0.142, r_aro_out=0.206, r_ponta=0.290,
+        r_furo=0.065, r_cubo=0.105, r_aro_in=0.130, r_aro_out=0.178, r_ponta=0.288,
     )
 
 
@@ -1396,12 +1396,7 @@ def mecanismo():
         [0.12, 0.13, 0.12], cor_mad, lados=8, eixo=(0, 1, 0), fechar_polos=False,
     )
     for sx in (-0.42, 0.42):
-        contorno_flange = [
-            (0.18 * math.cos(math.tau * j / 8), 0.86 + 0.18 * math.sin(math.tau * j / 8))
-            for j in range(8)
-        ]
-        # Flanges laterais do tambor orientados em X (usando caixas octogonais ou prisma em Z? Aqui eixo X!)
-        # Construímos diretamente como prisma em X via tubo curto de 2 anéis (8 lados, polos=False = 28 tri cada)
+        # Flanges laterais do tambor orientados em X (tubo curto de 2 anéis, 8 lados = 28 tri cada)
         adicionar_tubo(
             m, [(sx - 0.025, 0.86, -0.22), (sx + 0.025, 0.86, -0.22)],
             [0.175, 0.175], cor_f, lados=8, eixo=(0, 1, 0), fechar_polos=False,
@@ -1456,38 +1451,38 @@ def portao():
 
 
 def portao_moldura():
-    """Moldura fixa de pedra e ferro para o Portao (mesma origem 0,0,0; vão 2.44 × 2.86 m; 360 tri)."""
+    """Moldura fixa de pedra e ferro para o Portao (mesma origem 0,0,0; vão 2.44 × 3.00 m; 360 tri)."""
     m = MalhaCaverna("Portao_Moldura", suavizar=False)
-    cor_p = _cor_rocha(3.50)
-    cor_f = _cor_ferro(3.50)
+    cor_p = _cor_rocha(3.65)
+    cor_f = _cor_ferro(3.65)
 
     # 2 pilastras laterais em 3 blocos de pedra talhada cada + bases (72 + 24 = 96 tri)
     for sx in (-1.0, 1.0):
         adicionar_caixa(m, (sx * 1.48, 0.18, 0.0), (0.58, 0.36, 0.64), cor_p)
-        adicionar_caixa(m, (sx * 1.46, 0.78, 0.0), (0.48, 0.88, 0.56), cor_p)
-        adicionar_caixa(m, (sx * 1.47, 1.66, 0.0), (0.50, 0.90, 0.58), cor_p)
-        adicionar_caixa(m, (sx * 1.46, 2.52, 0.0), (0.48, 0.84, 0.56), cor_p)
+        adicionar_caixa(m, (sx * 1.46, 0.82, 0.0), (0.48, 0.94, 0.56), cor_p)
+        adicionar_caixa(m, (sx * 1.47, 1.74, 0.0), (0.50, 0.94, 0.58), cor_p)
+        adicionar_caixa(m, (sx * 1.46, 2.64, 0.0), (0.48, 0.90, 0.56), cor_p)
 
     # Verga superior pesada em 3 pedras (com pedra-chave central saliente) + viga de ferro (36 + 12 = 48 tri)
-    adicionar_caixa(m, (-0.98, 3.16, 0.0), (1.36, 0.54, 0.62), cor_p)
-    adicionar_caixa(m, (0.98, 3.16, 0.0), (1.36, 0.54, 0.62), cor_p)
-    adicionar_caixa(m, (0.00, 3.22, 0.0), (0.72, 0.66, 0.68), cor_p)
-    adicionar_caixa(m, (0.00, 2.88, 0.0), (2.74, 0.10, 0.42), cor_f)
+    adicionar_caixa(m, (-0.98, 3.34, 0.0), (1.36, 0.54, 0.62), cor_p)
+    adicionar_caixa(m, (0.98, 3.34, 0.0), (1.36, 0.54, 0.62), cor_p)
+    adicionar_caixa(m, (0.00, 3.40, 0.0), (0.72, 0.66, 0.68), cor_p)
+    adicionar_caixa(m, (0.00, 3.06, 0.0), (2.74, 0.10, 0.42), cor_f)
 
     # 2 trilhos-guia de ferro nas ombreiras (abas frente e trás deixando canal z in [-0.08, +0.08]; 48 tri)
     for sx in (-1.0, 1.0):
         for sz in (-1.0, 1.0):
-            adicionar_caixa(m, (sx * 1.21, 1.44, sz * 0.125), (0.08, 2.88, 0.06), cor_f)
+            adicionar_caixa(m, (sx * 1.21, 1.52, sz * 0.125), (0.08, 3.04, 0.06), cor_f)
 
     # 2 capitéis + 4 grampos de ferro na pedra (72 tri)
     for sx in (-1.0, 1.0):
-        adicionar_caixa(m, (sx * 1.50, 2.94, 0.0), (0.60, 0.16, 0.66), cor_p)
-        adicionar_caixa(m, (sx * 1.46, 1.22, 0.0), (0.52, 0.08, 0.60), cor_f)
-        adicionar_caixa(m, (sx * 1.46, 2.10, 0.0), (0.52, 0.08, 0.60), cor_f)
+        adicionar_caixa(m, (sx * 1.50, 3.12, 0.0), (0.60, 0.16, 0.66), cor_p)
+        adicionar_caixa(m, (sx * 1.46, 1.28, 0.0), (0.52, 0.08, 0.60), cor_f)
+        adicionar_caixa(m, (sx * 1.46, 2.20, 0.0), (0.52, 0.08, 0.60), cor_f)
 
     # 2 blocos rochosos acoplados nas bordas externas para emendar com as paredes (2 × 48 = 96 tri)
-    _bloco_rocha(m, (-1.92, 1.05, -0.05), (0.58, 1.18, 0.56), 8, 4, 501, 3.5)
-    _bloco_rocha(m, (1.92, 1.02, 0.06), (0.58, 1.14, 0.56), 8, 4, 502, 3.5)
+    _bloco_rocha(m, (-1.92, 1.05, -0.05), (0.58, 1.18, 0.56), 8, 4, 501, 3.65)
+    _bloco_rocha(m, (1.92, 1.02, 0.06), (0.58, 1.14, 0.56), 8, 4, 502, 3.65)
 
     m.assentar_base()
     return m
@@ -1886,9 +1881,9 @@ def renderizar(objetos):
     ]
     cena.render.resolution_x = 2000
     cena.render.resolution_y = 1100
-    camera.location = (0.5, -20.5, 7.6)
-    apontar(camera, (0.5, 0.0, 1.85))
-    dados_cam.ortho_scale = 15.8
+    camera.location = (0.4, -21.0, 7.8)
+    apontar(camera, (0.4, 0.0, 1.90))
+    dados_cam.ortho_scale = 16.8
     cena.render.filepath = str(PREVIAS / "caverna_portao_ponte.png")
     print("Renderizando caverna_portao_ponte.png", flush=True)
     bpy.ops.render.render(write_still=True)
@@ -1926,8 +1921,10 @@ def criar_material(nome, emissivo=False):
     bsdf = nos.get("Principled BSDF")
     mat.node_tree.links.new(atrib.outputs["Color"], bsdf.inputs["Base Color"])
     if emissivo:
-        mat.node_tree.links.new(atrib.outputs["Color"], bsdf.inputs["Emission Color"])
-        bsdf.inputs["Emission Strength"].default_value = 1.6
+        if "Emission Color" in bsdf.inputs:
+            mat.node_tree.links.new(atrib.outputs["Color"], bsdf.inputs["Emission Color"])
+        if "Emission Strength" in bsdf.inputs:
+            bsdf.inputs["Emission Strength"].default_value = 1.6
         bsdf.inputs["Roughness"].default_value = 0.35
     else:
         bsdf.inputs["Roughness"].default_value = 0.88

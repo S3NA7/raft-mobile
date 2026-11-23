@@ -10,6 +10,8 @@ namespace Jogo.Core
         public int canhoesVivos;
         public bool mastroInteiro;
         public bool lemeInteiro;
+        public int atiradoresTotal;   // tier 2+: tripulação no convés (E11)
+        public int atiradoresVivos;
     }
 
     /// <summary>Tudo que a máquina de estados precisa saber neste instante (sem cena: testável).</summary>
@@ -18,6 +20,7 @@ namespace Jogo.Core
         public float distanciaJangada;   // m, no plano XZ
         public float tempoNoEstado;      // s desde que entrou no estado atual
         public float tempoSemAtencao;    // s sem o jogador acertar o navio nem ser atacado de perto
+        public float tempoDesdeRendicao; // s desde que se rendeu (não zera ao ficar abordável; revisão do Codex)
         public bool encostado;           // chegou ao lado da jangada (rendido)
         public bool saqueado;            // todos os baús abertos
         public int tier;
@@ -55,9 +58,16 @@ namespace Jogo.Core
     /// </summary>
     public static class LogicaNavioPirata
     {
-        /// <summary>Rendição do tier 1: todos os canhões fora, OU mastro E leme destruídos.</summary>
-        public static bool Rendeu(in PontosFracosNavio p) =>
-            (p.canhoesTotal > 0 && p.canhoesVivos <= 0) || (!p.mastroInteiro && !p.lemeInteiro);
+        /// <summary>
+        /// Rendição (GDD 11.1): tier 1 = todos os canhões fora, OU mastro E leme destruídos. Com tripulação
+        /// (tier 2+, E11) = a tripulação derrotada; sem ela os canhões também param, então canhões e
+        /// mastro/leme sozinhos não bastam enquanto houver atirador vivo.
+        /// </summary>
+        public static bool Rendeu(in PontosFracosNavio p)
+        {
+            if (p.atiradoresTotal > 0) return p.atiradoresVivos <= 0;
+            return (p.canhoesTotal > 0 && p.canhoesVivos <= 0) || (!p.mastroInteiro && !p.lemeInteiro);
+        }
 
         /// <summary>Velocidade relativa por dano: mastro quebrado deixa lento; leme quebrado só gira.</summary>
         public static float MultiplicadorVelocidade(in PontosFracosNavio p) => p.mastroInteiro ? 1f : 0.45f;
@@ -82,12 +92,12 @@ namespace Jogo.Core
                     return atual;
 
                 case EstadoNavio.Rendido:
-                    if (s.tempoNoEstado >= c.tempoRendidoMaximo) return EstadoNavio.Afundando;
+                    if (s.tempoDesdeRendicao >= c.tempoRendidoMaximo) return EstadoNavio.Afundando;
                     return s.encostado ? EstadoNavio.Abordavel : atual;
 
                 case EstadoNavio.Abordavel:
                     if (s.saqueado) return EstadoNavio.Afundando;
-                    return s.tempoNoEstado >= c.tempoRendidoMaximo ? EstadoNavio.Afundando : atual;
+                    return s.tempoDesdeRendicao >= c.tempoRendidoMaximo ? EstadoNavio.Afundando : atual;
 
                 case EstadoNavio.Afundando:
                     return s.tempoNoEstado >= c.tempoAfundando ? EstadoNavio.Removido : atual;

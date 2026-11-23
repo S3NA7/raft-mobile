@@ -148,8 +148,11 @@ namespace Jogo.Combate
             if (objeto == null) return;
             if (!string.IsNullOrEmpty(d.municao) && !inventario.Remover(d.municao)) { pool.Devolver(d.itemId, objeto); return; }
             estado.cadencia.TentarDisparar(Time.timeAsDouble, d.cadencia);
-            direcao = Consulta.Corrigir(origem, direcao, d, emissor, forcaAssistencia);
             float velocidade = d.velocidade * Mathf.Lerp(d.velocidadeCargaMinima, 1f, intensidade);
+            // Canhão: mira de artilharia, a elevação é do jogador (a assistência em 3D puxava o tiro para baixo e
+            // ele caía curto entre 15 e 32 m — revisão do Antigravity). Arco e besta: assistência + compensa a queda.
+            if (d.tipo != TipoArma.Canhao) direcao = Consulta.Corrigir(origem, direcao, d, emissor, forcaAssistencia, velocidade);
+            else direcao = direcao.normalized;
             projeteis[objeto].Disparar(this, d, origem, direcao * velocidade, emissor);
             SistemaAudio.Tocar(d.audioDisparo, origem);
             mao?.Golpear();

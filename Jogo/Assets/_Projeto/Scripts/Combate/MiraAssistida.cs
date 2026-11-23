@@ -56,10 +56,15 @@ namespace Jogo.Combate
             }
             return melhor;
         }
-        public Vector3 Corrigir(Vector3 origem, Vector3 direcao, ArmaDefinicao arma, Transform ignorar, float multiplicador)
+        public Vector3 Corrigir(Vector3 origem, Vector3 direcao, ArmaDefinicao arma, Transform ignorar, float multiplicador, float velocidade = 0f)
         {
             var alvo = Escolher(origem, direcao, arma.alcance, arma.coneMira, Faccao.Jogador, ignorar, false);
-            return alvo == null ? direcao.normalized : LogicaMiraAssistida.CalcularDirecaoAssistida(origem, direcao, alvo.Centro, arma.coneMira, arma.forcaMira * multiplicador);
+            if (alvo == null) return direcao.normalized;
+            Vector3 assistida = LogicaMiraAssistida.CalcularDirecaoAssistida(origem, direcao, alvo.Centro, arma.coneMira, arma.forcaMira * multiplicador);
+            // Projéteis: com o alvo travado, a mira já compensa a queda (no celular não dá para "mirar acima").
+            return velocidade > 0f && arma.forcaMira * multiplicador > 0f
+                ? LogicaMiraAssistida.CompensarQueda(origem, assistida, alvo.Centro, velocidade, arma.gravidade)
+                : assistida;
         }
     }
 }

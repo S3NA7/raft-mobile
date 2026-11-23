@@ -39,6 +39,7 @@ namespace Jogo.Puzzles
 
         private readonly List<Gatilho> gatilhosInscritos = new List<Gatilho>(8);
         private LogicaPuzzle logica;
+        private string chaveSequencia = "";
         private bool reentrando;
 
         public string IdPuzzle => idPuzzle;
@@ -86,6 +87,9 @@ namespace Jogo.Puzzles
             }
 
             logica = new LogicaPuzzle(tipoCondicao, alvos);
+            chaveSequencia = tipoCondicao == TipoCondicaoPuzzle.Sequencia
+                ? PersistirPuzzle.ChaveProgressoSequencia(idPuzzle)
+                : "";
             CarregarDoSave();
 
             for (int i = 0; i < gatilhosInscritos.Count; i++)
@@ -117,6 +121,10 @@ namespace Jogo.Puzzles
                 logica.MarcarResolvido();
                 AplicarEstadoResolvidoNasRecompensas();
             }
+            else if (tipoCondicao == TipoCondicaoPuzzle.Sequencia)
+            {
+                PersistirPuzzle.RestaurarProgressoSequencia(logica, ilha, idPuzzle);
+            }
         }
 
         private void AoMudarGatilho(Gatilho gatilho, int novoValor)
@@ -138,6 +146,9 @@ namespace Jogo.Puzzles
                         ReiniciarGatilhosNaoFisicos(ilha);
                     Partida.Instancia?.Avisar(Textos.T("puzzle.sequencia_reiniciada"));
                 }
+
+                if (ilha != null && !string.IsNullOrEmpty(chaveSequencia))
+                    PersistirPuzzle.DefinirValorGatilho(ilha, chaveSequencia, logica.PassoSequencia);
 
                 if (resultado.resolvido)
                 {

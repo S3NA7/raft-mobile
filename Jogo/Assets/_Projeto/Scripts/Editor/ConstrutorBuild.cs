@@ -64,7 +64,9 @@ namespace Jogo.Ferramentas
                 string api = posicao >= 0 && posicao + 1 < argumentos.Length ? argumentos[posicao + 1] : null;
                 bool estresse = argumentos.Contains("-cenaEstresse");
                 bool prototipo = argumentos.Contains("-prototipoE1c");
-                codigo = Construir(desenvolvimento, api, estresse || prototipo, prototipo) != null ? 0 : 1;
+                int posIlha = Array.IndexOf(argumentos, "-estresseIlha");
+                string ilha = posIlha >= 0 && posIlha + 1 < argumentos.Length ? argumentos[posIlha + 1] : null;
+                codigo = Construir(desenvolvimento, api, estresse || prototipo || ilha != null, prototipo, ilha) != null ? 0 : 1;
             }
             catch (Exception erro)
             {
@@ -77,7 +79,7 @@ namespace Jogo.Ferramentas
         private const string CenaIlhaTeste = "Assets/_Projeto/Cenas/IlhaTeste.unity";
 
         /// <summary>Gera o APK. Devolve o caminho do APK pronto, ou null se falhou.</summary>
-        private static string Construir(bool desenvolvimento, string apiComparacao, bool estresse, bool prototipo = false)
+        private static string Construir(bool desenvolvimento, string apiComparacao, bool estresse, bool prototipo = false, string estresseIlha = null)
         {
             // No terminal, o "-buildTarget Android" já abre o Unity no Android. Trocar aqui não daria
             // tempo de recompilar os scripts antes do build.
@@ -105,7 +107,33 @@ namespace Jogo.Ferramentas
 
             // APK de estresse: só a cena de estresse (C0-07), que não usa o save do jogador.
             // APK do protótipo E1c (GDD v1.1): cena de estresse + a ilha de teste carregada como cena aditiva.
-            string[] cenas = prototipo
+            // APK de estresse de ilha (E8+): cena de estresse + a cena aditiva do bioma, que a CenaEstresse traz e
+            // onde põe o jogador (Qualidade/EstresseIlha, símbolo ESTRESSE_ILHA_<BIOMA>).
+            string cenaIlhaEstresse = null;
+            if (!string.IsNullOrEmpty(estresseIlha))
+            {
+                var bioma = AssetDatabase.LoadAssetAtPath<Jogo.Mundo.BiomaDefinicao>($"Assets/_Projeto/Resources/Biomas/{estresseIlha}.asset");
+                if (bioma == null || string.IsNullOrEmpty(bioma.nomeCena))
+                {
+                    Debug.LogError($"{Marca} ERRO: não achei o bioma {estresseIlha} (Resources/Biomas) ou ele não tem cena.");
+                    return null;
+                }
+                cenaIlhaEstresse = $"Assets/_Projeto/Cenas/{bioma.nomeCena}.unity";
+                if (AssetDatabase.LoadAssetAtPath<SceneAsset>(cenaIlhaEstresse) == null)
+                {
+                    Debug.LogError($"{Marca} ERRO: falta a cena {cenaIlhaEstresse} (rode o montador da ilha).");
+                    return null;
+                }
+                // Qualidade/EstresseIlha só conhece estes (um #if por bioma).
+                if (estresseIlha != "caverna" && estresseIlha != "savana" && estresseIlha != "pirata")
+                {
+                    Debug.LogError($"{Marca} ERRO: EstresseIlha ainda não tem o bioma {estresseIlha} (acrescente o #elif ESTRESSE_ILHA_{estresseIlha.ToUpperInvariant()}).");
+                    return null;
+                }
+            }
+            string[] cenas = cenaIlhaEstresse != null
+                ? new[] { MontarCenaEstresse.CaminhoCena, cenaIlhaEstresse }
+                : prototipo
                 ? new[] { MontarCenaEstresse.CaminhoCena, CenaIlhaTeste }
                 : estresse
                 ? new[] { MontarCenaEstresse.CaminhoCena }
@@ -126,7 +154,7 @@ namespace Jogo.Ferramentas
                 return null;
             }
 
-            string nome = prototipo ? "jogo-prototipo" : estresse ? "jogo-estresse" : (apiComparacao != null ? "jogo-comparacao" : "jogo-teste");
+            string nome = prototipo ? "jogo-prototipo" : cenaIlhaEstresse != null ? "jogo-estresse-" + estresseIlha : estresse ? "jogo-estresse" : (apiComparacao != null ? "jogo-comparacao" : "jogo-teste");
             if (apiComparacao != null) nome += "-" + apiComparacao;
             string final = Path.Combine(PastaBuilds, nome + ".apk");
             // Gera num arquivo temporário; o APK oficial só é trocado se o build der certo.
@@ -139,6 +167,7 @@ namespace Jogo.Ferramentas
             var listaSimbolos = new System.Collections.Generic.List<string> { SimboloTeste };
             if (apiComparacao != null) listaSimbolos.Add(SimboloComparacao);
             if (prototipo) listaSimbolos.Add("PROTOTIPO_E1C"); // independente da comparação de API
+            if (cenaIlhaEstresse != null) listaSimbolos.Add("ESTRESSE_ILHA_" + estresseIlha.ToUpperInvariant());
             string[] simbolos = listaSimbolos.ToArray();
 
             var configuracao = new BuildPlayerOptions

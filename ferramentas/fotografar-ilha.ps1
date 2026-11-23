@@ -1,10 +1,13 @@
 ﻿# fotografar-ilha.ps1 — fotografa a ilha temática (E5 em diante) carregada perto da jangada, no jogo.
 #
 # Como usar (na pasta C:\RAFT-MOBILE, Unity Hub aberto e o editor fechado):
-#   powershell -ExecutionPolicy Bypass -File ferramentasotografar-ilha.ps1
+#   powershell -ExecutionPolicy Bypass -File ferramentas\fotografar-ilha.ps1 [-Bioma caverna]
 # Resultado: Capturas\ilha-AAAAMMDD-HHMMSS\ (9 fotos) e ilha-prancha.png.
 
+param([string]$Bioma = '') # ex.: -Bioma caverna (sem nada: a próxima ilha da fila)
+
 . (Join-Path $PSScriptRoot '_comum.ps1')
+$env:JOGO_BIOMA_FOTO = $Bioma
 
 try {
     Write-Titulo 'Fotógrafo da ilha temática'

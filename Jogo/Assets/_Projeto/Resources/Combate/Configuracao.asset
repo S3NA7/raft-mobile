@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c58afd2113febfa4ea176e98f1b46c4e, type: 3}
+  m_Name: Configuracao
+  m_EditorClassIdentifier: Jogo::Jogo.Combate.ConfiguracaoCombate
+  armas:
+  - {fileID: 11400000, guid: 469436a10b8a33e479e9bb0c9ffb4b36, type: 2}
+  - {fileID: 11400000, guid: e6f22b28901b6224ea22245eb310cff8, type: 2}
+  - {fileID: 11400000, guid: 70c95acf23f5947458427f52320058b4, type: 2}
+  - {fileID: 11400000, guid: 44e746f2450c4ca489730922b05bc83b, type: 2}
+  - {fileID: 11400000, guid: 424a2624ba37d4e4380763cdeb4f3e9a, type: 2}
+  prefabImpacto: {fileID: 2752396798992295957, guid: 120481b79082b05448a5ab84ff9eca0d, type: 3}
+  prefabAlvoTeste: {fileID: 9002337448859564434, guid: 9a5d3389bc8c3ab41bd60e5b8fce71a4, type: 3}
+  receitaCanhaoTeste: {fileID: 11400000, guid: cf1a8a4178871b148bb8c58d8461d62e, type: 2}
+  bocaSinalizadorLocal: {x: 0, y: 0.107, z: 0.246}
+  impactosNoPool: 12
+  duracaoBarraAlvo: 3
+  duracaoReviver: 1.5
+  duracaoPiscada: 0.16
+  corPiscada: {r: 1, g: 0.55, b: 0.4, a: 1}
+  distanciaOperarCanhao: 3
+  distanciaAlvoTeste: 40
+  vidaAlvoTeste: 300

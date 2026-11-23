@@ -89,8 +89,11 @@ namespace Jogo.Puzzles
                 return;
             }
 
-            AtualizarReferenciaObservador();
-            AtualizarVisibilidadeBrilho();
+            if (rendererBrilho != null)
+            {
+                AtualizarReferenciaObservador();
+                AtualizarVisibilidadeBrilho();
+            }
         }
 
         private void Update()

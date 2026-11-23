@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 728d2ce98928e214c9c67419561a3b4d, type: 3}
+  m_Name: blueprint_besta
+  m_EditorClassIdentifier: Jogo.Core::Jogo.Itens.ItemDefinicao
+  id: blueprint_besta
+  nome: Projeto da besta
+  cor: {r: 0.76, g: 0.62, b: 0.36, a: 1}
+  forma: 0
+  versaoDados: 2
+  categoria: 6
+  pilhaMaxima: 1
+  equipavel: 0
+  sempreDisponivel: 0
+  ordemBarra: 0
+  acaoPrincipal: 0
+  efeitos:
+  - {fileID: 5478551192941616399}
+  prefabVisual: {fileID: 2318344390605602978, guid: d530a7f0a578d7d459ecefa642d1fea4, type: 3}
+  icone: {fileID: 21300000, guid: de7f32fb225c5a045b45fcbce3d4687c, type: 3}
+  fome: 0
+  sede: 0
+  sobraAoUsar: 
+--- !u!114 &5478551192941616399
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61dff696c97155c448634b8e0252e0dc, type: 3}
+  m_Name: Efeito blueprint_besta
+  m_EditorClassIdentifier: Jogo.Core::Jogo.Itens.EfeitoAprenderReceita
+  receita: besta

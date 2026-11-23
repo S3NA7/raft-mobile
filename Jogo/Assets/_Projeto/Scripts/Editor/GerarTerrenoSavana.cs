@@ -41,13 +41,17 @@ namespace Jogo.Ferramentas
         // Paleta Savana (sRGB, alinhada ao modelar_savana.py: terra dourada/ocre + arenito terracota).
         private static readonly Color CorAreiaFunda = CorHex(0xA8, 0x84, 0x4A);
         private static readonly Color CorAreiaMolhada = CorHex(0xC4, 0x9B, 0x5D);
-        private static readonly Color CorAreiaSeca = CorHex(0xE8, 0xC8, 0x84);
-        private static readonly Color CorAreiaClara = CorHex(0xF1, 0xD7, 0x9A);
+        private static readonly Color CorAreiaSeca = CorHex(0xDB, 0xBA, 0x7E);
+        private static readonly Color CorAreiaClara = CorHex(0xE6, 0xC9, 0x90);
 
-        private static readonly Color CorTerraDourada = CorHex(0xD6, 0xA8, 0x58);
-        private static readonly Color CorTerraSol = CorHex(0xE2, 0xB7, 0x71);
-        private static readonly Color CorTerraSecaEscura = CorHex(0xB8, 0x84, 0x3E);
-        private static readonly Color CorPalhaOliva = CorHex(0xB5, 0x9B, 0x4C);
+        private static readonly Color CorTerraDourada = CorHex(0xC4, 0x92, 0x4A);
+        private static readonly Color CorTerraSol = CorHex(0xD3, 0xA6, 0x62);
+        private static readonly Color CorTerraSecaEscura = CorHex(0x9E, 0x6C, 0x36);
+        private static readonly Color CorPalhaOliva = CorHex(0x9C, 0x92, 0x48);
+        // Polimento (E5): manchas de terra ocre-avermelhada e trilhas de terra batida, para o chão não ser
+        // um amarelo liso (o primeiro print da ilha ficou chapado).
+        private static readonly Color CorTerraOcre = CorHex(0xA6, 0x5C, 0x30);
+        private static readonly Color CorTrilha = CorHex(0x8E, 0x63, 0x3A);
 
         private static readonly Color CorArenitoBase = CorHex(0xB4, 0x62, 0x41);
         private static readonly Color CorArenitoLuz = CorHex(0xD1, 0x7F, 0x58);
@@ -545,6 +549,16 @@ namespace Jogo.Ferramentas
                 float t = (sinal - 0.76f) / 0.24f;
                 corSavana = Color.Lerp(CorTerraDourada, CorPalhaOliva, SuavizarCubica(t) * 0.75f);
             }
+
+            // Manchas grandes de terra ocre.
+            float ruidoOcre = Perlin2D(x * 0.05f + 51.3f, z * 0.05f + 3.7f, SementeCor + 401u);
+            corSavana = Color.Lerp(corSavana, CorTerraOcre, SuavizarCubica(Mathf.Clamp01((ruidoOcre - 0.58f) / 0.16f)) * 0.7f);
+            // Trilhas sinuosas de terra batida (a "linha" onde o ruído passa por 0,5 tem ~2 m de largura).
+            float linhaTrilha = Mathf.Abs(Perlin2D(x * 0.035f + 7.7f, z * 0.035f + 41.2f, SementeCor + 503u) - 0.5f);
+            corSavana = Color.Lerp(corSavana, CorTrilha, (1f - SuavizarCubica(Mathf.Clamp01(linhaTrilha / 0.05f))) * 0.8f);
+            // Variação fina de tufos secos (claro/escuro).
+            corSavana *= 0.9f + Perlin2D(x * 0.35f + 13.1f, z * 0.35f + 5.3f, SementeCor + 601u) * 0.2f;
+            corSavana.a = 1f;
 
             float alturaSavana = 0.88f + (ruidoBorda - 0.5f) * 0.42f;
             float pesoSavana = SuavizarCubica(Mathf.Clamp01((y - (alturaSavana - 0.28f)) / 0.56f));

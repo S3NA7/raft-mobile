@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 743a09a323ca9944180a3c7a2ac6649c, type: 3}
+  m_Name: espada_sucata
+  m_EditorClassIdentifier: Jogo::Jogo.Combate.ArmaDefinicao
+  itemId: espada_sucata
+  tipo: 0
+  dano: 35
+  tipoDano: 0
+  alcance: 2.6
+  cadencia: 0.45
+  coneGolpe: 28
+  coneMira: 10
+  forcaMira: 0.25
+  municao: 
+  prefabProjetil: {fileID: 0}
+  velocidade: 30
+  gravidade: 9.81
+  duracaoProjetil: 8
+  cargaMinima: 0.12
+  cargaCompleta: 0.7
+  velocidadeCargaMinima: 0.65
+  quantidadePool: 24
+  audioDisparo: {fileID: 11400000, guid: f870bbf521e81ec45ace8d2d452aeb46, type: 2}
+  audioAcerto: {fileID: 11400000, guid: d12c12cfe94bac143b63557dc68583f2, type: 2}
+  audioErro: {fileID: 11400000, guid: bbd2bf466d4a99b408d7298402d515c4, type: 2}

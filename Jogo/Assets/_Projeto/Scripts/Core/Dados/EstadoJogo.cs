@@ -136,6 +136,8 @@ namespace Jogo.Core
         public float rumo;
         public List<float> vidaPontosFracos = new List<float>();
         public List<string> bausSaqueados = new List<string>();
+        /// <summary>Tier 2+ (E11): quais atiradores do convés ainda estão vivos, na ordem do prefab.</summary>
+        public List<bool> atiradoresVivos = new List<bool>();
         /// <summary>Segundos até ir embora ou afundar (contagem regressiva).</summary>
         public double tempoRestante = -1d;
     }

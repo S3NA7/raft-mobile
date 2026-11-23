@@ -48,3 +48,7 @@ Arte/Fontes/Pacotes/
 
 # Programas externos (Blender portátil etc.): grandes, fora do Git
 ferramentas/externas/
+
+# Prévias do Blender (o script gera de novo) e cache do Python
+Arte/Fontes/Previas/
+ferramentas/blender/__pycache__/

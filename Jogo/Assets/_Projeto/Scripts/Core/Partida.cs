@@ -133,6 +133,8 @@ namespace Jogo.Core
             if (Estado.proximoAtaqueTubarao < 0f) Estado.proximoAtaqueTubarao = Balanceamento.Atual.primeiroAtaque;
         }
 
+        private bool carregamentoConcluido; // Salvar() só depois de o jogador estar no lugar (revisão do Antigravity)
+
         private IEnumerator Start()
         {
             ilha.Posicionar(Estado.posicaoIlha, Estado.coletadosNaIlha);
@@ -153,11 +155,20 @@ namespace Jogo.Core
                 Estado.posicaoJogadorLocal = jangada.PosicaoLocal(new Vector2Int(primeira.x, primeira.z));
             }
 
-            Vector3 posicao = Estado.jogadorNaJangada
-                ? jangada.transform.TransformPoint(Estado.posicaoJogadorLocal) + jangada.transform.up * 0.15f
+            // Estava no navio (E9)? Por segurança começa na jangada; o navio, ao voltar do save, leva o jogador
+            // de novo para o convés (DiretorEncontros/NavioPirata chamam JogadorControle.EntrarNaPlataforma).
+            bool estavaNoNavio = Estado.plataformaJogador == PlataformaNavio.Id && jangada.Dados.celulas.Count > 0;
+            Vector3 localJangada = estavaNoNavio
+                ? jangada.PosicaoLocal(new Vector2Int(jangada.Dados.celulas[0].x, jangada.Dados.celulas[0].z))
+                : Estado.posicaoJogadorLocal;
+            Vector3 posicao = Estado.jogadorNaJangada || estavaNoNavio
+                ? jangada.transform.TransformPoint(localJangada) + jangada.transform.up * 0.15f
                 : Estado.posicaoJogadorMundo + Vector3.up * 0.2f;
             jogador.Teleportar(posicao, Estado.olharJogador);
             jogador.enabled = true;
+            yield return null; // o navio salvo (se houver) leva o jogador de volta ao convés neste meio-tempo
+            yield return null;
+            carregamentoConcluido = true;
         }
 
         private void OnDestroy()
@@ -331,6 +342,7 @@ namespace Jogo.Core
             if (cama != null && cama.tipo == "cama") lugar = new Vector2Int(cama.x, cama.z);
 
             jogador.Teleportar(jangada.PosicaoMundo(lugar) + jangada.transform.up * 0.15f, jogador.Yaw);
+            jogador.EncherOxigenio();
             Avisar(Textos.T("aviso.desmaiou"));
             Eventos.AvisarDesmaiou();
         }
@@ -363,7 +375,7 @@ namespace Jogo.Core
         public bool Salvar()
         {
             relogioSalvar = 0f;
-            if (naoSalvarMais || Estado == null) return false;
+            if (naoSalvarMais || Estado == null || !carregamentoConcluido) return false; // antes: o jogador ainda não foi posto
 
             Estado.posicaoJangada = jangada.transform.position;
             Estado.origemMundoX = OrigemFlutuante.Origem.x;
@@ -374,8 +386,11 @@ namespace Jogo.Core
             Estado.inventario = Inventario.ParaSalvar();
             Estado.tempoOndas = ondas.Tempo;
             Estado.jogadorNaJangada = jogador.NaJangada;
-            Estado.plataformaJogador = jogador.NaJangada ? "jangada" : "mundo"; // navio entra na E9
-            Estado.posicaoJogadorLocal = jangada.transform.InverseTransformPoint(jogador.transform.position);
+            // Identidade da plataforma (E9): no navio, a posição local é a do convés.
+            Estado.plataformaJogador = jogador.NaPlataforma ? jogador.Plataforma.IdPlataforma : "mundo";
+            Estado.posicaoJogadorLocal = jogador.NaPlataforma && !jogador.NaJangada
+                ? jogador.PosicaoLocalNaPlataforma
+                : jangada.transform.InverseTransformPoint(jogador.transform.position);
             Estado.posicaoJogadorMundo = jogador.transform.position;
             Estado.olharJogador = jogador.Yaw;
 

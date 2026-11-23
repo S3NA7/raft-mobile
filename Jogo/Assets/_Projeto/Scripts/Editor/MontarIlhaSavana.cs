@@ -892,7 +892,7 @@ namespace Jogo.Ferramentas
             tampa.transform.localRotation = Quaternion.identity;
 
             GameObject brilhoInterno = CriarEsferaBrilho(bau.transform, "BrilhoTesouro", new Vector3(0f, 0.36f, 0f), 0.28f, matBrilho);
-            brilhoInterno.SetActive(false);
+            if (brilhoInterno != null) brilhoInterno.SetActive(false);
             bau.SetActive(false);
 
             // Recompensas em ordem: esconde o monte -> mostra o baú -> anima tampa e dá pistola + 2 cartuchos -> 150 XP.
@@ -982,10 +982,11 @@ namespace Jogo.Ferramentas
                     Object.DestroyImmediate(colFilho);
 
                 GameObject brilho = CriarEsferaBrilho(obj.transform, "Brilho", new Vector3(0f, 0.50f, 0f), 0.22f, matBrilho);
+                Renderer rendererBrilho = brilho != null ? brilho.GetComponent<Renderer>() : null;
                 var comp = obj.AddComponent<Colecionavel>();
                 ConfigurarColecionavel(comp, c.id, "savana", c.tipo, "colecionavel." + c.id,
                     idItemOuReceita: "", quantidade: 1, xp: 30, distanciaBrilho: 6f,
-                    rendererBrilho: brilho.GetComponent<Renderer>(), coletarPorProximidade: true);
+                    rendererBrilho: rendererBrilho, coletarPorProximidade: true);
             }
         }
 
@@ -1046,7 +1047,7 @@ namespace Jogo.Ferramentas
             if (matBrilho != null)
             {
                 GameObject brilho = CriarEsferaBrilho(obj.transform, "Brilho", new Vector3(0f, alturaBrilho, 0f), 0.22f, matBrilho);
-                rendererBrilho = brilho.GetComponent<Renderer>();
+                if (brilho != null) rendererBrilho = brilho.GetComponent<Renderer>();
             }
 
             var comp = obj.AddComponent<ColetavelIlha>();
@@ -1083,16 +1084,21 @@ namespace Jogo.Ferramentas
 
         private static GameObject CriarEsferaBrilho(Transform pai, string nome, Vector3 posLocal, float diametro, Material matBrilho)
         {
+            if (matBrilho == null) return null;
             GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             esfera.name = nome;
             esfera.transform.SetParent(pai, false);
             esfera.transform.localPosition = posLocal;
             esfera.transform.localScale = Vector3.one * diametro;
-            Object.DestroyImmediate(esfera.GetComponent<Collider>());
+            Collider colisor = esfera.GetComponent<Collider>();
+            if (colisor != null) Object.DestroyImmediate(colisor);
             var r = esfera.GetComponent<MeshRenderer>();
-            r.sharedMaterial = matBrilho;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
+            if (r != null)
+            {
+                r.sharedMaterial = matBrilho;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
             return esfera;
         }
 

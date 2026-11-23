@@ -220,6 +220,7 @@ namespace Jogo.Core
             if (estado.encontros.drop.lootRestante == null) estado.encontros.drop.lootRestante = new List<PilhaItem>();
             if (estado.encontros.navio.vidaPontosFracos == null) estado.encontros.navio.vidaPontosFracos = new List<float>();
             if (estado.encontros.navio.bausSaqueados == null) estado.encontros.navio.bausSaqueados = new List<string>();
+            if (estado.encontros.navio.atiradoresVivos == null) estado.encontros.navio.atiradoresVivos = new List<bool>();
             for (int i = estado.ilhas.Count - 1; i >= 0; i--)
             {
                 DadosIlhaTematica ilha = estado.ilhas[i];

@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 728d2ce98928e214c9c67419561a3b4d, type: 3}
+  m_Name: kit_reviver
+  m_EditorClassIdentifier: Jogo.Core::Jogo.Itens.ItemDefinicao
+  id: kit_reviver
+  nome: Kit de reviver
+  cor: {r: 0.86, g: 0.25, b: 0.22, a: 1}
+  forma: 0
+  versaoDados: 2
+  categoria: 5
+  pilhaMaxima: 3
+  equipavel: 0
+  sempreDisponivel: 0
+  ordemBarra: 0
+  acaoPrincipal: 0
+  efeitos:
+  - {fileID: 8439217582932635042}
+  prefabVisual: {fileID: 0}
+  icone: {fileID: 21300000, guid: 88e0d97b8b7afb3408efbf74ca45e21c, type: 3}
+  fome: 0
+  sede: 0
+  sobraAoUsar: 
+--- !u!114 &8439217582932635042
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 05da6cbb505b499458aa3d4cd9cd492c, type: 3}
+  m_Name: Efeito kit_reviver
+  m_EditorClassIdentifier: Jogo.Core::Jogo.Itens.EfeitoReviver
+  fracaoVida: 0.5

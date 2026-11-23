@@ -39,6 +39,20 @@ namespace Jogo.Ferramentas
             ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(FotografoTubarao), true, 240f);
         }
 
+        /// <summary>E6: prova que cada arma mata o tubarão e o canhão acerta o alvo a 40 m (ProvaCombate).</summary>
+        public static void ProvarCombate()
+        {
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();
+            ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(ProvaCombate), true, 300f);
+        }
+
+        /// <summary>E9: prova render, abordagem, convés com ondas grandes, saque, afundar e memória (ProvaNavio).</summary>
+        public static void ProvarNavio()
+        {
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();
+            ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(ProvaNavio), true, 360f);
+        }
+
         private static void Iniciar(bool sairNoFim)
         {
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();

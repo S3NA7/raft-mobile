@@ -91,7 +91,15 @@ namespace Jogo.Qualidade
         private void OnApplicationPause(bool pausado)
         {
             // Voltar do segundo plano também tem quadros lentos que não são do jogo.
-            if (!pausado) aquecimentoRestante = config.segundosAquecimento;
+            if (!pausado) { aquecimentoRestante = config.segundosAquecimento; descartarQuadro = true; }
+        }
+
+        private bool descartarQuadro;
+
+        private void OnApplicationFocus(bool focado)
+        {
+            // Sem foco (notificação/janela do sistema) o jogo congela sem pausar: não é para baixar a qualidade.
+            if (focado) { aquecimentoRestante = config.segundosAquecimento; descartarQuadro = true; }
         }
 
         /// <summary>Liga a troca automática ou fixa um perfil (para a tela de configurações, C2-09).</summary>
@@ -112,6 +120,15 @@ namespace Jogo.Qualidade
             if (Camera.main != cameraAjustada) AjustarCamera();
 
             float dt = Time.unscaledDeltaTime;
+            if (descartarQuadro)
+            {
+                // Quadro da volta: contém o tempo parado. Zera o trecho e começa o aquecimento do zero.
+                descartarQuadro = false;
+                relogioDecisao = 0f;
+                quadrosNoTrecho = 0;
+                somaTrabalho = somaCpu = somaGpu = 0f;
+                return;
+            }
             MedirQuadro(dt);
 
             relogioTermico += dt;

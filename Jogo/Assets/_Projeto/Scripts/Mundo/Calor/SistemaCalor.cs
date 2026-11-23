@@ -29,6 +29,7 @@ namespace Jogo.Mundo
 
         /// <summary>Proteções vindas do equipamento (chapéu, roupa térmica). A sombra vem das zonas.</summary>
         public ProtecaoCalor ProtecaoEquipamento { get; set; }
+        public const string IdRoupaTermica = "roupa_termica";
 
         private const float Intervalo = 0.25f;
         private CalorConfig config;
@@ -94,6 +95,9 @@ namespace Jogo.Mundo
             float hora = Partida.Instancia != null ? Partida.Instancia.Estado.horaDoDia : 0.5f;
             int maior = 0;
             ProtecaoCalor protecao = ProtecaoEquipamento;
+            // Roupa térmica (blueprint no cofre da Ilha Pirata): basta ter no inventário (sem slot de roupa ainda).
+            Partida partidaCalor = Partida.Instancia;
+            if (partidaCalor != null && partidaCalor.Inventario.Quantidade(IdRoupaTermica) > 0) protecao |= ProtecaoCalor.RoupaTermica;
             var zonas = ZonaCalor.Ativas;
             for (int i = 0; i < zonas.Count; i++)
             {

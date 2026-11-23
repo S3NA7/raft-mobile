@@ -10,6 +10,14 @@ namespace Jogo.Puzzles
     /// </summary>
     public static class PersistirPuzzle
     {
+        /// <summary>Sufixo de <see cref="ValorGatilho.id"/> usado para salvar o passo de puzzles em Sequência.</summary>
+        public const string SufixoProgressoSequencia = "/__sequencia";
+
+        public static string ChaveProgressoSequencia(string idPuzzle)
+        {
+            return string.IsNullOrEmpty(idPuzzle) ? "" : idPuzzle + SufixoProgressoSequencia;
+        }
+
         /// <summary>Procura a ilha pelo id estável sem criar registro novo.</summary>
         public static DadosIlhaTematica ObterIlha(EstadoJogo estado, string idIlha)
         {
@@ -88,6 +96,31 @@ namespace Jogo.Puzzles
                 }
             }
             ilha.gatilhos.Add(new ValorGatilho { id = idGatilho, valor = valor });
+        }
+
+        public static bool TentarObterPassoSequencia(DadosIlhaTematica ilha, string idPuzzle, out int passo)
+        {
+            return TentarObterValorGatilho(ilha, ChaveProgressoSequencia(idPuzzle), out passo);
+        }
+
+        public static void DefinirPassoSequencia(DadosIlhaTematica ilha, string idPuzzle, int passo)
+        {
+            string chave = ChaveProgressoSequencia(idPuzzle);
+            if (string.IsNullOrEmpty(chave)) return;
+            DefinirValorGatilho(ilha, chave, Math.Max(0, passo));
+        }
+
+        /// <summary>
+        /// Restaura o passo de uma sequência na lógica a partir do save da ilha:
+        /// usa o valor salvo explicitamente ou, em saves antigos sem a chave, reconstrói pelos gatilhos ativos em ordem.
+        /// </summary>
+        public static void RestaurarProgressoSequencia(LogicaPuzzle logica, DadosIlhaTematica ilha, string idPuzzle)
+        {
+            if (logica == null || logica.Resolvido || logica.Tipo != TipoCondicaoPuzzle.Sequencia) return;
+            if (ilha != null && TentarObterPassoSequencia(ilha, idPuzzle, out int passoSalvo))
+                logica.RestaurarPassoSequencia(passoSalvo);
+            else
+                logica.ReconstruirPassoSequencia();
         }
 
         public static bool ColecionavelColetado(DadosIlhaTematica ilha, string idColecionavel)

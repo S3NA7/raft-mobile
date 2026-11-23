@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Jogo.Core;
+using Jogo.Inimigos.Piratas;
 using Jogo.Mundo;
 using Jogo.Progressao;
 using UnityEngine;
@@ -7,10 +8,11 @@ using UnityEngine;
 namespace Jogo.Eventos
 {
     /// <summary>
-    /// Diretor dos encontros (E7, GDD 12 e 20; piratas entram na E9). Agenda os aviões pela conta pura
-    /// (LogicaDiretorEncontros), lança o avião do tier liberado cruzando perto da jangada, confere cada sinal
-    /// pela RegraSinalizador e solta o drop à frente da jangada. Salva a contagem regressiva e o drop ativo
-    /// em EstadoJogo.encontros (save v3). Criado sozinho com a Partida; sem desbloqueio, não faz nada.
+    /// Diretor dos encontros (E7 aviões + E9 navios piratas, GDD 11, 12 e 20):
+    /// - Agenda aviões pela conta pura (<see cref="LogicaDiretorEncontros"/>), NUNCA durante combate pirata;
+    /// - Agenda navios piratas pela conta pura (<see cref="LogicaDiretorPiratas"/>): nível 6+, máx. 1 navio,
+    ///   intervalo de 15 a 25 min, surgindo a ~200 m na neblina (lado oposto ao vento / à frente da jangada);
+    /// - Registra avião, drop e navio na bússola; salva e restaura drop e navio ativos no save v3.
     /// </summary>
     public class DiretorEncontros : MonoBehaviour
     {
@@ -20,17 +22,27 @@ namespace Jogo.Eventos
         private float relogio;
         private Aviao aviao;
         private SupplyDrop drop;
-        private AlvoEncontro alvoAviao, alvoDrop;
+        private NavioPirata navio;
+        private AlvoEncontro alvoAviao, alvoDrop, alvoNavio;
         private readonly List<PilhaItem> lootTemp = new List<PilhaItem>(6);
         private bool dropSalvoFalhou;
+        private bool navioSalvoFalhou;
         private static readonly GameObject[] prefabsAviao = new GameObject[4];
         private static GameObject prefabDrop;
+        private static GameObject prefabNavioT1;
+
+        public NavioPirata NavioAtivo => navio;
+
+        public bool CombatePirataAtivo =>
+            LogicaDiretorPiratas.EmCombatePirata(navio != null && !navio.Encerrado,
+                navio != null ? navio.EstadoAtual : EstadoNavio.Removido);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Limpar()
         {
             Instancia = null;
             prefabDrop = null;
+            prefabNavioT1 = null;
             for (int i = 0; i < prefabsAviao.Length; i++) prefabsAviao[i] = null;
         }
 
@@ -58,13 +70,15 @@ namespace Jogo.Eventos
         {
             if (Instancia != null && Instancia != this) { Destroy(this); return; }
             Instancia = this;
-            alvoAviao = new AlvoEncontro(TipoAlvoBussola.Aviao, 30);
+            alvoNavio = new AlvoEncontro(TipoAlvoBussola.Navio, 10);
             alvoDrop = new AlvoEncontro(TipoAlvoBussola.Drop, 20);
+            alvoAviao = new AlvoEncontro(TipoAlvoBussola.Aviao, 30);
         }
 
         private void OnEnable()
         {
             Sinalizador.Disparou += AoDisparar;
+            RegistroBussola.Registrar(alvoNavio);
             RegistroBussola.Registrar(alvoAviao);
             RegistroBussola.Registrar(alvoDrop);
         }
@@ -72,6 +86,7 @@ namespace Jogo.Eventos
         private void OnDisable()
         {
             Sinalizador.Disparou -= AoDisparar;
+            RegistroBussola.Remover(alvoNavio);
             RegistroBussola.Remover(alvoAviao);
             RegistroBussola.Remover(alvoDrop);
         }
@@ -83,7 +98,7 @@ namespace Jogo.Eventos
 
         private void Start()
         {
-            // Drop que estava boiando quando o jogo foi salvo volta no mesmo lugar.
+            // Drop e navio que estavam ativos quando o jogo foi salvo voltam no mesmo lugar.
             Partida partida = Partida.Instancia;
             if (partida == null) return;
             DadosEncontros e = partida.Estado.encontros;
@@ -92,15 +107,29 @@ namespace Jogo.Eventos
                 CriarDrop(e.drop.tier, OrigemFlutuante.Origem.ParaUnity(e.drop.x, e.drop.z, 0f), e.drop.lootRestante, true, (float)e.drop.tempoRestante);
                 dropSalvoFalhou = drop == null;
             }
+            if (e.temNavioAtivo && e.navio != null)
+            {
+                bool jogadorNoNavio = partida.Estado.plataformaJogador == PlataformaNavio.Id;
+                RestaurarNavio(e.navio, jogadorNoNavio, partida.Estado.posicaoJogadorLocal);
+                navioSalvoFalhou = navio == null;
+            }
         }
 
-        private int TierLiberado()
+        private int TierAviaoLiberado()
         {
             SistemaProgressao p = SistemaProgressao.Instancia;
             if (p == null) return 0;
             if (p.EstaDesbloqueado(DesbloqueiosProgressao.AviaoTier3)) return 3;
             if (p.EstaDesbloqueado(DesbloqueiosProgressao.AviaoTier2)) return 2;
             return p.EstaDesbloqueado(DesbloqueiosProgressao.AviaoTier1) ? 1 : 0;
+        }
+
+        private bool PirataTier1Liberado(out int nivelAtual)
+        {
+            SistemaProgressao p = SistemaProgressao.Instancia;
+            if (p == null) { nivelAtual = 1; return false; }
+            nivelAtual = p.Nivel;
+            return p.EstaDesbloqueado(DesbloqueiosProgressao.PiratasTier1);
         }
 
         private void Update()
@@ -119,9 +148,13 @@ namespace Jogo.Eventos
                 aviao = null;
             }
 
-            // Agenda em CONTAGEM REGRESSIVA (save v3): -1 = não agendado; só conta sem avião no céu.
-            int tier = TierLiberado();
-            if (tier > 0 && aviao == null)
+            if (navio != null && navio.Encerrado) navio = null;
+
+            bool combatePirata = CombatePirataAtivo;
+
+            // Agenda dos aviões em CONTAGEM REGRESSIVA (save v3): -1 = não agendado; nunca durante combate pirata.
+            int tierAviao = TierAviaoLiberado();
+            if (tierAviao > 0 && aviao == null)
             {
                 if (e.proximoAviaoEm < 0d) e.proximoAviaoEm = LogicaDiretorEncontros.PrimeiroAviaoApos;
                 else
@@ -129,31 +162,51 @@ namespace Jogo.Eventos
                     e.proximoAviaoEm -= passou;
                     if (e.proximoAviaoEm <= 0d)
                     {
-                        const bool combatePirata = false; // entra na E9
-                        if (LogicaDiretorEncontros.PodeLancarAviao(true, 0d, 0d, false, combatePirata, out double adiar)
-                            && LancarAviao(partida, tier))
+                        if (LogicaDiretorEncontros.PodeLancarAviao(true, 0d, 0d, false, combatePirata, out _)
+                            && LancarAviao(partida, tierAviao))
                             e.proximoAviaoEm = LogicaDiretorEncontros.ProximoVoo(0d, Random.value);
                         else e.proximoAviaoEm = LogicaDiretorEncontros.AdiamentoSeOcupado;
                     }
                 }
             }
 
-            // Drop ativo vai para o save (posição absoluta e o que falta).
+            // Agenda dos piratas em CONTAGEM REGRESSIVA (save v3): nível 6+, máx. 1 navio, 15–25 min.
+            bool pirataLiberado = PirataTier1Liberado(out int nivelJogador);
+            if (pirataLiberado && navio == null)
+            {
+                if (e.proximoPirataEm < 0d) e.proximoPirataEm = LogicaDiretorPiratas.PrimeiroNavioApos;
+                else
+                {
+                    e.proximoPirataEm -= passou;
+                    if (e.proximoPirataEm <= 0d)
+                    {
+                        if (LogicaDiretorPiratas.PodeLancarNavio(true, nivelJogador, 0d, 0d, false, out _)
+                            && LancarNavio(partida, NavioPirataDefinicao.Tier1.distanciaAvistar))
+                            e.proximoPirataEm = LogicaDiretorPiratas.ProximoNavio(0d, Random.value);
+                        else e.proximoPirataEm = LogicaDiretorPiratas.AdiamentoSeOcupado;
+                    }
+                }
+            }
+
+            // Drop e navio ativos vão para o save (posição absoluta e estado atual).
             if (drop != null || !dropSalvoFalhou) e.temDropAtivo = drop != null;
             if (drop != null) SalvarDrop(e);
+
+            if (navio != null || !navioSalvoFalhou) e.temNavioAtivo = navio != null;
+            if (navio != null) navio.PreencherSave(e.navio);
+
+            alvoNavio.Atualizar(navio != null ? navio.transform : null);
             alvoAviao.Atualizar(aviao != null ? aviao.transform : null);
             alvoDrop.Atualizar(drop != null ? drop.transform : null);
         }
 
         private void SalvarDrop(DadosEncontros e)
         {
-            {
-                OrigemFlutuante.Origem.ParaAbsoluta(drop.transform.position, out e.drop.x, out e.drop.z);
-                e.drop.tier = drop.Tier;
-                e.drop.tempoRestante = drop.TempoRestante;
-                e.drop.lootRestante.Clear();
-                for (int i = 0; i < drop.Loot.Count; i++) e.drop.lootRestante.Add(drop.Loot[i]);
-            }
+            OrigemFlutuante.Origem.ParaAbsoluta(drop.transform.position, out e.drop.x, out e.drop.z);
+            e.drop.tier = drop.Tier;
+            e.drop.tempoRestante = drop.TempoRestante;
+            e.drop.lootRestante.Clear();
+            for (int i = 0; i < drop.Loot.Count; i++) e.drop.lootRestante.Add(drop.Loot[i]);
         }
 
         /// <summary>Menu de depuração: lança um avião já (tier liberado, no mínimo 1), se não houver outro no céu.</summary>
@@ -161,7 +214,114 @@ namespace Jogo.Eventos
         {
             Partida partida = Partida.Instancia;
             if (partida == null || partida.Jangada == null || aviao != null) return;
-            LancarAviao(partida, Mathf.Max(1, TierLiberado()));
+            LancarAviao(partida, Mathf.Max(1, TierAviaoLiberado()));
+        }
+
+        /// <summary>Menu de depuração (E9): faz surgir um navio pirata tier 1 a ~120 m, se não houver outro.</summary>
+        public void ForcarNavioAgora()
+        {
+            Partida partida = Partida.Instancia;
+            if (partida == null || partida.Jangada == null || navio != null) return;
+            LancarNavio(partida, 120f);
+        }
+
+        /// <summary>Menu de depuração (E9): zera os pontos fracos do navio ativo para testar rendição/abordagem.</summary>
+        public void RenderNavioAtivo()
+        {
+            if (navio != null && !navio.Encerrado) navio.ForcarRendicao();
+        }
+
+        private bool LancarNavio(Partida partida, float distancia)
+        {
+            if (navio != null) return false;
+            NavioPirata criado = InstanciarNavioT1();
+            if (criado == null) return false;
+
+            NavioPirataDefinicao def = NavioPirataDefinicao.Tier1;
+            Vector3 centroJangada = partida.Jangada.CentroMundo;
+
+            // Surge do lado oposto ao vento / à frente da jangada, dentro da neblina (~200 m).
+            Vector3 direcao = (partida.DirecaoMovimento - partida.Vento * 0.65f);
+            direcao.y = 0f;
+            if (direcao.sqrMagnitude < 0.04f) direcao = partida.DirecaoMovimento;
+            direcao = direcao.sqrMagnitude > 0.01f ? direcao.normalized : Vector3.forward;
+
+            // Pequena variação angular para não vir sempre da mesma linha reta.
+            direcao = Quaternion.Euler(0f, Random.Range(-28f, 28f), 0f) * direcao;
+            Vector3 origem = new Vector3(centroJangada.x, 0f, centroJangada.z) + direcao * Mathf.Max(50f, distancia);
+            Vector3 paraJangada = centroJangada - origem;
+            float rumo = Mathf.Atan2(paraJangada.x, paraJangada.z) * Mathf.Rad2Deg;
+
+            navio = criado;
+            navio.EstadoMudou += AoMudarNavio;
+            navio.Encerrou += AoEncerrarNavio;
+            navio.IniciarNovo(origem, rumo, def);
+            navioSalvoFalhou = false;
+            alvoNavio.Atualizar(navio.transform);
+
+            if (partida.Estado != null && partida.Estado.encontros != null)
+            {
+                partida.Estado.encontros.temNavioAtivo = true;
+                navio.PreencherSave(partida.Estado.encontros.navio);
+            }
+            return true;
+        }
+
+        private void RestaurarNavio(DadosNavio dados, bool jogadorNoNavio, Vector3 localJogador)
+        {
+            if (navio != null) return;
+            NavioPirata criado = InstanciarNavioT1();
+            if (criado == null) return;
+
+            navio = criado;
+            navio.EstadoMudou += AoMudarNavio;
+            navio.Encerrou += AoEncerrarNavio;
+            navio.RestaurarDoSave(dados, NavioPirataDefinicao.Tier1, jogadorNoNavio, localJogador);
+            navioSalvoFalhou = false;
+            alvoNavio.Atualizar(navio != null && !navio.Encerrado ? navio.transform : null);
+        }
+
+        private static NavioPirata InstanciarNavioT1()
+        {
+            if (prefabNavioT1 == null) prefabNavioT1 = Resources.Load<GameObject>("Piratas/NavioPirata_T1");
+            if (prefabNavioT1 == null)
+            {
+                Debug.LogError("[DiretorEncontros] Falta o prefab Resources/Piratas/NavioPirata_T1 (rode MontarNavio).");
+                return null;
+            }
+            GameObject objeto = Instantiate(prefabNavioT1);
+            var componente = objeto.GetComponent<NavioPirata>();
+            if (componente == null)
+            {
+                Debug.LogError("[DiretorEncontros] O prefab NavioPirata_T1 não tem o componente NavioPirata.");
+                Destroy(objeto);
+                return null;
+            }
+            return componente;
+        }
+
+        private void AoMudarNavio(NavioPirata alterado)
+        {
+            if (alterado != navio || Partida.Instancia == null) return;
+            DadosEncontros e = Partida.Instancia.Estado.encontros;
+            e.temNavioAtivo = !alterado.Encerrado;
+            if (!alterado.Encerrado) alterado.PreencherSave(e.navio);
+        }
+
+        private void AoEncerrarNavio(NavioPirata terminado)
+        {
+            if (terminado != navio) return;
+            navio.EstadoMudou -= AoMudarNavio;
+            navio.Encerrou -= AoEncerrarNavio;
+            navio = null;
+            alvoNavio.Atualizar(null);
+            if (Partida.Instancia != null)
+            {
+                DadosEncontros e = Partida.Instancia.Estado.encontros;
+                e.temNavioAtivo = false;
+                if (e.proximoPirataEm <= 0d)
+                    e.proximoPirataEm = LogicaDiretorPiratas.ProximoNavio(0d, Random.value);
+            }
         }
 
         private bool LancarAviao(Partida partida, int tier)
@@ -261,7 +421,7 @@ namespace Jogo.Eventos
             if (Partida.Instancia != null) Partida.Instancia.Estado.encontros.temDropAtivo = false;
         }
 
-        /// <summary>Alvo da bússola que segue um Transform (avião ou drop).</summary>
+        /// <summary>Alvo da bússola que segue um Transform (navio, avião ou drop).</summary>
         private sealed class AlvoEncontro : IAlvoBussola
         {
             private Transform alvo;

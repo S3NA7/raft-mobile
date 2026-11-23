@@ -1,7 +1,7 @@
 using UnityEngine;
 namespace Jogo.Combate
 {
-    public enum TipoDano { Corte, Perfuracao, Impacto, Explosao, Fogo, Mordida, Calor, Fome, Sede }
+    public enum TipoDano { Corte, Perfuracao, Impacto, Explosao, Fogo, Mordida, Calor, Fome, Sede, Afogamento }
     public enum Faccao { Jogador, Jangada, Fauna, Piratas, Neutro }
     public readonly struct Dano
     {
@@ -10,7 +10,7 @@ namespace Jogo.Combate
         public readonly Faccao origem;
         public readonly string atacanteId;
         public readonly Vector3 ponto, direcao;
-        public bool Continuo => tipo == TipoDano.Fome || tipo == TipoDano.Sede || tipo == TipoDano.Calor;
+        public bool Continuo => tipo == TipoDano.Fome || tipo == TipoDano.Sede || tipo == TipoDano.Calor || tipo == TipoDano.Afogamento;
         public Dano(float valor, TipoDano tipo, Faccao origem, string atacanteId = null,
             Vector3 ponto = default, Vector3 direcao = default)
         {

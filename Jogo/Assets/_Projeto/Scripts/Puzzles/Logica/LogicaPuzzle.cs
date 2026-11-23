@@ -119,6 +119,42 @@ namespace Jogo.Puzzles
         }
 
         /// <summary>
+        /// Restaura o passo atual de uma sequência vindo do save, sem disparar resolução.
+        /// Limita o valor ao intervalo válido [0, QuantidadeAlvos - 1] para evitar índice fora dos limites.
+        /// </summary>
+        public void RestaurarPassoSequencia(int passo)
+        {
+            if (resolvido || tipo != TipoCondicaoPuzzle.Sequencia || alvos.Length == 0) return;
+            if (passo < 0) passo = 0;
+            else if (passo >= alvos.Length) passo = alvos.Length - 1;
+            passoSequencia = passo;
+        }
+
+        /// <summary>
+        /// Reconstrói o passo de uma sequência a partir dos estados já carregados dos gatilhos,
+        /// contando quantos passos iniciais consecutivos já estão no valor alvo (reserva para saves antigos
+        /// sem registro explícito do passo). Nunca marca o puzzle como resolvido nem ultrapassa o último passo.
+        /// </summary>
+        public int ReconstruirPassoSequencia()
+        {
+            if (resolvido || tipo != TipoCondicaoPuzzle.Sequencia || alvos.Length == 0)
+                return passoSequencia;
+
+            int passo = 0;
+            int limite = alvos.Length - 1;
+            for (int i = 0; i < limite; i++)
+            {
+                AlvoGatilho alvo = alvos[i];
+                int valorEsperado = alvo.valorAlvo != 0 ? alvo.valorAlvo : 1;
+                if (ObterValor(alvo.idGatilho) != valorEsperado) break;
+                passo++;
+            }
+
+            passoSequencia = passo;
+            return passoSequencia;
+        }
+
+        /// <summary>
         /// Registra a mudança de estado inteiro de um gatilho e avalia a condição do puzzle.
         /// Resolve no máximo uma vez; depois disso, novas chamadas retornam resolvido = true sem efeitos.
         /// </summary>
@@ -237,6 +273,9 @@ namespace Jogo.Puzzles
 
             // Sem mudança real de valor (chamada duplicada) ou desativação (ex.: saiu da placa): ignora.
             if (novoValor == valorAnterior || novoValor == 0) return;
+
+            if (passoSequencia < 0 || passoSequencia >= alvos.Length)
+                passoSequencia = 0;
 
             AlvoGatilho esperado = alvos[passoSequencia];
             int valorEsperado = esperado.valorAlvo != 0 ? esperado.valorAlvo : 1;

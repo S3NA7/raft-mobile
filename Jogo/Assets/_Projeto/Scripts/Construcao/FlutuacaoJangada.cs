@@ -1,3 +1,4 @@
+using Jogo.Core;
 using Jogo.Mundo;
 using UnityEngine;
 
@@ -77,28 +78,17 @@ namespace Jogo.Construcao
             Vector3 lado = giro * Vector3.right * meiaLargura;
             Vector3 frente = giro * Vector3.forward * meioComprimento;
 
-            float hCentro = ondas.AlturaEm(centro);
-            float hDireita = ondas.AlturaEm(centro + lado);
-            float hEsquerda = ondas.AlturaEm(centro - lado);
-            float hFrente = ondas.AlturaEm(centro + frente);
-            float hTras = ondas.AlturaEm(centro - frente);
+            // Mesma conta do CorpoFlutuante do navio (E9): média com peso no centro e inclinação pelos lados.
+            ResultadoFlutuacao r = CalculoFlutuacao.Calcular(
+                ondas.AlturaEm(centro), ondas.AlturaEm(centro + lado), ondas.AlturaEm(centro - lado),
+                ondas.AlturaEm(centro + frente), ondas.AlturaEm(centro - frente),
+                meiaLargura, meioComprimento, alturaSobreAgua, intensidadeBalanco, inclinacaoMaxima);
+            Quaternion rotacaoAlvo = giro * Quaternion.Euler(r.inclinacaoX, 0f, r.inclinacaoZ);
 
-            // Altura: média dos pontos, com peso maior no centro.
-            float alturaAlvo = (hCentro * 2f + hDireita + hEsquerda + hFrente + hTras) / 6f + alturaSobreAgua;
-
-            // Inclinação: diferença de altura entre lados opostos.
-            float anguloFrente = Mathf.Atan2(hFrente - hTras, meioComprimento * 2f) * Mathf.Rad2Deg;
-            float anguloLado = Mathf.Atan2(hDireita - hEsquerda, meiaLargura * 2f) * Mathf.Rad2Deg;
-            // No Unity, girar +X abaixa a frente, e girar +Z levanta o lado direito.
-            float inclinacaoX = Mathf.Clamp(-anguloFrente * intensidadeBalanco, -inclinacaoMaxima, inclinacaoMaxima);
-            float inclinacaoZ = Mathf.Clamp(anguloLado * intensidadeBalanco, -inclinacaoMaxima, inclinacaoMaxima);
-            Quaternion rotacaoAlvo = giro * Quaternion.Euler(inclinacaoX, 0f, inclinacaoZ);
-
-            // Suavização que não depende da taxa de quadros.
-            float fator = primeiroQuadro ? 1f : 1f - Mathf.Exp(-suavizacao * dt);
+            float fator = CalculoFlutuacao.Fator(suavizacao, dt, primeiroQuadro);
             primeiroQuadro = false;
 
-            posicao.y = Mathf.Lerp(transform.position.y, alturaAlvo, fator);
+            posicao.y = Mathf.Lerp(transform.position.y, r.altura, fator);
             transform.SetPositionAndRotation(posicao, Quaternion.Slerp(transform.rotation, rotacaoAlvo, fator));
         }
     }

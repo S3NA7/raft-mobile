@@ -25,12 +25,12 @@ namespace Jogo.Jogador
         {
             Vector2 mover = Vector2.zero;
             Vector2 olhar = Vector2.zero;
-            bool pular = false, gancho = false, interagir = false, atacar = false;
+            bool pular = false, pularSegurando = false, gancho = false, interagir = false, atacar = false;
 
             // Toque
             if (ControlesToque.Joystick != null) mover = ControlesToque.Joystick.Valor;
             if (ControlesToque.Olhar != null) olhar = ControlesToque.Olhar.ConsumirMovimento() * sensibilidadeToque;
-            if (ControlesToque.Pular != null) pular = ControlesToque.Pular.ConsumirToque();
+            if (ControlesToque.Pular != null) { pular = ControlesToque.Pular.ConsumirToque(); pularSegurando = ControlesToque.Pular.Segurando; }
             if (ControlesToque.Gancho != null) gancho = ControlesToque.Gancho.Segurando;
             if (ControlesToque.Interagir != null) interagir = ControlesToque.Interagir.ConsumirToque();
             if (ControlesToque.Atacar != null) atacar = ControlesToque.Atacar.ConsumirToque();
@@ -45,6 +45,7 @@ namespace Jogo.Jogador
                     (teclado.wKey.isPressed ? 1f : 0f) - (teclado.sKey.isPressed ? 1f : 0f));
                 if (teclas != Vector2.zero) mover = teclas.normalized;
                 pular |= teclado.spaceKey.wasPressedThisFrame;
+                pularSegurando |= teclado.spaceKey.isPressed;
                 gancho |= teclado.fKey.isPressed;
                 interagir |= teclado.eKey.wasPressedThisFrame;
                 atacar |= teclado.qKey.wasPressedThisFrame;
@@ -58,12 +59,13 @@ namespace Jogo.Jogador
             {
                 mover = Vector2.zero;
                 olhar = Vector2.zero;
-                pular = interagir = atacar = false;
+                pular = pularSegurando = interagir = atacar = false;
             }
 
             Entrada.Mover = mover;
             Entrada.Olhar = olhar;
             Entrada.Pular = pular;
+            Entrada.PularSegurando = pular || pularSegurando;
             Entrada.AtualizarAcaoPrincipal(gancho);
             Entrada.Interagir = interagir;
             Entrada.Atacar = atacar;

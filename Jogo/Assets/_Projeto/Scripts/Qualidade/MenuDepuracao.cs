@@ -68,7 +68,7 @@ namespace Jogo.Qualidade
             painel.transform.SetParent(transform, false);
             var ret = (RectTransform)painel.transform;
             ret.anchorMin = ret.anchorMax = ret.pivot = new Vector2(0.5f, 0.5f);
-            ret.sizeDelta = new Vector2(860f, 940f);
+            ret.sizeDelta = new Vector2(860f, 1000f);
             painel.GetComponent<Image>().color = new Color(0.05f, 0.07f, 0.1f, 0.92f);
 
             var acoes = new List<KeyValuePair<string, UnityAction>>
@@ -86,11 +86,13 @@ namespace Jogo.Qualidade
                 Par("Tubarão atacar agora", TubaraoAtacar),
                 Par("Qualidade", TrocarQualidade),
                 Par("Mostrar fps", AlternarFps),
-                // Expansão (E2, E4, E5, E7): testar no celular sem jogar horas.
+                // Expansão (E2, E4, E5, E7, E9): testar no celular sem jogar horas.
                 Par("Subir 1 nível", SubirNivel),
                 Par("Avião agora", () => { if (Jogo.Eventos.DiretorEncontros.Instancia != null) Jogo.Eventos.DiretorEncontros.Instancia.ForcarAviaoAgora(); }),
                 Par("Dar sinalizador e kit", () => Dar("pistola_sinalizadora", 1, "cartucho", 3, "kit_reviver", 1)),
                 Par("Ilha temática perto", () => { if (SistemaIlhas.Instancia != null) SistemaIlhas.Instancia.TrazerParaPerto(); }),
+                Par("Navio pirata agora", () => { if (Jogo.Eventos.DiretorEncontros.Instancia != null) Jogo.Eventos.DiretorEncontros.Instancia.ForcarNavioAgora(); }),
+                Par("Render navio", () => { if (Jogo.Eventos.DiretorEncontros.Instancia != null) Jogo.Eventos.DiretorEncontros.Instancia.RenderNavioAtivo(); }),
                 Par("Fechar", AlternarPainel),
             };
 
@@ -98,8 +100,8 @@ namespace Jogo.Qualidade
             {
                 int coluna = i % 2;
                 int linha = i / 2;
-                Vector2 posicao = new Vector2(-205f + coluna * 410f, 410f - linha * 80f);
-                Text rotulo = Botao(painel.transform, acoes[i].Key, new Vector2(0.5f, 0.5f), posicao, new Vector2(390f, 66f), acoes[i].Value);
+                Vector2 posicao = new Vector2(-205f + coluna * 410f, 445f - linha * 70f);
+                Text rotulo = Botao(painel.transform, acoes[i].Key, new Vector2(0.5f, 0.5f), posicao, new Vector2(390f, 60f), acoes[i].Value);
                 if (acoes[i].Key == "Invencível") textoInvencivel = rotulo;
                 if (acoes[i].Key == "Qualidade") textoQualidade = rotulo;
                 if (acoes[i].Key == "Mostrar fps") textoFps = rotulo;

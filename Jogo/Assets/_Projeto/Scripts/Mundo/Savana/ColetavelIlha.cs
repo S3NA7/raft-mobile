@@ -79,8 +79,11 @@ namespace Jogo.Mundo.Savana
                 return;
             }
 
-            AtualizarObservador();
-            AtualizarBrilho();
+            if (rendererBrilho != null)
+            {
+                AtualizarObservador();
+                AtualizarBrilho();
+            }
         }
 
         private void Update()
@@ -148,6 +151,7 @@ namespace Jogo.Mundo.Savana
 
         private void AtualizarBrilho()
         {
+            if (rendererBrilho == null || observador == null) return;
             Vector3 diferenca = transform.position - observador.position;
             bool dentro = diferenca.sqrMagnitude <= distanciaBrilhoQuad;
             if (dentro == brilhoVisivel) return;

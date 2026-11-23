@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 728d2ce98928e214c9c67419561a3b4d, type: 3}
+  m_Name: pedaco_mapa_a
+  m_EditorClassIdentifier: Jogo.Core::Jogo.Itens.ItemDefinicao
+  id: pedaco_mapa_a
+  nome: "Peda\xE7o do mapa (oeste)"
+  cor: {r: 0.88, g: 0.78, b: 0.56, a: 1}
+  forma: 0
+  versaoDados: 2
+  categoria: 0
+  pilhaMaxima: 1
+  equipavel: 0
+  sempreDisponivel: 0
+  ordemBarra: 0
+  acaoPrincipal: 0
+  efeitos: []
+  prefabVisual: {fileID: 2116000685041330948, guid: b68e8829d9776a848b2bf800f7c8866d, type: 3}
+  icone: {fileID: 21300000, guid: b1d494a6338a2d04e9c731e428f20594, type: 3}
+  fome: 0
+  sede: 0
+  sobraAoUsar: 

@@ -44,6 +44,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 4c87f92e8de0fb84aa2feb725c82b329, type: 3}
   - {fileID: 21300000, guid: f9d024920f6fd4a4abd52628ca62811a, type: 3}
   - {fileID: 21300000, guid: 19d611d66a96a814fa3c81398227d402, type: 3}
+  - {fileID: 21300000, guid: 88e0d97b8b7afb3408efbf74ca45e21c, type: 3}
   - {fileID: 21300000, guid: a490eb5168c403b448404186259fe534, type: 3}
   - {fileID: 21300000, guid: 16188d8fa7526ba4e9bf3ba49a2f2d53, type: 3}
   - {fileID: 21300000, guid: c39edbdd87ba1c846943ae031012eab9, type: 3}
@@ -56,12 +57,20 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 371c26814206c2a4c80ddfeb0333eb38, type: 3}
   - {fileID: 21300000, guid: bbbb620f4bb3cf34fb37d6cf453b6e75, type: 3}
   - {fileID: 21300000, guid: f5d12acc6036bf245b8f50b039355955, type: 3}
+  - {fileID: 21300000, guid: 85f818a2e01ccbc4bb4960da6b927cc0, type: 3}
   - {fileID: 21300000, guid: 04ddab4d170d7b94db651df1cc0ba4ce, type: 3}
   - {fileID: 21300000, guid: f98721f20690c544dbbc27c97ae259a8, type: 3}
   - {fileID: 21300000, guid: 48d71c6ca25af4c43af0c44fbd2b0b8d, type: 3}
   - {fileID: 21300000, guid: 8b95de5fe36108f469cd2d16c0c9f437, type: 3}
   - {fileID: 21300000, guid: 5d8d746f6f81a2a4db42dd7083666927, type: 3}
   - {fileID: 21300000, guid: f4e84042ab1bf824c9a2008a00005946, type: 3}
+  - {fileID: 21300000, guid: 0e29c63001db13b4d82018150abc4f02, type: 3}
+  - {fileID: 21300000, guid: c22a3a8a28df6124481b87bdf31ab3ed, type: 3}
+  - {fileID: 21300000, guid: de7f32fb225c5a045b45fcbce3d4687c, type: 3}
+  - {fileID: 21300000, guid: d899bf3c6ad0b2f4a813c10a5c0bac88, type: 3}
+  - {fileID: 21300000, guid: 47ecf4534e09aa04eb6d5dcbc6ec5f37, type: 3}
+  - {fileID: 21300000, guid: 331f68f7dea3f4c4ea1642729f07cbf5, type: 3}
+  - {fileID: 21300000, guid: 54c0d13c08294c3449e143b2525be109, type: 3}
   fonteBold: {fileID: 11400000, guid: e7905a403e0714c42b40322087c1da41, type: 2}
   fonteSemiBold: {fileID: 11400000, guid: f6c3bb372d1ba624fa6fbe92c64e3e88, type: 2}
   contornoBold: {fileID: 2100000, guid: 09e3820030901b949b286cd3471bc059, type: 2}

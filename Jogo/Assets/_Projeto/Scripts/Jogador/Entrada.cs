@@ -12,6 +12,8 @@ namespace Jogo.Jogador
         /// <summary>Quanto girar a visão neste quadro, em graus (x = lados, y = cima/baixo).</summary>
         public static Vector2 Olhar;
         public static bool Pular;
+        /// <summary>Botão Pular mantido apertado (mergulho: subir enquanto segura). Pular = só o quadro do toque.</summary>
+        public static bool PularSegurando;
         // Nomes antigos continuam como ponte para a HUD e a animação da mão.
         public static bool AcaoPrincipalSegurando;
         public static bool AcaoPrincipalApertou;
@@ -45,7 +47,7 @@ namespace Jogo.Jogador
             ciclo = new EstadoAcaoPrincipal();
             Mover = Vector2.zero;
             Olhar = Vector2.zero;
-            Pular = GanchoSegurando = GanchoApertou = GanchoSoltou = Interagir = Atacar = Bloqueado = BloqueadoDepuracao = false;
+            Pular = PularSegurando = GanchoSegurando = GanchoApertou = GanchoSoltou = Interagir = Atacar = Bloqueado = BloqueadoDepuracao = false;
         }
     }
 }

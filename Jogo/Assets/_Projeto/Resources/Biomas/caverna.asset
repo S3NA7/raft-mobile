@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5717c541aa3fc474495a14d0c4a8d514, type: 3}
+  m_Name: caverna
+  m_EditorClassIdentifier: Jogo::Jogo.Mundo.BiomaDefinicao
+  id: caverna
+  chaveNome: bioma.caverna
+  nivelMinimo: 8
+  preRequisitos:
+  - tocha
+  nomeCena: Ilha_Caverna
+  raioPraia: 24
+  sobrescreverAmbiente: 1
+  corNeblina: {r: 0.56, g: 0.72, b: 0.86, a: 1}
+  forcaAmbiente: 0.42
+  calorBase: 0
+  recursos:
+  - minerio_ferro
+  - minerio_cobre
+  - salitre
+  - cogumelo
+  - carvao
+  puzzles:
+  - caverna/braseiros
+  - caverna/engrenagens
+  colecionaveis:
+  - caverna/pista_entrada
+  - caverna/pista_reflexo
+  - caverna/pista_engrenagem_oeste
+  - caverna/pista_engrenagem_galeria
+  - caverna/pista_mergulho
+  - caverna/artefato_cristal
+  musica: 

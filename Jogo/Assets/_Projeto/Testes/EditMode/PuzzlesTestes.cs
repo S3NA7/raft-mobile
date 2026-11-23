@@ -249,5 +249,122 @@ namespace Jogo.Testes
                 if (Directory.Exists(pasta)) Directory.Delete(pasta, true);
             }
         }
+
+        [Test]
+        public void Sequencia_SalvarNoMeioRecarregarECompletar_PassaNoSaveV3()
+        {
+            string pasta = Path.Combine(Path.GetTempPath(), "jogo-testes-puzzles-seq-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(pasta);
+            try
+            {
+                const string idIlha = "savana";
+                const string idPuzzle = "savana/totens";
+                var alvos = new[]
+                {
+                    new AlvoGatilho("savana/totens/sol", 1),
+                    new AlvoGatilho("savana/totens/lua", 1),
+                    new AlvoGatilho("savana/totens/onda", 1),
+                };
+
+                var estado = new EstadoJogo();
+                estado.jangada.celulas.Add(new CelulaJangada(0, 0, "fundacao"));
+                DadosIlhaTematica ilha = PersistirPuzzle.ObterOuCriarIlha(estado, idIlha);
+
+                // 1. Avança 2 passos da sequência (Sol e Lua encaixados) e grava gatilhos + passo.
+                var logicaAntes = new LogicaPuzzle(TipoCondicaoPuzzle.Sequencia, alvos);
+                PersistirPuzzle.DefinirValorGatilho(ilha, "savana/totens/sol", 1);
+                ResultadoAvaliacaoPuzzle r1 = logicaAntes.RegistrarMudanca("savana/totens/sol", 1);
+                PersistirPuzzle.DefinirPassoSequencia(ilha, idPuzzle, logicaAntes.PassoSequencia);
+                Assert.IsFalse(r1.resolvido);
+                Assert.AreEqual(1, r1.passoSequencia);
+
+                PersistirPuzzle.DefinirValorGatilho(ilha, "savana/totens/lua", 1);
+                ResultadoAvaliacaoPuzzle r2 = logicaAntes.RegistrarMudanca("savana/totens/lua", 1);
+                PersistirPuzzle.DefinirPassoSequencia(ilha, idPuzzle, logicaAntes.PassoSequencia);
+                Assert.IsFalse(r2.resolvido);
+                Assert.AreEqual(2, r2.passoSequencia);
+
+                // Também simula um puzzle de placas físicas cujo progresso está no passo 2 mesmo com placas em 0.
+                const string idPlacas = "teste/placas";
+                PersistirPuzzle.DefinirValorGatilho(ilha, "teste/placas/p1", 0);
+                PersistirPuzzle.DefinirValorGatilho(ilha, "teste/placas/p2", 0);
+                PersistirPuzzle.DefinirPassoSequencia(ilha, idPlacas, 2);
+
+                // 2. Salva em disco e recarrega (ArmazemSave v3).
+                var armazem = new ArmazemSave(pasta);
+                Assert.IsNull(armazem.Salvar(1, estado));
+                EstadoJogo carregado = armazem.Carregar(1).estado;
+                DadosIlhaTematica ilhaCarregada = PersistirPuzzle.ObterIlha(carregado, idIlha);
+                Assert.IsNotNull(ilhaCarregada);
+
+                // 3. Recria a lógica da cena, restaura gatilhos + progresso e completa no 3º passo (Onda).
+                var logicaDepois = new LogicaPuzzle(TipoCondicaoPuzzle.Sequencia, alvos);
+                logicaDepois.CarregarEstados(ilhaCarregada.gatilhos);
+                PersistirPuzzle.RestaurarProgressoSequencia(logicaDepois, ilhaCarregada, idPuzzle);
+
+                Assert.IsFalse(logicaDepois.Resolvido);
+                Assert.AreEqual(2, logicaDepois.PassoSequencia);
+                Assert.AreEqual(1, logicaDepois.ObterValor("savana/totens/sol"));
+                Assert.AreEqual(1, logicaDepois.ObterValor("savana/totens/lua"));
+                Assert.AreEqual(0, logicaDepois.ObterValor("savana/totens/onda"));
+
+                ResultadoAvaliacaoPuzzle r3 = logicaDepois.RegistrarMudanca("savana/totens/onda", 1);
+                Assert.IsTrue(r3.resolvido);
+                Assert.IsFalse(r3.sequenciaReiniciada);
+                Assert.AreEqual(3, r3.passoSequencia);
+
+                // 4. Confere que o puzzle de placas físicas também retomou no passo 2 e completa na placa 3.
+                var placasDepois = new LogicaPuzzle(TipoCondicaoPuzzle.Sequencia, new[]
+                {
+                    new AlvoGatilho("teste/placas/p1", 1),
+                    new AlvoGatilho("teste/placas/p2", 1),
+                    new AlvoGatilho("teste/placas/p3", 1),
+                });
+                placasDepois.CarregarEstados(ilhaCarregada.gatilhos);
+                PersistirPuzzle.RestaurarProgressoSequencia(placasDepois, ilhaCarregada, idPlacas);
+                Assert.AreEqual(2, placasDepois.PassoSequencia);
+                Assert.IsTrue(placasDepois.RegistrarMudanca("teste/placas/p3", 1).resolvido);
+            }
+            finally
+            {
+                if (Directory.Exists(pasta)) Directory.Delete(pasta, true);
+            }
+        }
+
+        [Test]
+        public void Sequencia_SaveAntigoSemChaveSequencia_ReconstroiPassoPelosGatilhosECompleta()
+        {
+            var alvos = new[]
+            {
+                new AlvoGatilho("savana/totens/sol", 1),
+                new AlvoGatilho("savana/totens/lua", 1),
+                new AlvoGatilho("savana/totens/onda", 1),
+            };
+
+            // Save antigo: gravou apenas os gatilhos já encaixados, sem "savana/totens/__sequencia".
+            var estado = new EstadoJogo();
+            DadosIlhaTematica ilha = PersistirPuzzle.ObterOuCriarIlha(estado, "savana");
+            PersistirPuzzle.DefinirValorGatilho(ilha, "savana/totens/sol", 1);
+            PersistirPuzzle.DefinirValorGatilho(ilha, "savana/totens/lua", 1);
+
+            var logica = new LogicaPuzzle(TipoCondicaoPuzzle.Sequencia, alvos);
+            logica.CarregarEstados(ilha.gatilhos);
+            PersistirPuzzle.RestaurarProgressoSequencia(logica, ilha, "savana/totens");
+
+            Assert.IsFalse(logica.Resolvido);
+            Assert.AreEqual(2, logica.PassoSequencia);
+
+            ResultadoAvaliacaoPuzzle final = logica.RegistrarMudanca("savana/totens/onda", 1);
+            Assert.IsTrue(final.resolvido);
+            Assert.IsFalse(final.sequenciaReiniciada);
+            Assert.AreEqual(3, final.passoSequencia);
+
+            // Segurança contra passo fora dos limites (nunca estoura índice em saves corrompidos).
+            var logicaLimite = new LogicaPuzzle(TipoCondicaoPuzzle.Sequencia, alvos);
+            logicaLimite.RestaurarPassoSequencia(99);
+            Assert.AreEqual(2, logicaLimite.PassoSequencia);
+            logicaLimite.RestaurarPassoSequencia(-5);
+            Assert.AreEqual(0, logicaLimite.PassoSequencia);
+        }
     }
 }

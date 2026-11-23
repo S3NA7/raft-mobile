@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73324c1d866362242844fe71cf7565f7, type: 3}
+  m_Name: receita_besta
+  m_EditorClassIdentifier: Jogo.Core::Jogo.Itens.ReceitaDefinicao
+  resultado: besta
+  quantidade: 1
+  ingredientes:
+  - id: tabua
+    quantidade: 4
+  - id: peca_motor
+    quantidade: 4
+  - id: corda
+    quantidade: 3
+  ordem: 50
+  precisaBlueprint: 1

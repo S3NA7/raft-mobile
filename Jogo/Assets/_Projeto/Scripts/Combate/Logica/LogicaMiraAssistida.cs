@@ -105,6 +105,44 @@ namespace Jogo.Combate
         }
 
         /// <summary>
+        /// Ângulo de elevação (graus, tiro baixo) para um projétil com <paramref name="velocidade"/> e
+        /// <paramref name="gravidade"/> sair da origem e passar pelo alvo a <paramref name="distanciaHorizontal"/> m
+        /// e <paramref name="alturaRelativa"/> m (positivo = alvo acima). False se não alcança.
+        /// </summary>
+        public static bool ElevacaoBalistica(float distanciaHorizontal, float alturaRelativa, float velocidade, float gravidade, out float graus)
+        {
+            graus = 0f;
+            if (distanciaHorizontal <= 1e-4f || velocidade <= 0f) return false;
+            if (gravidade <= 1e-5f) { graus = Mathf.Atan2(alturaRelativa, distanciaHorizontal) * Mathf.Rad2Deg; return true; }
+            float v2 = velocidade * velocidade;
+            float x = distanciaHorizontal;
+            float raiz = v2 * v2 - gravidade * (gravidade * x * x + 2f * alturaRelativa * v2);
+            if (raiz < 0f) return false;
+            graus = Mathf.Atan((v2 - Mathf.Sqrt(raiz)) / (gravidade * x)) * Mathf.Rad2Deg;
+            return true;
+        }
+
+        /// <summary>
+        /// Compensa a queda do projétil (E6, celular): com um alvo travado, levanta a direção da mira pelo
+        /// quanto o tiro balístico precisa a mais que a linha reta até o alvo. Mantém o erro lateral do jogador.
+        /// </summary>
+        public static Vector3 CompensarQueda(Vector3 origem, Vector3 direcao, Vector3 posicaoAlvo, float velocidade, float gravidade)
+        {
+            Vector3 frente = direcao.sqrMagnitude > 1e-8f ? direcao.normalized : Vector3.forward;
+            Vector3 paraAlvo = posicaoAlvo - origem;
+            float horizontal = new Vector2(paraAlvo.x, paraAlvo.z).magnitude;
+            if (horizontal < 0.5f || gravidade <= 1e-5f) return frente;
+            if (!ElevacaoBalistica(horizontal, paraAlvo.y, velocidade, gravidade, out float balistica)) return frente;
+            float reta = Mathf.Atan2(paraAlvo.y, horizontal) * Mathf.Rad2Deg;
+            float extra = Mathf.Clamp(balistica - reta, 0f, 30f);
+            if (extra <= 0.001f) return frente;
+            Vector3 eixo = Vector3.Cross(frente, Vector3.up);
+            if (eixo.sqrMagnitude < 1e-6f) return frente; // mirando reto para cima/baixo
+            // Eixo = frente × cima (aponta para a esquerda no Unity); girar +extra nele levanta a frente.
+            return (Quaternion.AngleAxis(extra, eixo.normalized) * frente).normalized;
+        }
+
+        /// <summary>
         /// Verifica se um alvo está ao alcance e dentro do cone de um golpe corpo a corpo.
         /// </summary>
         public static bool AlvoNoConeCorpoACorpo(
