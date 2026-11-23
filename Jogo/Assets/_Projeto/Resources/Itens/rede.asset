@@ -16,6 +16,16 @@ MonoBehaviour:
   nome: Rede de coleta
   cor: {r: 0.85, g: 0.78, b: 0.6, a: 1}
   forma: 10
+  versaoDados: 2
+  categoria: 4
+  pilhaMaxima: 99
+  equipavel: 0
+  sempreDisponivel: 0
+  ordemBarra: 0
+  acaoPrincipal: 0
+  efeitos: []
+  prefabVisual: {fileID: 0}
+  icone: {fileID: 21300000, guid: bbbb620f4bb3cf34fb37d6cf453b6e75, type: 3}
   fome: 0
   sede: 0
   sobraAoUsar: 

@@ -126,7 +126,7 @@ namespace Jogo.Testes
         public void RotuloEstacaoReutilizaTexto_AteMudarOSegundoOuEstado()
         {
             var estacao = new DadosEstacao(0, 0, "purificador") { produzindo = "copo_agua", tempoRestante = 2.9f };
-            var inventario = new Inventario();
+            var inventario = new CapacidadesTeste();
             string primeiro = Estacoes.Rotulo(estacao, inventario);
             estacao.tempoRestante = 2.1f;
             Assert.AreSame(primeiro, Estacoes.Rotulo(estacao, inventario));
@@ -134,6 +134,21 @@ namespace Jogo.Testes
             Assert.AreEqual(Textos.F("estacao.purificando", 2), Estacoes.Rotulo(estacao, inventario));
             estacao.tempoRestante = 0f;
             Assert.AreEqual(Textos.T("estacao.pegar_agua"), Estacoes.Rotulo(estacao, inventario));
+        }
+
+        /// <summary>Capacidades mínimas para os rótulos das estações (E1b: ICapacidadesInteracao).</summary>
+        private sealed class CapacidadesTeste : Jogo.Interacao.ICapacidadesInteracao
+        {
+            public Inventario Inventario { get; } = new Inventario();
+            public float HoraDoDia => 0.5f;
+            public bool Ancorada => false;
+            public void Coletar(Jogo.Itens.ItemDefinicao item, int quantidade) { }
+            public void RegistrarColetaIlha(string id) { }
+            public void Dar(string id, int quantidade) { }
+            public void Avisar(string texto) { }
+            public void DefinirCama(UnityEngine.Vector2Int celula) { }
+            public void Dormir() { }
+            public void Ancorar(bool ancorada) { }
         }
     }
 }

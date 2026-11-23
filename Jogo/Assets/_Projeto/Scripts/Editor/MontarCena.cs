@@ -150,7 +150,9 @@ namespace Jogo.Ferramentas
 
             var mao = new GameObject("Mao");
             mao.transform.SetParent(cabeca.transform, false);
-            mao.transform.localPosition = new Vector3(0.35f, -0.3f, 0.6f);
+            // Canto inferior direito, mais baixa e inclinada para exibir os dedos sem tapar o botão principal.
+            mao.transform.localPosition = new Vector3(0.34f, -0.25f, 0.54f);
+            mao.transform.localRotation = Quaternion.Euler(26f, -14f, 10f);
             // P4-03: braço e mão modelados no Blender (a ferramenta encaixa na palma, na origem da "Mao").
             mao.AddComponent<AnimacaoMao>(); // P4-03: balanço, arremesso, puxão, golpe, comer e beber (Antigravity)
             var braco = Resources.Load<GameObject>("Modelos/Personagens/Mao");
@@ -158,6 +160,10 @@ namespace Jogo.Ferramentas
             {
                 var objetoBraco = (GameObject)PrefabUtility.InstantiatePrefab(braco, mao.transform);
                 objetoBraco.name = "Braco";
+                // Mesma escala (0,55) e eixo Y do cabo que FabricaVisual.CriarFerramenta; giro em Y vira os dedos para a câmera.
+                objetoBraco.transform.localPosition = Vector3.zero;
+                objetoBraco.transform.localRotation = Quaternion.Euler(-15f, 30f, -10f) * Quaternion.Euler(0f, -42f, 0f);
+                objetoBraco.transform.localScale = Vector3.one * 0.55f;
             }
 
             var controle = objetoJogador.AddComponent<JogadorControle>();

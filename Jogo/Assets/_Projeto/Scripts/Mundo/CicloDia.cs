@@ -186,7 +186,12 @@ namespace Jogo.Mundo
             }
             else
             {
-                RenderSettings.fogColor = horizonte;
+                // E4: perto de uma ilha temática, a neblina puxa suave para a cor do bioma (GDD 7.1/0.2).
+                Color neblinaAgora = horizonte;
+                if (cameraPrincipal != null &&
+                    SistemaIlhas.MisturaAmbiente(cameraPrincipal.transform.position, out Color corBioma, out float fatorBioma))
+                    neblinaAgora = Color.Lerp(horizonte, corBioma, fatorBioma);
+                RenderSettings.fogColor = neblinaAgora;
                 RenderSettings.fogStartDistance = neblinaInicio;
                 RenderSettings.fogEndDistance = neblinaFim;
             }

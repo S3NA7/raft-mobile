@@ -1,3 +1,4 @@
+using Jogo.Combate;
 using Jogo.Core;
 using UnityEngine;
 
@@ -24,20 +25,24 @@ namespace Jogo.Sobrevivencia
             if (partida.Invencivel)
             {
                 // Menu de depuração: fica cheio de tudo.
-                estado.fome = estado.sede = estado.vida = 100f;
+                estado.fome = estado.sede = 100f;
+                partida.RestaurarVidaJogador(Balanceamento.Atual.vidaMaximaJogador);
                 return;
             }
 
             estado.fome = Mathf.Max(0f, estado.fome - b.fomePorMinuto / 60f * dt);
-            estado.sede = Mathf.Max(0f, estado.sede - b.sedePorMinuto / 60f * dt);
+            // E4: o calor acelera a sede (sombra, chapéu e roupa térmica já descontados no SistemaCalor).
+            estado.sede = Mathf.Max(0f, estado.sede - b.sedePorMinuto * Jogo.Mundo.SistemaCalor.MultiplicadorSede / 60f * dt);
+            float danoCalor = Jogo.Mundo.SistemaCalor.DanoPorSegundo;
+            if (danoCalor > 0f) partida.DanoNoJogador(new Dano(danoCalor * dt, TipoDano.Calor, Faccao.Neutro, "calor"));
 
             if (estado.fome <= 0f || estado.sede <= 0f)
             {
-                estado.vida -= b.danoSemComidaOuAgua * dt;
+                partida.DanoNoJogador(DanoNecessidades.Calcular(estado.fome, estado.sede, b.danoSemComidaOuAgua, dt));
             }
             else if (estado.fome > 50f && estado.sede > 50f)
             {
-                estado.vida = Mathf.Min(100f, estado.vida + b.regeneracao * dt);
+                partida.CurarJogador(b.regeneracao * dt);
             }
 
             if (!avisouSede && estado.sede < b.avisoAbaixoDe)
@@ -60,7 +65,7 @@ namespace Jogo.Sobrevivencia
                 avisouFome = false;
             }
 
-            if (estado.vida <= 0f) partida.Desmaiar();
+
         }
     }
 }

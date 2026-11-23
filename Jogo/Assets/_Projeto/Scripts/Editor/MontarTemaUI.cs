@@ -126,9 +126,13 @@ namespace Jogo.Ferramentas
                 sdf.material.name = nome + " Material";
                 AssetDatabase.AddObjectToAsset(sdf.material, sdf);
             }
-            sdf.atlasPopulationMode = AtlasPopulationMode.Dynamic; // só aceita letras novas no modo dinâmico
-            sdf.TryAddCharacters(Letras, out string faltaram);
-            if (!string.IsNullOrEmpty(faltaram)) Debug.LogWarning("[MontarTemaUI] " + nome + " sem as letras: " + faltaram);
+            // Só acrescenta se faltar alguma letra (a fonte estática já salva não precisa e nem consegue).
+            if (!sdf.HasCharacters(Letras, out List<char> faltando) && faltando != null && faltando.Count > 0)
+            {
+                sdf.atlasPopulationMode = AtlasPopulationMode.Dynamic; // só aceita letras novas no modo dinâmico
+                sdf.TryAddCharacters(Letras, out string faltaram);
+                if (!string.IsNullOrEmpty(faltaram)) Debug.LogWarning("[MontarTemaUI] " + nome + " sem as letras: " + faltaram);
+            }
             sdf.atlasPopulationMode = AtlasPopulationMode.Static; // atlas pronto: nada é gerado no celular
             EditorUtility.SetDirty(sdf);
 

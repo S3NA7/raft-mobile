@@ -9,13 +9,16 @@
 # Precisa: editor do Unity FECHADO e Unity Hub ABERTO (licença).
 # Código de saída: 0 = APK gerado · 1 = o build falhou · 3 = não deu para saber.
 
+#   powershell -ExecutionPolicy Bypass -File ferramentas\gerar-apk.ps1 -Prototipo  protótipo E1c (estresse + ilha aditiva de teste,
+#       símbolo PROTOTIPO_E1C), em Builds\jogo-prototipo.apk
 #   powershell -ExecutionPolicy Bypass -File ferramentas\gerar-apk.ps1 -Estresse   só a cena de estresse (C0-07),
 #       em Builds\jogo-estresse.apk (com -Comparacao: Builds\jogo-estresse-<api>.apk)
 
 param(
     [switch]$Desenvolvimento,
     [ValidateSet('vulkan', 'gles3')][string]$Comparacao,
-    [switch]$Estresse
+    [switch]$Estresse,
+    [switch]$Prototipo
 )
 
 . (Join-Path $PSScriptRoot '_comum.ps1')
@@ -30,7 +33,7 @@ try {
     Write-Titulo 'Gerar APK de teste'
     # O ConstrutorBuild gera num arquivo temporário e só troca este APK no fim, se deu certo.
     # Mesmo nome que o ConstrutorBuild.cs usa.
-    $nomeApk = if ($Estresse) { 'jogo-estresse' } elseif ($Comparacao) { 'jogo-comparacao' } else { 'jogo-teste' }
+    $nomeApk = if ($Prototipo) { 'jogo-prototipo' } elseif ($Estresse) { 'jogo-estresse' } elseif ($Comparacao) { 'jogo-comparacao' } else { 'jogo-teste' }
     if ($Comparacao) { $nomeApk += "-$Comparacao" }
     $apk = Join-Path $Raiz "Builds\$nomeApk.apk"
 
@@ -38,6 +41,7 @@ try {
     if ($Desenvolvimento) { $argumentos += '-desenvolvimento' }
     if ($Comparacao) { $argumentos += @('-comparacaoApi', $Comparacao) }
     if ($Estresse) { $argumentos += '-cenaEstresse' }
+    if ($Prototipo) { $argumentos += '-prototipoE1c' }
     Write-Host 'Abrindo o Unity 6.3 sem janela para gerar o APK (o primeiro pode levar de 10 a 20 minutos)...'
     $r = Invoke-UnityBatch -NomeLog 'gerar-apk.log' -Argumentos $argumentos -ComGraficos
     Write-Host ("O Unity terminou em {0} min {1} s (código {2})." -f [int][Math]::Floor($r.Segundos / 60), ($r.Segundos % 60), $r.Codigo)

@@ -16,6 +16,16 @@ MonoBehaviour:
   nome: "T\xE1bua"
   cor: {r: 0.72, g: 0.5, b: 0.3, a: 1}
   forma: 0
+  versaoDados: 2
+  categoria: 0
+  pilhaMaxima: 99
+  equipavel: 0
+  sempreDisponivel: 0
+  ordemBarra: 0
+  acaoPrincipal: 0
+  efeitos: []
+  prefabVisual: {fileID: 0}
+  icone: {fileID: 21300000, guid: 04ddab4d170d7b94db651df1cc0ba4ce, type: 3}
   fome: 0
   sede: 0
   sobraAoUsar: 

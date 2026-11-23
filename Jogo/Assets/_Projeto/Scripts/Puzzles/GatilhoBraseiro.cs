@@ -1,0 +1,57 @@
+using System;
+using Jogo.Audio;
+using Jogo.Core;
+using UnityEngine;
+
+namespace Jogo.Puzzles
+{
+    /// <summary>
+    /// Braseiro ou tocha de parede (GDD seção 8.1): acende (1) ao ser acionado com o item certo na mão (padrão: "tocha").
+    /// </summary>
+    [RequireComponent(typeof(InteragivelPuzzle))] // E1b: Usar
+    public class GatilhoBraseiro : Gatilho, IAcionavelPuzzle
+    {
+        [Tooltip("ID do item que precisa estar na mão para acender (vazio = qualquer coisa acende).")]
+        [SerializeField] private string itemExigido = "tocha";
+
+        [SerializeField] private bool permiteApagar = false;
+
+        [Tooltip("Filho visual da chama/brilho emissivo ligado quando aceso.")]
+        [SerializeField] private GameObject visualChama;
+
+        [SerializeField] private string eventoAudio = "braseiro_acende";
+
+        // Usar (E1b): o InteragivelPuzzle chama Acionar(itemNaMao).
+        public bool Acionar(string itemNaMao)
+        {
+            if (Valor != 0)
+            {
+                if (!permiteApagar) return false;
+                Definir(0);
+                return true;
+            }
+
+            if (!string.IsNullOrEmpty(itemExigido) && !string.Equals(itemNaMao, itemExigido, StringComparison.Ordinal))
+            {
+                Partida.Instancia?.Avisar(Textos.T("puzzle.precisa_tocha"));
+                return false;
+            }
+
+            Definir(1);
+            return true;
+        }
+
+        /// <summary>Texto pronto da tabela de localização para o botão Usar (E1b).</summary>
+        public string RotuloSugerido()
+        {
+            return Valor == 0 ? Textos.T("puzzle.acender_braseiro") : Textos.T("puzzle.braseiro_aceso");
+        }
+
+        protected override void AoMudarValor(int novoValor, bool silencioso)
+        {
+            if (visualChama != null) visualChama.SetActive(novoValor != 0);
+            if (!silencioso && novoValor != 0 && !string.IsNullOrEmpty(eventoAudio))
+                SistemaAudio.Tocar(eventoAudio, transform.position);
+        }
+    }
+}

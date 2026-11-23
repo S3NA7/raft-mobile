@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Jogo.Combate;
 using Jogo.Construcao;
 using Jogo.Core;
 using Jogo.Itens;
@@ -16,7 +17,7 @@ namespace Jogo.Inimigos
     /// Se o jogador estiver nadando por perto, ele vai atrás.
     /// </summary>
     [DefaultExecutionOrder(40)]
-    public partial class Tubarao : MonoBehaviour
+    public partial class Tubarao : MonoBehaviour, IDanificavel
     {
         private enum Estado { Circulando, PreparandoAtaque, IndoAtacar, Atacando, Recuando, Fugindo, Cacando, Morto }
 
@@ -34,7 +35,22 @@ namespace Jogo.Inimigos
         private float relogioMordida;
         private float relogio;
         private int golpes;
-        private float vida;
+        private Vida vital;
+        public Faccao Faccao => Faccao.Fauna;
+        public bool Vivo => estado != Estado.Morto && vital != null && vital.Vivo;
+        private void PrepararVida()
+        {
+            if (vital != null) return;
+            vital = GetComponent<Vida>() ?? gameObject.AddComponent<Vida>();
+            var b = Balanceamento.Atual;
+            vital.Configurar(new EstadoVida(b.vidaTubarao, b.vidaTubarao, Faccao.Fauna, b.invencibilidadeTubarao));
+            vital.Ferida += AoReceberDano;
+        }
+        public void ReceberDano(in Dano dano)
+        {
+            if (estado == Estado.Morto) return;
+            PrepararVida(); vital.ReceberDano(dano);
+        }
         private Vector3 direcaoFuga;
         private float piscar;
         private Vector2 ladoAtaque;
@@ -54,7 +70,6 @@ namespace Jogo.Inimigos
         private bool criouConfiguracao;
         private TrailRenderer rastro;
         private FlutuacaoJangada flutuacaoJangada;
-        private bool buscouFlutuacao;
         private Vector3 posicaoJangadaAnterior;
         private bool temPosicaoJangadaAnterior;
         private float velocidadeJangadaAtual;
@@ -98,6 +113,7 @@ namespace Jogo.Inimigos
 
         private void Awake()
         {
+            if (jangada != null) flutuacaoJangada = jangada.GetComponent<FlutuacaoJangada>();
             if (nado == null)
             {
                 nado = ScriptableObject.CreateInstance<ConfiguracaoNadoTubarao>();
@@ -106,7 +122,8 @@ namespace Jogo.Inimigos
             blocoPiscar = new MaterialPropertyBlock();
             MontarVisual();
             MontarRastro();
-            vida = Balanceamento.Atual.vidaTubarao;
+            PrepararVida();
+            vital.Restaurar(Balanceamento.Atual.vidaTubarao);
         }
 
         private void OnEnable() => OrigemFlutuante.AntesDeRecentrar += AntesDeRecentrar;
@@ -146,6 +163,7 @@ namespace Jogo.Inimigos
             if (partida != null && partida.Estado.tubaraoRenasceEm >= 0f)
             {
                 estado = Estado.Morto;
+                vital.Restaurar(0f);
                 corpo.gameObject.SetActive(false);
             }
         }
@@ -278,7 +296,7 @@ namespace Jogo.Inimigos
                     {
                         IniciarPatrulha();
                         golpes = 0;
-                        vida = Mathf.Min(b.vidaTubarao, vida + b.vidaTubarao * 0.3f);
+                        vital.Curar(b.vidaTubarao * 0.3f);
                     }
                     break;
 
@@ -401,18 +419,22 @@ namespace Jogo.Inimigos
             return paraTubarao.magnitude < alcance && Vector3.Angle(origem.forward, paraTubarao) < 40f;
         }
 
-        public void Atingir()
+        public void Atingir() => ReceberDano(new Dano(Balanceamento.Atual.danoLanca,
+            TipoDano.Perfuracao, Faccao.Jogador, "jogador", transform.position,
+            jogador != null ? transform.position - jogador.transform.position : Vector3.zero));
+
+        private void AoReceberDano(Dano dano)
         {
             if (estado == Estado.Morto) return;
 
             Partida partida = Partida.Instancia;
             Balanceamento b = Balanceamento.Atual;
             golpes++;
-            vida -= b.danoLanca;
+            partida.Eventos.AvisarTubaraoAtingido(dano);
             Respingos.Em(NaSuperficie(transform.position), 1.2f);
             piscar = 0.25f;
 
-            if (vida <= 0f)
+            if (!vital.Vivo)
             {
                 Morrer();
                 return;
@@ -435,6 +457,7 @@ namespace Jogo.Inimigos
             DefinirDirecaoFuga(direcaoAfastar);
             partida.Estado.ataquesRepelidos++;
             Agendar(b.tempoFugindo);
+            partida.Eventos.AvisarTubaraoEspantado();
             partida.Avisar(Textos.T("aviso.tubarao_fugiu"));
         }
 
@@ -453,7 +476,7 @@ namespace Jogo.Inimigos
             ItemDefinicao carne = BancoItens.Item("carne_tubarao");
             if (carne != null)
             {
-                for (int i = 0; i < 2; i++)
+                for (int i = 0; i < b.carnePorTubarao; i++)
                 {
                     Vector3 posicao = transform.position + new Vector3(Random.Range(-0.6f, 0.6f), 0f, Random.Range(-0.6f, 0.6f));
                     posicao.y = 0f;
@@ -467,12 +490,14 @@ namespace Jogo.Inimigos
             corpo.gameObject.SetActive(false);
             partida.Estado.ataquesRepelidos++;
             Agendar(b.tempoRenascerTubarao);
+            partida.Eventos.AvisarTubaraoMorto();
             partida.Avisar(Textos.T("aviso.tubarao_morto"));
         }
 
         private void Renascer()
         {
-            vida = Balanceamento.Atual.vidaTubarao;
+            PrepararVida();
+            vital.Restaurar(Balanceamento.Atual.vidaTubarao);
             golpes = 0;
             piscar = 0f;
             inclinacaoCurva = 0f;

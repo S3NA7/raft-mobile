@@ -16,6 +16,16 @@ MonoBehaviour:
   nome: Horta
   cor: {r: 0.45, g: 0.65, b: 0.3, a: 1}
   forma: 10
+  versaoDados: 2
+  categoria: 4
+  pilhaMaxima: 99
+  equipavel: 0
+  sempreDisponivel: 0
+  ordemBarra: 0
+  acaoPrincipal: 0
+  efeitos: []
+  prefabVisual: {fileID: 0}
+  icone: {fileID: 21300000, guid: f9d024920f6fd4a4abd52628ca62811a, type: 3}
   fome: 0
   sede: 0
   sobraAoUsar: 

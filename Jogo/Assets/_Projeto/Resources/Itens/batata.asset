@@ -16,6 +16,31 @@ MonoBehaviour:
   nome: Batata crua
   cor: {r: 0.76, g: 0.6, b: 0.36, a: 1}
   forma: 4
+  versaoDados: 2
+  categoria: 1
+  pilhaMaxima: 99
+  equipavel: 0
+  sempreDisponivel: 0
+  ordemBarra: 0
+  acaoPrincipal: 0
+  efeitos:
+  - {fileID: 5705315736856882874}
+  prefabVisual: {fileID: 0}
+  icone: {fileID: 0}
   fome: 6
   sede: 0
   sobraAoUsar: 
+--- !u!114 &5705315736856882874
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c58c7879792fc745848764fb8cf7823, type: 3}
+  m_Name: Efeito batata
+  m_EditorClassIdentifier: Jogo.Core::Jogo.Itens.EfeitoComerBeber
+  fome: 6
+  sede: 0

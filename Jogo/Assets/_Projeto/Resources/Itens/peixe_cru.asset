@@ -16,6 +16,31 @@ MonoBehaviour:
   nome: Peixe cru
   cor: {r: 0.62, g: 0.75, b: 0.85, a: 1}
   forma: 12
+  versaoDados: 2
+  categoria: 1
+  pilhaMaxima: 99
+  equipavel: 0
+  sempreDisponivel: 0
+  ordemBarra: 0
+  acaoPrincipal: 0
+  efeitos:
+  - {fileID: 5169185389846223646}
+  prefabVisual: {fileID: 0}
+  icone: {fileID: 0}
   fome: 8
   sede: 0
   sobraAoUsar: 
+--- !u!114 &5169185389846223646
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c58c7879792fc745848764fb8cf7823, type: 3}
+  m_Name: Efeito peixe_cru
+  m_EditorClassIdentifier: Jogo.Core::Jogo.Itens.EfeitoComerBeber
+  fome: 8
+  sede: 0

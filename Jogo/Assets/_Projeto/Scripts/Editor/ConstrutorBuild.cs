@@ -63,7 +63,8 @@ namespace Jogo.Ferramentas
                 int posicao = Array.IndexOf(argumentos, "-comparacaoApi");
                 string api = posicao >= 0 && posicao + 1 < argumentos.Length ? argumentos[posicao + 1] : null;
                 bool estresse = argumentos.Contains("-cenaEstresse");
-                codigo = Construir(desenvolvimento, api, estresse) != null ? 0 : 1;
+                bool prototipo = argumentos.Contains("-prototipoE1c");
+                codigo = Construir(desenvolvimento, api, estresse || prototipo, prototipo) != null ? 0 : 1;
             }
             catch (Exception erro)
             {
@@ -72,8 +73,11 @@ namespace Jogo.Ferramentas
             if (Application.isBatchMode) EditorApplication.Exit(codigo);
         }
 
+        /// <summary>Ilha de teste aditiva do protótipo E1c (montada por MontarPrototipoE1c).</summary>
+        private const string CenaIlhaTeste = "Assets/_Projeto/Cenas/IlhaTeste.unity";
+
         /// <summary>Gera o APK. Devolve o caminho do APK pronto, ou null se falhou.</summary>
-        private static string Construir(bool desenvolvimento, string apiComparacao, bool estresse)
+        private static string Construir(bool desenvolvimento, string apiComparacao, bool estresse, bool prototipo = false)
         {
             // No terminal, o "-buildTarget Android" já abre o Unity no Android. Trocar aqui não daria
             // tempo de recompilar os scripts antes do build.
@@ -100,9 +104,17 @@ namespace Jogo.Ferramentas
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false; // gerar o APK, não um projeto do Android Studio
 
             // APK de estresse: só a cena de estresse (C0-07), que não usa o save do jogador.
-            string[] cenas = estresse
+            // APK do protótipo E1c (GDD v1.1): cena de estresse + a ilha de teste carregada como cena aditiva.
+            string[] cenas = prototipo
+                ? new[] { MontarCenaEstresse.CaminhoCena, CenaIlhaTeste }
+                : estresse
                 ? new[] { MontarCenaEstresse.CaminhoCena }
                 : EditorBuildSettings.scenes.Where(c => c.enabled).Select(c => c.path).ToArray();
+            if (prototipo && AssetDatabase.LoadAssetAtPath<SceneAsset>(CenaIlhaTeste) == null)
+            {
+                Debug.LogError($"{Marca} ERRO: falta a cena {CenaIlhaTeste}. Rode antes Jogo.Ferramentas.MontarPrototipoE1c.Montar.");
+                return null;
+            }
             if (cenas.Length == 0)
             {
                 Debug.LogError($"{Marca} ERRO: nenhuma cena marcada em File > Build Profiles.");
@@ -114,7 +126,7 @@ namespace Jogo.Ferramentas
                 return null;
             }
 
-            string nome = estresse ? "jogo-estresse" : (apiComparacao != null ? "jogo-comparacao" : "jogo-teste");
+            string nome = prototipo ? "jogo-prototipo" : estresse ? "jogo-estresse" : (apiComparacao != null ? "jogo-comparacao" : "jogo-teste");
             if (apiComparacao != null) nome += "-" + apiComparacao;
             string final = Path.Combine(PastaBuilds, nome + ".apk");
             // Gera num arquivo temporário; o APK oficial só é trocado se o build der certo.
@@ -124,7 +136,10 @@ namespace Jogo.Ferramentas
 
             BuildOptions opcoes = BuildOptions.None;
             if (desenvolvimento) opcoes |= BuildOptions.Development | BuildOptions.ConnectWithProfiler;
-            string[] simbolos = apiComparacao != null ? new[] { SimboloTeste, SimboloComparacao } : new[] { SimboloTeste };
+            var listaSimbolos = new System.Collections.Generic.List<string> { SimboloTeste };
+            if (apiComparacao != null) listaSimbolos.Add(SimboloComparacao);
+            if (prototipo) listaSimbolos.Add("PROTOTIPO_E1C"); // independente da comparação de API
+            string[] simbolos = listaSimbolos.ToArray();
 
             var configuracao = new BuildPlayerOptions
             {

@@ -84,7 +84,7 @@ namespace Jogo.Mundo
             var raiz = new GameObject(item.nome);
             raiz.transform.position = posicao;
             Transform t = raiz.transform;
-            GameObject modelo = CarregarModeloItem(item.id);
+            GameObject modelo = item.prefabVisual != null ? item.prefabVisual : CarregarModeloItem(item.id);
             if (modelo != null)
             {
                 // Só monta quando o pool está vazio. A raiz continua pertencendo ao ItemFlutuante.
@@ -320,7 +320,8 @@ namespace Jogo.Mundo
         public static GameObject CriarFerramenta(string id, Transform mao)
         {
             // P4-04: ferramenta modelada no Blender (Resources/Modelos/Ferramentas); sem ela, as primitivas.
-            var modelo = Resources.Load<GameObject>("Modelos/Ferramentas/" + id);
+            var item = BancoItens.Item(id);
+            var modelo = item != null && item.prefabVisual != null ? item.prefabVisual : Resources.Load<GameObject>("Modelos/Ferramentas/" + id);
             if (modelo != null)
             {
                 GameObject pronta = Object.Instantiate(modelo, mao, false);

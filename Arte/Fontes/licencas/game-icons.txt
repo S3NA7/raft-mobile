@@ -29,3 +29,11 @@ ic_plastico -> delapouite/water-bottle
 ic_corda -> delapouite/rope-coil
 ic_folha -> delapouite/solid-leaf
 ic_pedra -> delapouite/stone-pile
+ic_xp -> delapouite/star-formation
+ic_bussola -> lorc/compass
+ic_ilha -> delapouite/island
+ic_diario -> lorc/scroll-unfurled
+ic_calor -> delapouite/thermometer-hot
+ic_navio -> lorc/galleon
+ic_aviao -> skoll/airplane
+ic_drop -> lorc/parachute

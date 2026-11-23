@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Jogo.Core;
+using Jogo.Interacao;
 using Jogo.Itens;
 using UnityEngine;
 
@@ -9,7 +10,7 @@ namespace Jogo.Mundo
     /// Um item solto no mundo: boiando no mar (entulho) ou parado no chão da ilha.
     /// Pode ser pego com o gancho (no mar) ou com o botão Usar (de perto).
     /// </summary>
-    public class ItemFlutuante : MonoBehaviour
+    public class ItemFlutuante : MonoBehaviour, IInteragivel
     {
         /// <summary>Todos os itens soltos agora. Usado pelo gancho e pela interação.</summary>
         public static readonly List<ItemFlutuante> Todos = new List<ItemFlutuante>();
@@ -27,6 +28,28 @@ namespace Jogo.Mundo
         public string IdIlha { get; set; }
 
         private float fase;
+        private string rotulo;
+        private int versaoRotulo = -1;
+        public int Prioridade => 100;
+        public bool PodeInteragir(in ContextoInteracao contexto) => contexto.capacidades != null &&
+            isActiveAndEnabled && !Preso && Definicao != null;
+        public string Rotulo(in ContextoInteracao contexto)
+        {
+            if (!PodeInteragir(contexto)) return null;
+            if (rotulo == null || versaoRotulo != Textos.Versao)
+            { rotulo = Textos.F("interacao.pegar", BancoItens.Nome(Definicao.id)); versaoRotulo = Textos.Versao; }
+            return rotulo;
+        }
+        public ResultadoInteracao Interagir(in ContextoInteracao contexto)
+        {
+            if (!PodeInteragir(contexto)) return ResultadoInteracao.Indisponivel;
+            var posicao = transform.position; bool agua = Boiando; string id = Definicao.id;
+            Preso = true;
+            contexto.capacidades.Coletar(Definicao, Quantidade);
+            contexto.capacidades.RegistrarColetaIlha(IdIlha);
+            Devolver(); EfeitosColeta.AoColetar(id, posicao, agua);
+            return ResultadoInteracao.Concluida;
+        }
 
         /// <summary>Itens que saíram de cena ficam guardados aqui para voltar (sem criar e destruir).</summary>
         private static PoolObjetos pool = new PoolObjetos("Pool de itens");
@@ -82,6 +105,7 @@ namespace Jogo.Mundo
         public void Configurar(ItemDefinicao definicao, int quantidade)
         {
             Definicao = definicao;
+            rotulo = null;
             Quantidade = Mathf.Max(1, quantidade);
             fase = Random.value * 10f;
             Preso = false;
@@ -89,8 +113,8 @@ namespace Jogo.Mundo
             IdIlha = null;
         }
 
-        private void OnEnable() => Todos.Add(this);
-        private void OnDisable() => Todos.Remove(this);
+        private void OnEnable() { Todos.Add(this); RegistroInteracao.RegistrarCone(this, transform); }
+        private void OnDisable() { Todos.Remove(this); RegistroInteracao.RemoverCone(this); }
 
         private void Update()
         {

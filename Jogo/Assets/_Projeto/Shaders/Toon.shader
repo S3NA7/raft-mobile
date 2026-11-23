@@ -93,6 +93,8 @@ Shader "Jogo/Toon"
         float _CausticasForca;
         float4 _OrigemMundo;
         float4 _SolDirecao; // CicloDia: direção para o SOL, mesmo quando a luz principal é a lua.
+        float4 _TochaPosicaoRaio; // LuzTocha: xyz = posição no mundo, w = raio (<= 0 desliga).
+        half4 _TochaCor;          // LuzTocha: rgb = cor linear * intensidade.
 
         struct EntradaObjeto
         {
@@ -261,7 +263,7 @@ Shader "Jogo/Toon"
                 half difusa = LuzEmFaixas(incidencia) * visibilidade;
                 half3 ambiente = max(SampleSH(normal), half3(0, 0, 0));
                 half3 tinta = lerp(_CorSombra.rgb, half3(1, 1, 1), difusa);
-                // Sem luzes adicionais: custo fixo por objeto, sem laço por pixel no celular.
+                // Sem Additional Lights do URP: custo fixo por objeto, sem laço por pixel no celular.
                 half3 cor = corBase.rgb * tinta * (ambiente + luz.color * difusa);
 
                 half3 meioVetor = SafeNormalize(luz.direction + paraCamera);
@@ -271,6 +273,23 @@ Shader "Jogo/Toon"
                 half borda = 1.0h - saturate(dot(normal, paraCamera));
                 borda = borda * borda * borda * _BordaForca * incidencia * visibilidade;
                 cor += luz.color * (brilho + _BordaCor.rgb * borda);
+
+                // E1c: uma luz pontual global (tocha), igual nos perfis Baixo, Médio e Alto.
+                // Condição uniforme (global): raio <= 0 pula o bloco sem afetar fwidth nem custar GPU.
+                UNITY_BRANCH
+                if (_TochaPosicaoRaio.w > 0.0)
+                {
+                    float3 paraTocha = _TochaPosicaoRaio.xyz - entrada.posicaoMundo;
+                    float distQuad = dot(paraTocha, paraTocha);
+                    float invRaio = rcp(_TochaPosicaoRaio.w);
+                    half distNormQuad = saturate((half)(distQuad * (invRaio * invRaio)));
+                    half atenuacao = 1.0h - distNormQuad;
+                    atenuacao *= atenuacao;
+                    half3 dirTocha = (half3)(paraTocha * rsqrt(max(distQuad, 0.0001)));
+                    half incTocha = saturate(dot(normal, dirTocha));
+                    half difusaTocha = LuzEmFaixas(incTocha) * atenuacao;
+                    cor += corBase.rgb * _TochaCor.rgb * difusaTocha;
+                }
 
                 // Derivadas FORA do branch: GRAD mantém mipmaps corretos em Vulkan/GLES3.
                 float2 posicaoAbsoluta = entrada.posicaoMundo.xz + _OrigemMundo.xz;

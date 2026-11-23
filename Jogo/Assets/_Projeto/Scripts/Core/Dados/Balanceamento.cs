@@ -10,6 +10,13 @@ namespace Jogo.Core
     public class Balanceamento : ScriptableObject
     {
         [Header("Sobrevivência (0 a 100)")]
+        public float vidaMaximaJogador = 100f;
+        public float vidaAposDesmaio = 60f;
+        public float vidaMaximaFundacao = 100f;
+        // Zero preserva a cadência atual. O componente já aceita uma janela curta por alvo.
+        [Min(0f)] public float invencibilidadeJogador = 0f;
+        [Min(0f)] public float invencibilidadeTubarao = 0f;
+        public int carnePorTubarao = 2;
         public float fomePorMinuto = 5f;
         public float sedePorMinuto = 7f;
         [Tooltip("Vida perdida por segundo quando a fome ou a sede chegam a zero.")]
@@ -25,6 +32,9 @@ namespace Jogo.Core
         public int paredeTabuas = 2;
         public int paredeCordas = 1;
         public int consertoTabuas = 1;
+        public int ancoraTabuas = 6;
+        public int ancoraCordas = 4;
+        public int ancoraPlasticos = 2;
 
         [Header("Estações (segundos)")]
         public float tempoPurificar = 20f;

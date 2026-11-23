@@ -4,7 +4,7 @@ namespace Jogo.Inimigos
 {
     /// <summary>Ajustes visuais; não altera vida, dano ou os intervalos do Balanceamento.</summary>
     [CreateAssetMenu(fileName = "NadoTubarao", menuName = "Jogo/Nado do tubarão")]
-    internal sealed class ConfiguracaoNadoTubarao : ScriptableObject
+    public sealed class ConfiguracaoNadoTubarao : ScriptableObject
     {
         [SerializeField, Min(0f)] internal float margemPatrulha = 5f;
         [SerializeField, Min(0f)] internal float variacaoRaio = 1.1f;

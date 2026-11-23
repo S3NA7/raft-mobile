@@ -33,11 +33,6 @@ namespace Jogo.Inimigos
 
         private float LerVelocidadeJangada(float dt)
         {
-            if (!buscouFlutuacao && jangada != null)
-            {
-                flutuacaoJangada = jangada.GetComponent<FlutuacaoJangada>();
-                buscouFlutuacao = true;
-            }
             if (flutuacaoJangada != null)
             {
                 Vector3 vJangada = flutuacaoJangada.VelocidadeAtual;

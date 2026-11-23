@@ -43,9 +43,21 @@ namespace Jogo.Mundo
         {
             Camera camera = Camera.main;
             if (camera != null) EnviarEntulhos(camera.transform.position);
-            Shader.SetGlobalVector(IdIlha, ilha != null && ilha.isActiveAndEnabled
+
+            // O mar recorta UMA ilha (GDD 0.1): a mais perto entre a comum e a temática carregada (E4).
+            Vector4 escolhida = ilha != null && ilha.isActiveAndEnabled
                 ? new Vector4(ilha.transform.position.x, 0f, ilha.transform.position.z, raioPraiaIlha)
-                : Vector4.zero);
+                : Vector4.zero;
+            if (SistemaIlhas.IlhaCarregada(out Vector3 centro, out float raio))
+            {
+                Vector3 referencia = camera != null ? camera.transform.position : centro;
+                float distTematica = (new Vector2(centro.x, centro.z) - new Vector2(referencia.x, referencia.z)).sqrMagnitude;
+                float distComum = escolhida.w > 0f
+                    ? (new Vector2(escolhida.x, escolhida.z) - new Vector2(referencia.x, referencia.z)).sqrMagnitude
+                    : float.MaxValue;
+                if (distTematica < distComum) escolhida = new Vector4(centro.x, 0f, centro.z, raio);
+            }
+            Shader.SetGlobalVector(IdIlha, escolhida);
         }
 
         /// <summary>Escolhe os mais perto com inserção ordenada num vetor fixo (sem lista nova).</summary>

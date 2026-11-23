@@ -24,7 +24,7 @@ PALETA = {
     "nadadeira": "466486", "noite": "1B2A55", "branco": "F4FFFF",
     "boca": "633D61", "batata": "C99764", "olhinho": "8A5A34",
 }
-LIMITES = {"Mao": (700, 1200), "Gancho": (300, 600), "Vara": (300, 600),
+LIMITES = {"Mao": (1500, 2500), "Gancho": (300, 600), "Vara": (300, 600),
            "Lanca": (200, 400), "Tubarao": (1200, 2000),
            "Batata": (150, 300), "RoloCorda": (150, 300)}
 
@@ -159,31 +159,445 @@ def espiral(m, centro, raio, altura, voltas, espessura, cor="corda", passos=24, 
     aneis(m, pontos, [espessura] * len(pontos), cor, lados)
 
 
+# ---------- Mão e antebraço em primeira pessoa (modelo estilizado low-poly) ----------
+
+_CORES_MAO = {
+    "pele_base": "DA9F76",
+    "pele_luz": "E6B28C",
+    "pele_ao": "B57654",
+    "pele_unha": "F1D5C1",
+    "manga_base": "6C97B2",
+    "manga_luz": "81ACC6",
+    "manga_sombra": "527A96",
+    "bainha": "4D7D9F",
+    "bainha_luz": "608FAF",
+    "manga_dentro": "2A475E",
+}
+
+
+def _rgb_linear(hex_str):
+    valores = [int(hex_str[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in valores)
+
+
+_RGB_MAO = {nome: _rgb_linear(codigo) for nome, codigo in _CORES_MAO.items()}
+
+
+def _quantizar_cor(rgb):
+    # Múltiplos de 0.004 nunca caem em .xxx5, evitando desvios no round(c, 3) ao reimportar o FBX.
+    return tuple(round(max(0.0, min(1.0, c)) * 250.0) / 250.0 for c in rgb) + (1.0,)
+
+
+def _misturar_mao(nome_a, nome_b, fator):
+    t = max(0.0, min(1.0, fator))
+    ca, cb = _RGB_MAO[nome_a], _RGB_MAO[nome_b]
+    return _quantizar_cor(tuple(a * (1.0 - t) + b * t for a, b in zip(ca, cb)))
+
+
+def _cor_pele(luz=0.0, ao=0.0, unha=0.0):
+    base = _RGB_MAO["pele_base"]
+    if luz > 0.0:
+        t = min(1.0, luz)
+        clara = _RGB_MAO["pele_luz"]
+        base = tuple(a * (1.0 - t) + b * t for a, b in zip(base, clara))
+    if ao > 0.0:
+        t = min(1.0, ao)
+        escura = _RGB_MAO["pele_ao"]
+        base = tuple(a * (1.0 - t) + b * t for a, b in zip(base, escura))
+    if unha > 0.0:
+        t = min(1.0, unha)
+        alvo = _RGB_MAO["pele_unha"]
+        base = tuple(a * (1.0 - t) + b * t for a, b in zip(base, alvo))
+    return _quantizar_cor(base)
+
+
+class _MalhaMao:
+    """Malha exclusiva da mão: cor suave por vértice e controle de bordas vivas só na manga."""
+
+    def __init__(self, nome):
+        self.nome = nome
+        self.vertices = []
+        self.cores_vertice = []
+        self.faces = []
+        self.faces_vivas = []
+
+    def juntar_tubo(self, aneis_pts, aneis_cores, polo_inicio, cor_inicio, polo_fim, cor_fim, bordas_vivas=False):
+        """Liga anéis fechados com pólos arredondados nas duas pontas (superfície 100% fechada)."""
+        lados = len(aneis_pts[0])
+        n_aneis = len(aneis_pts)
+        idx_inicio = len(self.vertices)
+        self.vertices.append(polo_inicio)
+        self.cores_vertice.append(cor_inicio)
+
+        base_aneis = len(self.vertices)
+        for pts, cores in zip(aneis_pts, aneis_cores):
+            self.vertices.extend(pts)
+            self.cores_vertice.extend(cores)
+
+        idx_fim = len(self.vertices)
+        self.vertices.append(polo_fim)
+        self.cores_vertice.append(cor_fim)
+
+        novas_faces = []
+        for j in range(lados):
+            k = (j + 1) % lados
+            novas_faces.append((idx_inicio, base_aneis + k, base_aneis + j))
+        for i in range(n_aneis - 1):
+            a0 = base_aneis + i * lados
+            a1 = base_aneis + (i + 1) * lados
+            for j in range(lados):
+                k = (j + 1) % lados
+                novas_faces.append((a0 + j, a0 + k, a1 + k, a1 + j))
+        ultimo = base_aneis + (n_aneis - 1) * lados
+        for j in range(lados):
+            k = (j + 1) % lados
+            novas_faces.append((ultimo + j, ultimo + k, idx_fim))
+
+        self.faces.extend(novas_faces)
+        self.faces_vivas.extend([bordas_vivas] * len(novas_faces))
+
+    def objeto(self, material):
+        dados = bpy.data.meshes.new(self.nome)
+        dados.from_pydata([para_blender(p) for p in self.vertices], [], self.faces)
+        dados.materials.append(material)
+
+        bm = bmesh.new()
+        bm.from_mesh(dados)
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        assert all(a.is_manifold for a in bm.edges), self.nome + ": superfície aberta"
+        bm.faces.ensure_lookup_table()
+        bm.faces.index_update()
+        for face in bm.faces:
+            face.smooth = True
+        limite_vivo = math.radians(32)
+        for aresta in bm.edges:
+            if any(self.faces_vivas[f.index] for f in aresta.link_faces):
+                aresta.smooth = aresta.calc_face_angle(0.0) <= limite_vivo
+            else:
+                aresta.smooth = True
+        bm.to_mesh(dados)
+        bm.free()
+
+        atributo = dados.color_attributes.new(name="Cor", type="FLOAT_COLOR", domain="CORNER")
+        for face in dados.polygons:
+            for indice in face.loop_indices:
+                atributo.data[indice].color = self.cores_vertice[dados.loops[indice].vertex_index]
+        dados.color_attributes.active_color = atributo
+
+        obj = bpy.data.objects.new(self.nome, dados)
+        bpy.context.collection.objects.link(obj)
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        triangulos = obj.modifiers.new("Triangulação final", "TRIANGULATE")
+        bpy.ops.object.modifier_apply(modifier=triangulos.name)
+        dados.update()
+        return obj
+
+
+def _antebraco_e_palma(m):
+    """Antebraço musculoso, pulso afinando e palma/dorso esculpidos com volume e concha."""
+    # (cx, cy, cz, rx, ry, concav_palma, superelipse, tenar, nos, ao_anel, ulna)
+    secoes = [
+        (0.004, -0.165, -0.540, 0.047, 0.052, 0.00, 0.00, 0.00, 0.00, 0.45, 0.0),
+        (0.008, -0.132, -0.440, 0.047, 0.052, 0.00, 0.00, 0.00, 0.00, 0.40, 0.0),
+        (0.013, -0.100, -0.350, 0.045, 0.050, 0.00, 0.00, 0.00, 0.00, 0.35, 0.0),
+        (0.017, -0.078, -0.290, 0.043, 0.048, 0.00, 0.00, 0.00, 0.00, 0.08, 0.0),
+        (0.021, -0.057, -0.230, 0.038, 0.044, 0.00, 0.00, 0.00, 0.00, 0.00, 0.0),
+        (0.025, -0.039, -0.175, 0.033, 0.040, 0.00, 0.02, 0.00, 0.00, 0.00, 0.3),
+        (0.028, -0.023, -0.125, 0.028, 0.036, 0.00, 0.06, 0.05, 0.00, 0.04, 1.0),
+        (0.031, -0.013, -0.088, 0.026, 0.040, 0.08, 0.10, 0.35, 0.00, 0.05, 0.3),
+        (0.036, -0.006, -0.052, 0.025, 0.049, 0.28, 0.14, 0.85, 0.00, 0.06, 0.0),
+        (0.043, -0.002, -0.020, 0.023, 0.056, 0.52, 0.18, 1.00, 0.15, 0.08, 0.0),
+        (0.045,  0.000,  0.005, 0.022, 0.058, 0.48, 0.22, 0.45, 0.55, 0.06, 0.0),
+        (0.045,  0.001,  0.022, 0.019, 0.056, 0.28, 0.20, 0.05, 1.00, 0.04, 0.0),
+        (0.043,  0.001,  0.033, 0.013, 0.050, 0.12, 0.12, 0.00, 0.45, 0.12, 0.0),
+        (0.039,  0.001,  0.038, 0.007, 0.040, 0.00, 0.04, 0.00, 0.00, 0.25, 0.0),
+    ]
+    lados = 16
+    ys_nos = (0.0435, 0.0145, -0.0150, -0.0415)
+    aneis_pts, aneis_cores = [], []
+
+    for cx, cy, cz, rx, ry, concav, sup, tenar, nos, ao_anel, ulna in secoes:
+        pts, cores = [], []
+        expoente = 1.0 - 0.18 * sup
+        for j in range(lados):
+            a = math.tau * j / lados
+            ca, sa = math.cos(a), math.sin(a)
+            # Seção superelíptica suave na palma/dorso: volume plano elegante em vez de tubo mole.
+            sx = math.copysign(abs(ca) ** expoente, ca)
+            sy = math.copysign(abs(sa) ** expoente, sa)
+            x = cx + rx * sx
+            y = cy + ry * sy
+            z = cz
+
+            # Concha da palma (-X) abraçando o cabo cilíndrico em XZ=(0,0).
+            if concav > 0.0 and ca < 0.0:
+                peso_palma = (-ca) ** 1.6 * (1.0 - 0.55 * sa * sa)
+                x += 0.0095 * concav * peso_palma
+
+            # Almofada tenar (base do polegar, +Y/-X) e hipotenar discreta (-Y/-X).
+            if tenar > 0.0 and ca < 0.25 and sa > 0.10:
+                peso_tenar = max(0.0, (0.25 - ca) / 1.25) * (sa ** 1.3)
+                x -= 0.010 * tenar * peso_tenar
+                y += 0.006 * tenar * peso_tenar
+            if tenar > 0.0 and ca < 0.0 and sa < -0.25:
+                peso_hipo = (-ca) * ((-sa) ** 1.4)
+                x -= 0.004 * tenar * peso_hipo
+
+            # Leve ossinho da ulna no pulso (+X/-Y).
+            if ulna > 0.0 and ca > 0.2 and sa < -0.2:
+                sal = ca * (-sa)
+                x += 0.0028 * ulna * sal
+                y -= 0.0018 * ulna * sal
+
+            # Nós dos dedos (MCP) e arco natural (indicador/médio mais à frente, mínimo recuado).
+            luz_no = 0.0
+            if nos > 0.0:
+                z += nos * (0.005 * sa - 0.003 * (1.0 - sa * sa) * (1.0 if sa < 0 else 0.0))
+                if ca > 0.25:
+                    pico = max(math.exp(-((y - yn) / 0.011) ** 2) for yn in ys_nos)
+                    x += 0.0032 * nos * ca * pico
+                    z += 0.0022 * nos * ca * pico
+                    luz_no = 0.55 * nos * ca * pico
+
+            # Cor contínua de pele: leve luz no topo/dorso/nós e AO suave na palma/borda da manga.
+            luz = max(0.0, 0.22 * max(0.0, sa) + 0.16 * max(0.0, ca) + luz_no)
+            ao = ao_anel
+            if ca < 0.0:
+                ao += 0.34 * (-ca) * (0.35 + 0.65 * concav)
+            if sa < -0.35:
+                ao += 0.14 * (-sa - 0.35)
+            pts.append((x, y, z))
+            cores.append(_cor_pele(luz=luz, ao=ao))
+        aneis_pts.append(pts)
+        aneis_cores.append(cores)
+
+    m.juntar_tubo(
+        aneis_pts, aneis_cores,
+        (0.002, -0.175, -0.552), _cor_pele(ao=0.50),
+        (0.037, 0.001, 0.042), _cor_pele(ao=0.30),
+        bordas_vivas=False,
+    )
+
+
+def _dedo_mao(m, y_base, escala_r, y_desvio, dz_mcp, alcance_graus):
+    """Dedo articulado (MCP, PIP, DIP + unha) curvado e fechado em volta do cabo em XZ=(0,0)."""
+    # (frac_angulo, raio_orbita, rx_espessura, ry_largura, saliencia_no, ao_junta, fator_unha)
+    estacoes = [
+        (0.00, 0.0440, 0.0135, 0.0145, 0.00, 0.28, 0.0),  # raiz dentro do metacarpo
+        (0.14, 0.0505, 0.0156, 0.0154, 1.00, 0.00, 0.0),  # nó MCP
+        (0.29, 0.0472, 0.0142, 0.0144, 0.00, 0.05, 0.0),  # meio falange proximal
+        (0.45, 0.0502, 0.0150, 0.0148, 0.85, 0.10, 0.0),  # junta PIP
+        (0.61, 0.0462, 0.0136, 0.0138, 0.00, 0.08, 0.0),  # meio falange média
+        (0.76, 0.0472, 0.0138, 0.0138, 0.55, 0.12, 0.0),  # junta DIP
+        (0.86, 0.0442, 0.0128, 0.0132, 0.00, 0.16, 0.25), # cutícula / base da unha
+        (0.93, 0.0418, 0.0118, 0.0126, 0.00, 0.06, 1.00), # meio da unha
+        (0.98, 0.0390, 0.0098, 0.0108, 0.00, 0.08, 0.85), # ponta da unha
+        (1.00, 0.0365, 0.0062, 0.0070, 0.00, 0.15, 0.0),  # fechamento arredondado
+    ]
+    ang_ini = math.radians(-4.0)
+    ang_fim = math.radians(alcance_graus)
+    centros = []
+    for frac, r_orb, *_ in estacoes:
+        ang = ang_ini + (ang_fim - ang_ini) * frac
+        # Na raiz/MCP acompanha o escalonamento natural dos nós no eixo Z.
+        peso_mcp = max(0.0, 1.0 - frac * 2.4)
+        x = r_orb * math.cos(ang)
+        z = r_orb * math.sin(ang) + dz_mcp * peso_mcp
+        y = y_base + y_desvio * (frac ** 1.3)
+        centros.append(Vector((x, y, z)))
+
+    lados = 12
+    cima = Vector((0.0, 1.0, 0.0))
+    aneis_pts, aneis_cores = [], []
+    for i, (frac, _, rx, ry, no, ao_junta, fator_unha) in enumerate(estacoes):
+        tangente = (centros[min(i + 1, len(centros) - 1)] - centros[max(0, i - 1)]).normalized()
+        # +u aponta sempre para o lado externo/dorsal do dedo; +v aponta para +Y.
+        u = cima.cross(tangente).normalized()
+        v = tangente.cross(u).normalized()
+        rx_s = rx * escala_r
+        ry_s = ry * escala_r
+        pts, cores = [], []
+        for j in range(lados):
+            a = math.tau * j / lados
+            ca, sa = math.cos(a), math.sin(a)
+            # Achatamento leve no lado palmar (-u) encostado no cabo e na placa da unha (+u).
+            du = rx_s * ca
+            dv = ry_s * sa
+            if ca < 0.0:
+                du *= 0.88
+            if no > 0.0 and ca > 0.15:
+                du += 0.0020 * escala_r * no * (ca ** 1.6)
+            if fator_unha > 0.3 and ca > 0.55:
+                du -= 0.0010 * escala_r * fator_unha * (ca - 0.55)
+            p = centros[i] + u * du + v * dv
+            pts.append(tuple(p))
+
+            # Variação sutil de pele: nós claros, vãos entre dedos e lado interno com AO quente.
+            luz = 0.0
+            ao = 0.06 * (1.0 - frac)
+            if ca > 0.2:
+                luz += 0.24 * ca + 0.38 * no * (ca ** 1.5)
+            if ca < 0.0:
+                ao += 0.42 * (-ca) + 0.35 * ao_junta * (-ca)
+            # Sombra quente nas fendas entre dedos vizinhos (+v e -v).
+            ao += 0.28 * (abs(sa) ** 2.2)
+
+            unha = 0.0
+            if fator_unha > 0.0 and ca > 0.58 and abs(sa) < 0.72:
+                unha = fator_unha * min(1.0, (ca - 0.58) / 0.28)
+                ao *= 0.25
+                luz *= 0.35
+            elif fator_unha > 0.0 and fator_unha < 0.4 and ca > 0.50:
+                # Cutícula discreta antes da unha.
+                ao += 0.18 * ca
+            cores.append(_cor_pele(luz=luz, ao=ao, unha=unha))
+        aneis_pts.append(pts)
+        aneis_cores.append(cores)
+
+    t0 = (centros[1] - centros[0]).normalized()
+    t1 = (centros[-1] - centros[-2]).normalized()
+    m.juntar_tubo(
+        aneis_pts, aneis_cores,
+        tuple(centros[0] - t0 * 0.004), _cor_pele(ao=0.35),
+        tuple(centros[-1] + t1 * 0.0045), _cor_pele(ao=0.18),
+        bordas_vivas=False,
+    )
+
+
+def _polegar_mao(m):
+    """Polegar da mão direita nascendo da almofada tenar e fechando por cima do cabo/indicador."""
+    # (centro, dorsal_alvo, ru, rv, no, fator_unha)
+    estacoes = [
+        (( 0.015, 0.012, -0.072), (-0.70, 0.55, -0.20), 0.0220, 0.0250, 0.0, 0.0),  # raiz na palma
+        ((-0.008, 0.028, -0.052), (-0.75, 0.60, -0.10), 0.0250, 0.0270, 0.0, 0.0),  # eminência tenar
+        ((-0.029, 0.044, -0.030), (-0.78, 0.62,  0.00), 0.0205, 0.0215, 0.2, 0.0),  # metacarpo
+        ((-0.042, 0.056, -0.008), (-0.76, 0.64,  0.10), 0.0172, 0.0186, 0.9, 0.0),  # junta MCP
+        ((-0.041, 0.062,  0.012), (-0.68, 0.72,  0.18), 0.0154, 0.0172, 0.0, 0.0),  # falange proximal
+        ((-0.032, 0.065,  0.030), (-0.52, 0.80,  0.28), 0.0156, 0.0172, 0.7, 0.0),  # junta IP
+        ((-0.019, 0.065,  0.043), (-0.36, 0.86,  0.36), 0.0140, 0.0164, 0.0, 0.25), # cutícula
+        ((-0.005, 0.062,  0.051), (-0.25, 0.88,  0.40), 0.0124, 0.0154, 0.0, 1.00), # meio da unha
+        (( 0.008, 0.058,  0.055), (-0.18, 0.88,  0.42), 0.0098, 0.0124, 0.0, 0.85), # ponta da unha
+        (( 0.014, 0.055,  0.056), (-0.15, 0.88,  0.42), 0.0056, 0.0072, 0.0, 0.0),  # fechamento
+    ]
+    centros = [Vector(e[0]) for e in estacoes]
+    lados = 12
+    aneis_pts, aneis_cores = [], []
+
+    for i, (_, dorsal_alvo, ru, rv, no, fator_unha) in enumerate(estacoes):
+        tangente = (centros[min(i + 1, len(centros) - 1)] - centros[max(0, i - 1)]).normalized()
+        alvo = Vector(dorsal_alvo)
+        u = (alvo - tangente * alvo.dot(tangente)).normalized()
+        v = tangente.cross(u).normalized()
+        pts, cores = [], []
+        for j in range(lados):
+            a = math.tau * j / lados
+            ca, sa = math.cos(a), math.sin(a)
+            du = ru * ca
+            dv = rv * sa
+            if ca < 0.0:
+                du *= 0.90
+            if no > 0.0 and ca > 0.2:
+                du += 0.0020 * no * (ca ** 1.5)
+            if fator_unha > 0.3 and ca > 0.55:
+                du -= 0.0010 * fator_unha * (ca - 0.55)
+            pts.append(tuple(centros[i] + u * du + v * dv))
+
+            luz = 0.0
+            ao = 0.0
+            if ca > 0.2:
+                luz += 0.28 * ca + 0.35 * no * (ca ** 1.5)
+            if ca < 0.0:
+                ao += 0.38 * (-ca)
+            if i <= 1:
+                ao += 0.14 * (2 - i) * 0.5
+            unha = 0.0
+            if fator_unha > 0.0 and ca > 0.56 and abs(sa) < 0.76:
+                unha = fator_unha * min(1.0, (ca - 0.56) / 0.26)
+                ao *= 0.25
+                luz *= 0.35
+            elif fator_unha > 0.0 and fator_unha < 0.4 and ca > 0.50:
+                ao += 0.18 * ca
+            cores.append(_cor_pele(luz=luz, ao=ao, unha=unha))
+        aneis_pts.append(pts)
+        aneis_cores.append(cores)
+
+    t0 = (centros[1] - centros[0]).normalized()
+    t1 = (centros[-1] - centros[-2]).normalized()
+    m.juntar_tubo(
+        aneis_pts, aneis_cores,
+        tuple(centros[0] - t0 * 0.005), _cor_pele(ao=0.35),
+        tuple(centros[-1] + t1 * 0.0045), _cor_pele(ao=0.14),
+        bordas_vivas=False,
+    )
+
+
+def _manga_mao(m):
+    """Manga da camisa azul-acinzentada com bainha dobrada, forro interno escuro e bordas vivas."""
+    # Eixo alinhado ao antebraço (z = -0.290 em (0.017, -0.078)).
+    def eixo_braco(z):
+        dz = z + 0.290
+        return Vector((0.017 + 0.052 * dz, -0.078 + 0.348 * dz, z))
+
+    direcao = (eixo_braco(-0.290) - eixo_braco(-0.680)).normalized()
+    u = Vector((0.0, 1.0, 0.0)).cross(direcao).normalized()
+    v = direcao.cross(u).normalized()
+
+    # (z, rx, ry, prega, cor_base, cor_topo, cor_baixo)
+    aneis_def = [
+        (-0.680, 0.062, 0.068, 0.0018, "manga_base",   "manga_luz",   "manga_sombra"),
+        (-0.590, 0.065, 0.071, 0.0022, "manga_base",   "manga_luz",   "manga_sombra"),
+        (-0.490, 0.062, 0.068, 0.0024, "manga_base",   "manga_luz",   "manga_sombra"),
+        (-0.395, 0.059, 0.065, 0.0018, "manga_base",   "manga_base",  "manga_sombra"),
+        (-0.378, 0.058, 0.064, 0.0010, "manga_sombra", "manga_sombra","manga_dentro"),  # vinco sob a bainha
+        (-0.374, 0.066, 0.072, 0.0012, "bainha",       "bainha_luz",  "manga_sombra"),  # degrau da dobra
+        (-0.342, 0.065, 0.071, 0.0014, "bainha",       "bainha_luz",  "manga_sombra"),  # meio da bainha
+        (-0.314, 0.064, 0.070, 0.0010, "bainha_luz",   "bainha_luz",  "bainha"),        # borda externa da boca
+        (-0.308, 0.060, 0.066, 0.0005, "bainha",       "bainha_luz",  "manga_sombra"),  # chanfro frontal
+        (-0.312, 0.054, 0.060, 0.0000, "manga_dentro", "manga_dentro","manga_dentro"),  # entrada do forro
+        (-0.355, 0.049, 0.055, 0.0000, "manga_dentro", "manga_dentro","manga_dentro"),  # forro interno
+        (-0.395, 0.036, 0.040, 0.0000, "manga_dentro", "manga_dentro","manga_dentro"),  # fundo do forro (dentro do braço)
+    ]
+    lados = 16
+    aneis_pts, aneis_cores = [], []
+    for z, rx, ry, prega, c_base, c_topo, c_baixo in aneis_def:
+        centro = eixo_braco(z)
+        pts, cores = [], []
+        for j in range(lados):
+            a = math.tau * j / lados
+            ca, sa = math.cos(a), math.sin(a)
+            dobra = prega * (0.65 * math.sin(3.0 * a + 0.4) + 0.35 * math.cos(5.0 * a - 0.7))
+            pts.append(tuple(centro + u * ((rx + dobra) * ca) + v * ((ry + dobra) * sa)))
+            if sa >= 0.0:
+                cor = _misturar_mao(c_base, c_topo, 0.55 * sa)
+            else:
+                cor = _misturar_mao(c_base, c_baixo, 0.55 * (-sa))
+            cores.append(cor)
+        aneis_pts.append(pts)
+        aneis_cores.append(cores)
+
+    m.juntar_tubo(
+        aneis_pts, aneis_cores,
+        tuple(eixo_braco(-0.692)), _misturar_mao("manga_sombra", "manga_dentro", 0.3),
+        tuple(eixo_braco(-0.402)), _misturar_mao("manga_dentro", "manga_dentro", 0.0),
+        bordas_vivas=True,
+    )
+
+
 def mao():
-    m = Malha("Mao")
-    # Punho no encaixe; antebraço recua e desce, com cotovelo mais largo.
-    aneis(m, [(0, -.15, -.56), (.015, -.115, -.43), (.012, -.065, -.28),
-              (0, -.026, -.12), (.025, -.006, -.045), (.065, .005, .012),
-              (.070, .005, .062), (.070, .005, .087), (.070, .005, .096)],
-           [(.077, .071), (.074, .065), (.061, .054), (.046, .044), (.045, .043),
-            (.043, .067), (.040, .063), (.026, .043), (.008, .015)], "pele", 12,
-           eixo=(0, 1, 0))
-    aneis(m, [(0, -.19, -.68), (.004, -.177, -.63), (.012, -.13, -.48), (.014, -.115, -.455)],
-           [(.094, .082), (.098, .085), (.089, .08), (.085, .075)], "camisa", 12)
-    aneis(m, [(.012, -.131, -.49), (.014, -.117, -.463), (.014, -.112, -.447)],
-           [(.091, .082), (.091, .081), (.085, .074)], "bainha", 12)
-    # Três dedos curvados + polegar oposto = mão cartoon de quatro dedos.
-    # O canal do cabo atravessa Y, no centro XZ=(0,0).
-    for y, tamanho in ((-.039, .92), (.003, 1.05), (.043, .96)):
-        pontos, raios = curva_macia(
-            [(.068, y, .023), (.066, y, .073), (.036, y, .096),
-             (-.005, y, .085), (-.035, y, .052), (-.040, y, .022)],
-            [r * tamanho for r in (.022, .024, .025, .024, .021, .011)], 8)
-        aneis(m, pontos, raios, "pele_clara", 12, eixo=(0, 1, 0))
-    pontos, raios = curva_macia(
-        [(-.017, -.046, -.038), (-.054, -.04, -.005), (-.063, -.016, .032),
-         (-.046, .008, .048), (-.029, .012, .041)], [.029, .03, .028, .025, .014], 7)
-    aneis(m, pontos, raios, "pele_clara", 12, eixo=(0, 1, 0))
+    m = _MalhaMao("Mao")
+    _antebraco_e_palma(m)
+    # 4 dedos separados (indicador, médio, anelar, mínimo) fechados em volta do cabo em XZ=(0,0).
+    for y_base, escala_r, y_desvio, dz_mcp, alcance in (
+        ( 0.0435, 0.97, -0.003,  0.002, 194.0),  # indicador
+        ( 0.0145, 1.03, -0.001,  0.005, 200.0),  # médio
+        (-0.0150, 0.95,  0.002, -0.001, 192.0),  # anelar
+        (-0.0415, 0.83,  0.005, -0.008, 180.0),  # mínimo
+    ):
+        _dedo_mao(m, y_base, escala_r, y_desvio, dz_mcp, alcance)
+    _polegar_mao(m)
+    _manga_mao(m)
     return m
 
 
@@ -421,8 +835,8 @@ def renderizar(objetos):
     # Detalhes e encaixe real, sem deslocar artificialmente o cabo na mão.
     for nomes, arquivo, posicao, alvo, escala in (
         (("Tubarao",), "tubarao_detalhe.png", (3.5, -6, 2.6), (0, 0, .1), 3.6),
-        (("Mao",), "mao_detalhe.png", (-1.1, -1.5, 1.1), (0, .22, -.06), .95),
-        (("Mao", "Gancho"), "mao_gancho.png", (-1.1, -1.5, 1.1), (0, .15, .04), 1.12),
+        (("Mao",), "mao_detalhe.png", (-1.35, -1.25, .72), (0, .20, -.05), .88),
+        (("Mao", "Gancho"), "mao_gancho.png", (-1.35, -1.25, .72), (0, .14, .08), 1.05),
     ):
         for obj in objetos:
             obj.hide_render = obj.name not in nomes

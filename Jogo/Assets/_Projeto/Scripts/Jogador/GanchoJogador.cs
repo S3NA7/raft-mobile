@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Jogo.Core;
+using Jogo.Itens;
 using Jogo.Mundo;
 using UnityEngine;
 
@@ -110,13 +111,23 @@ namespace Jogo.Jogador
             }
         }
 
+        public void Cancelar()
+        {
+            if (estado != Estado.Guardado) Recolher(false);
+            ConcluirPulandoImediatamente();
+            if (ponta != null) AtualizarVisual();
+        }
+
+        private void OnDisable() => Cancelar();
+
         private void Update()
         {
+            if (Entrada.AcaoBloqueada) { Cancelar(); return; }
             float dt = Time.deltaTime;
             AtualizarPulando(dt);
 
             // Outra ferramenta na mão: o gancho volta (com o que tiver pego).
-            if (ferramentas != null && ferramentas.Selecionada != "gancho")
+            if (ferramentas != null && ferramentas.Acao != AcaoPrincipal.Gancho)
             {
                 if (estado != Estado.Guardado)
                 {
@@ -130,7 +141,7 @@ namespace Jogo.Jogador
             switch (estado)
             {
                 case Estado.Guardado:
-                    if (Entrada.GanchoApertou && !jogador.Nadando)
+                    if (Entrada.AcaoPrincipalApertou && !jogador.Nadando)
                     {
                         estado = Estado.Carregando;
                         forca = 0f;
@@ -139,7 +150,7 @@ namespace Jogo.Jogador
 
                 case Estado.Carregando:
                     forca = Mathf.Min(1f, forca + dt / tempoCarga);
-                    if (!Entrada.GanchoSegurando) Lancar();
+                    if (Entrada.AcaoPrincipalSoltou) Lancar();
                     break;
 
                 case Estado.Voando:
@@ -164,7 +175,7 @@ namespace Jogo.Jogador
                         Recolher(false);
                         break;
                     }
-                    if (Entrada.GanchoSegurando)
+                    if (Entrada.AcaoPrincipalSegurando)
                     {
                         if (paraMao.magnitude < 1.6f)
                         {
@@ -263,12 +274,15 @@ namespace Jogo.Jogador
                 string idItem = item.Definicao != null ? item.Definicao.id : null;
                 Vector3 posItem = item.transform.position;
 
+                // A coleta pertence ao jogo; o pulo pendente é somente visual.
+                if (partida != null) partida.Coletar(item.Definicao, item.Quantidade);
+
                 if (podeAnimar)
                 {
                     // P7-03: respingo ao sair da água e folhas se for planta/folha.
                     EfeitosColeta.AoColetar(idItem, posItem, true);
 
-                    // P7-02: o item pula num arco curto até a mão antes de entrar na mochila.
+                    // P7-02: o item pula até a mão, já registrado na mochila.
                     int resto = indice % 3;
                     float desvio = resto == 0 ? 0f : (resto == 1 ? 0.14f : -0.14f);
                     pulando.Add(new ItemPulando
@@ -287,7 +301,6 @@ namespace Jogo.Jogador
                 }
                 else
                 {
-                    if (partida != null) partida.Coletar(item.Definicao, item.Quantidade);
                     item.Devolver(); // volta para o pool
                 }
             }
@@ -305,8 +318,6 @@ namespace Jogo.Jogador
                 ? mao.position
                 : (cabeca != null ? cabeca.position + cabeca.forward * 0.45f - cabeca.up * 0.2f : transform.position);
             Vector3 direita = cabeca != null ? cabeca.right : Vector3.right;
-            Partida partida = Partida.Instancia;
-
             for (int i = pulando.Count - 1; i >= 0; i--)
             {
                 ItemPulando p = pulando[i];
@@ -341,7 +352,6 @@ namespace Jogo.Jogador
                 {
                     // Restaura a escala antes de devolver ao pool.
                     p.item.transform.localScale = p.escalaOriginal;
-                    if (partida != null) partida.Coletar(p.item.Definicao, p.item.Quantidade);
                     p.item.Devolver();
                     if (animacaoMao != null) animacaoMao.ReceberItem();
                     pulando.RemoveAt(i);
@@ -355,13 +365,12 @@ namespace Jogo.Jogador
 
         private void ConcluirPulandoImediatamente()
         {
-            Partida partida = Partida.Instancia;
             for (int i = 0; i < pulando.Count; i++)
             {
                 ItemPulando p = pulando[i];
                 if (p.item == null) continue;
                 p.item.transform.localScale = p.escalaOriginal;
-                if (partida != null) partida.Coletar(p.item.Definicao, p.item.Quantidade);
+                p.item.Devolver();
             }
             pulando.Clear();
         }
@@ -387,7 +396,7 @@ namespace Jogo.Jogador
             float distancia = delta.magnitude;
 
             // Frouxa no voo ou boiando na água; mais esticada quando puxando de volta.
-            bool puxando = estado == Estado.NaAgua && Entrada.GanchoSegurando;
+            bool puxando = estado == Estado.NaAgua && Entrada.AcaoPrincipalSegurando;
             float folgaAlvo;
             if (puxando)
             {

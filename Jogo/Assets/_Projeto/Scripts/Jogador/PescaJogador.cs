@@ -1,4 +1,5 @@
 using Jogo.Core;
+using Jogo.Itens;
 using Jogo.Mundo;
 using UnityEngine;
 
@@ -63,12 +64,14 @@ namespace Jogo.Jogador
         public void Cancelar()
         {
             estado = Estado.Guardada;
-            AtualizarVisual();
+            if (boia != null) AtualizarVisual();
         }
+
+        private void OnDisable() => Cancelar();
 
         private void Update()
         {
-            if (ferramentas.Selecionada != "vara")
+            if (Entrada.AcaoBloqueada || ferramentas == null || ferramentas.Acao != AcaoPrincipal.Vara)
             {
                 if (estado != Estado.Guardada) Cancelar();
                 return;
@@ -80,7 +83,7 @@ namespace Jogo.Jogador
             switch (estado)
             {
                 case Estado.Guardada:
-                    if (Entrada.GanchoApertou && !jogador.Nadando)
+                    if (Entrada.AcaoPrincipalApertou && !jogador.Nadando)
                     {
                         estado = Estado.Carregando;
                         forca = 0f;
@@ -89,7 +92,7 @@ namespace Jogo.Jogador
 
                 case Estado.Carregando:
                     forca = Mathf.Min(1f, forca + dt / tempoCarga);
-                    if (!Entrada.GanchoSegurando) Lancar();
+                    if (Entrada.AcaoPrincipalSoltou) Lancar();
                     break;
 
                 case Estado.Voando:
@@ -107,7 +110,7 @@ namespace Jogo.Jogador
 
                 case Estado.Esperando:
                     posicao.y = AlturaAgua(posicao) + Mathf.Sin(Time.time * 2f) * 0.02f;
-                    if (Entrada.GanchoApertou || LongeDemais())
+                    if (Entrada.AcaoPrincipalApertou || LongeDemais())
                     {
                         Cancelar(); // recolheu antes da hora
                         break;
@@ -123,7 +126,7 @@ namespace Jogo.Jogador
 
                 case Estado.Fisgado:
                     posicao.y = AlturaAgua(posicao) - 0.12f + Mathf.Sin(Time.time * 30f) * 0.04f;
-                    if (Entrada.GanchoApertou)
+                    if (Entrada.AcaoPrincipalApertou)
                     {
                         Partida.Instancia.Dar("peixe_cru", 1);
                         Cancelar();

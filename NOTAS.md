@@ -360,3 +360,35 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - Testes 74/74; lixo do código do jogo 3,4 B/quadro.
 - **Revisão cruzada pendente (Codex às 22:32).**
 
+## 2026-11-22 (noite) — Claude + Codex + Antigravity — E1b, E1c, E2, E3, base da E4, mão nova e âncora fabricável
+- **Revisão do Codex (P7, P9 e E1c), achados tratados:**
+  - item do gancho só entrava na mochila no fim do "pulo" (corrigido pelo Codex na E1b);
+  - símbolo do protótipo sumindo com `-comparacaoApi` (Claude);
+  - protótipo sem aquecer shaders e trocando a qualidade no meio dos ciclos (Claude: ciclo 0 de aquecimento e um perfil por ciclo);
+  - partículas de coleta criadas na 1ª coleta (Claude: preparadas ao abrir a cena).
+- **E1b (Codex, parou no limite de uso; Claude terminou):**
+  - `Combate/` (`Dano` com atacante, `TipoDano` com Fome/Sede/Calor, `Faccao`, `IDanificavel`, `Vida`, `Partida.Vida`);
+  - `Interacao/` (`IInteragivel`, `ContextoInteracao` com `ICapacidadesInteracao`, `RegistroInteracao` por cone ou colisor);
+  - itens v2 (`PrepararItensE1b`);
+  - eventos `Construiu`, `PecaDestruida`, `TubaraoEspantado`, `TubaraoMorto`, `TubaraoAtingido`;
+  - **âncora fabricável** (receita tábua, corda e plástico; estação na borda; Usar baixa e recolhe; botão da barra só com a estação).
+  - Claude consertou 3 testes da E1b: capacidades de teste, `Does.Contain` e o tubarão contando objetos, porque no EditMode o `OnEnable` não roda. Também pôs o nome do item gancho na tabela.
+- **E1c (Antigravity) medido no S24 FE:**
+  - ilha aditiva de 40 mil triângulos: carregar 34–40 ms, ativar 3–4 ms, pior quadro 16,9 ms;
+  - memória estável em ~85 MB em 4 ciclos;
+  - as 2 travadas da sessão foram nas trocas de perfil de qualidade (reconfigurar o renderizador).
+  - Tocha global no `Jogo/Toon` + shader `Jogo/Emissivo`; 4 piratas Kenney (CC0, 1 material, 2 ossos) a 60 fps.
+- **E2 (Antigravity):** `LogicaProgressao`/`ConfigProgressao` (curva 80+40·n, teto por janela de 10 min, primeira vez), `SistemaProgressao` (`GanharXP`), HUD do nível, bússola (`RegistroBussola`/`IAlvoBussola`), diário no menu.
+- **E3 (Antigravity):** `LogicaPuzzle` (Todas/Qualquer/Sequência/Combinação), 7 gatilhos, `ControladorPuzzle` com save em `EstadoJogo.ilhas`, recompensas, `Colecionavel` com brilho, cena `PuzzlesTeste` com 3 puzzles de placeholder. Claude ligou o Usar pelo `InteragivelPuzzle` (`IAcionavelPuzzle`).
+- **E4 (Claude):**
+  - calor (`LogicaCalor`, `CalorConfig`, `ZonaCalor`, `SistemaCalor`, termômetro `HUD.Calor`, sede × calor e dano de calor no `StatusJogador`);
+  - ilhas temáticas (`BiomaDefinicao`, `RaizIlha` com ativação em lotes, `LogicaIlhas`, `SistemaIlhas` com cena aditiva, origem flutuante, reposicionar à frente);
+  - neblina misturando com o bioma perto da ilha;
+  - mar recortando a ilha mais perto;
+  - ligações: nível revela ilhas, XP de ilha, construir e tubarão, ilha na bússola.
+  - Testes de calor e ilhas.
+- **Mão nova (Antigravity, Blender):** dedos fechados no cabo, polegar por cima, manga com bainha, braço menor e mais baixo na tela.
+- **Ícones novos (game-icons, CC BY 3.0):** xp, bussola, ilha, diario, calor, navio, aviao, drop.
+- **Combinador:** a regressão da cena normal (125 chamadas) parece vir da ilha à vista no save do celular; o log `[Combinador] blocos= lotes= originais_ligados=` vai provar.
+- **Codex:** sem limite de uso até 23/11 às 3:34.
+

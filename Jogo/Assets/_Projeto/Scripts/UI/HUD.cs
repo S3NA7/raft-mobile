@@ -83,7 +83,10 @@ namespace Jogo.UI
             CriarControles();
             CriarBarraFerramentas();
             CriarStatus();
+            CriarNivel();
+            CriarCalor(); // E4: termômetro
             CriarCentro();
+            CriarBussola();
             CriarColetas();
             // Os modais ficam acima de todos os controles e efeitos, no Canvas dinâmico.
             Image bloqueio = Imagem("Bloqueio dos paineis", dinamico, Meio, Vector2.zero, Vector2.zero, null, TemaUI.Sombra, true);
@@ -93,11 +96,14 @@ namespace Jogo.UI
             CriarPainelConstrucao();
             CriarPainelMochila();
             CriarPainelMenu();
+            CriarPainelDiario();
         }
 
         private void Start()
         {
             partidaLigada = Partida.Instancia;
+            IniciarBussola();
+            IniciarNivel();
             if (partidaLigada == null) return;
             partidaLigada.Mensagem += MostrarAviso;
             partidaLigada.Coletou += MostrarColeta;
@@ -107,6 +113,7 @@ namespace Jogo.UI
 
         private void OnDestroy()
         {
+            DesligarNivel();
             if (partidaLigada != null)
             {
                 partidaLigada.Mensagem -= MostrarAviso;
@@ -124,9 +131,12 @@ namespace Jogo.UI
             AtualizarStatus(vida, partida.Estado.vida);
             AtualizarStatus(fome, partida.Estado.fome);
             AtualizarStatus(sede, partida.Estado.sede);
+            AtualizarNivel();
+            AtualizarCalor();
             AtualizarAcoes();
             AtualizarFerramentas();
             AtualizarAlerta();
+            AtualizarBussola();
             AtualizarAvisos();
             AtualizarColetas();
             if (MochilaAberta && mochilaSuja) AtualizarMochila();
@@ -233,7 +243,10 @@ namespace Jogo.UI
 
         private void AtualizarFerramentas()
         {
-            int mascara = 0, total = 3;
+            // A âncora só aparece com a estação na jangada: sem ela a barra se reorganiza (sem buraco).
+            Partida partidaBarra = Partida.Instancia;
+            bool temAncora = partidaBarra != null && partidaBarra.Jangada != null && partidaBarra.Jangada.TemAncora;
+            int mascara = temAncora ? 1 << 30 : 0, total = temAncora ? 3 : 2;
             for (int i = 0; i < FerramentasJogador.Todas.Length; i++)
                 if (ferramentas != null ? ferramentas.Disponivel(FerramentasJogador.Todas[i]) : i == 0) { mascara |= 1 << i; total++; }
             if (mascara != mascaraFerramentas)
@@ -250,8 +263,9 @@ namespace Jogo.UI
                     x += 102f;
                 }
                 slotConstruir.rectTransform.anchoredPosition = new Vector2(x, 0f);
-                slotAncora.rectTransform.anchoredPosition = new Vector2(x + 102f, 0f);
-                slotMochila.rectTransform.anchoredPosition = new Vector2(x + 204f, 0f);
+                slotAncora.gameObject.SetActive(temAncora);
+                if (temAncora) slotAncora.rectTransform.anchoredPosition = new Vector2(x + 102f, 0f);
+                slotMochila.rectTransform.anchoredPosition = new Vector2(x + (temAncora ? 204f : 102f), 0f);
                 barraFerramentas.sizeDelta = new Vector2(total * 102f + 20f, 116f);
             }
             string selecionada = ferramentas != null ? ferramentas.Selecionada : "gancho";
@@ -342,6 +356,9 @@ namespace Jogo.UI
             carga.rectTransform.sizeDelta = new Vector2(140f * (fisgado ? 1f : Mathf.Clamp01(forca)), 12f);
             carga.enabled = fisgado || forca > 0.001f;
             carga.color = fisgado ? Color.Lerp(TemaUI.Latao, TemaUI.TextoClaro, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 18f)) : TemaUI.Latao;
+            var partidaAncora = Partida.Instancia;
+            bool temAncora = partidaAncora != null && partidaAncora.Jangada != null && partidaAncora.Jangada.TemAncora;
+            if (slotAncora.gameObject.activeSelf != temAncora) slotAncora.gameObject.SetActive(temAncora);
             bool ancorada = flutuacao != null && flutuacao.Ancorada;
             if (ultimaAncora == ancorada) return;
             ultimaAncora = ancorada;
@@ -434,6 +451,7 @@ namespace Jogo.UI
         {
             painelMochila.Mostrar(false);
             painelMenu.Mostrar(false);
+            if (painelDiario != null) painelDiario.Mostrar(false);
             painelConstrucao.Mostrar(false);
             if (construtor != null) construtor.Ativar(false);
             ControlesToque.CancelarGestos();
@@ -442,7 +460,8 @@ namespace Jogo.UI
 
         private void AtualizarBloqueio()
         {
-            bool bloquear = painelMochila.Visivel || painelMenu.Visivel;
+            bool pausaAtiva = painelMenu.Visivel || (painelDiario != null && painelDiario.Visivel);
+            bool bloquear = painelMochila.Visivel || pausaAtiva;
             if (bloquear != bloqueioAnterior)
             {
                 bloqueioAnterior = bloquear;
@@ -450,8 +469,8 @@ namespace Jogo.UI
                 ControlesToque.CancelarGestos();
             }
             Entrada.Bloqueado = bloquear;
-            // Pausa real (E1a): com o menu de pausa aberto, fome, sede, tubarão e mundo param.
-            PausaJogo.Definir(painelMenu.Visivel);
+            // Pausa real (E1a): com o menu de pausa (ou diário) aberto, fome, sede, tubarão e mundo param.
+            PausaJogo.Definir(pausaAtiva);
         }
 
 #if UNITY_EDITOR

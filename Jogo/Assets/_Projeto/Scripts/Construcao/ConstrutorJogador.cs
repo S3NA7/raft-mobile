@@ -48,6 +48,7 @@ namespace Jogo.Construcao
             new OpcaoConstrucao("rede", Textos.T("construcao.rede")),
             new OpcaoConstrucao("horta", Textos.T("construcao.horta")),
             new OpcaoConstrucao("vela", Textos.T("construcao.vela")),
+            new OpcaoConstrucao("ancora", Textos.T("construcao.ancora")),
             new OpcaoConstrucao("cama", Textos.T("construcao.cama")),
         };
 
@@ -198,10 +199,11 @@ namespace Jogo.Construcao
                     AlvoValido = jangada.PodeColocarParede(celula, lado);
                     break;
 
+                case "ancora":
                 case "rede":
                     // A rede vai numa fundação da borda, apontando para a água.
                     lado = BordaMaisPerto(fx, fz, 0);
-                    AlvoValido = lado >= 0 && jangada.PodeColocarEstacao(celula) && inventario.Tem("rede");
+                    AlvoValido = lado >= 0 && jangada.PodeColocarEstacao(celula) && inventario.Tem(Opcao);
                     break;
 
                 default:
@@ -216,15 +218,15 @@ namespace Jogo.Construcao
         /// </summary>
         private int BordaMaisPerto(float fx, float fz, int soLadosLivres)
         {
-            float[] distancias = { 1f - fz, 1f - fx, fz, fx };
             int melhor = -1;
             float menor = float.MaxValue;
             for (int i = 0; i < 4; i++)
             {
                 if (soLadosLivres == 0 && jangada.Ocupada(celula + Jangada.Direcao(i))) continue;
-                if (distancias[i] < menor)
+                float distancia = i == 0 ? 1f - fz : i == 1 ? 1f - fx : i == 2 ? fz : fx;
+                if (distancia < menor)
                 {
-                    menor = distancias[i];
+                    menor = distancia;
                     melhor = i;
                 }
             }
@@ -306,7 +308,7 @@ namespace Jogo.Construcao
                     lugar += new Vector3(Jangada.Direcao(lado).x, 0f, Jangada.Direcao(lado).y) * (tc * 0.5f);
                     giro = lado == 1 || lado == 3 ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
                 }
-                else if (Opcao == "rede")
+                else if (Opcao == "rede" || Opcao == "ancora")
                 {
                     giro = Quaternion.Euler(0f, Mathf.Max(lado, 0) * 90f, 0f);
                 }
@@ -354,6 +356,7 @@ namespace Jogo.Construcao
         {
             Partida partida = Partida.Instancia;
             if (!Ativo) return;
+            CalcularAlvo(); // revalida o local antes de cobrar materiais
             if (!temAlvo || !AlvoValido)
             {
                 partida.Avisar(EhEstacao && !partida.Inventario.Tem(Opcao)
@@ -377,9 +380,9 @@ namespace Jogo.Construcao
                     break;
 
                 default:
-                    inventario.Remover(Opcao);
-                    float angulo = Opcao == "rede" ? lado * 90f : 0f;
-                    jangada.AdicionarEstacao(celula, Opcao, angulo);
+                    if (!inventario.Remover(Opcao)) return;
+                    float angulo = Opcao == "rede" || Opcao == "ancora" ? lado * 90f : 0f;
+                    if (!jangada.AdicionarEstacao(celula, Opcao, angulo)) { inventario.Adicionar(Opcao); return; }
                     if (Opcao == "cama") partida.DefinirCama(celula);
                     break;
             }

@@ -16,6 +16,16 @@ MonoBehaviour:
   nome: Pedra
   cor: {r: 0.56, g: 0.56, b: 0.58, a: 1}
   forma: 8
+  versaoDados: 2
+  categoria: 0
+  pilhaMaxima: 99
+  equipavel: 0
+  sempreDisponivel: 0
+  ordemBarra: 0
+  acaoPrincipal: 0
+  efeitos: []
+  prefabVisual: {fileID: 0}
+  icone: {fileID: 21300000, guid: 5fccbdd309048b746a969a61a1854b89, type: 3}
   fome: 0
   sede: 0
   sobraAoUsar: 

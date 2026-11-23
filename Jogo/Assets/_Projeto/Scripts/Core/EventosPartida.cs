@@ -19,6 +19,21 @@ namespace Jogo.Core
         /// <summary>O save terminou (true = gravado e conferido).</summary>
         public event Action<bool> Salvou;
 
+        public event Action<string> Construiu;
+        public event Action<string> PecaDestruida;
+        public event Action TubaraoEspantado;
+        public event Action TubaraoMorto;
+        public event Action<Jogo.Combate.Dano> TubaraoAtingido;
+        public void AvisarConstruiu(string tipo) => Construiu?.Invoke(tipo);
+        public void AvisarPecaDestruida(string tipo) => PecaDestruida?.Invoke(tipo);
+        public void AvisarTubaraoEspantado() => TubaraoEspantado?.Invoke();
+        public void AvisarTubaraoMorto() => TubaraoMorto?.Invoke();
+        public void AvisarTubaraoAtingido(Jogo.Combate.Dano dano) => TubaraoAtingido?.Invoke(dano);
+        public void Limpar()
+        {
+            JogadorFerido = null; JogadorDesmaiou = null; Fabricou = null; Salvou = null;
+            Construiu = null; PecaDestruida = null; TubaraoEspantado = null; TubaraoMorto = null; TubaraoAtingido = null;
+        }
         public void AvisarJogadorFerido(float valor) => JogadorFerido?.Invoke(valor);
         public void AvisarDesmaiou() => JogadorDesmaiou?.Invoke();
         public void AvisarFabricou(string id) => Fabricou?.Invoke(id);

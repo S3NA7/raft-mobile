@@ -16,6 +16,16 @@ MonoBehaviour:
   nome: Barril
   cor: {r: 0.62, g: 0.32, b: 0.2, a: 1}
   forma: 3
+  versaoDados: 2
+  categoria: 0
+  pilhaMaxima: 99
+  equipavel: 0
+  sempreDisponivel: 0
+  ordemBarra: 0
+  acaoPrincipal: 0
+  efeitos: []
+  prefabVisual: {fileID: 0}
+  icone: {fileID: 0}
   fome: 0
   sede: 0
   sobraAoUsar: 

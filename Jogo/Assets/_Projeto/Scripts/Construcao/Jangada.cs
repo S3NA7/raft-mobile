@@ -1,4 +1,6 @@
 using System;
+using Jogo.Combate;
+using Jogo.Interacao;
 using System.Collections.Generic;
 using Jogo.Core;
 using Jogo.Itens;
@@ -12,7 +14,7 @@ namespace Jogo.Construcao
     /// estações em cima das fundações. Cada peça fica em coordenadas locais e a jangada
     /// inteira se move como um conjunto. Os dados ficam em <see cref="DadosJangada"/>.
     /// </summary>
-    public class Jangada : MonoBehaviour
+    public partial class Jangada : MonoBehaviour
     {
         public const string TipoFundacao = "fundacao";
 
@@ -34,6 +36,9 @@ namespace Jogo.Construcao
         public float TamanhoCelula => tamanhoCelula;
         public DadosJangada Dados => dados;
         public int QuantidadeFundacoes => dados.celulas.Count;
+        public bool TemAncora => RegrasAncora.TemEstacao(dados);
+        public bool PodeColocarAncora(Vector2Int celula, int lado) => lado >= 0 && lado < 4 &&
+            PodeColocarEstacao(celula) && !Ocupada(celula + Direcao(lado));
         public CombinadorMalhasJangada Combinador => combinador;
 
         /// <summary>Retângulo ocupado pela jangada no espaço local (x = X, y = Z). Usado pela flutuação.</summary>
@@ -79,6 +84,7 @@ namespace Jogo.Construcao
         public void DefinirDados(DadosJangada novos)
         {
             dados = novos ?? new DadosJangada();
+            vidasFundacoes.Clear();
             if (dados.paredes == null) dados.paredes = new List<DadosParede>();
             if (iniciada) ReconstruirPecas();
         }
@@ -326,6 +332,7 @@ namespace Jogo.Construcao
             var nova = new DadosParede(celula.x, celula.y, lado);
             dados.paredes.Add(nova);
             CriarParede(nova);
+            Partida.Instancia?.Eventos.AvisarConstruiu("parede");
             Mudou?.Invoke();
             return true;
         }
@@ -338,6 +345,7 @@ namespace Jogo.Construcao
             var nova = new CelulaJangada(celula.x, celula.y, TipoFundacao);
             dados.celulas.Add(nova);
             CriarFundacao(nova);
+            Partida.Instancia?.Eventos.AvisarConstruiu(TipoFundacao);
             AtualizarLimites();
             Mudou?.Invoke();
             return true;
@@ -346,37 +354,30 @@ namespace Jogo.Construcao
         public bool AdicionarEstacao(Vector2Int celula, string tipo, float angulo = 0f)
         {
             if (!PodeColocarEstacao(celula)) return false;
+            if (tipo == "ancora" && !PodeColocarAncora(celula, ((Mathf.RoundToInt(angulo / 90f) % 4) + 4) % 4)) return false;
             var nova = new DadosEstacao(celula.x, celula.y, tipo) { angulo = angulo };
             dados.estacoes.Add(nova);
             CriarEstacao(nova);
+            Partida.Instancia?.Eventos.AvisarConstruiu(tipo);
             Mudou?.Invoke();
             return true;
         }
 
-        public void DanificarFundacao(Vector2Int celula, float dano)
+        public void DanificarFundacao(Vector2Int celula, float dano) =>
+            DanificarFundacao(celula, new Dano(dano, TipoDano.Mordida, Faccao.Fauna, "tubarao", PosicaoMundo(celula)));
+
+        public void DanificarFundacao(Vector2Int celula, in Dano dano)
         {
-            CelulaJangada dadosCelula = dados.Celula(celula.x, celula.y);
-            if (dadosCelula == null) return;
-
-            dadosCelula.vida -= dano;
-            if (dadosCelula.vida > 0f)
-            {
-                NotificarVisualFundacaoMudou(celula);
-                return;
-            }
-
-            if (dados.celulas.Count <= 1)
-            {
-                dadosCelula.vida = 1f; // a última fundação nunca some
-                NotificarVisualFundacaoMudou(celula);
-                return;
-            }
-            RemoverFundacao(celula);
+            VidaDaFundacao(celula)?.Receber(dano, Time.timeAsDouble);
         }
 
         public void RemoverFundacao(Vector2Int celula)
         {
-            dados.celulas.RemoveAll(c => c.x == celula.x && c.z == celula.y);
+            var removida = dados.Celula(celula.x, celula.y);
+            if (removida == null) return;
+            dados.celulas.Remove(removida);
+            vidasFundacoes.Remove(celula);
+            Partida.Instancia?.Eventos.AvisarPecaDestruida(TipoFundacao);
             if (fundacoes.TryGetValue(celula, out GameObject fundacao))
             {
                 combinador?.RemoverPeca(fundacao);
@@ -388,6 +389,8 @@ namespace Jogo.Construcao
             if (estacao != null)
             {
                 dados.estacoes.Remove(estacao);
+                if (estacao.tipo == "ancora" && !TemAncora) Partida.Instancia?.Ancorar(false);
+                Partida.Instancia?.Eventos.AvisarPecaDestruida(estacao.tipo);
                 if (estacoes.TryGetValue(celula, out GameObject objeto))
                 {
                     Destroy(objeto);
@@ -403,6 +406,7 @@ namespace Jogo.Construcao
                 var a = new Vector2Int(parede.x, parede.z);
                 if (Ocupada(a) || Ocupada(a + Direcao(parede.lado))) continue;
                 dados.paredes.RemoveAt(i);
+                Partida.Instancia?.Eventos.AvisarPecaDestruida("parede");
                 var chave = new Vector3Int(parede.x, parede.z, parede.lado);
                 if (paredes.TryGetValue(chave, out GameObject objetoParede))
                 {
@@ -423,12 +427,14 @@ namespace Jogo.Construcao
         private string rotuloConserto;
 
         /// <summary>Texto do botão Usar ao mirar nesta peça, ou null se não há o que fazer.</summary>
-        public string RotuloInteracao(Vector2Int celula, bool ehEstacao)
+        public string RotuloInteracao(Vector2Int celula, bool ehEstacao) => RotuloInteracao(celula, ehEstacao, new ContextoInteracao(Partida.Instancia, null));
+
+        public string RotuloInteracao(Vector2Int celula, bool ehEstacao, in ContextoInteracao contexto)
         {
             if (!ehEstacao)
             {
                 CelulaJangada dadosCelula = dados.Celula(celula.x, celula.y);
-                if (dadosCelula == null || dadosCelula.vida >= 100f) return null;
+                if (dadosCelula == null || dadosCelula.vida >= Balanceamento.Atual.vidaMaximaFundacao) return null;
                 int custo = Balanceamento.Atual.consertoTabuas;
                 if (vidaRotulo != dadosCelula.vida || custoRotulo != custo || versaoRotulo != Textos.Versao)
                 {
@@ -441,31 +447,35 @@ namespace Jogo.Construcao
             }
 
             DadosEstacao estacao = dados.Estacao(celula.x, celula.y);
-            return estacao == null ? null : Estacoes.Rotulo(estacao, Partida.Instancia.Inventario);
+            return estacao == null ? null : Estacoes.Rotulo(estacao, contexto.capacidades);
         }
 
-        public void Interagir(Vector2Int celula, bool ehEstacao)
+        public void Interagir(Vector2Int celula, bool ehEstacao) => Interagir(celula, ehEstacao,
+            new ContextoInteracao(Partida.Instancia, null, rumo: Partida.Instancia.Jogador != null ? Partida.Instancia.Jogador.Yaw : 0f));
+
+        public ResultadoInteracao Interagir(Vector2Int celula, bool ehEstacao, in ContextoInteracao contexto)
         {
-            Partida partida = Partida.Instancia;
+            var partida = contexto.capacidades;
+            if (partida == null) return ResultadoInteracao.Indisponivel;
 
             if (!ehEstacao)
             {
                 CelulaJangada dadosCelula = dados.Celula(celula.x, celula.y);
-                if (dadosCelula == null || dadosCelula.vida >= 100f) return;
+                if (dadosCelula == null || dadosCelula.vida >= Balanceamento.Atual.vidaMaximaFundacao) return ResultadoInteracao.Indisponivel;
                 int custo = Balanceamento.Atual.consertoTabuas;
                 if (!partida.Inventario.Remover("tabua", custo))
                 {
                     partida.Avisar(Textos.F("aviso.precisa_tabuas", custo));
-                    return;
+                    return ResultadoInteracao.FaltamRecursos;
                 }
-                dadosCelula.vida = 100f;
+                VidaDaFundacao(celula).Curar(Balanceamento.Atual.vidaMaximaFundacao);
                 NotificarVisualFundacaoMudou(celula);
                 partida.Avisar(Textos.T("aviso.fundacao_consertada"));
-                return;
+                return ResultadoInteracao.Concluida;
             }
 
             DadosEstacao estacao = dados.Estacao(celula.x, celula.y);
-            if (estacao != null) Estacoes.Interagir(this, estacao, partida);
+            return estacao != null ? Estacoes.Interagir(this, estacao, contexto) : ResultadoInteracao.Indisponivel;
         }
 
         // ---------- Peças na cena ----------
@@ -489,6 +499,7 @@ namespace Jogo.Construcao
             foreach (GameObject peca in estacoes.Values) if (peca != null) Destroy(peca);
             foreach (GameObject peca in paredes.Values) if (peca != null) Destroy(peca);
             fundacoes.Clear();
+            vidasFundacoes.Clear();
             estacoes.Clear();
             paredes.Clear();
 
@@ -520,6 +531,7 @@ namespace Jogo.Construcao
             peca.transform.localPosition = PosicaoLocal(posicao);
             peca.transform.localRotation = Quaternion.identity;
             peca.AddComponent<PecaJangada>().Configurar(this, posicao, false);
+            peca.AddComponent<Vida>().Configurar(VidaDaFundacao(posicao));
             AdicionarFlutuador(peca.transform, posicao);
             fundacoes[posicao] = peca;
             GarantirCombinador().RegistrarPeca(peca, posicao);
@@ -531,7 +543,7 @@ namespace Jogo.Construcao
             GameObject objeto = FabricaVisual.CriarEstacao(estacao.tipo, transform);
             objeto.transform.localPosition = PosicaoLocal(posicao);
             // A rede aponta para fora da jangada; as outras estações ficam alinhadas à grade.
-            objeto.transform.localRotation = estacao.tipo == "rede" ? Quaternion.Euler(0f, estacao.angulo, 0f) : Quaternion.identity;
+            objeto.transform.localRotation = (estacao.tipo == "rede" || estacao.tipo == "ancora") ? Quaternion.Euler(0f, estacao.angulo, 0f) : Quaternion.identity;
             objeto.AddComponent<PecaJangada>().Configurar(this, posicao, true);
             objeto.AddComponent<EstacaoVisual>().Configurar(estacao, this);
             estacoes[posicao] = objeto;

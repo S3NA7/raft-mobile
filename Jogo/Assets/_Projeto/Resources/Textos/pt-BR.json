@@ -409,6 +409,10 @@
                        "texto":  "Horta"
                    },
                    {
+                       "chave":  "item.gancho",
+                       "texto":  "Gancho"
+                   },
+                   {
                        "chave":  "item.lanca",
                        "texto":  "Lança"
                    },
@@ -451,6 +455,202 @@
                    {
                        "chave":  "item.vela",
                        "texto":  "Vela"
-                   }
-               ]
+                   },
+                   {
+                       "chave":  "puzzle.acender_braseiro",
+                       "texto":  "Acender braseiro"
+                   },
+                   {
+                       "chave":  "puzzle.braseiro_aceso",
+                       "texto":  "Braseiro aceso"
+                   },
+                   {
+                       "chave":  "puzzle.colecionavel_achado",
+                       "texto":  "Encontrou: {0}"
+                   },
+                   {
+                       "chave":  "puzzle.colecionavel_artefato_teste",
+                       "texto":  "Artefato de teste"
+                   },
+                   {
+                       "chave":  "puzzle.colecionavel_padrao",
+                       "texto":  "Relíquia"
+                   },
+                   {
+                       "chave":  "puzzle.colecionavel_pista_teste",
+                       "texto":  "Pista antiga"
+                   },
+                   {
+                       "chave":  "puzzle.destrancar",
+                       "texto":  "Destrancar"
+                   },
+                   {
+                       "chave":  "puzzle.encaixar",
+                       "texto":  "Encaixar"
+                   },
+                   {
+                       "chave":  "puzzle.girar_simbolo",
+                       "texto":  "Girar símbolo"
+                   },
+                   {
+                       "chave":  "puzzle.pegar_colecionavel",
+                       "texto":  "Pegar {0}"
+                   },
+                   {
+                       "chave":  "puzzle.precisa_chave",
+                       "texto":  "Precisa da chave"
+                   },
+                   {
+                       "chave":  "puzzle.precisa_item",
+                       "texto":  "Falta o item certo"
+                   },
+                   {
+                       "chave":  "puzzle.precisa_tocha",
+                       "texto":  "Precisa da tocha"
+                   },
+                   {
+                       "chave":  "puzzle.puxar_alavanca",
+                       "texto":  "Puxar alavanca"
+                   },
+                   {
+                       "chave":  "puzzle.resolvido",
+                       "texto":  "Puzzle resolvido!"
+                   },
+                   {
+                       "chave":  "puzzle.sequencia_reiniciada",
+                       "texto":  "Ordem errada"
+                   },
+                   {
+                       "chave":  "hud.nivel_abrev",
+                       "texto":  "NV"
+                   },
+                   {
+                       "chave":  "hud.nivel_subiu",
+                       "texto":  "Nível {0}!"
+                   },
+                   {
+                       "chave":  "hud.nivel_liberado",
+                       "texto":  "Liberado: {0}"
+                   },
+                   {
+                       "chave":  "hud.nivel_maximo",
+                       "texto":  "Nível {0} · Máx."
+                   },
+                   {
+                       "chave":  "hud.mapa_diario",
+                       "texto":  "MAPA E DIÁRIO"
+                   },
+                   {
+                       "chave":  "hud.voltar",
+                       "texto":  "VOLTAR"
+                   },
+                   {
+                       "chave":  "hud.diario_resumo_nivel",
+                       "texto":  "Nível {0}  ·  {1}/{2} XP"
+                   },
+                   {
+                       "chave":  "hud.diario_ilhas",
+                       "texto":  "ILHAS DESCOBERTAS"
+                   },
+                   {
+                       "chave":  "hud.diario_colecionaveis",
+                       "texto":  "COLECIONÁVEIS"
+                   },
+                   {
+                       "chave":  "hud.diario_colecionaveis_contagem",
+                       "texto":  "Colecionáveis {0}/{1}"
+                   },
+                   {
+                       "chave":  "hud.diario_sem_ilhas",
+                       "texto":  "Nenhuma ilha descoberta ainda"
+                   },
+                   {
+                       "chave":  "hud.diario_sem_registros",
+                       "texto":  "Nenhum registro ainda"
+                   },
+                   {
+                       "chave":  "hud.diario_visitada",
+                       "texto":  "Visitada"
+                   },
+                   {
+                       "chave":  "hud.diario_no_horizonte",
+                       "texto":  "No horizonte"
+                   },
+                   {
+                       "chave":  "hud.diario_puzzles",
+                       "texto":  "Puzzles: {0}"
+                   },
+                   {
+                       "chave":  "diario.ilha_comum",
+                       "texto":  "Ilha de Coqueiros"
+                   },
+                   {
+                       "chave":  "diario.bioma.comum",
+                       "texto":  "Ilha Comum"
+                   },
+                   {
+                       "chave":  "diario.bioma.savana",
+                       "texto":  "Ilha Savana"
+                   },
+                   {
+                       "chave":  "diario.bioma.caverna",
+                       "texto":  "Ilha Caverna"
+                   },
+                   {
+                       "chave":  "diario.bioma.pirata",
+                       "texto":  "Ilha Pirata"
+                   },
+                   {
+                       "chave":  "diario.bioma.vulcao",
+                       "texto":  "Ilha Vulcão"
+                   },
+                   {
+                       "chave":  "progressao.desbloqueio.ilha_savana",
+                       "texto":  "Ilha Savana"
+                   },
+                   {
+                       "chave":  "progressao.desbloqueio.aviao_t1",
+                       "texto":  "Avião monomotor"
+                   },
+                   {
+                       "chave":  "progressao.desbloqueio.piratas_t1",
+                       "texto":  "Navio pirata"
+                   },
+                   {
+                       "chave":  "progressao.desbloqueio.ilha_caverna",
+                       "texto":  "Ilha Caverna"
+                   },
+                   {
+                       "chave":  "progressao.desbloqueio.aviao_t2",
+                       "texto":  "Avião bimotor"
+                   },
+                   {
+                       "chave":  "progressao.desbloqueio.piratas_t2",
+                       "texto":  "Piratas atiradores"
+                   },
+                   {
+                       "chave":  "progressao.desbloqueio.ilha_pirata",
+                       "texto":  "Ilha Pirata"
+                   },
+                   {
+                       "chave":  "progressao.desbloqueio.aviao_t3",
+                       "texto":  "Avião cargueiro"
+                   },
+                   {
+                       "chave":  "progressao.desbloqueio.piratas_t3",
+                       "texto":  "Abordagem pirata"
+                   },
+                   {
+                       "chave":  "progressao.desbloqueio.ilha_vulcao",
+                       "texto":  "Ilha Vulcão"
+                   },
+                   {
+                       "chave":  "progressao.desbloqueio.farol_resgate",
+                       "texto":  "Farol de Resgate"
+                   },
+    {"chave":"item.ancora","texto":"Âncora"},
+    {"chave":"construcao.ancora","texto":"Âncora"},
+    {"chave":"estacao.baixar_ancora","texto":"Baixar âncora"},
+    {"chave":"estacao.recolher_ancora","texto":"Recolher âncora"}
+  ]
 }

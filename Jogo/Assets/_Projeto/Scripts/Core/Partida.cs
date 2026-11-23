@@ -1,4 +1,5 @@
 using System;
+using Jogo.Combate;
 using System.Collections;
 using System.IO;
 using Jogo.Construcao;
@@ -17,7 +18,7 @@ namespace Jogo.Core
     /// e oferece as ações gerais (coletar, usar, fabricar, desmaiar, mensagens).
     /// </summary>
     [DefaultExecutionOrder(-200)] // precisa aplicar o save antes do Start da jangada
-    public class Partida : MonoBehaviour
+    public partial class Partida : MonoBehaviour
     {
         public static Partida Instancia { get; private set; }
 
@@ -107,6 +108,8 @@ namespace Jogo.Core
             }
             jogoNovo = carregado == null;
             Estado = carregado ?? new EstadoJogo();
+            PrepararVidaJogador();
+            RegrasAncora.CorrigirSaveAntigo(Estado);
 
             // A origem precisa existir antes da jangada, da ilha, do jogador e das ondas do save.
             OrigemFlutuante origem = GetComponent<OrigemFlutuante>();
@@ -160,6 +163,7 @@ namespace Jogo.Core
         private void OnDestroy()
         {
             OrigemFlutuante.Recentrou -= AoRecentrar;
+            Eventos.Limpar();
             if (Instancia == this) Instancia = null;
         }
 
@@ -260,11 +264,10 @@ namespace Jogo.Core
         public void UsarItem(string id)
         {
             ItemDefinicao item = BancoItens.Item(id);
-            if (item == null || !item.Consumivel || !Inventario.Remover(id)) return;
+            if (!UsoItem.Usar(item, Inventario, this)) return;
 
-            Estado.fome = Mathf.Min(100f, Estado.fome + item.fome);
-            Estado.sede = Mathf.Min(100f, Estado.sede + item.sede);
-            if (!string.IsNullOrEmpty(item.sobraAoUsar)) Dar(item.sobraAoUsar, 1);
+            if (item.Consumivel && !string.IsNullOrEmpty(item.sobraAoUsar)) Dar(item.sobraAoUsar, 1);
+            if (item.fome <= 0f && item.sede <= 0f) return;
             Avisar(item.sede > 0f ? Textos.F("aviso.bebeu", BancoItens.Nome(id)) : Textos.F("aviso.comeu", BancoItens.Nome(id)));
             // P4-03: a mão leva a comida/bebida até a boca.
             if (animacaoMao == null) animacaoMao = FindAnyObjectByType<AnimacaoMao>();
@@ -287,27 +290,30 @@ namespace Jogo.Core
 
         public void Ancorar(bool ancorada)
         {
+            if (ancorada && !jangada.TemAncora) return;
             flutuacao.Ancorada = ancorada;
             Estado.ancorada = ancorada;
             Avisar(ancorada ? Textos.T("aviso.ancora_baixada") : Textos.T("aviso.ancora_recolhida"));
         }
 
         /// <summary>Menu de depuração (só no APK de teste e no editor): não toma dano nem passa fome/sede.</summary>
-        public bool Invencivel { get; set; }
+        private bool invencivel;
+        public bool Invencivel
+        {
+            get => invencivel;
+            set { invencivel = value; if (VidaJogador != null) VidaJogador.Invencivel = value; }
+        }
 
         public void DanoNoJogador(float dano, string aviso)
         {
-            if (Invencivel) return;
-            Estado.vida -= dano;
-            Avisar(aviso);
-            Eventos.AvisarJogadorFerido(dano);
-            if (Estado.vida <= 0f) Desmaiar();
+            DanoNoJogador(new Dano(dano, TipoDano.Mordida, Faccao.Fauna, "tubarao"), aviso);
         }
 
         /// <summary>Vida zerou: acorda na jangada, sem perder as construções nem a mochila.</summary>
         public void Desmaiar()
         {
-            Estado.vida = 60f;
+            PrepararVidaJogador();
+            VidaJogador.Restaurar(Balanceamento.Atual.vidaAposDesmaio);
             Estado.fome = Mathf.Max(Estado.fome, 40f);
             Estado.sede = Mathf.Max(Estado.sede, 40f);
 

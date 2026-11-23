@@ -13,6 +13,8 @@ namespace Jogo.Itens
     {
         private static Dictionary<string, ItemDefinicao> itens;
         private static List<ReceitaDefinicao> receitas;
+        private static string[] equipaveis;
+        public static string[] Equipaveis { get { Garantir(); return equipaveis; } }
         private static readonly Dictionary<string, string> nomes = new Dictionary<string, string>();
         private static int versaoNomes = -1;
 
@@ -56,13 +58,22 @@ namespace Jogo.Itens
             itens = new Dictionary<string, ItemDefinicao>();
             foreach (ItemDefinicao d in Resources.LoadAll<ItemDefinicao>("Itens"))
             {
-                if (d != null && !string.IsNullOrEmpty(d.id)) itens[d.id] = d;
+                if (d != null && !string.IsNullOrEmpty(d.id)) itens[d.id] = Object.Instantiate(d);
             }
             foreach (ItemDefinicao d in CriarItensPadrao())
             {
                 if (!itens.ContainsKey(d.id)) itens[d.id] = d;
             }
 
+            var ferramentas = new List<ItemDefinicao>();
+            foreach (var item in itens.Values)
+            {
+                MigracaoItemV2.Aplicar(item);
+                if (item.equipavel) ferramentas.Add(item);
+            }
+            ferramentas.Sort((a, b) => a.ordemBarra != b.ordemBarra ? a.ordemBarra.CompareTo(b.ordemBarra) : string.CompareOrdinal(a.id, b.id));
+            equipaveis = new string[ferramentas.Count];
+            for (int i = 0; i < ferramentas.Count; i++) equipaveis[i] = ferramentas[i].id;
             receitas = new List<ReceitaDefinicao>();
             foreach (ReceitaDefinicao r in Resources.LoadAll<ReceitaDefinicao>("Receitas"))
             {
@@ -80,6 +91,7 @@ namespace Jogo.Itens
         {
             itens = null;
             receitas = null;
+            equipaveis = null;
             nomes.Clear();
             versaoNomes = -1;
         }
@@ -111,10 +123,12 @@ namespace Jogo.Itens
                 NovoItem("coco", Textos.T("item.coco"), new Color(0.55f, 0.38f, 0.22f), FormaItem.Coco, fome: 6f, sede: 18f),
 
                 // Ferramentas
+                NovoItem("gancho", Textos.T("item.gancho"), new Color(0.60f, 0.45f, 0.30f), FormaItem.Lanca),
                 NovoItem("lanca", Textos.T("item.lanca"), new Color(0.60f, 0.45f, 0.30f), FormaItem.Lanca),
                 NovoItem("vara", Textos.T("item.vara"), new Color(0.78f, 0.58f, 0.36f), FormaItem.Vara),
 
                 // Estações (feitas na mochila, colocadas com Construir)
+                NovoItem("ancora", Textos.T("item.ancora"), new Color(0.55f, 0.48f, 0.38f), FormaItem.Estacao),
                 NovoItem("purificador", Textos.T("item.purificador"), new Color(0.70f, 0.76f, 0.82f), FormaItem.Estacao),
                 NovoItem("grelha", Textos.T("item.grelha"), new Color(0.36f, 0.36f, 0.40f), FormaItem.Estacao),
                 NovoItem("rede", Textos.T("item.rede"), new Color(0.85f, 0.78f, 0.6f), FormaItem.Estacao),
@@ -137,6 +151,7 @@ namespace Jogo.Itens
                 NovaReceita("rede", 1, 7, new Ingrediente("tabua", 2), new Ingrediente("corda", 4)),
                 NovaReceita("horta", 1, 8, new Ingrediente("tabua", 4), new Ingrediente("folha", 3), new Ingrediente("corda", 1)),
                 NovaReceita("vela", 1, 9, new Ingrediente("tabua", 6), new Ingrediente("corda", 4), new Ingrediente("folha", 4)),
+                NovaReceita("ancora", 1, 11, new Ingrediente("tabua", Balanceamento.Atual.ancoraTabuas), new Ingrediente("corda", Balanceamento.Atual.ancoraCordas), new Ingrediente("plastico", Balanceamento.Atual.ancoraPlasticos)),
                 NovaReceita("cama", 1, 10, new Ingrediente("tabua", 5), new Ingrediente("folha", 6), new Ingrediente("corda", 2)),
             };
         }

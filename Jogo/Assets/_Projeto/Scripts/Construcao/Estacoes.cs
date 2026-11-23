@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Jogo.Core;
+using Jogo.Interacao;
 using Jogo.Itens;
 using Jogo.Mundo;
 using UnityEngine;
@@ -95,13 +96,15 @@ namespace Jogo.Construcao
         private static readonly ConditionalWeakTable<DadosEstacao, RotuloGuardado> rotulos =
             new ConditionalWeakTable<DadosEstacao, RotuloGuardado>();
 
-        public static string Rotulo(DadosEstacao estacao, Inventario inventario)
+        public static string Rotulo(DadosEstacao estacao, ICapacidadesInteracao capacidades)
         {
+            if (estacao.tipo == "ancora") return Textos.T(capacidades.Ancorada ? "estacao.recolher_ancora" : "estacao.baixar_ancora");
+            var inventario = capacidades.Inventario;
             RotuloGuardado guardado = rotulos.GetOrCreateValue(estacao);
             int segundos = estacao.Ocupada ? Mathf.CeilToInt(estacao.tempoRestante) : 0;
             int total = estacao.tipo == "rede" ? estacao.TotalGuardado : 0;
             string cru = estacao.tipo == "grelha" && !estacao.Ocupada ? PrimeiroCru(inventario) : null;
-            bool noite = estacao.tipo == "cama" && CicloDia.EhNoite(Partida.Instancia.Estado.horaDoDia);
+            bool noite = estacao.tipo == "cama" && CicloDia.EhNoite(capacidades.HoraDoDia);
             if (guardado.versao == Textos.Versao && guardado.tipo == estacao.tipo &&
                 guardado.produzindo == estacao.produzindo && guardado.segundos == segundos &&
                 guardado.total == total && guardado.cru == cru && guardado.ativa == estacao.ativa &&
@@ -118,11 +121,12 @@ namespace Jogo.Construcao
             guardado.noite = noite;
             guardado.pronta = estacao.Pronta;
             guardado.ocupada = estacao.Ocupada;
-            return guardado.texto = MontarRotulo(estacao, inventario);
+            return guardado.texto = MontarRotulo(estacao, capacidades);
         }
 
-        private static string MontarRotulo(DadosEstacao estacao, Inventario inventario)
+        private static string MontarRotulo(DadosEstacao estacao, ICapacidadesInteracao capacidades)
         {
+            var inventario = capacidades.Inventario;
             switch (estacao.tipo)
             {
                 case "purificador":
@@ -149,13 +153,19 @@ namespace Jogo.Construcao
                     return estacao.ativa ? Textos.T("estacao.baixar_vela") : Textos.T("estacao.icar_vela");
 
                 case "cama":
-                    return CicloDia.EhNoite(Partida.Instancia.Estado.horaDoDia) ? Textos.T("estacao.dormir") : Textos.T("estacao.cama");
+                    return CicloDia.EhNoite(capacidades.HoraDoDia) ? Textos.T("estacao.dormir") : Textos.T("estacao.cama");
             }
             return null;
         }
 
-        public static void Interagir(Jangada jangada, DadosEstacao estacao, Partida partida)
+        public static ResultadoInteracao Interagir(Jangada jangada, DadosEstacao estacao, in ContextoInteracao contexto)
         {
+            var partida = contexto.capacidades;
+            if (estacao.tipo == "ancora")
+            {
+                partida.Ancorar(!partida.Ancorada);
+                return ResultadoInteracao.Concluida;
+            }
             Inventario inventario = partida.Inventario;
             Balanceamento b = Balanceamento.Atual;
 
@@ -175,31 +185,31 @@ namespace Jogo.Construcao
                             EfeitosColeta.Folhas(posHorta, 7);
                         }
                         estacao.produzindo = "";
-                        return;
+                        return ResultadoInteracao.Concluida;
                     }
-                    if (estacao.Ocupada) return;
-                    Iniciar(estacao, partida, inventario, b);
-                    return;
+                    if (estacao.Ocupada) return ResultadoInteracao.Indisponivel;
+                    return Iniciar(estacao, partida, inventario, b);
 
                 case "rede":
                     foreach (PilhaItem pilha in estacao.guardado) partida.Coletar(BancoItens.Item(pilha.id), pilha.quantidade);
                     estacao.guardado.Clear();
-                    return;
+                    return ResultadoInteracao.Concluida;
 
                 case "vela":
                     estacao.ativa = !estacao.ativa;
                     // Ao içar, a vela vira para onde o jogador está olhando.
-                    if (estacao.ativa) estacao.angulo = partida.Jogador.Yaw;
-                    return;
+                    if (estacao.ativa) estacao.angulo = contexto.rumo;
+                    return ResultadoInteracao.Concluida;
 
                 case "cama":
                     partida.DefinirCama(new Vector2Int(estacao.x, estacao.z));
                     partida.Dormir();
-                    return;
+                    return ResultadoInteracao.Concluida;
             }
+            return ResultadoInteracao.Indisponivel;
         }
 
-        private static void Iniciar(DadosEstacao estacao, Partida partida, Inventario inventario, Balanceamento b)
+        private static ResultadoInteracao Iniciar(DadosEstacao estacao, ICapacidadesInteracao partida, Inventario inventario, Balanceamento b)
         {
             switch (estacao.tipo)
             {
@@ -207,37 +217,38 @@ namespace Jogo.Construcao
                     if (!inventario.Tem("copo") || !inventario.Tem("tabua"))
                     {
                         partida.Avisar(Textos.T("aviso.purificador_materiais"));
-                        return;
+                        return ResultadoInteracao.FaltamRecursos;
                     }
                     inventario.Remover("copo");
                     inventario.Remover("tabua");
                     estacao.produzindo = "copo_agua";
                     estacao.tempoRestante = b.tempoPurificar;
-                    return;
+                    return ResultadoInteracao.Concluida;
 
                 case "grelha":
                     string cru = PrimeiroCru(inventario);
                     if (cru == null || !inventario.Tem("tabua"))
                     {
                         partida.Avisar(cru == null ? Textos.T("aviso.sem_comida_crua") : Textos.T("aviso.precisa_tabua"));
-                        return;
+                        return ResultadoInteracao.FaltamRecursos;
                     }
                     inventario.Remover(cru);
                     inventario.Remover("tabua");
                     estacao.produzindo = Assado(cru);
                     estacao.tempoRestante = b.tempoAssar;
-                    return;
+                    return ResultadoInteracao.Concluida;
 
                 case "horta":
                     if (!inventario.Remover("batata"))
                     {
                         partida.Avisar(Textos.T("aviso.precisa_batata"));
-                        return;
+                        return ResultadoInteracao.FaltamRecursos;
                     }
                     estacao.produzindo = "batata";
                     estacao.tempoRestante = b.tempoHorta;
-                    return;
+                    return ResultadoInteracao.Concluida;
             }
+            return ResultadoInteracao.Indisponivel;
         }
     }
 }

@@ -12,9 +12,24 @@ namespace Jogo.Jogador
         /// <summary>Quanto girar a visão neste quadro, em graus (x = lados, y = cima/baixo).</summary>
         public static Vector2 Olhar;
         public static bool Pular;
-        public static bool GanchoSegurando;
-        public static bool GanchoApertou;
-        public static bool GanchoSoltou;
+        // Nomes antigos continuam como ponte para a HUD e a animação da mão.
+        public static bool AcaoPrincipalSegurando;
+        public static bool AcaoPrincipalApertou;
+        public static bool AcaoPrincipalSoltou;
+        public static bool GanchoSegurando { get => AcaoPrincipalSegurando; set => AcaoPrincipalSegurando = value; }
+        public static bool GanchoApertou { get => AcaoPrincipalApertou; set => AcaoPrincipalApertou = value; }
+        public static bool GanchoSoltou { get => AcaoPrincipalSoltou; set => AcaoPrincipalSoltou = value; }
+        public static bool AcaoBloqueada => Bloqueado || BloqueadoDepuracao || Jogo.Core.PausaJogo.Pausado;
+        private static EstadoAcaoPrincipal ciclo = new EstadoAcaoPrincipal();
+        public static void CancelarAcaoPrincipal()
+        {
+            ciclo.Cancelar(); AcaoPrincipalSegurando = AcaoPrincipalApertou = AcaoPrincipalSoltou = false;
+        }
+        public static void AtualizarAcaoPrincipal(bool pressionado)
+        {
+            ciclo.Atualizar(pressionado, AcaoBloqueada);
+            AcaoPrincipalSegurando = ciclo.Segurando; AcaoPrincipalApertou = ciclo.Apertou; AcaoPrincipalSoltou = ciclo.Soltou;
+        }
         public static bool Interagir;
         public static bool Atacar;
 
@@ -27,6 +42,7 @@ namespace Jogo.Jogador
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Limpar()
         {
+            ciclo = new EstadoAcaoPrincipal();
             Mover = Vector2.zero;
             Olhar = Vector2.zero;
             Pular = GanchoSegurando = GanchoApertou = GanchoSoltou = Interagir = Atacar = Bloqueado = BloqueadoDepuracao = false;

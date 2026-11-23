@@ -98,6 +98,10 @@ namespace Jogo.Mundo
             return idItem == "folha" || idItem == "batata";
         }
 
+        /// <summary>Revisão do Codex: prepara as partículas ao abrir a cena, não na primeira coleta.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void PrepararAoAbrir() => GarantirInstancia();
+
         private static EfeitosColeta GarantirInstancia()
         {
             if (instancia != null) return instancia;

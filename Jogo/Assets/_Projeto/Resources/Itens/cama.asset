@@ -16,6 +16,16 @@ MonoBehaviour:
   nome: Cama
   cor: {r: 0.75, g: 0.55, b: 0.35, a: 1}
   forma: 10
+  versaoDados: 2
+  categoria: 4
+  pilhaMaxima: 99
+  equipavel: 0
+  sempreDisponivel: 0
+  ordemBarra: 0
+  acaoPrincipal: 0
+  efeitos: []
+  prefabVisual: {fileID: 0}
+  icone: {fileID: 21300000, guid: 51ef8d4783a5a204d8e48b0c16954ff3, type: 3}
   fome: 0
   sede: 0
   sobraAoUsar: 

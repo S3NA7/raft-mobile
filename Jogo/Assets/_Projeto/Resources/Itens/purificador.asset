@@ -16,6 +16,16 @@ MonoBehaviour:
   nome: Purificador
   cor: {r: 0.7, g: 0.76, b: 0.82, a: 1}
   forma: 10
+  versaoDados: 2
+  categoria: 4
+  pilhaMaxima: 99
+  equipavel: 0
+  sempreDisponivel: 0
+  ordemBarra: 0
+  acaoPrincipal: 0
+  efeitos: []
+  prefabVisual: {fileID: 0}
+  icone: {fileID: 21300000, guid: 371c26814206c2a4c80ddfeb0333eb38, type: 3}
   fome: 0
   sede: 0
   sobraAoUsar: 

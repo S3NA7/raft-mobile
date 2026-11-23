@@ -7,23 +7,29 @@ namespace Jogo.Construcao
 {
     /// <summary>
     /// P9-02: combina por material as malhas estáticas da jangada (fundações, flutuadores, paredes e pilares)
-    /// em poucas malhas filhas no espaço local da jangada, reduzindo drasticamente as chamadas de desenho.
+    /// em malhas filhas no espaço local da jangada, reduzindo as chamadas de desenho sem prejudicar o recorte
+    /// da câmera e do passe de sombra.
     ///
     /// - Os objetos originais continuam intactos (colisores, PecaJangada, dano, reparo, construção e save);
-    ///   somente os MeshRenderers combinados são desligados.
+    ///   somente os MeshRenderers combinados são desligados (o que também desliga a projeção de sombra deles).
     /// - Estações não são registradas aqui e ficam separadas.
-    /// - Divide a grade em chunks de 12x12 células (centrados na origem, então jangadas até 12x12 como a
-    ///   inicial 2x2 e a de estresse 10x10 ficam em 1 chunk único) e recombina no máximo 1 vez por quadro
-    ///   apenas os chunks marcados como sujos.
+    /// - Divide a grade em blocos espaciais pequenos de 4×4 células por andar/altura (centrados na origem,
+    ///   então a jangada inicial 2×2 fica em 1 bloco e a 10×10 de estresse em 3×3 = 9 blocos por andar),
+    ///   mantendo o frustum culling da câmera e do passe de sombra e cabendo em índices UInt16.
+    /// - Recombina apenas os blocos sujos, no máximo 1 bloco por quadro, com prioridade para blocos que
+    ///   tiveram peça removida ou destacada (sem nunca desenhar em dobro).
     /// - Zero alocação por quadro quando nada muda.
     /// - Peças que usam MaterialPropertyBlock (ex.: piscando ao levar dano) ou marcadas como destacadas
     ///   ficam fora da combinação enquanto piscam, mantendo seus MeshRenderers originais ligados.
+    /// - Tudo fica no espaço local da jangada, compatível com a OrigemFlutuante.
     /// </summary>
     [DefaultExecutionOrder(90)]
     public class CombinadorMalhasJangada : MonoBehaviour
     {
-        private const int TamanhoChunk = 12;
-        private const int DeslocamentoChunk = TamanhoChunk / 2; // [-6..+5] no chunk (0,0)
+        private const int TamanhoBloco = 4;
+        private const int DeslocamentoBloco = TamanhoBloco / 2; // [-2..+1] no bloco (0, andar, 0)
+        private const float AlturaAndar = 2.5f;
+        private const float FolgaBaseAndar = AlturaAndar * 0.5f; // y em [-1,25..+1,25) cai no andar 0 (inclui flutuadores submersos)
         private const int LimiteVerticesUInt16 = 65535;
 
         private readonly struct ChaveGrupo : IEquatable<ChaveGrupo>
@@ -48,7 +54,7 @@ namespace Jogo.Construcao
 
             public bool Equals(ChaveGrupo outro)
             {
-                return ReferenceEquals(material, outro.material)
+                return material == outro.material
                     && sombras == outro.sombras
                     && recebeSombras == outro.recebeSombras
                     && camada == outro.camada
@@ -76,7 +82,7 @@ namespace Jogo.Construcao
         private sealed class PecaRegistrada
         {
             public GameObject raiz;
-            public Vector2Int chunk;
+            public Vector3Int bloco;
             public bool destacada;
             public readonly List<MeshRenderer> renderers = new List<MeshRenderer>();
             public readonly List<MeshFilter> filtros = new List<MeshFilter>();
@@ -92,10 +98,12 @@ namespace Jogo.Construcao
             public Mesh malha;
         }
 
-        private sealed class Chunk
+        private sealed class Bloco
         {
-            public Vector2Int coordenada;
+            public Vector3Int coordenada;
             public bool sujo;
+            public bool urgente;
+            public bool temLoteAtivo;
             public readonly List<PecaRegistrada> pecas = new List<PecaRegistrada>();
             public readonly List<LoteCombinado> lotes = new List<LoteCombinado>();
         }
@@ -106,9 +114,9 @@ namespace Jogo.Construcao
             public int totalVertices;
         }
 
-        private readonly Dictionary<Vector2Int, Chunk> chunks = new Dictionary<Vector2Int, Chunk>();
+        private readonly Dictionary<Vector3Int, Bloco> blocos = new Dictionary<Vector3Int, Bloco>();
         private readonly Dictionary<GameObject, PecaRegistrada> pecasPorObjeto = new Dictionary<GameObject, PecaRegistrada>();
-        private readonly List<Chunk> chunksSujos = new List<Chunk>();
+        private readonly List<Bloco> blocosSujos = new List<Bloco>();
         private readonly Dictionary<ChaveGrupo, AcumuladorGrupo> gruposTemp = new Dictionary<ChaveGrupo, AcumuladorGrupo>();
         private readonly Stack<AcumuladorGrupo> poolGrupos = new Stack<AcumuladorGrupo>();
         private readonly List<MeshRenderer> bufferRenderers = new List<MeshRenderer>();
@@ -116,30 +124,46 @@ namespace Jogo.Construcao
         private readonly HashSet<Mesh> malhasAvisadas = new HashSet<Mesh>();
 
         private Transform conteiner;
-        private bool temChunkSujo;
+        private bool temBlocoSujo;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || JOGO_TESTE
+        private bool logDiagnosticoEmitido;
+        private bool aguardandoLogDiagnostico;
+        private int quadrosEstaveisLog;
+#endif
 
+        public int TamanhoBlocoCelulas => TamanhoBloco;
         public int QuantidadeChunksAtivos { get; private set; }
         public int QuantidadeMalhasCombinadas { get; private set; }
         public int QuantidadeRenderersCombinados { get; private set; }
         public int QuantidadeRenderersFora { get; private set; }
 
-        /// <summary>Registra uma peça estática (fundação+flutuadores, parede, pilar) para entrar na combinação.</summary>
+        /// <summary>
+        /// Registra uma peça estática (fundação+flutuadores, parede, pilar) para entrar na combinação,
+        /// calculando automaticamente o andar pela altura local da peça na jangada.
+        /// </summary>
         public void RegistrarPeca(GameObject raiz, Vector2Int celula)
         {
             if (raiz == null) return;
-            if (pecasPorObjeto.ContainsKey(raiz)) RemoverPeca(raiz);
+            RegistrarPeca(raiz, celula, CalcularAndar(raiz.transform));
+        }
 
-            Vector2Int coordChunk = ChaveChunk(celula);
-            if (!chunks.TryGetValue(coordChunk, out Chunk chunk))
+        /// <summary>Registra uma peça estática em uma célula e andar específicos.</summary>
+        public void RegistrarPeca(GameObject raiz, Vector2Int celula, int andar)
+        {
+            if (raiz == null) return;
+            if (pecasPorObjeto.ContainsKey(raiz)) RemoverPecaInterno(raiz, restaurarRenderers: true);
+
+            Vector3Int coordBloco = ChaveBloco(celula, andar);
+            if (!blocos.TryGetValue(coordBloco, out Bloco bloco))
             {
-                chunk = new Chunk { coordenada = coordChunk };
-                chunks[coordChunk] = chunk;
+                bloco = new Bloco { coordenada = coordBloco };
+                blocos[coordBloco] = bloco;
             }
 
             var peca = new PecaRegistrada
             {
                 raiz = raiz,
-                chunk = coordChunk,
+                bloco = coordBloco,
                 destacada = false,
             };
 
@@ -159,30 +183,41 @@ namespace Jogo.Construcao
             }
             bufferRenderers.Clear();
 
-            chunk.pecas.Add(peca);
+            bloco.pecas.Add(peca);
             pecasPorObjeto[raiz] = peca;
-            MarcarChunkSujo(chunk);
+            MarcarBlocoSujo(bloco, urgente: false);
         }
 
-        /// <summary>Remove uma peça registrada (ex.: destruída pelo tubarão) e agenda recombinação do chunk.</summary>
+        /// <summary>Remove uma peça registrada (ex.: destruída pelo tubarão) e agenda recombinação do bloco.</summary>
         public void RemoverPeca(GameObject raiz)
+        {
+            RemoverPecaInterno(raiz, restaurarRenderers: false);
+        }
+
+        private void RemoverPecaInterno(GameObject raiz, bool restaurarRenderers)
         {
             if (raiz == null || !pecasPorObjeto.TryGetValue(raiz, out PecaRegistrada peca)) return;
             pecasPorObjeto.Remove(raiz);
 
-            // Desliga os renderers desta peça imediatamente para não piscar 1 quadro antes do Destroy().
+            bool estavaCombinada = false;
             for (int i = 0; i < peca.renderers.Count; i++)
             {
-                if (peca.controlado[i] && peca.renderers[i] != null)
+                if (!peca.controlado[i]) continue;
+                if (peca.combinadoAtualmente[i]) estavaCombinada = true;
+                peca.combinadoAtualmente[i] = false;
+                MeshRenderer mr = peca.renderers[i];
+                if (mr != null)
                 {
-                    peca.renderers[i].enabled = false;
+                    // Ao destruir, desliga imediatamente para não piscar 1 quadro antes do Destroy().
+                    // Ao re-registrar, restaura para preservar o estado original antes da nova coleta.
+                    mr.enabled = restaurarRenderers;
                 }
             }
 
-            if (chunks.TryGetValue(peca.chunk, out Chunk chunk))
+            if (blocos.TryGetValue(peca.bloco, out Bloco bloco))
             {
-                chunk.pecas.Remove(peca);
-                MarcarChunkSujo(chunk);
+                bloco.pecas.Remove(peca);
+                MarcarBlocoSujo(bloco, urgente: estavaCombinada && bloco.temLoteAtivo);
             }
         }
 
@@ -196,26 +231,29 @@ namespace Jogo.Construcao
             if (peca.destacada == destacada) return;
             peca.destacada = destacada;
 
+            bool urgente = false;
             if (destacada)
             {
+                urgente = AlgumRendererCombinado(peca);
                 RestaurarRenderersPeca(peca);
             }
 
-            if (chunks.TryGetValue(peca.chunk, out Chunk chunk))
+            if (blocos.TryGetValue(peca.bloco, out Bloco bloco))
             {
-                MarcarChunkSujo(chunk);
+                MarcarBlocoSujo(bloco, urgente: urgente && bloco.temLoteAtivo);
             }
         }
 
         /// <summary>
         /// Verifica se algum MeshRenderer da peça passou a usar ou deixou de usar MaterialPropertyBlock
-        /// e agenda recombinação apenas do chunk afetado.
+        /// e agenda recombinação apenas do bloco afetado.
         /// </summary>
         public void NotificarMudancaVisualPeca(GameObject raiz)
         {
             if (raiz == null || !pecasPorObjeto.TryGetValue(raiz, out PecaRegistrada peca)) return;
 
             bool precisaRecombinar = false;
+            bool urgente = false;
             for (int i = 0; i < peca.renderers.Count; i++)
             {
                 if (!peca.controlado[i]) continue;
@@ -227,6 +265,7 @@ namespace Jogo.Construcao
                     mr.enabled = true;
                     peca.combinadoAtualmente[i] = false;
                     precisaRecombinar = true;
+                    urgente = true;
                 }
                 else if (!temBloco && !peca.combinadoAtualmente[i] && !peca.destacada)
                 {
@@ -234,95 +273,154 @@ namespace Jogo.Construcao
                 }
             }
 
-            if (precisaRecombinar && chunks.TryGetValue(peca.chunk, out Chunk chunk))
+            if (precisaRecombinar && blocos.TryGetValue(peca.bloco, out Bloco bloco))
             {
-                MarcarChunkSujo(chunk);
+                MarcarBlocoSujo(bloco, urgente: urgente && bloco.temLoteAtivo);
             }
         }
 
         /// <summary>Descarta o registro de todas as peças (usado quando a jangada é totalmente reconstruída).</summary>
         public void LimparTudo()
         {
-            foreach (Chunk chunk in chunks.Values)
+            foreach (Bloco bloco in blocos.Values)
             {
-                for (int i = 0; i < chunk.lotes.Count; i++)
+                for (int i = 0; i < bloco.lotes.Count; i++)
                 {
-                    LimparLote(chunk.lotes[i]);
+                    LimparLote(bloco.lotes[i]);
                 }
-                chunk.pecas.Clear();
-                chunk.sujo = false;
+                bloco.pecas.Clear();
+                bloco.sujo = false;
+                bloco.urgente = false;
+                bloco.temLoteAtivo = false;
             }
             pecasPorObjeto.Clear();
-            chunksSujos.Clear();
-            temChunkSujo = false;
+            blocosSujos.Clear();
+            temBlocoSujo = false;
             QuantidadeChunksAtivos = 0;
             QuantidadeMalhasCombinadas = 0;
             QuantidadeRenderersCombinados = 0;
             QuantidadeRenderersFora = 0;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || JOGO_TESTE
+            if (!logDiagnosticoEmitido)
+            {
+                aguardandoLogDiagnostico = false;
+                quadrosEstaveisLog = 0;
+            }
+#endif
         }
 
         private void OnEnable()
         {
             if (conteiner != null) conteiner.gameObject.SetActive(true);
-            foreach (Chunk chunk in chunks.Values)
+            foreach (Bloco bloco in blocos.Values)
             {
-                if (chunk.pecas.Count > 0) MarcarChunkSujo(chunk);
+                // Mantém lotes escondidos até cada bloco recombinar (1 por quadro) para evitar desenho em dobro.
+                if (bloco.temLoteAtivo) SuspenderLotesBloco(bloco);
+                if (bloco.pecas.Count > 0) MarcarBlocoSujo(bloco, urgente: false);
             }
         }
 
         private void OnDisable()
         {
-            foreach (PecaRegistrada peca in pecasPorObjeto.Values)
+            foreach (Bloco bloco in blocos.Values)
             {
-                RestaurarRenderersPeca(peca);
+                SuspenderLotesBloco(bloco);
             }
             if (conteiner != null) conteiner.gameObject.SetActive(false);
+            AtualizarEstatisticas();
         }
 
         private void OnDestroy()
         {
-            foreach (Chunk chunk in chunks.Values)
+            foreach (Bloco bloco in blocos.Values)
             {
-                for (int i = 0; i < chunk.lotes.Count; i++)
+                for (int i = 0; i < bloco.lotes.Count; i++)
                 {
-                    LoteCombinado lote = chunk.lotes[i];
+                    LoteCombinado lote = bloco.lotes[i];
                     if (lote.malha != null) Destroy(lote.malha);
                     lote.malha = null;
                 }
             }
-            chunks.Clear();
+            blocos.Clear();
             pecasPorObjeto.Clear();
-            chunksSujos.Clear();
+            blocosSujos.Clear();
+            temBlocoSujo = false;
         }
 
         private void LateUpdate()
         {
-            if (!temChunkSujo) return;
-            RecombinarSujos();
-        }
-
-        private void MarcarChunkSujo(Chunk chunk)
-        {
-            if (!chunk.sujo)
+            if (!temBlocoSujo)
             {
-                chunk.sujo = true;
-                chunksSujos.Add(chunk);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || JOGO_TESTE
+                if (aguardandoLogDiagnostico) VerificarLogDiagnostico();
+#endif
+                return;
             }
-            temChunkSujo = true;
+            RecombinarProximoSujo();
         }
 
-        private void RecombinarSujos()
+        private void MarcarBlocoSujo(Bloco bloco, bool urgente)
         {
-            temChunkSujo = false;
+            if (urgente) bloco.urgente = true;
+            if (!bloco.sujo)
+            {
+                bloco.sujo = true;
+                blocosSujos.Add(bloco);
+            }
+            temBlocoSujo = true;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || JOGO_TESTE
+            if (!logDiagnosticoEmitido)
+            {
+                aguardandoLogDiagnostico = true;
+                quadrosEstaveisLog = 0;
+            }
+#endif
+        }
+
+        private void RecombinarProximoSujo()
+        {
+            if (blocosSujos.Count == 0)
+            {
+                temBlocoSujo = false;
+                return;
+            }
+
             GarantirConteiner();
 
-            for (int i = 0; i < chunksSujos.Count; i++)
+            // Recombina no máximo 1 bloco por quadro, priorizando blocos urgentes (remoção ou destaque)
+            // para evitar picos de CPU em jangadas grandes e eliminar qualquer desenho em dobro.
+            int indiceEscolhido = 0;
+            for (int i = 0; i < blocosSujos.Count; i++)
             {
-                Chunk chunk = chunksSujos[i];
-                if (!chunk.sujo) continue;
-                RecombinarChunk(chunk);
+                if (blocosSujos[i].urgente)
+                {
+                    indiceEscolhido = i;
+                    break;
+                }
             }
-            chunksSujos.Clear();
+
+            Bloco escolhido = blocosSujos[indiceEscolhido];
+            int ultimo = blocosSujos.Count - 1;
+            blocosSujos[indiceEscolhido] = blocosSujos[ultimo];
+            blocosSujos.RemoveAt(ultimo);
+
+            if (escolhido.sujo)
+            {
+                RecombinarBloco(escolhido);
+            }
+
+            // Se outro bloco urgente ficou para o próximo quadro (caso raro de 2+ blocos com destaque/remoção
+            // simultâneos), desliga temporariamente seus lotes antigos e mostra só os originais remanescentes.
+            for (int i = 0; i < blocosSujos.Count; i++)
+            {
+                Bloco pendente = blocosSujos[i];
+                if (pendente.urgente && pendente.temLoteAtivo)
+                {
+                    SuspenderLotesBloco(pendente);
+                }
+            }
+
+            temBlocoSujo = blocosSujos.Count > 0;
             AtualizarEstatisticas();
         }
 
@@ -337,27 +435,53 @@ namespace Jogo.Construcao
             conteiner.localScale = Vector3.one;
         }
 
-        private void RecombinarChunk(Chunk chunk)
+        private void RecombinarBloco(Bloco bloco)
         {
-            chunk.sujo = false;
+            bloco.sujo = false;
+            bloco.urgente = false;
             DevolverGruposTemp();
 
-            for (int p = chunk.pecas.Count - 1; p >= 0; p--)
+            // Calcula o centro geométrico local do bloco para centralizar o pivô e os vértices de cada lote.
+            Vector3 minPos = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            Vector3 maxPos = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            bool temPosicao = false;
+
+            for (int p = bloco.pecas.Count - 1; p >= 0; p--)
             {
-                PecaRegistrada peca = chunk.pecas[p];
+                PecaRegistrada peca = bloco.pecas[p];
                 if (peca.raiz == null)
                 {
-                    chunk.pecas.RemoveAt(p);
+                    if (!ReferenceEquals(peca.raiz, null)) pecasPorObjeto.Remove(peca.raiz);
+                    bloco.pecas.RemoveAt(p);
                     continue;
                 }
 
-                if (peca.destacada)
+                if (peca.destacada || !peca.raiz.activeInHierarchy) continue;
+
+                Vector3 posLocal = PosicaoNoEspacoLocal(peca.raiz.transform, transform);
+                minPos = Vector3.Min(minPos, posLocal);
+                maxPos = Vector3.Max(maxPos, posLocal);
+                temPosicao = true;
+            }
+
+            Vector3 centroBloco = temPosicao ? (minPos + maxPos) * 0.5f : Vector3.zero;
+            Matrix4x4 paraPivoBloco = Matrix4x4.Translate(-centroBloco);
+
+            for (int p = bloco.pecas.Count - 1; p >= 0; p--)
+            {
+                PecaRegistrada peca = bloco.pecas[p];
+                if (peca.raiz == null)
+                {
+                    if (!ReferenceEquals(peca.raiz, null)) pecasPorObjeto.Remove(peca.raiz);
+                    bloco.pecas.RemoveAt(p);
+                    continue;
+                }
+
+                if (peca.destacada || !peca.raiz.activeInHierarchy)
                 {
                     RestaurarRenderersPeca(peca);
                     continue;
                 }
-
-                if (!peca.raiz.activeInHierarchy) continue;
 
                 for (int i = 0; i < peca.renderers.Count; i++)
                 {
@@ -366,7 +490,7 @@ namespace Jogo.Construcao
                     MeshFilter mf = peca.filtros[i];
                     if (mr == null || mf == null) continue;
 
-                    if (!TentarAdicionarRenderer(mr, mf))
+                    if (!TentarAdicionarRenderer(mr, mf, paraPivoBloco))
                     {
                         mr.enabled = true;
                         peca.combinadoAtualmente[i] = false;
@@ -384,22 +508,33 @@ namespace Jogo.Construcao
                 AcumuladorGrupo grupo = par.Value;
                 if (grupo.instancias.Count == 0) continue;
 
-                LoteCombinado lote = ObterOuCriarLote(chunk, indiceLote);
+                var malha = new Mesh
+                {
+                    name = $"Jangada_{bloco.coordenada.x}_{bloco.coordenada.y}_{bloco.coordenada.z}_{par.Key.material.name}",
+                    indexFormat = grupo.totalVertices >= LimiteVerticesUInt16 ? IndexFormat.UInt32 : IndexFormat.UInt16,
+                };
+                malha.CombineMeshes(grupo.instancias.ToArray(), true, true, false);
+                if (malha.vertexCount == 0)
+                {
+                    Destroy(malha);
+                    continue;
+                }
+                // Recalcula o AABB exato dos vértices deste bloco antes de liberar os dados na CPU.
+                malha.RecalculateBounds();
+                malha.UploadMeshData(true);
+
+                LoteCombinado lote = ObterOuCriarLote(bloco, indiceLote);
+                lote.filtro.sharedMesh = null;
                 if (lote.malha != null)
                 {
                     Destroy(lote.malha);
                     lote.malha = null;
                 }
 
-                var malha = new Mesh
-                {
-                    name = $"Jangada_{chunk.coordenada.x}_{chunk.coordenada.y}_{par.Key.material.name}",
-                    indexFormat = grupo.totalVertices > LimiteVerticesUInt16 ? IndexFormat.UInt32 : IndexFormat.UInt16,
-                };
-                malha.CombineMeshes(grupo.instancias.ToArray(), true, true, false);
-                malha.RecalculateBounds();
-                // Libera a cópia da malha combinada na CPU: recombinações futuras leem das malhas originais.
-                malha.UploadMeshData(true);
+                Transform tLote = lote.objeto.transform;
+                tLote.localPosition = centroBloco;
+                tLote.localRotation = Quaternion.identity;
+                tLote.localScale = Vector3.one;
 
                 lote.malha = malha;
                 lote.filtro.sharedMesh = malha;
@@ -411,15 +546,16 @@ namespace Jogo.Construcao
                 indiceLote++;
             }
 
-            for (int i = indiceLote; i < chunk.lotes.Count; i++)
+            for (int i = indiceLote; i < bloco.lotes.Count; i++)
             {
-                LimparLote(chunk.lotes[i]);
+                LimparLote(bloco.lotes[i]);
             }
 
+            bloco.temLoteAtivo = indiceLote > 0;
             DevolverGruposTemp();
         }
 
-        private bool TentarAdicionarRenderer(MeshRenderer mr, MeshFilter mf)
+        private bool TentarAdicionarRenderer(MeshRenderer mr, MeshFilter mf, Matrix4x4 paraPivoBloco)
         {
             if (!mr.gameObject.activeInHierarchy) return false;
             if (mr.HasPropertyBlock()) return false;
@@ -437,9 +573,9 @@ namespace Jogo.Construcao
                 return false;
             }
 
-            Matrix4x4 matriz = MatrizNoEspacoLocal(mf.transform, transform);
+            Matrix4x4 matrizLocal = MatrizNoEspacoLocal(mf.transform, transform);
             // Escala espelhada (determinante negativo) inverteria a orientação das faces no CombineMeshes.
-            if (matriz.determinant < 0f) return false;
+            if (matrizLocal.determinant < 0f) return false;
 
             bufferMateriais.Clear();
             mr.GetSharedMaterials(bufferMateriais);
@@ -450,6 +586,7 @@ namespace Jogo.Construcao
                 if (bufferMateriais[s] == null) return false;
             }
 
+            Matrix4x4 matrizNoLote = paraPivoBloco * matrizLocal;
             bool temCores = malha.HasVertexAttribute(VertexAttribute.Color);
             bool temTangentes = malha.HasVertexAttribute(VertexAttribute.Tangent);
             ShadowCastingMode sombras = mr.shadowCastingMode;
@@ -471,7 +608,7 @@ namespace Jogo.Construcao
                 {
                     mesh = malha,
                     subMeshIndex = s,
-                    transform = matriz,
+                    transform = matrizNoLote,
                 });
                 grupo.totalVertices += vertices;
             }
@@ -479,11 +616,11 @@ namespace Jogo.Construcao
             return true;
         }
 
-        private LoteCombinado ObterOuCriarLote(Chunk chunk, int indice)
+        private LoteCombinado ObterOuCriarLote(Bloco bloco, int indice)
         {
-            if (indice < chunk.lotes.Count) return chunk.lotes[indice];
+            if (indice < bloco.lotes.Count) return bloco.lotes[indice];
 
-            var objeto = new GameObject($"Lote_{chunk.coordenada.x}_{chunk.coordenada.y}_{indice}");
+            var objeto = new GameObject($"Lote_{bloco.coordenada.x}_{bloco.coordenada.y}_{bloco.coordenada.z}_{indice}");
             objeto.transform.SetParent(conteiner, false);
             objeto.transform.localPosition = Vector3.zero;
             objeto.transform.localRotation = Quaternion.identity;
@@ -495,7 +632,7 @@ namespace Jogo.Construcao
                 filtro = objeto.AddComponent<MeshFilter>(),
                 renderer = objeto.AddComponent<MeshRenderer>(),
             };
-            chunk.lotes.Add(lote);
+            bloco.lotes.Add(lote);
             return lote;
         }
 
@@ -510,6 +647,21 @@ namespace Jogo.Construcao
             if (lote.objeto != null) lote.objeto.SetActive(false);
         }
 
+        private void SuspenderLotesBloco(Bloco bloco)
+        {
+            for (int i = 0; i < bloco.lotes.Count; i++)
+            {
+                if (bloco.lotes[i].objeto != null) bloco.lotes[i].objeto.SetActive(false);
+            }
+            bloco.temLoteAtivo = false;
+            bloco.urgente = false;
+            for (int p = 0; p < bloco.pecas.Count; p++)
+            {
+                PecaRegistrada peca = bloco.pecas[p];
+                if (peca.raiz != null) RestaurarRenderersPeca(peca);
+            }
+        }
+
         private void DevolverGruposTemp()
         {
             foreach (AcumuladorGrupo grupo in gruposTemp.Values)
@@ -519,6 +671,15 @@ namespace Jogo.Construcao
                 poolGrupos.Push(grupo);
             }
             gruposTemp.Clear();
+        }
+
+        private static bool AlgumRendererCombinado(PecaRegistrada peca)
+        {
+            for (int i = 0; i < peca.combinadoAtualmente.Count; i++)
+            {
+                if (peca.combinadoAtualmente[i]) return true;
+            }
+            return false;
         }
 
         private static void RestaurarRenderersPeca(PecaRegistrada peca)
@@ -534,27 +695,27 @@ namespace Jogo.Construcao
 
         private void AtualizarEstatisticas()
         {
-            int chunksAtivos = 0;
+            int blocosAtivos = 0;
             int malhas = 0;
             int combinados = 0;
             int fora = 0;
 
-            foreach (Chunk chunk in chunks.Values)
+            foreach (Bloco bloco in blocos.Values)
             {
                 bool ativo = false;
-                for (int i = 0; i < chunk.lotes.Count; i++)
+                for (int i = 0; i < bloco.lotes.Count; i++)
                 {
-                    if (chunk.lotes[i].objeto != null && chunk.lotes[i].objeto.activeSelf)
+                    if (bloco.lotes[i].objeto != null && bloco.lotes[i].objeto.activeSelf)
                     {
                         malhas++;
                         ativo = true;
                     }
                 }
-                if (ativo) chunksAtivos++;
+                if (ativo) blocosAtivos++;
 
-                for (int p = 0; p < chunk.pecas.Count; p++)
+                for (int p = 0; p < bloco.pecas.Count; p++)
                 {
-                    PecaRegistrada peca = chunk.pecas[p];
+                    PecaRegistrada peca = bloco.pecas[p];
                     for (int r = 0; r < peca.controlado.Count; r++)
                     {
                         if (!peca.controlado[r]) continue;
@@ -564,10 +725,59 @@ namespace Jogo.Construcao
                 }
             }
 
-            QuantidadeChunksAtivos = chunksAtivos;
+            QuantidadeChunksAtivos = blocosAtivos;
             QuantidadeMalhasCombinadas = malhas;
             QuantidadeRenderersCombinados = combinados;
             QuantidadeRenderersFora = fora;
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || JOGO_TESTE
+        private void VerificarLogDiagnostico()
+        {
+            if (logDiagnosticoEmitido || pecasPorObjeto.Count == 0) return;
+
+            // Espera 2 quadros estáveis sem blocos sujos para incluir montagens feitas no quadro seguinte (ex.: CenaEstresse).
+            quadrosEstaveisLog++;
+            if (quadrosEstaveisLog < 2) return;
+
+            logDiagnosticoEmitido = true;
+            aguardandoLogDiagnostico = false;
+
+            int originaisDesligados = 0;
+            int originaisLigados = 0;
+            foreach (Bloco bloco in blocos.Values)
+            {
+                for (int p = 0; p < bloco.pecas.Count; p++)
+                {
+                    PecaRegistrada peca = bloco.pecas[p];
+                    if (peca.raiz == null) continue;
+                    for (int r = 0; r < peca.renderers.Count; r++)
+                    {
+                        if (!peca.controlado[r]) continue;
+                        MeshRenderer mr = peca.renderers[r];
+                        if (mr == null) continue;
+                        if (mr.enabled) originaisLigados++;
+                        else originaisDesligados++;
+                    }
+                }
+            }
+
+            Debug.Log($"[Combinador] blocos={QuantidadeChunksAtivos} lotes={QuantidadeMalhasCombinadas} " +
+                      $"originais_desligados={originaisDesligados} originais_ligados={originaisLigados}");
+        }
+#endif
+
+        private int CalcularAndar(Transform origem)
+        {
+            float yLocal = PosicaoNoEspacoLocal(origem, transform).y;
+            return Mathf.FloorToInt((yLocal + FolgaBaseAndar) / AlturaAndar);
+        }
+
+        private static Vector3 PosicaoNoEspacoLocal(Transform origem, Transform referencia)
+        {
+            if (origem == referencia) return Vector3.zero;
+            if (origem.parent == referencia) return origem.localPosition;
+            return MatrizNoEspacoLocal(origem, referencia).MultiplyPoint3x4(Vector3.zero);
         }
 
         private static Matrix4x4 MatrizNoEspacoLocal(Transform origem, Transform referencia)
@@ -583,11 +793,12 @@ namespace Jogo.Construcao
             return referencia.worldToLocalMatrix * origem.localToWorldMatrix;
         }
 
-        private static Vector2Int ChaveChunk(Vector2Int celula)
+        private static Vector3Int ChaveBloco(Vector2Int celula, int andar)
         {
-            return new Vector2Int(
-                DividirPiso(celula.x + DeslocamentoChunk, TamanhoChunk),
-                DividirPiso(celula.y + DeslocamentoChunk, TamanhoChunk));
+            return new Vector3Int(
+                DividirPiso(celula.x + DeslocamentoBloco, TamanhoBloco),
+                andar,
+                DividirPiso(celula.y + DeslocamentoBloco, TamanhoBloco));
         }
 
         private static int DividirPiso(int valor, int divisor)

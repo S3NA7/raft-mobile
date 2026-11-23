@@ -1,8 +1,8 @@
 ﻿<Solution>
-  <Project Path="Jogo.csproj" />
   <Project Path="Jogo.Editor.csproj" />
+  <Project Path="Jogo.csproj" />
+  <Project Path="Jogo.Core.csproj" />
   <Project Path="Jogo.Testes.csproj" />
   <Project Path="Assembly-CSharp-Editor.csproj" />
-  <Project Path="Jogo.Core.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
 </Solution>

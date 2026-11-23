@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Jogo.Core;
+using Jogo.Itens;
 using Jogo.Mundo;
 using UnityEngine;
 
@@ -13,7 +14,7 @@ namespace Jogo.Jogador
     public class FerramentasJogador : MonoBehaviour
     {
         /// <summary>Ordem na barra. O id é o mesmo do item (o gancho não precisa de item).</summary>
-        public static readonly string[] Todas = { "gancho", "vara", "lanca" };
+        public static string[] Todas => BancoItens.Equipaveis;
 
         [SerializeField] private GanchoJogador gancho;
         [SerializeField] private PescaJogador pesca;
@@ -23,6 +24,7 @@ namespace Jogo.Jogador
 
         public string Selecionada { get; private set; } = "gancho";
 
+        public AcaoPrincipal Acao => BancoItens.Item(Selecionada)?.acaoPrincipal ?? AcaoPrincipal.Nenhuma;
         private void Awake()
         {
             if (gancho == null) gancho = GetComponent<GanchoJogador>();
@@ -41,7 +43,9 @@ namespace Jogo.Jogador
 
         public bool Disponivel(string id)
         {
-            if (id == "gancho") return true;
+            var item = BancoItens.Item(id);
+            if (item == null || !item.equipavel) return false;
+            if (item.sempreDisponivel) return true;
             Partida partida = Partida.Instancia;
             return partida != null && partida.Inventario.Tem(id);
         }
@@ -49,12 +53,24 @@ namespace Jogo.Jogador
         public void Selecionar(string id)
         {
             if (id == Selecionada || !Disponivel(id)) return;
+            CancelarAcao();
             Selecionada = id;
             AtualizarModelo();
         }
 
+        public void CancelarAcao()
+        {
+            if (gancho != null) gancho.Cancelar();
+            if (pesca != null) pesca.Cancelar();
+            Entrada.CancelarAcaoPrincipal();
+        }
+        private void OnDisable() => CancelarAcao();
+        private bool bloqueadaAntes;
         private void Update()
         {
+            bool bloqueada = Entrada.AcaoBloqueada;
+            if (bloqueada && !bloqueadaAntes) CancelarAcao();
+            bloqueadaAntes = bloqueada;
             // Perdeu a ferramenta (usou na receita, etc.): volta para o gancho.
             if (!Disponivel(Selecionada)) Selecionar("gancho");
             AtualizarModelo();
@@ -66,7 +82,7 @@ namespace Jogo.Jogador
             {
                 bool visivel = par.Key == Selecionada;
                 // Com o gancho ou a linha lançados, a mão fica vazia.
-                if (par.Key == "gancho" && gancho != null && gancho.Fora) visivel = false;
+                if (visivel && Acao == AcaoPrincipal.Gancho && gancho != null && gancho.Fora) visivel = false;
                 if (par.Value.activeSelf != visivel) par.Value.SetActive(visivel);
             }
         }

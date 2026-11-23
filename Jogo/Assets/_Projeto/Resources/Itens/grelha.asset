@@ -16,6 +16,16 @@ MonoBehaviour:
   nome: Grelha
   cor: {r: 0.36, g: 0.36, b: 0.4, a: 1}
   forma: 10
+  versaoDados: 2
+  categoria: 4
+  pilhaMaxima: 99
+  equipavel: 0
+  sempreDisponivel: 0
+  ordemBarra: 0
+  acaoPrincipal: 0
+  efeitos: []
+  prefabVisual: {fileID: 0}
+  icone: {fileID: 21300000, guid: 4c87f92e8de0fb84aa2feb725c82b329, type: 3}
   fome: 0
   sede: 0
   sobraAoUsar: 

@@ -23,8 +23,6 @@ namespace Jogo.Jogador
 
         private void Update()
         {
-            bool segurandoAntes = Entrada.GanchoSegurando;
-
             Vector2 mover = Vector2.zero;
             Vector2 olhar = Vector2.zero;
             bool pular = false, gancho = false, interagir = false, atacar = false;
@@ -56,19 +54,17 @@ namespace Jogo.Jogador
             if (mouse != null && mouse.rightButton.isPressed) olhar += mouse.delta.ReadValue() * sensibilidadeMouse;
 #endif
 
-            if (Entrada.Bloqueado || Entrada.BloqueadoDepuracao)
+            if (Entrada.AcaoBloqueada)
             {
                 mover = Vector2.zero;
                 olhar = Vector2.zero;
-                pular = gancho = interagir = atacar = false;
+                pular = interagir = atacar = false;
             }
 
             Entrada.Mover = mover;
             Entrada.Olhar = olhar;
             Entrada.Pular = pular;
-            Entrada.GanchoSegurando = gancho;
-            Entrada.GanchoApertou = gancho && !segurandoAntes;
-            Entrada.GanchoSoltou = !gancho && segurandoAntes;
+            Entrada.AtualizarAcaoPrincipal(gancho);
             Entrada.Interagir = interagir;
             Entrada.Atacar = atacar;
         }
