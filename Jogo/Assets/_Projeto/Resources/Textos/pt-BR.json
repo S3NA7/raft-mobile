@@ -433,6 +433,34 @@
                        "texto":  "Você foi resgatado! Modo livre liberado"
                    },
                    {
+                       "chave":  "construcao.farol",
+                       "texto":  "Farol de Resgate"
+                   },
+                   {
+                       "chave":  "estacao.ligar_farol",
+                       "texto":  "Ligar farol"
+                   },
+                   {
+                       "chave":  "estacao.desligar_farol",
+                       "texto":  "Desligar farol"
+                   },
+                   {
+                       "chave":  "item.farol",
+                       "texto":  "Farol de Resgate"
+                   },
+                   {
+                       "chave":  "item.nucleo_farol",
+                       "texto":  "Núcleo do Farol"
+                   },
+                   {
+                       "chave":  "item.titanio",
+                       "texto":  "Titânio"
+                   },
+                   {
+                       "chave":  "item.obsidiana",
+                       "texto":  "Obsidiana"
+                   },
+                   {
                        "chave":  "aviso.sem_ar",
                        "texto":  "Sem ar! Suba"
                    },

@@ -51,6 +51,7 @@ namespace Jogo.Construcao
             new OpcaoConstrucao("ancora", Textos.T("construcao.ancora")),
             new OpcaoConstrucao("canhao", Textos.T("construcao.canhao")),
             new OpcaoConstrucao("cama", Textos.T("construcao.cama")),
+            new OpcaoConstrucao("farol", Textos.T("construcao.farol")), // E12: Farol de Resgate (o final)
         };
 
         [SerializeField] private JogadorControle jogador;

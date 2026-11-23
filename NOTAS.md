@@ -434,3 +434,16 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - **E12 base (Claude):** `LogicaFinal` (+ `FinalTestes`), `DiretorFinal` (farol "farol" ativo à noite → Aviao circulando a jangada 120 s → 3 sinalizadores → bote `Resources/Modelos/Vulcao/BoteResgate` → concluído/modo livre; errou: o avião vai embora e volta), `Aviao.IniciarCirculo/IrEmbora/BalancarAsas`, `DiretorEncontros.BloqueadoPeloFinal`, save `EstadoJogo.final`, botão "Final: farol + noite", textos `final.*`. `provar-final.ps1`: achou e corrigiu o avião velho reaproveitado na 2ª passagem.
 - **Modelos do Vulcão (Antigravity):** 28 FBX em `Modelos/Vulcao` (cratera com lava, rios de lava, basalto, obsidiana, titânio, válvulas, selos, porta, núcleo, Farol de Resgate, bote). Pedido da cena: `ferramentas/externas/pedidos/agy-e12.txt`.
 - **Antigravity:** limite de uso às ~14:25 (volta ~15:55). Sem celular (o Arthur saiu): medições no S24 FE ficam para quando ele voltar.
+
+## 2026-11-23 (~15:05) — Claude — PONTO DE PARADA (limite do Arthur perto do fim; ele manda "continue")
+- **Commitado e testado:** `5d8f39a` (E11 tier 2 + final da E12 no código; 200/200 testes; provas `provar-combate`, `provar-navio -Tier 1|2`, `provar-final` passando).
+- **Neste commit (compila sem erros nem avisos; montagem e testes INTERROMPIDOS no meio):**
+  - Estação **Farol de Resgate** na jangada (Claude): `Editor/PrepararFarol.cs` (itens `farol`, `nucleo_farol`, `titanio`, `obsidiana`; `receita_farol` com blueprint; prefab `Resources/Modelos/Estacoes/farol` com a `Lampada` que gira e acende; bote `Resources/Modelos/Vulcao/BoteResgate`), `EstacaoVisual` (lâmpada), `Estacoes` (Usar "Ligar/Desligar farol"), opção de construção "farol", textos.
+  - Areia da Ilha Pirata menos branca (`GerarTerrenoPirata`): falta remontar e fotografar.
+- **Para continuar (ordem):**
+  1. `ferramentas/externas/pedidos/cadeia-farol.ps1` (PrepararFarol, MontarIlhaPirata, testes, foto da Ilha Pirata).
+  2. Antigravity (sem limite de novo ~15:55 de 23/11): lançar `ferramentas/externas/pedidos/agy-e12.txt` (cena do Vulcão; já diz para reusar o farol e os itens).
+  3. Depois da E12: montar, testar, `provar-final.ps1` com a estação de verdade, fotografar `-Bioma vulcao`.
+  4. Quando o Arthur voltar com o celular: medir no S24 FE os APKs `gerar-apk.ps1 -EstresseIlha caverna|pirata`, o navio tier 2 e a cena normal (aprovar vistas da Caverna, Pirata e Savana).
+  5. Codex volta na sexta: revisão cruzada do código do Antigravity (E8, E9, E10) e da E11/E12.
+- **% geral da expansão:** ~70% (E0–E7 prontas; E8, E9, E10 prontas faltando aprovar/medir no celular; E11 tier 2 pronta; E12 com o final pronto e a ilha por fazer; E13 não começada).

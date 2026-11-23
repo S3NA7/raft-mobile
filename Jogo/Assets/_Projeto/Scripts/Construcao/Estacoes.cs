@@ -152,6 +152,9 @@ namespace Jogo.Construcao
                 case "vela":
                     return estacao.ativa ? Textos.T("estacao.baixar_vela") : Textos.T("estacao.icar_vela");
 
+                case "farol": // E12: o DiretorFinal lê estacao.ativa
+                    return estacao.ativa ? Textos.T("estacao.desligar_farol") : Textos.T("estacao.ligar_farol");
+
                 case "cama":
                     return CicloDia.EhNoite(capacidades.HoraDoDia) ? Textos.T("estacao.dormir") : Textos.T("estacao.cama");
             }
@@ -193,6 +196,10 @@ namespace Jogo.Construcao
                 case "rede":
                     foreach (PilhaItem pilha in estacao.guardado) partida.Coletar(BancoItens.Item(pilha.id), pilha.quantidade);
                     estacao.guardado.Clear();
+                    return ResultadoInteracao.Concluida;
+
+                case "farol":
+                    estacao.ativa = !estacao.ativa;
                     return ResultadoInteracao.Concluida;
 
                 case "vela":

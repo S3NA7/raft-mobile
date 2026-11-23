@@ -15,6 +15,11 @@ namespace Jogo.Construcao
         private Transform giratorio;
         private GameObject pano;
         private Transform bandeira;
+        // Farol de Resgate (E12): a lâmpada gira e acende só ligada.
+        private Transform lampada;
+        private Renderer lampadaRender;
+        private Material[] matsLigado, matsDesligado;
+        private bool lampadaLigada = true;
 
         public void Configurar(DadosEstacao estacao, Jangada dona)
         {
@@ -24,6 +29,16 @@ namespace Jogo.Construcao
             giratorio = transform.Find("Giratorio");
             pano = giratorio != null ? giratorio.Find("Pano")?.gameObject : null;
             bandeira = transform.Find("Mastro/Bandeira");
+            lampada = transform.Find("Lampada");
+            if (lampada != null)
+            {
+                lampadaRender = lampada.GetComponentInChildren<Renderer>();
+                if (lampadaRender != null && lampadaRender.sharedMaterials.Length >= 2)
+                {
+                    matsLigado = lampadaRender.sharedMaterials; // [0] cor de vértice, [1] emissivo
+                    matsDesligado = new[] { matsLigado[0], matsLigado[0] };
+                }
+            }
         }
 
         private void Update()
@@ -44,6 +59,16 @@ namespace Jogo.Construcao
             {
                 giratorio.localRotation = Quaternion.Euler(0f, dados.angulo - rumoJangada, 0f);
                 if (pano != null) pano.SetActive(dados.ativa);
+            }
+
+            if (lampada != null)
+            {
+                if (dados.ativa) lampada.Rotate(0f, 45f * Time.deltaTime, 0f, Space.Self);
+                if (matsLigado != null && lampadaLigada != dados.ativa)
+                {
+                    lampadaLigada = dados.ativa;
+                    lampadaRender.sharedMaterials = dados.ativa ? matsLigado : matsDesligado; // só ao trocar
+                }
             }
 
             if (bandeira != null && Partida.Instancia != null)
