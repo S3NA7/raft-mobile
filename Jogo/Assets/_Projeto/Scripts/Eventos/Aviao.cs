@@ -1,0 +1,97 @@
+using Jogo.Audio;
+using Jogo.Mundo;
+using UnityEngine;
+
+namespace Jogo.Eventos
+{
+    /// <summary>
+    /// Avião da E7 (GDD 12.1 e 0.3): passa em linha reta a 60–110 m de altura cruzando perto da jangada,
+    /// com as hélices girando. A janela útil para o sinalizador é de ~12 s em volta do ponto mais perto da
+    /// jangada. Ao ver o sinal, balança as asas e pede o drop ao DiretorEncontros. Sem física.
+    /// </summary>
+    public class Aviao : MonoBehaviour
+    {
+        [Range(1, 3)] public int tier = 1;
+        [Tooltip("Velocidade em m/s.")] public float velocidade = 42f;
+        [Tooltip("Meia janela em segundos em volta do ponto mais perto da jangada (total ~12 s).")]
+        public float meiaJanela = 6f;
+        [Tooltip("Distância total do voo (m), metade antes e metade depois da jangada.")]
+        public float percurso = 1400f;
+
+        private Transform[] helices;
+        private Vector3 direcao;
+        private Vector3 pontoRota;          // ponto da rota mais perto da jangada (Unity, acompanha a origem)
+        private float distanciaPercorrida;
+        private float balancar;
+        private bool soltou;
+
+        /// <summary>Rota no plano XZ para a regra do sinalizador (dois pontos da reta).</summary>
+        public Vector2 RotaA => new Vector2(pontoRota.x - direcao.x * 500f, pontoRota.z - direcao.z * 500f);
+        public Vector2 RotaB => new Vector2(pontoRota.x + direcao.x * 500f, pontoRota.z + direcao.z * 500f);
+
+        /// <summary>Está na janela em que um sinal pode ser visto?</summary>
+        public bool NaJanela
+        {
+            get
+            {
+                float ate = Vector3.Dot(new Vector3(transform.position.x - pontoRota.x, 0f, transform.position.z - pontoRota.z), direcao);
+                return Mathf.Abs(ate) <= velocidade * meiaJanela;
+            }
+        }
+
+        public bool Terminou => distanciaPercorrida >= percurso;
+
+        /// <summary>Começa o voo cruzando perto do <paramref name="pontoMaisPerto"/> na direção dada.</summary>
+        public void Iniciar(Vector3 pontoMaisPerto, Vector3 direcaoVoo, float altura)
+        {
+            direcaoVoo.y = 0f;
+            direcao = direcaoVoo.sqrMagnitude > 1e-4f ? direcaoVoo.normalized : Vector3.forward;
+            pontoRota = new Vector3(pontoMaisPerto.x, altura, pontoMaisPerto.z);
+            transform.position = pontoRota - direcao * (percurso * 0.5f);
+            transform.rotation = Quaternion.LookRotation(direcao, Vector3.up);
+            distanciaPercorrida = 0f;
+            soltou = false;
+            balancar = 0f;
+            SistemaAudio.Tocar("aviao_motor_longe", transform.position);
+        }
+
+        /// <summary>O avião viu o sinal: balança as asas (o drop é pedido pelo diretor).</summary>
+        public bool VerSinal()
+        {
+            if (soltou) return false;
+            soltou = true;
+            balancar = 2.2f;
+            SistemaAudio.Tocar("aviao_drop", transform.position);
+            return true;
+        }
+
+        private void Awake()
+        {
+            var lista = new System.Collections.Generic.List<Transform>(4);
+            foreach (Transform filho in GetComponentsInChildren<Transform>(true))
+                if (filho.name.StartsWith("Helice")) lista.Add(filho);
+            helices = lista.ToArray();
+        }
+
+        private void OnEnable() => OrigemFlutuante.Recentrou += AoRecentrar;
+        private void OnDisable() => OrigemFlutuante.Recentrou -= AoRecentrar;
+        private void AoRecentrar(Vector3 deslocamento) => pontoRota += deslocamento;
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            float passo = velocidade * dt;
+            transform.position += direcao * passo;
+            distanciaPercorrida += passo;
+            for (int i = 0; i < helices.Length; i++) helices[i].Rotate(0f, 0f, 1800f * dt, Space.Self);
+
+            float rolagem = 0f;
+            if (balancar > 0f)
+            {
+                balancar -= dt;
+                rolagem = Mathf.Sin(balancar * 7f) * 22f * Mathf.Clamp01(balancar);
+            }
+            transform.rotation = Quaternion.LookRotation(direcao, Vector3.up) * Quaternion.Euler(0f, 0f, rolagem);
+        }
+    }
+}

@@ -37,3 +37,5 @@ ic_calor -> delapouite/thermometer-hot
 ic_navio -> lorc/galleon
 ic_aviao -> skoll/airplane
 ic_drop -> lorc/parachute
+ic_kit_reviver -> delapouite/first-aid-kit
+ic_sinalizador -> delapouite/distress-signal

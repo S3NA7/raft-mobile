@@ -14,6 +14,8 @@ namespace Jogo.Core
         public event Action<float> JogadorFerido;
         /// <summary>A vida zerou e o jogador acordou na cama ou numa fundação.</summary>
         public event Action JogadorDesmaiou;
+        /// <summary>O kit de reviver levantou o jogador (E7): a HUD escurece a tela por um instante.</summary>
+        public event Action JogadorRevivido;
         /// <summary>Uma receita foi fabricada (id do resultado).</summary>
         public event Action<string> Fabricou;
         /// <summary>O save terminou (true = gravado e conferido).</summary>
@@ -36,6 +38,7 @@ namespace Jogo.Core
         }
         public void AvisarJogadorFerido(float valor) => JogadorFerido?.Invoke(valor);
         public void AvisarDesmaiou() => JogadorDesmaiou?.Invoke();
+        public void AvisarRevivido() => JogadorRevivido?.Invoke();
         public void AvisarFabricou(string id) => Fabricou?.Invoke(id);
         public void AvisarSalvou(bool ok) => Salvou?.Invoke(ok);
     }

@@ -409,6 +409,22 @@
                        "texto":  "Horta"
                    },
                    {
+                       "chave":  "evento.abrir_caixa",
+                       "texto":  "Abrir caixa"
+                   },
+                   {
+                       "chave":  "aviso.sem_cartucho",
+                       "texto":  "Sem cartucho"
+                   },
+                   {
+                       "chave":  "item.kit_reviver",
+                       "texto":  "Kit de reviver"
+                   },
+                   {
+                       "chave":  "aviso.kit_reviver_usado",
+                       "texto":  "Kit de reviver usado"
+                   },
+                   {
                        "chave":  "item.gancho",
                        "texto":  "Gancho"
                    },

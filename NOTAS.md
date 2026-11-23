@@ -392,3 +392,18 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - **Combinador:** a regressão da cena normal (125 chamadas) parece vir da ilha à vista no save do celular; o log `[Combinador] blocos= lotes= originais_ligados=` vai provar.
 - **Codex:** sem limite de uso até 23/11 às 3:34.
 
+## 2026-11-23 (madrugada) — Claude — PONTO DE PARADA (o Arthur desligou o PC; amanhã ele manda "continue")
+- **Commitado e testado:** `ee3afd4` (E1b, E1c, E2, E3, base da E4, mão nova, âncora; 137/137 testes; S24 FE a 60 fps).
+- **Neste commit (compila sem erros nem avisos; testes AINDA NÃO rodados):**
+  - **E7 base (Claude):** `Eventos/Logica/RegraSinalizador` e `LogicaDiretorEncontros` (+ `EncontrosTestes`), `Eventos/Aviao`, `SupplyDrop` (Usar abre), `Sinalizador` (`TentarDisparar` gasta cartucho), `SinalLuminoso`, `DiretorEncontros` (agenda em contagem regressiva no save v3, drop salvo, bússola, XP), `Editor/MontarEventosCeu` (prefabs em `Resources/Modelos/Ceu`), `Editor/PrepararItensE7` (kit_reviver), segunda chance do kit em `Partida.Vida` + `Eventos.JogadorRevivido`; textos e ícones `ic_kit_reviver` e `ic_sinalizador`.
+  - **Modelos do Blender:** `Modelos/Savana` (20 FBX, `ferramentas/blender/modelar_savana.py`) e `Modelos/Ceu` (8 FBX, `modelar_ceu.py`).
+  - **E6 parcial (Antigravity, interrompido):** só a lógica pura `Combate/Logica/BalisticaCombate`, `LogicaCadencia`, `LogicaMiraAssistida` e um ajuste em `EstadoVida`.
+  - **E5 (Antigravity, interrompido):** ainda sem arquivos.
+- **Para continuar (ordem):**
+  1. `testar.ps1` (confere a E7 e a lógica da E6).
+  2. Relançar o Antigravity com os pedidos salvos em `ferramentas/externas/pedidos/agy-e5.txt` (Ilha Savana) e `agy-e6.txt` (combate; avisar que a lógica pura já existe e continuar dela).
+  3. Depois da E6: ligar o botão principal com a pistola na mão em `Sinalizador.TentarDisparar`; HUD escurecendo no `JogadorRevivido`.
+  4. Integração completa: `ferramentas/externas/pedidos/ciclo-integracao.ps1`, acrescentando os passos `MontarEventosCeu.Montar`, `PrepararItensE7.Preparar` e o editor da Savana.
+  5. Revisão cruzada do Codex (sem limite de uso de novo a partir de 23/11 às 3:34).
+- **% geral da expansão:** ~30% (E1 a E4 quase prontas; E5, E6 e E7 começadas).
+
