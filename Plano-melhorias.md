@@ -189,7 +189,7 @@
 
 ### M2 — Sensação de Jogo (Game Feel) e SFX Essenciais
 
-- [ ] **M2-01 — Polimento de sensação do combate (armas, mira assistida e retorno de acerto)**
+- [x] **M2-01 — Polimento de sensação do combate (armas, mira assistida e retorno de acerto)**
   - **Problema provável / o que olhar:** Golpes de lança/espada e disparos de arco/besta/canhão podem parecer "leves" no toque; mira assistida pode brigar com o dedo ao mirar pontos fracos móveis do navio ou atiradores que se abaixam.
   - **Melhoria técnica:** Adicionar flash breve de material (propriedade em MaterialPropertyBlock no Jogo/Toon, zero alocação) no alvo atingido; partículas leves de impacto via PoolObjetos; impulso sutil de recuo na mão + micro-tremida em SensacaoCamera diferenciada (corpo a corpo vs. canhão); vibração curta graduada (15 ms acerto comum, 30 ms canhão/ponto fraco); ajustar suavização e prioridade de alvo na LogicaMiraAssistida (priorizar atirador exposto e ponto fraco dentro do cone central).
   - **Critério de pronto (medível):** provar-combate.ps1 e provar-navio.ps1 -Tier 1|2 verdes com taxa de acerto mantida ou superior + medir-lixo.ps1 ≤ 5 B/quadro durante disparos contínuos.

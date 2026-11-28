@@ -37,6 +37,19 @@ namespace Jogo.Qualidade
         private IEnumerator Start()
         {
             gravador = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
+            // M2-01: medir-lixo.ps1 -Combate mede com o jogador atacando sem parar (lança e arco no tubarão).
+            DisparosContinuos combate = null;
+            if (Environment.GetEnvironmentVariable("JOGO_LIXO_COMBATE") == "1")
+            {
+                yield return new WaitForSeconds(2f);
+                combate = gameObject.AddComponent<DisparosContinuos>();
+                string falta = combate.Iniciar();
+                if (falta != null)
+                {
+                    Terminar(false, falta);
+                    yield break;
+                }
+            }
             yield return new WaitForSeconds(Aquecimento);
             if (!gravador.Valid)
             {
@@ -79,7 +92,8 @@ namespace Jogo.Qualidade
             float media = soma / (float)Quadros;
 
             var relatorio = new StringBuilder();
-            relatorio.AppendLine($"Lixo de memória por quadro (cena de estresse, editor, {DateTime.Now:dd/MM/yyyy HH:mm})");
+            string cenario = combate != null ? $"cena de estresse COM COMBATE CONTÍNUO: {combate.Ataques} ataques, {combate.Acertos} acertos" : "cena de estresse";
+            relatorio.AppendLine($"Lixo de memória por quadro ({cenario}, editor, {DateTime.Now:dd/MM/yyyy HH:mm})");
             relatorio.AppendLine($"Mediana {mediana:0} B/quadro · média {media:0} B · pico {pico:0} B · quadros com lixo {comLixo / (float)Quadros:P0}");
             relatorio.AppendLine($"Picos acima de {LimitePico / 1024} KB: {picos.Count} em {Quadros} quadros " +
                                  $"(no trecho de controle, logo após abrir: {picosCedo}).");
