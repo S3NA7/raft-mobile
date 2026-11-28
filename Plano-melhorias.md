@@ -71,7 +71,7 @@
 
 ### M0 — Fechar Pontas Soltas, Destravar Combinador e Linha de Base
 
-- [ ] **M0-01 — Fechar e commitar a Ilha Vulcão**
+- [x] **M0-01 — Fechar e commitar a Ilha Vulcão**
   - **Problema provável / o que olhar:** Cena escrita mas não montada; chave vulcao.pegar_nucleo ausente na tabela pt-BR; falta validação do Lava.shader em build Android e do fluxo completo com o Farol de Resgate.
   - **Melhoria técnica:** Inserir vulcao.pegar_nucleo (e auditar demais chaves vulcao.*) em Resources/Textos/pt-BR.json; rodar MontarIlhaVulcao.Montar; conferir atribuição de RaizIlha, ZonaCalor (nível 3) e PontoEstresse na cena aditiva; validar shader no build Android sem variações quebradas.
   - **Critério de pronto (medível):** testar.ps1 100% verde (incluindo teste de chaves da tabela), provar-final.ps1 passando com a estação Farol real, fotografar-ilha.ps1 -Bioma vulcao gerando vistas limpas e gerar-apk.ps1 -EstresseIlha vulcao compilando com 0 erros/avisos.
@@ -262,14 +262,14 @@
 
 ### M4 — Robustez, Save/Load, Segundo Plano e Origem Flutuante
 
-- [ ] **M4-01 — Corrigir determinismo visual de barril e caixote no entulho**
+- [x] **M4-01 — Corrigir determinismo visual de barril e caixote no entulho**
   - **Problema provável / o que olhar:** Hoje barril e caixote alternam por um contador global; ao salvar e recarregar, um entulho que era barril pode virar caixote.
   - **Melhoria técnica:** Substituir o contador global por um identificador de variante persistido no dado do item flutuante (ou hash determinístico baseado no ID único / posição inicial salva), mantendo retrocompatibilidade com saves v3 antigos que tenham variante = 0.
   - **Critério de pronto (medível):** Novo teste EditMode em testar.ps1 salvando e recarregando 20 entulhos e provando 100% de identidade visual antes e depois do load.
   - **Risco para os 60 fps:** Nenhum.
   - **Quem faz e arquivos:** Antigravity — Scripts/Mundo/ItemFlutuante.cs, Scripts/Mundo/GeradorEntulho.cs, Scripts/Core/Dados/EstadoJogo.cs (campo opcional compatível).
 
-- [ ] **M4-02 — Matriz de Save/Load v3 em estados extremos + Volta do segundo plano**
+- [x] **M4-02 — Matriz de Save/Load v3 em estados extremos + Volta do segundo plano**
   - **Problema provável / o que olhar:** Recarregar save feito em cima do navio pirata, embaixo d'água, com avião/drop ativo ou no meio do Final pode deixar o jogador afogando, preso na água longe da jangada, duplicar o avião ou perder o estado do Farol. Além disso, minimizar o app no Android (OnApplicationPause / OnApplicationFocus) pode deixar o jogador sofrendo dano ou perder a janela do avião.
   - **Melhoria técnica:** Auditar Partida.Salvar/Carregar e ArmazemSave para todos os 7 cenários críticos (navio ativo/abordado, mergulho com oxigênio parcial, avião em voo, drop na água, puzzle parcialmente resolvido em sequência, ciclo do Farol/Final, migração v2 → v3); ao perder foco no Android, pausar automaticamente via PausaJogo e disparar save seguro apenas se o estado já estiver carregado (Carregado == true), restaurando o foco com pausa aberta para o jogador não tomar dano surpresa; corrigir eventual resquício de timers que não respeitem Time.timeScale == 0.
   - **Critério de pronto (medível):** Suíte nova RobustezSaveTestes no testar.ps1 cobrindo os 7 cenários de ida e volta + migração v2 → v3, 100% verde sem exceções nem perda de inventário/progresso.

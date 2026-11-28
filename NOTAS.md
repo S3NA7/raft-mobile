@@ -473,3 +473,9 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - **M0-02:** estresse 202 → **171 chamadas**, 310 mil → **174 mil triângulos**, GPU 9,0 → **8,5 ms** (meta ≤ 180 / ≤ 260 mil / ≤ 8,6 ms). Causa provada no log: as peças eram redesenhadas no passe de sombra (163.656 triângulos), nada duplicado.
 - **M0-04 (linha de base, `Capturas/linha-de-base.md`):** Vulcão 60 fps, GPU 8,4 ms (máx. 9,3), 176 chamadas, 268 mil tri, 89 MB; Navio tier 2 60 fps, GPU 9,2 ms (máx. 10,0), 173 chamadas, 256 mil tri, 87 MB; normal 60 fps, GPU 8,4 ms, 234 chamadas, 110 mil tri, 86 MB, pior quadro 42 ms.
 - Capturas antigas apagadas (1,6 GB, a pedido do Arthur); ficaram `Capturas/antes` e o `linha-de-base.md`. Capturas novas para análise em `Capturas/para-analise/`.
+
+## 2026-11-28 (19:25) — Claude — rodada de provas do M1 (parte 1)
+- **testar.ps1: 249/249.** provar-final (estação REAL): "estação do farol depois da passagem: farol, ligada" → 3 sinais → resgate → modo livre → tela do resgate abre e pausa. provar-combate: as 4 armas matam (1,2/1,7/8,3/8,0 s) e o canhão acerta a 40 m no 1º tiro. provar-navio -Tier 1 e -Tier 2: tudo OK, 0,0 cm de escorregão, 8 direções sem cair, memória do 3º navio +0,0 MB.
+- **Fechadas:** M0-01 (Vulcão: 23.202 triângulos, APK estresse 0/0, final com estação real; bug do farol destruído corrigido), M4-01 (EntulhoVarianteTestes), M4-02 (RobustezSaveTestes, 20 casos).
+- **Fotos e lixo falharam** por erro de compilação do M1-07 em andamento (Antigravity, MontarIlhaCaverna.cs): rodar de novo quando ele terminar, para provar M0-03, M1-05, M1-08, M1-09, M1-10, M1-11, M2-01 (lixo), M3-01, M3-04 e M3-05.
+- **Codex:** limite às 23:58; M2-05 parcial (câmera no ritmo do nado + desvio do entulho pela borda); falta braços e mão — o Claude assume. M4-03 também ficou parcial.
