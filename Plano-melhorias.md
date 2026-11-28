@@ -276,7 +276,7 @@
   - **Risco para os 60 fps:** Nenhum (evitar salvar durante frames de combate pesado; usar gravação atômica já existente).
   - **Quem faz e arquivos:** Claude Code — Scripts/Core/Partida.cs, Scripts/Core/PausaJogo.cs, Scripts/Core/Dados/ArmazemSave.cs, Scripts/Testes/RobustezSaveTestes.cs.
 
-- [ ] **M4-03 — Origem Flutuante + Ciclo de vida do Pool sob estresse prolongado**
+- [x] **M4-03 — Origem Flutuante + Ciclo de vida do Pool sob estresse prolongado**
   - **Problema provável / o que olhar:** Recentralizar o mundo a cada 1 km com navio pirata navegando, avião no céu, drop caindo de paraquedas, projéteis em voo e cena aditiva de ilha aberta pode desalinhar trajetórias, descolar o jogador da prancha/convés ou deixar objetos órfãos fora do pool.
   - **Melhoria técnica:** Garantir que NavioPirata, Aviao, SupplyDrop, projéteis/flechas/balas de canhão e SinalLuminoso estejam inscritos em OrigemFlutuante (incluindo pontos de destino/alvos guardados em memória local no evento Recentrou); auditar PoolObjetos garantindo devolução obrigatória no OnDisable/despawn e capacidade máxima controlada para evitar crescimento infinito de memória após múltiplos encontros.
   - **Critério de pronto (medível):** Estender TesteViagem (rodar-no-play.ps1) para 10 km com ilha aditiva + navio + avião + drop ativos simultaneamente (0 erros de posição, 0 exceções, delta de memória ≤ 2 MB após 5 ciclos de spawn/despawn de navio e drop); provar-navio.ps1 -Tier 2 e provar-final.ps1 verdes.

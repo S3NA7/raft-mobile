@@ -479,3 +479,10 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
 - **Fechadas:** M0-01 (Vulcão: 23.202 triângulos, APK estresse 0/0, final com estação real; bug do farol destruído corrigido), M4-01 (EntulhoVarianteTestes), M4-02 (RobustezSaveTestes, 20 casos).
 - **Fotos e lixo falharam** por erro de compilação do M1-07 em andamento (Antigravity, MontarIlhaCaverna.cs): rodar de novo quando ele terminar, para provar M0-03, M1-05, M1-08, M1-09, M1-10, M1-11, M2-01 (lixo), M3-01, M3-04 e M3-05.
 - **Codex:** limite às 23:58; M2-05 parcial (câmera no ritmo do nado + desvio do entulho pela borda); falta braços e mão — o Claude assume. M4-03 também ficou parcial.
+
+## 2026-11-28 (20:40) — Claude — rodada de provas do M1 (parte 2)
+- **testar.ps1: 249/249** (antes dos sons). Montados: ImportarPacotesCC0, MontarIlhaCaverna (M1-07 do Antigravity), MontarPersonagens (mão do M2-05).
+- **M4-03 fechado:** TesteViagem 10 km no Play — 9 recentralizações (todas com conjunto), 5/5 ciclos, 4.495 posições conferidas, maior erro de posição 0,7 mm, erro da água 0, 0 exceções, memória gerenciada −119 KB (limite 2 MB), 4 provas do pool.
+- **M3-04 fechado** (vista 07: ícone de gancho de verdade) e **M3-05 fechado** (vistas 08/09: "2 (14)" em verde/vermelho).
+- Fotos novas: vistas em `Capturas/comparar/` e ilhas Alto/Baixo em `Capturas/ilha-20261128-1932*..1934*` — base para o Portão 1 (M1-05 espuma da costa, M1-07 pórtico da caverna, M1-10 flutuadores, M2-05 sem a forma laranja na vista 09). As tarefas M1 fecham no portão, depois da checagem no S24 FE.
+- Lixo por quadro: 17,2 → 8,8 B (GetComponent nulo no pool/entulho/jangada virou TryGetComponent); o resto era o `etapa.ToString()` do DiretorFinal (corrigido, medição na linha do M2-04).
