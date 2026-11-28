@@ -253,7 +253,7 @@
   - **Quem faz e arquivos:** Antigravity — Scripts/UI/HUD.Controles.cs (ou ControlesToque.cs), Resources/Textos/pt-BR.json (revisão de microcopy de ação).
 
 
-- [ ] **M3-04 — Ícone do gancho:** no botão principal e na barra ainda parece fogos de artifício; trocar por um gancho claro (`jogo-07`, `jogo-09`).
+- [x] **M3-04 — Ícone do gancho:** no botão principal e na barra ainda parece fogos de artifício; trocar por um gancho claro (`jogo-07`, `jogo-09`).
   - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
 
 - [ ] **M3-05 — Custo dos materiais:** ainda aparece "2/14"; mostrar "2 (14)", com o que precisa em destaque e o que tem pequeno, em verde quando dá e vermelho quando falta (mochila e construir).
