@@ -78,7 +78,7 @@
   - **Risco para os 60 fps:** Médio (Lava.shader e partículas de fumaça/cinzas podem gerar overdraw alto na cratera).
   - **Quem faz e arquivos:** Claude Code — Resources/Textos/pt-BR.json, execução de MontarIlhaVulcao, testar.ps1, provar-final.ps1, fotografar-ilha.ps1.
 
-- [ ] **M0-02 — Corrigir regressão de triângulos no CombinadorMalhasJangada (antecipado do M5)**
+- [x] **M0-02 — Corrigir regressão de triângulos no CombinadorMalhasJangada (antecipado do M5)**
   - **Problema provável / o que olhar:** A jangada 10×10 combinada num único bloco por material impede frustum culling, dobrando triângulos na cena de estresse (227 mil → 419 mil) e subindo GPU de 8,6 ms para 9,4 ms.
   - **Melhoria técnica:** Particionar a combinação em setores espaciais fixos (blocos de 3×3 ou 4×4 células por material) com Bounds recalculados por setor e manter o log [Combinador] blocos= lotes= originais_ligados= para auditoria.
   - **Critério de pronto (medível):** testar.ps1 verde + teste-celular.ps1 no APK -Estresse reduzindo triângulos para ≤ 260 mil, mantendo chamadas de desenho ≤ 180 e GPU ≤ 8,6 ms no S24 FE.
@@ -92,7 +92,7 @@
   - **Risco para os 60 fps:** Positivo (elimina quebras de batching na HUD).
   - **Quem faz e arquivos:** Antigravity — Editor/MontarAtlasUI.cs, Editor/MontarTemaUI.cs, Editor/MontarIlhaPirata.cs.
 
-- [ ] **M0-04 — Medição completa de linha de base no S24 FE**
+- [x] **M0-04 — Medição completa de linha de base no S24 FE**
   - **Problema provável / o que olhar:** Faltam medições reais no aparelho para cena normal atual, Navio Tier 2 e Ilha Vulcão.
   - **Melhoria técnica:** Adicionar suporte a estresse de Navio Tier 2 (se ainda não estiver no EstresseIlha/cena de estresse) e rodar a bateria no S24 FE via Wi-Fi com Unity fechado durante a coleta (evitando queda do adb), registrando tudo em Capturas/linha-de-base.md.
   - **Critério de pronto (medível):** Relatórios gerados por teste-celular.ps1 e desempenho.ps1 gravados em Capturas/linha-de-base.md com FPS médio, 1% pior, GPU ms, chamadas de desenho e memória de Normal, Vulcão e Navio Tier 2.

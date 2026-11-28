@@ -468,3 +468,8 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
   1. Unity Hub aberto. Rodada de provas: `MontarNavio.Montar`, `testar.ps1`, `provar-final.ps1`, `provar-navio.ps1 -Tier 1` e `-Tier 2`, `provar-combate.ps1`, `medir-lixo.ps1`, `fotografar.ps1` (HUD do M3-01), `rodar-no-play` TesteViagem (M4-03).
   2. Fechar o que passar (commit por tarefa + [x] no Plano-melhorias.md + número no NOTAS).
   3. Ida ao celular do M0-04 (pedir a porta) e depois o **Portão 0** com o Arthur: prints das 4 ilhas lado a lado + teste rápido dos efeitos da P7; ele aprova os prints e aponta os modelos mais feios para o M1-01.
+
+## 2026-11-28 (18:35) — Claude — M0-02 e M0-04 fechados (S24 FE)
+- **M0-02:** estresse 202 → **171 chamadas**, 310 mil → **174 mil triângulos**, GPU 9,0 → **8,5 ms** (meta ≤ 180 / ≤ 260 mil / ≤ 8,6 ms). Causa provada no log: as peças eram redesenhadas no passe de sombra (163.656 triângulos), nada duplicado.
+- **M0-04 (linha de base, `Capturas/linha-de-base.md`):** Vulcão 60 fps, GPU 8,4 ms (máx. 9,3), 176 chamadas, 268 mil tri, 89 MB; Navio tier 2 60 fps, GPU 9,2 ms (máx. 10,0), 173 chamadas, 256 mil tri, 87 MB; normal 60 fps, GPU 8,4 ms, 234 chamadas, 110 mil tri, 86 MB, pior quadro 42 ms.
+- Capturas antigas apagadas (1,6 GB, a pedido do Arthur); ficaram `Capturas/antes` e o `linha-de-base.md`. Capturas novas para análise em `Capturas/para-analise/`.
