@@ -12,8 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e446169762137bc4db9ad460bd3d75b4, type: 3}
   m_Name: navio_afunda
   m_EditorClassIdentifier: Jogo::Jogo.Audio.EventoAudio
-  clipes: []
+  clipes:
+  - {fileID: 8300000, guid: c2a5fda7432298547b94cf4ea1c01cac, type: 3}
+  - {fileID: 8300000, guid: b4af67895496fe5418ca72ba3729a398, type: 3}
   volume: 1
-  distancia: 30
-  prioridade: 128
-  variacaoTom: 0.05
+  distancia: 200
+  prioridade: 200
+  variacaoTom: 0.08

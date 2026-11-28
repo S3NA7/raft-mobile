@@ -110,6 +110,8 @@ namespace Jogo.Eventos
             tempoNaEtapa = Mathf.Max(tempoNaEtapa, config.esperaAteAviao);
         }
 
+        private static readonly string[] NomesEtapa = System.Enum.GetNames(typeof(EtapaFinal));
+
         private void Update()
         {
             Partida partida = Partida.Instancia;
@@ -136,7 +138,7 @@ namespace Jogo.Eventos
 
             if (DiretorEncontros.Instancia != null)
                 DiretorEncontros.Instancia.BloqueadoPeloFinal = LogicaFinal.BloqueiaEncontrosComuns(etapa);
-            partida.Estado.final.etapa = etapa.ToString();
+            partida.Estado.final.etapa = NomesEtapa[(int)etapa]; // sem ToString: zero lixo por quadro
         }
 
         private void Trocar(Partida partida, EtapaFinal nova)

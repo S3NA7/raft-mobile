@@ -57,7 +57,7 @@ namespace Jogo.Construcao
 
         private CombinadorMalhasJangada GarantirCombinador()
         {
-            if (combinador == null) combinador = GetComponent<CombinadorMalhasJangada>();
+            if (combinador == null) TryGetComponent(out combinador);
             if (combinador == null) combinador = gameObject.AddComponent<CombinadorMalhasJangada>();
             return combinador;
         }

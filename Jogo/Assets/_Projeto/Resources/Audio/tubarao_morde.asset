@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e446169762137bc4db9ad460bd3d75b4, type: 3}
+  m_Name: tubarao_morde
+  m_EditorClassIdentifier: Jogo::Jogo.Audio.EventoAudio
+  clipes:
+  - {fileID: 8300000, guid: 88ce471f2e32fc042bac5b2099cd48eb, type: 3}
+  - {fileID: 8300000, guid: 491b247b4b8c36d478b256169217bcf1, type: 3}
+  - {fileID: 8300000, guid: 397f232490f60ad4bbbea8054babe9df, type: 3}
+  volume: 1
+  distancia: 40
+  prioridade: 230
+  variacaoTom: 0.08

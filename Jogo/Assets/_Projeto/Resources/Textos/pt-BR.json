@@ -321,6 +321,14 @@
                        "texto":  "{0}"
                    },
                    {
+                       "chave":  "hud.som_desligado",
+                       "texto":  "SOM: DESLIGADO"
+                   },
+                   {
+                       "chave":  "hud.som_ligado",
+                       "texto":  "SOM: LIGADO"
+                   },
+                   {
                        "chave":  "hud.pausa",
                        "texto":  "PAUSA"
                    },

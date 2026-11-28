@@ -105,7 +105,7 @@ namespace Jogo.Mundo
             if (objeto != null)
             {
                 objeto.transform.SetPositionAndRotation(posicao, Quaternion.identity);
-                item = objeto.GetComponent<ItemFlutuante>();
+                objeto.TryGetComponent(out item);
             }
             else
             {

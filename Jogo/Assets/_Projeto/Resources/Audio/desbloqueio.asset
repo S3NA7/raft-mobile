@@ -12,8 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e446169762137bc4db9ad460bd3d75b4, type: 3}
   m_Name: desbloqueio
   m_EditorClassIdentifier: Jogo::Jogo.Audio.EventoAudio
-  clipes: []
-  volume: 0.9
+  clipes:
+  - {fileID: 8300000, guid: 26b457e36b0b2294a9225e0c0cfe63f1, type: 3}
+  volume: 0.6
   distancia: 0
-  prioridade: 200
-  variacaoTom: 0.05
+  prioridade: 235
+  variacaoTom: 0.03

@@ -12,8 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e446169762137bc4db9ad460bd3d75b4, type: 3}
   m_Name: bau_abre
   m_EditorClassIdentifier: Jogo::Jogo.Audio.EventoAudio
-  clipes: []
-  volume: 1
-  distancia: 30
-  prioridade: 128
-  variacaoTom: 0.05
+  clipes:
+  - {fileID: 8300000, guid: 4282d872810e0044191eb12da0dc49b9, type: 3}
+  volume: 0.7
+  distancia: 20
+  prioridade: 150
+  variacaoTom: 0.08

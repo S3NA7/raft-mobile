@@ -12,8 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e446169762137bc4db9ad460bd3d75b4, type: 3}
   m_Name: flecha_acerto
   m_EditorClassIdentifier: Jogo::Jogo.Audio.EventoAudio
-  clipes: []
-  volume: 1
+  clipes:
+  - {fileID: 8300000, guid: 2c6c2359222294a429b5173e91f342e9, type: 3}
+  - {fileID: 8300000, guid: dc2760c7749efc24f891aa254620cdb0, type: 3}
+  - {fileID: 8300000, guid: b8131ebc61e62754d8774114816721a5, type: 3}
+  volume: 0.75
   distancia: 30
-  prioridade: 128
-  variacaoTom: 0.05
+  prioridade: 150
+  variacaoTom: 0.08

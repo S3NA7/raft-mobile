@@ -12,8 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e446169762137bc4db9ad460bd3d75b4, type: 3}
   m_Name: madeira_quebra
   m_EditorClassIdentifier: Jogo::Jogo.Audio.EventoAudio
-  clipes: []
-  volume: 1
-  distancia: 30
-  prioridade: 128
-  variacaoTom: 0.05
+  clipes:
+  - {fileID: 8300000, guid: 7201cc8db7a50794db1354b1c7428f48, type: 3}
+  - {fileID: 8300000, guid: bee006738d0c06045be57ca28718dbe2, type: 3}
+  - {fileID: 8300000, guid: 5a9ec7100b2cdd346a9a05ad9021b7f6, type: 3}
+  volume: 0.9
+  distancia: 60
+  prioridade: 190
+  variacaoTom: 0.08

@@ -12,8 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e446169762137bc4db9ad460bd3d75b4, type: 3}
   m_Name: golpe_acerto
   m_EditorClassIdentifier: Jogo::Jogo.Audio.EventoAudio
-  clipes: []
-  volume: 1
-  distancia: 30
-  prioridade: 128
-  variacaoTom: 0.05
+  clipes:
+  - {fileID: 8300000, guid: c9d86b5c14b26d44796c5ee9cb418e53, type: 3}
+  - {fileID: 8300000, guid: d8617f962c61bb949a6a8cbcdad5f400, type: 3}
+  - {fileID: 8300000, guid: 6af146b0472b28c48859e11e8360cd6d, type: 3}
+  volume: 0.8
+  distancia: 20
+  prioridade: 160
+  variacaoTom: 0.08

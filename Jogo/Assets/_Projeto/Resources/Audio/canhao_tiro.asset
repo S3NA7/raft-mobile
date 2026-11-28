@@ -12,8 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e446169762137bc4db9ad460bd3d75b4, type: 3}
   m_Name: canhao_tiro
   m_EditorClassIdentifier: Jogo::Jogo.Audio.EventoAudio
-  clipes: []
+  clipes:
+  - {fileID: 8300000, guid: 2cd1bc31c2cfcc34ba6da605a012e59c, type: 3}
+  - {fileID: 8300000, guid: 48a68bfb84bc40641baf8bdac73d8773, type: 3}
   volume: 1
-  distancia: 30
-  prioridade: 128
-  variacaoTom: 0.05
+  distancia: 250
+  prioridade: 220
+  variacaoTom: 0.08

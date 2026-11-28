@@ -46,7 +46,7 @@ namespace Jogo.Core
         public void Registrar(string chave, GameObject objeto)
         {
             if (objeto == null || string.IsNullOrEmpty(chave)) return;
-            var vinculo = objeto.GetComponent<VinculoPoolObjetos>();
+            objeto.TryGetComponent(out VinculoPoolObjetos vinculo);
             if (vinculo != null && vinculo.Dono != null) return;
             if (raiz == null)
             {
@@ -80,7 +80,7 @@ namespace Jogo.Core
         {
             if (objeto == null || string.IsNullOrEmpty(chave)) return;
             Registrar(chave, objeto);
-            var vinculo = objeto.GetComponent<VinculoPoolObjetos>();
+            objeto.TryGetComponent(out VinculoPoolObjetos vinculo);
             if (vinculo.Dono != this || vinculo.Guardado || vinculo.Descartado) return;
             // Marca ANTES do OnDisable, que pode pedir a mesma devolução outra vez.
             vinculo.Guardado = true;

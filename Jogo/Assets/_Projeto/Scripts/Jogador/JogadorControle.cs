@@ -329,7 +329,12 @@ namespace Jogo.Jogador
             float dano = oxigenio.Atualizar(dt, CabecaSubmersa, tanque);
             if (dano > 0f && partida != null)
             {
-                if (!avisouSemAr) { avisouSemAr = true; partida.Avisar(Textos.T("aviso.sem_ar")); }
+                if (!avisouSemAr)
+                {
+                    avisouSemAr = true;
+                    partida.Avisar(Textos.T("aviso.sem_ar"));
+                    Jogo.Audio.SistemaAudio.Tocar("sem_ar", olhos);
+                }
                 partida.DanoNoJogador(new Jogo.Combate.Dano(dano * dt, Jogo.Combate.TipoDano.Afogamento, Jogo.Combate.Faccao.Neutro, "agua"));
             }
             else if (!CabecaSubmersa) avisouSemAr = false;

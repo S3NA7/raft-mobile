@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Jogo.Audio;
 using Jogo.Combate;
 using Jogo.Construcao;
 using Jogo.Core;
@@ -265,6 +266,7 @@ namespace Jogo.Inimigos
                         sacudida = nado.duracaoSacudida;
                         Respingos.Em(NaSuperficie(jangada.PosicaoMundo(alvo) + DirecaoExterna() * jangada.TamanhoCelula * 0.5f), 1.5f);
                         if (jogador != null && jogador.NaJangada) ControlesToque.Vibrar();
+                        SistemaAudio.Tocar("tubarao_morde", transform.position);
                         jangada.DanificarFundacao(alvo, b.danoMordidaJangada);
                         if (!AlvoAindaValido()) Voltar();
                     }
@@ -315,6 +317,7 @@ namespace Jogo.Inimigos
                     {
                         relogioMordida = 1.5f;
                         partida.DanoNoJogador(b.danoMordidaJogador, Textos.T("aviso.mordida"));
+                        SistemaAudio.Tocar("tubarao_morde", transform.position);
                         Respingos.Em(NaSuperficie(transform.position), 1.5f);
                         IniciarRecuo(transform.position - jogador.transform.position, false);
                     }

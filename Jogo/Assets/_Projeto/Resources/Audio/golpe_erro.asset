@@ -12,8 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e446169762137bc4db9ad460bd3d75b4, type: 3}
   m_Name: golpe_erro
   m_EditorClassIdentifier: Jogo::Jogo.Audio.EventoAudio
-  clipes: []
-  volume: 1
-  distancia: 30
-  prioridade: 128
-  variacaoTom: 0.05
+  clipes:
+  - {fileID: 8300000, guid: dd7479abc2a1abb4fb1c5b2e0464f512, type: 3}
+  - {fileID: 8300000, guid: e40cfb70817326644ab6d234fdd684d7, type: 3}
+  volume: 0.45
+  distancia: 12
+  prioridade: 100
+  variacaoTom: 0.08

@@ -4,6 +4,7 @@ Feito por Arthur Sena, com Claude, Codex e Antigravity.
 
 Kenney — CC0 1.0
   • Modelos 3D low-poly
+  • Efeitos sonoros
 
 Delapouite — CC BY 3.0
   • Ícones da interface

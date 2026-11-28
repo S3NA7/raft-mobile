@@ -12,8 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e446169762137bc4db9ad460bd3d75b4, type: 3}
   m_Name: navio_sino
   m_EditorClassIdentifier: Jogo::Jogo.Audio.EventoAudio
-  clipes: []
+  clipes:
+  - {fileID: 8300000, guid: f6baa31885a216b46904ecace4df8e50, type: 3}
+  - {fileID: 8300000, guid: 0a40fc2a548677145bf2bb8a400752ce, type: 3}
   volume: 1
-  distancia: 30
-  prioridade: 128
-  variacaoTom: 0.05
+  distancia: 300
+  prioridade: 230
+  variacaoTom: 0.08

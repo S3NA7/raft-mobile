@@ -12,8 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e446169762137bc4db9ad460bd3d75b4, type: 3}
   m_Name: navio_rendido
   m_EditorClassIdentifier: Jogo::Jogo.Audio.EventoAudio
-  clipes: []
-  volume: 1
-  distancia: 30
-  prioridade: 128
-  variacaoTom: 0.05
+  clipes:
+  - {fileID: 8300000, guid: 2ef3007cd8c447d46ada6e51d133ee3a, type: 3}
+  - {fileID: 8300000, guid: 3bc48812ef203b7488ebb5719a26650e, type: 3}
+  volume: 0.8
+  distancia: 150
+  prioridade: 180
+  variacaoTom: 0.08
