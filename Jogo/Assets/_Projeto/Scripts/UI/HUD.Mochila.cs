@@ -294,10 +294,11 @@ namespace Jogo.UI
                 int tem = inventario.Quantidade(custo.id);
                 if (tem == custo.ultimoTem) continue;
                 custo.ultimoTem = tem;
-                custo.texto.SetText("{0}/{1}", custo.precisa, tem);
-                Color cor = tem >= custo.precisa ? TemaUI.TextoEscuro : TemaUI.Perigo;
-                custo.texto.color = cor;
-                custo.icone.color = cor;
+                // M3-05: "precisa (tem)": o que precisa em destaque, o que tem pequeno; verde dá, vermelho falta.
+                custo.texto.SetText("<b>{0}</b> <size=72%>({1})</size>", custo.precisa, tem);
+                bool da = tem >= custo.precisa;
+                custo.texto.color = da ? TemaUI.Disponivel : TemaUI.Perigo;
+                custo.icone.color = da ? TemaUI.TextoEscuro : TemaUI.Perigo;
             }
 
             bool pode = inventario.TemIngredientes(linha.receita);

@@ -136,8 +136,9 @@ namespace Jogo.UI
             if (slot.ultimoTem == tem && slot.ultimoPrecisa == precisa) return;
             slot.ultimoTem = tem;
             slot.ultimoPrecisa = precisa;
-            slot.texto.SetText("{0}/{1}", precisa, tem);
-            Color cor = tem >= precisa ? TemaUI.TextoClaro : TemaUI.Perigo;
+            // M3-05: "precisa (tem)", verde quando dá e vermelho quando falta.
+            slot.texto.SetText("<b>{0}</b> <size=72%>({1})</size>", precisa, tem);
+            Color cor = tem >= precisa ? TemaUI.DisponivelClaro : TemaUI.Perigo;
             slot.texto.color = cor;
             slot.icone.color = cor;
         }

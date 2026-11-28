@@ -28,6 +28,9 @@ namespace Jogo.UI
         public static readonly Color Perigo = Hex("#D2553F");
         public static readonly Color PerigoBorda = Hex("#8E2E20");
         public static readonly Color Indisponivel = Hex("#7A6A58", 0.6f);
+        // M3-05: "tem o suficiente" (verde) sobre pergaminho e sobre a madeira escura.
+        public static readonly Color Disponivel = Hex("#3F8A2A");
+        public static readonly Color DisponivelClaro = Hex("#9BDB72");
         public static readonly Color BarraVida = Hex("#E8504A");
         public static readonly Color BarraFome = Hex("#F39A2E");
         public static readonly Color BarraSede = Hex("#4CC3FF");
