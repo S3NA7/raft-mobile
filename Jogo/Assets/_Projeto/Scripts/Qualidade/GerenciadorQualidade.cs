@@ -205,10 +205,18 @@ namespace Jogo.Qualidade
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp) urp.renderScale = Escala;
         }
 
+        // E13: distância (m) a partir da qual as peças pequenas das ilhas somem, por perfil (0 = o mais alto).
+        private static readonly float[] DistanciaDetalhe = { 90f, 75f, 60f, 45f };
+        private readonly float[] distanciasCamadas = new float[32];
+
         private void AjustarCamera()
         {
             Camera camera = Camera.main;
             if (camera == null) return;
+            int perfilDetalhe = Mathf.Clamp(decisor.Perfil, 0, DistanciaDetalhe.Length - 1);
+            distanciasCamadas[Jogo.Mundo.RaizIlha.CamadaDetalhe] = DistanciaDetalhe[perfilDetalhe];
+            camera.layerCullSpherical = true;
+            camera.layerCullDistances = distanciasCamadas; // o Unity copia: sem lixo por quadro (só ao trocar de perfil)
             UniversalAdditionalCameraData dados = camera.GetUniversalAdditionalCameraData();
             if (camera != cameraAjustada)
             {

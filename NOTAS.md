@@ -447,3 +447,11 @@ Para o Codex revisar: `Estacoes.ColetarComRede` (destrói itens durante o laço 
   4. Quando o Arthur voltar com o celular: medir no S24 FE os APKs `gerar-apk.ps1 -EstresseIlha caverna|pirata`, o navio tier 2 e a cena normal (aprovar vistas da Caverna, Pirata e Savana).
   5. Codex volta na sexta: revisão cruzada do código do Antigravity (E8, E9, E10) e da E11/E12.
 - **% geral da expansão:** ~70% (E0–E7 prontas; E8, E9, E10 prontas faltando aprovar/medir no celular; E11 tier 2 pronta; E12 com o final pronto e a ilha por fazer; E13 não começada).
+
+## 2026-11-27 (noite) — Claude — sem revisão cruzada (pedido do Arthur); medições das ilhas
+- **Regra nova:** sem revisões entre IAs (gastam token); só implementação; pedir o celular quando precisar.
+- **Tela do resgate (E12, Claude):** `UI/HUD.Final.cs` (abre 4 s depois do `DiretorFinal.Resgatado`, pausa, estatísticas de `EstatisticasFinal`, "Continuar no modo livre", "Créditos" de `Resources/Textos/creditos.txt` gerado do CREDITOS.md); `DadosFinal.telaVista`; botão "Ver tela do resgate". `provar-final.ps1` confere a tela.
+- **Otimização (E13, Claude):** camada 8 "Detalhe"; `RaizIlha` põe nela as peças ≤ 2,5 m; a câmera corta a camada a 90/75/60/45 m conforme o perfil (`GerenciadorQualidade.AjustarCamera`).
+- **S24 FE (APKs `-EstresseIlha`):** Caverna (dentro, com a tocha) 60 fps em todas as janelas, GPU 8–10 ms, 87–89 MB, 135–385 chamadas; Ilha Pirata (na baía) 60 fps (1 quadro de 33 ms), GPU 7–9 ms, 87–88 MB, 80–275 chamadas. **E8 e E10 dentro do orçamento.**
+- **E12 Vulcão (Antigravity):** cena escrita (`MontarIlhaVulcao`, `GerarTerrenoVulcao`, `Mundo/Vulcao`, `Shaders/Lava.shader`); compila (os APKs saíram 0/0), mas falta rodar `MontarIlhaVulcao.Montar`, os testes (falta a chave `vulcao.pegar_nucleo`), a foto `-Bioma vulcao` e o commit.
+- **Esperando o Arthur** (ele vai conversar e decidir; a ideia dele é melhorar as implementações).
