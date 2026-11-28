@@ -47,7 +47,7 @@ namespace Jogo.Qualidade
             escala.matchWidthOrHeight = 1f;
             gameObject.AddComponent<GraphicRaycaster>();
 
-            Botao(transform, "DEPURAR", new Vector2(0.5f, 1f), new Vector2(0f, -128f), new Vector2(170f, 46f), AlternarPainel);
+            Botao(transform, "DEPURAR", new Vector2(1f, 1f), new Vector2(-115f, -112f), new Vector2(170f, 46f), AlternarPainel);
             MontarPainel();
             painel.SetActive(false);
         }

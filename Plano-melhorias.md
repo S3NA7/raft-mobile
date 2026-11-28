@@ -231,14 +231,14 @@
 
 ### M3 — Interface dos Sistemas Novos e Coerência Multi-Tela
 
-- [ ] **M3-01 — Coerência visual de Bússola, Diário, Termômetro, Fôlego e Barra do Alvo**
+- [x] **M3-01 — Coerência visual de Bússola, Diário, Termômetro, Fôlego e Barra do Alvo**
   - **Problema provável / o que olhar:** Elementos adicionados da E2 à E12 (bússola, diário, termômetro de calor, barra de oxigênio, barra de vida de alvo/navio, avisos de XP/nível) podem destoar da estética madeira/latão/Fredoka aprovada na P6 ou usar formas cruas.
   - **Melhoria técnica:** Unificar todos os widgets novos sob TemaUI (placas 9-slice do AtlasUI, borda latão/madeira, fonte Fredoka com contorno #24160C e sombra); dar estados visuais claros ao termômetro (0–3 com mudança progressiva de ícone/cor) e à barra de fôlego (só aparece embaixo d'água); barra de vida do alvo (tubarão, ponto fraco, atirador) compacta e com nome/ícone da facção apenas durante engajamento ativo; organizar o Diário com abas limpas (Biomas/Ilhas, Pistas/Puzzles, Progresso).
   - **Critério de pronto (medível):** fotografar.ps1 + comparar-prints.ps1 mostrando todos os elementos novos integrados à paleta P6 sem aumento de chamadas de desenho da UI (tudo no AtlasUI).
   - **Risco para os 60 fps:** Baixo (evitar LayoutGroup sendo reconstruído todo quadro; atualizar barras apenas quando o valor mudar).
   - **Quem faz e arquivos:** Antigravity — Scripts/UI/HUD.Calor.cs, HUD.Oxigenio.cs, HUD.Bussola.cs, HUD.Diario.cs, HUD.Alvo.cs (ou módulos equivalentes de painéis novos).
 
-- [ ] **M3-02 — Layout à prova de sobreposição em 16:9, 20:9 e 21:9 + Higiene de Raycast**
+- [x] **M3-02 — Layout à prova de sobreposição em 16:9, 20:9 e 21:9 + Higiene de Raycast**
   - **Problema provável / o que olhar:** Avisos no topo, bússola, barra de fôlego (y -222), alerta de tubarão/navio e botão DEPURAR podem se sobrepor em telas 16:9 ou sofrer corte do entalhe da câmera em 20:9/21:9; elementos decorativos com raycastTarget = true roubam toques da câmera/joystick.
   - **Melhoria técnica:** Estabelecer faixas verticais exclusivas sob AreaSegura (topo centro: bússola compacta → logo abaixo: avisos temporários → abaixo: barra de alvo ou oxigênio com prioridade mútua); garantir raycastTarget = false em todos os textos, ícones, barras de status, vinhetas e fundos não clicáveis; estender FotografoVistas com 2 vistas extras de UI (ex.: HUD com bússola + calor + alvo + oxigênio e Diário aberto) para prova automática.
   - **Critério de pronto (medível):** fotografar.ps1 -Largura 1920, padrão (2340) e -Largura 2520 sem nenhuma sobreposição visual + teste EditMode em testar.ps1 checando ausência de raycastTarget indevido em elementos não-interativos.

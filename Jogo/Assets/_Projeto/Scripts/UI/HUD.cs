@@ -340,12 +340,12 @@ namespace Jogo.UI
             Icone("Icone", caixaInteracao.transform, Meio, new Vector2(-274f, 0f), 30f, "mao", TemaUI.TextoClaro);
             textoInteracao = Texto("Texto", caixaInteracao.transform, Meio, new Vector2(16f, 0f), new Vector2(540f, 48f), "", 24, TemaUI.TextoClaro, false);
             caixaInteracao.gameObject.SetActive(false);
-            Image aviso = Placa("Aviso", dinamico, CimaMeio, new Vector2(0f, -165f), new Vector2(680f, 64f), Superficie.Painel);
+            Image aviso = Placa("Aviso", dinamico, CimaMeio, new Vector2(0f, FaixaAvisoY), new Vector2(680f, 64f), Superficie.Painel);
             textoAviso = Texto("Texto", aviso.transform, Meio, Vector2.zero, new Vector2(640f, 54f), "", 26, TemaUI.TextoClaro, false);
             grupoAviso = aviso.gameObject.AddComponent<CanvasGroup>();
             grupoAviso.alpha = 0f;
             grupoAviso.blocksRaycasts = false;
-            faixaAlerta = Placa("Alerta", dinamico, CimaMeio, new Vector2(0f, -69f), new Vector2(680f, 76f), Superficie.Perigo);
+            faixaAlerta = Placa("Alerta", dinamico, CimaMeio, new Vector2(0f, FaixaAlertaY), new Vector2(680f, 76f), Superficie.Perigo);
             Icone("Tubarao", faixaAlerta.transform, Meio, new Vector2(-294f, 0f), 46f, "alerta", TemaUI.TextoClaro);
             textoAlerta = Texto("Texto", faixaAlerta.transform, Meio, new Vector2(24f, 0f), new Vector2(572f, 66f), "", 26, TemaUI.TextoClaro);
             faixaAlerta.gameObject.SetActive(false);
@@ -380,10 +380,10 @@ namespace Jogo.UI
 
         private void AtualizarAlerta()
         {
-            bool alerta = tubarao != null && tubarao.MordendoJangada;
+            bool alerta = (tubarao != null && tubarao.MordendoJangada) || ModoFoto == ModoFotoHUD.Perigo;
             if (faixaAlerta.gameObject.activeSelf != alerta) faixaAlerta.gameObject.SetActive(alerta);
             if (!alerta) { ultimaDirecaoAlerta = null; return; }
-            string direcao = DirecaoRelativa(tubarao.transform.position);
+            string direcao = tubarao != null ? DirecaoRelativa(tubarao.transform.position) : direcaoFrente;
             if (direcao != ultimaDirecaoAlerta)
             {
                 ultimaDirecaoAlerta = direcao;

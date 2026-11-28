@@ -79,7 +79,7 @@ namespace Jogo.UI
             // Faixa curta "Nível X!" no topo central (2 s + fade suave). Desativada em repouso.
             // Posicionada entre a bússola (y -10..-58) e os avisos (y -133..-197) sem sobrepor.
             // Sem sombra externa separada para o fade do CanvasGroup afetar toda a faixa junto.
-            faixaNivel = Placa("Faixa nivel", dinamico, CimaMeio, new Vector2(0f, -97f), new Vector2(460f, 66f), Superficie.Painel);
+            faixaNivel = Placa("Faixa nivel", dinamico, CimaMeio, new Vector2(0f, FaixaAlertaY), new Vector2(460f, 66f), Superficie.Painel);
 
             Image frisoFaixa = Placa("Friso faixa nivel", faixaNivel.transform, CimaMeio, Vector2.zero, new Vector2(0f, 3f), Superficie.Preenchimento);
             frisoFaixa.rectTransform.anchorMin = new Vector2(0f, 1f);
@@ -236,7 +236,7 @@ namespace Jogo.UI
                     float alfa = tempoFaixaNivel < FadeSaidaFaixaNivel
                         ? Mathf.Clamp01(tempoFaixaNivel / FadeSaidaFaixaNivel)
                         : 1f;
-                    grupoFaixaNivel.alpha = alfa;
+                    grupoFaixaNivel.alpha = AlertaVisivel ? 0f : alfa; // M3-02: o alerta de perigo tem prioridade na faixa
                 }
             }
         }

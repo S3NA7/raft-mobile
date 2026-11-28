@@ -4,10 +4,14 @@
 #   powershell -ExecutionPolicy Bypass -File ferramentas\fotografar-ilha.ps1 [-Bioma caverna]
 # Resultado: Capturas\ilha-AAAAMMDD-HHMMSS\ (9 fotos) e ilha-prancha.png.
 
-param([string]$Bioma = '') # ex.: -Bioma caverna (sem nada: a próxima ilha da fila)
+param(
+    [string]$Bioma = '',   # ex.: -Bioma caverna (sem nada: a próxima ilha da fila)
+    [ValidateSet('', 'Baixo', 'Medio', 'Alto')][string]$Perfil = ''   # perfil de qualidade fixo na foto
+)
 
 . (Join-Path $PSScriptRoot '_comum.ps1')
 $env:JOGO_BIOMA_FOTO = $Bioma
+$env:JOGO_PERFIL_FOTO = $Perfil
 
 try {
     Write-Titulo 'Fotógrafo da ilha temática'

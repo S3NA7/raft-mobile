@@ -35,7 +35,7 @@ namespace Jogo.UI
         private void CriarAlvoVida()
         {
             // Compacta no topo central, abaixo da bússola e acima dos avisos.
-            placaAlvoVida = Placa("Vida do alvo", dinamico, CimaMeio, new Vector2(0f, -96f), new Vector2(284f, 52f), Superficie.Painel);
+            placaAlvoVida = Placa("Vida do alvo", dinamico, CimaMeio, new Vector2(0f, FaixaBarraY), new Vector2(284f, 52f), Superficie.Painel);
             placaAlvoVida.color = new Color(1f, 1f, 1f, 0.90f);
 
             iconeAlvoVida = Imagem("Icone alvo", placaAlvoVida.transform, Meio, new Vector2(-115f, 0f), Vector2.one * 30f,
@@ -157,7 +157,8 @@ namespace Jogo.UI
                 if (esconderAlvoEm > limite) esconderAlvoEm = limite;
             }
 
-            bool mostrar = alvoVida != null && alvoVida.Vida != null && Time.timeAsDouble < esconderAlvoEm;
+            // M3-02: divide a faixa com o fôlego, que tem prioridade (embaixo d'água o ar importa mais).
+            bool mostrar = alvoVida != null && alvoVida.Vida != null && Time.timeAsDouble < esconderAlvoEm && !OxigenioVisivel;
             if (placaAlvoVida != null && placaAlvoVida.gameObject.activeSelf != mostrar)
             {
                 placaAlvoVida.gameObject.SetActive(mostrar);

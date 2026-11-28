@@ -41,6 +41,14 @@ namespace Jogo.Qualidade
             Tempestade tempestade = FindAnyObjectByType<Tempestade>();
             if (tempestade != null) { tempestade.Relampagos = false; tempestade.Definir(0f, imediato: true); }
             partida.Invencivel = true;
+            // Perfil de qualidade da foto (fotografar-ilha.ps1 -Perfil Baixo|Medio|Alto): o plano pede conferir o Baixo.
+            string perfilFoto = Environment.GetEnvironmentVariable("JOGO_PERFIL_FOTO");
+            if (!string.IsNullOrEmpty(perfilFoto) && GerenciadorQualidade.Instancia != null)
+            {
+                int nivel = perfilFoto == "Baixo" ? 0 : perfilFoto == "Medio" ? 1 : 2;
+                GerenciadorQualidade.Instancia.DefinirModo(false, nivel);
+                Debug.Log($"[FotografoIlha] perfil fixo: {perfilFoto}");
+            }
             partida.Estado.horaDoDia = 0.45f;
 
             // Qual ilha (fotografar-ilha.ps1 -Bioma caverna); sem nada, a próxima da fila.

@@ -56,7 +56,7 @@ namespace Jogo.UI
 
         private void CriarBussola()
         {
-            faixaBussola = Placa("Bussola", dinamico, CimaMeio, new Vector2(0f, -34f), new Vector2(460f, 48f), Superficie.Painel);
+            faixaBussola = Placa("Bussola", dinamico, CimaMeio, new Vector2(0f, FaixaBussolaY), new Vector2(460f, 48f), Superficie.Painel);
             faixaBussola.color = new Color(1f, 1f, 1f, 0.88f);
 
             // Canal rebaixado em madeira escura + filete de latão no topo (estética P6, 100% AtlasUI).

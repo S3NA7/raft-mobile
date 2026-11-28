@@ -47,7 +47,7 @@ namespace Jogo.Qualidade
         }
         private static int largura;
 
-        private enum Painel { Nenhum, Mochila, Construcao }
+        private enum Painel { Nenhum, Mochila, Construcao, Diario }
 
         private struct Vista
         {
@@ -57,6 +57,7 @@ namespace Jogo.Qualidade
             public bool andares;
             public bool comInterface;
             public Painel painel;
+            public ModoFotoHUD modoHud;
         }
 
         // A ordem e os nomes seguem a seção 4.10 do plano (01 a 06) e o P0-02 do polimento (07 a 09).
@@ -68,9 +69,15 @@ namespace Jogo.Qualidade
             new Vista { arquivo = "04-mergulho", hora = 0.5f },
             new Vista { arquivo = "05-tempestade", hora = 0.56f, chuva = true },
             new Vista { arquivo = "06-jangada-de-fora", hora = 0.62f },
+            new Vista { arquivo = "10-linha-dagua-nadando", hora = 0.5f },   // M1-12
+            new Vista { arquivo = "11-embaixo-jangada-perto", hora = 0.5f }, // M1-12
             new Vista { arquivo = "07-hud-em-jogo", hora = 0.42f, comInterface = true },
             new Vista { arquivo = "08-mochila-aberta", hora = 0.42f, comInterface = true, painel = Painel.Mochila },
             new Vista { arquivo = "09-construcao-fantasma", hora = 0.42f, comInterface = true, painel = Painel.Construcao },
+            // M3-02: tudo do topo aceso ao mesmo tempo (prova de que nada se sobrepõe) e o diário aberto.
+            new Vista { arquivo = "12-hud-cheia-perigo", hora = 0.42f, comInterface = true, modoHud = ModoFotoHUD.Perigo },
+            new Vista { arquivo = "13-hud-cheia-combate", hora = 0.42f, comInterface = true, modoHud = ModoFotoHUD.Combate },
+            new Vista { arquivo = "14-diario-aberto", hora = 0.42f, comInterface = true, painel = Painel.Diario },
         };
 
         public static int QuantidadeVistas => Vistas.Length;
@@ -112,6 +119,15 @@ namespace Jogo.Qualidade
             // (volta nas vistas com interface).
             JogadorControle controle = FindAnyObjectByType<JogadorControle>();
             if (controle != null) controle.enabled = false;
+
+            // Perfil de qualidade fixo (fotografar.ps1 -Perfil Baixo|Medio|Alto): o plano pede conferir o Baixo.
+            string perfilFoto = Environment.GetEnvironmentVariable("JOGO_PERFIL_FOTO");
+            if (!string.IsNullOrEmpty(perfilFoto) && GerenciadorQualidade.Instancia != null)
+            {
+                GerenciadorQualidade.Instancia.DefinirModo(false, perfilFoto == "Baixo" ? 0 : perfilFoto == "Medio" ? 1 : 2);
+                Debug.Log($"[FotografoVistas] perfil fixo: {perfilFoto}");
+                yield return null;
+            }
             Renderer[] mao = camera.GetComponentsInChildren<Renderer>();
             MostrarMao(mao, false);
 
@@ -137,10 +153,14 @@ namespace Jogo.Qualidade
                 if (vista.comInterface && !interfacePronta)
                 {
                     PrepararInterface(hud, camera);
+                    // M3-02: gráficos que pegam toque sem tratá-lo (roubam o toque da câmera e do joystick).
+                    List<string> indevidos = HUD.ToquesIndevidos(hud.transform);
+                    Debug.Log($"[FotografoVistas] toques indevidos na HUD: {indevidos.Count} {string.Join(", ", indevidos)}");
                     MostrarMao(mao, true);
                     interfacePronta = true;
                 }
                 AbrirPainel(hud, vista.painel);
+                AplicarModoHud(hud, vista.modoHud);
                 hud.ConcluirTransicoes(); // painéis deslizam (P6-07): no print, já abertos por inteiro
 
                 // Alguns quadros para o ciclo do dia aplicar a luz, a chuva começar a cair, o fantasma
@@ -180,6 +200,7 @@ namespace Jogo.Qualidade
             finally
             {
                 AbrirPainel(hud, Painel.Nenhum);
+                hud.FotoLimpar();
                 DesfazerInterface();
                 textura.Release();
                 Destroy(textura);
@@ -228,12 +249,36 @@ namespace Jogo.Qualidade
                     posicao = centro + frente * 10f + Vector3.down * 3f;
                     alvo = centro + Vector3.down * 0.5f;
                     break;
+                case "10-linha-dagua-nadando":
+                {
+                    // Olho 1 cm acima da onda, 4 m fora da borda (a jangada da cena de estresse é grande): em cima o
+                    // convés e o céu, embaixo os flutuadores, com a linha d'água ondulando.
+                    Vector3 dirNado = (frente + lado * 0.45f).normalized;
+                    float bordaNado = Mathf.Max(jangada.Limites.width, jangada.Limites.height) * 0.5f;
+                    Vector3 ponto = centro + dirNado * (bordaNado + 4f);
+                    float yAgua = Ondas.Instancia != null ? Ondas.Instancia.AlturaEm(ponto) : 0f;
+                    posicao = new Vector3(ponto.x, yAgua + 0.01f, ponto.z);
+                    alvo = new Vector3(centro.x, yAgua - 0.15f, centro.z);
+                    break;
+                }
+                case "11-embaixo-jangada-perto":
+                {
+                    // Rente à borda, olhando para baixo através da água: flutuadores, absorção e espuma de contato.
+                    Vector3 dir = (frente - lado * 0.6f).normalized;
+                    float borda = Mathf.Max(jangada.Limites.width, jangada.Limites.height) * 0.5f;
+                    posicao = centro + dir * (borda + 1.8f) + Vector3.up * 1.35f;
+                    alvo = centro + dir * (borda - 1.2f) + Vector3.down * 1.4f;
+                    break;
+                }
                 case "06-jangada-de-fora":
                     posicao = centro + (frente + lado).normalized * 28f + Vector3.up * 12f;
                     alvo = centro + Vector3.up * 2f;
                     break;
                 case "07-hud-em-jogo":
                 case "08-mochila-aberta":
+                case "12-hud-cheia-perigo":
+                case "13-hud-cheia-combate":
+                case "14-diario-aberto":
                     // Em pé no convés, olhando o mar pela diagonal (como o jogador vê).
                     Vector3 diagonal = Quaternion.Euler(0f, -25f, 0f) * frente;
                     posicao = centro + diagonal * 2f + Vector3.up * 1.6f;
@@ -367,8 +412,21 @@ namespace Jogo.Qualidade
             return tabelaLinear;
         }
 
+        private static void AplicarModoHud(HUD hud, ModoFotoHUD modo)
+        {
+            hud.FotoLimpar();
+            HUD.ModoFoto = modo;
+            if (modo == ModoFotoHUD.Nenhum) return;
+            hud.FotoMostrarAviso(Textos.T("aviso.sem_ar"));
+            if (modo != ModoFotoHUD.Combate) return;
+            hud.FotoMostrarNivel(5);
+            hud.FotoMostrarAlvo(FindAnyObjectByType<Jogo.Combate.AlvoCombate>());
+        }
+
         private static void AbrirPainel(HUD hud, Painel painel)
         {
+            if (painel == Painel.Diario) { if (!hud.DiarioAberto) hud.AbrirDiario(); }
+            else if (hud.DiarioAberto) hud.FecharTodosOsPaineis();
             // Cada Alternar fecha os outros painéis antes de abrir o seu.
             if (hud.MochilaAberta != (painel == Painel.Mochila)) hud.AlternarMochila();
             if (hud.ConstrucaoAberta != (painel == Painel.Construcao)) hud.AlternarConstrucao();

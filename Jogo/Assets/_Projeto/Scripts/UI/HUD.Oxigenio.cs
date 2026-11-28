@@ -26,7 +26,7 @@ namespace Jogo.UI
 
         private void CriarOxigenio()
         {
-            placaOxigenio = Placa("Oxigenio", dinamico, CimaMeio, new Vector2(0f, -222f), new Vector2(356f, 44f), Superficie.Painel);
+            placaOxigenio = Placa("Oxigenio", dinamico, CimaMeio, new Vector2(0f, FaixaBarraY), new Vector2(356f, 44f), Superficie.Painel);
             placaOxigenio.color = new Color(1f, 1f, 1f, 0.86f);
 
             // Usa ícone de bolha se existir no TemaUI; caso contrário cai no ícone de sede sem inventar arte.
@@ -54,7 +54,7 @@ namespace Jogo.UI
             if (placaOxigenio == null) return;
             var jogador = Partida.Instancia != null ? Partida.Instancia.Jogador : null;
             float fracao = jogador != null ? Mathf.Clamp01(jogador.FracaoOxigenio) : 1f;
-            bool mostrar = jogador != null && (jogador.CabecaSubmersa || fracao < 0.999f);
+            bool mostrar = (jogador != null && (jogador.CabecaSubmersa || fracao < 0.999f)) || ModoFoto == ModoFotoHUD.Perigo;
             if (placaOxigenio.gameObject.activeSelf != mostrar)
             {
                 placaOxigenio.gameObject.SetActive(mostrar);
