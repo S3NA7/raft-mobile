@@ -1,40 +1,74 @@
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace Jogo.Core
 {
-    /// <summary>
-    /// Pool de objetos (seção 7.5 do plano): em vez de criar e destruir o tempo todo, o objeto que
-    /// sai de cena é desligado e guardado, e volta na próxima vez que alguém precisar de um igual.
-    /// Cada tipo de objeto tem uma chave (ex.: o id do item, o nome do efeito ou do som).
-    /// Serve para entulho agora e para partículas e sons quando eles chegarem.
-    /// </summary>
+    /// <summary>Reserva limitada de objetos desligados; devolução repetida é inofensiva.</summary>
     public class PoolObjetos
     {
         private readonly string nomeRaiz;
-        private readonly Dictionary<string, Stack<GameObject>> livres = new Dictionary<string, Stack<GameObject>>();
+        private readonly List<VinculoPoolObjetos> livres;
         private Transform raiz;
+        private VinculoPoolObjetos primeiraPendente, ultimaPendente;
 
-        public PoolObjetos(string nomeRaiz)
+        // Limites de retenção, não de criação: quem instancia fora do pool deve limitar os ativos.
+        // Parâmetros permitem ao chamador fornecer os valores da sua configuração.
+        public int CapacidadeMaxima { get; }
+        public int CapacidadePorChave { get; }
+        public int TotalLivres { get { RemoverDestruidos(); return livres.Count; } }
+        public int Descartados { get; private set; }
+
+        /// <summary>Permite ao dono remover o objeto dos seus caches antes da destruição por excesso.</summary>
+        public event Action<GameObject> Descartou;
+
+        public PoolObjetos(string nomeRaiz, int capacidadeMaxima = 256, int capacidadePorChave = 64)
         {
             this.nomeRaiz = nomeRaiz;
+            CapacidadeMaxima = Mathf.Max(1, capacidadeMaxima);
+            CapacidadePorChave = Mathf.Clamp(capacidadePorChave, 1, CapacidadeMaxima);
+            livres = new List<VinculoPoolObjetos>(CapacidadeMaxima);
         }
 
-        /// <summary>Quantos objetos desligados estão guardados com esta chave.</summary>
-        public int Livres(string chave) => livres.TryGetValue(chave, out Stack<GameObject> pilha) ? pilha.Count : 0;
+        public int Livres(string chave)
+        {
+            RemoverDestruidos();
+            int quantidade = 0;
+            for (int i = 0; i < livres.Count; i++)
+                if (livres[i].Chave == chave) quantidade++;
+            return quantidade;
+        }
 
         /// <summary>
-        /// Devolve um objeto guardado com esta chave, já ligado e solto na cena, ou null se não houver
-        /// (aí quem chamou cria um novo).
+        /// Liga uma instância nova ao pool ANTES do primeiro uso, para também recolher OnDisable externo.
+        /// Instâncias pré-aquecidas por Devolver já ficam registradas automaticamente.
         /// </summary>
+        public void Registrar(string chave, GameObject objeto)
+        {
+            if (objeto == null || string.IsNullOrEmpty(chave)) return;
+            var vinculo = objeto.GetComponent<VinculoPoolObjetos>();
+            if (vinculo != null && vinculo.Dono != null) return;
+            if (raiz == null)
+            {
+                raiz = new GameObject(nomeRaiz).transform;
+                raiz.gameObject.AddComponent<RaizPoolObjetos>().Dono = this;
+            }
+            if (vinculo == null) vinculo = objeto.AddComponent<VinculoPoolObjetos>();
+            vinculo.Dono = this;
+            vinculo.Chave = chave;
+        }
+
         public GameObject TentarPegar(string chave)
         {
-            ConferirCena();
-            if (!livres.TryGetValue(chave, out Stack<GameObject> pilha)) return null;
-            while (pilha.Count > 0)
+            RecolherDesligados();
+            RemoverDestruidos();
+            for (int i = livres.Count - 1; i >= 0; i--)
             {
-                GameObject objeto = pilha.Pop();
-                if (objeto == null) continue; // destruído por fora: ignora
+                VinculoPoolObjetos vinculo = livres[i];
+                if (vinculo.Chave != chave) continue;
+                RetirarLivre(i);
+                vinculo.Guardado = false;
+                GameObject objeto = vinculo.gameObject;
                 objeto.transform.SetParent(null, false);
                 objeto.SetActive(true);
                 return objeto;
@@ -42,29 +76,89 @@ namespace Jogo.Core
             return null;
         }
 
-        /// <summary>Desliga o objeto e guarda para reaproveitar.</summary>
         public void Devolver(string chave, GameObject objeto)
         {
-            if (objeto == null) return;
-            ConferirCena();
-            if (raiz == null)
-            {
-                raiz = new GameObject(nomeRaiz).transform;
-            }
+            if (objeto == null || string.IsNullOrEmpty(chave)) return;
+            Registrar(chave, objeto);
+            var vinculo = objeto.GetComponent<VinculoPoolObjetos>();
+            if (vinculo.Dono != this || vinculo.Guardado || vinculo.Descartado) return;
+            // Marca ANTES do OnDisable, que pode pedir a mesma devolução outra vez.
+            vinculo.Guardado = true;
             objeto.SetActive(false);
-            objeto.transform.SetParent(raiz, false);
-            if (!livres.TryGetValue(chave, out Stack<GameObject> pilha))
+            if (raiz == null || !objeto.scene.isLoaded) return; // cena sendo encerrada
+            RemoverDestruidos();
+            if (livres.Count >= CapacidadeMaxima || Livres(vinculo.Chave) >= CapacidadePorChave)
             {
-                pilha = new Stack<GameObject>();
-                livres[chave] = pilha;
+                vinculo.Descartado = true;
+                Descartados++;
+                try { Descartou?.Invoke(objeto); }
+                finally { UnityEngine.Object.Destroy(objeto); }
+                return;
             }
-            pilha.Push(objeto);
+            objeto.transform.SetParent(raiz, false);
+            livres.Add(vinculo);
         }
 
-        /// <summary>A cena foi trocada/recarregada (a raiz sumiu junto): esquece os objetos antigos.</summary>
-        private void ConferirCena()
+        internal void AgendarDevolucao(VinculoPoolObjetos vinculo)
         {
-            if (raiz == null && livres.Count > 0) livres.Clear();
+            if (raiz == null || vinculo.Guardado || vinculo.Descartado || vinculo.Pendente) return;
+            vinculo.Pendente = true;
+            if (ReferenceEquals(ultimaPendente, null)) primeiraPendente = vinculo;
+            else ultimaPendente.Proximo = vinculo;
+            ultimaPendente = vinculo;
         }
+
+        internal void RecolherDesligados()
+        {
+            // Fora do OnDisable: Unity proíbe trocar o pai durante a desativação da hierarquia.
+            while (!ReferenceEquals(primeiraPendente, null))
+            {
+                VinculoPoolObjetos vinculo = primeiraPendente;
+                primeiraPendente = vinculo.Proximo;
+                vinculo.Proximo = null;
+                vinculo.Pendente = false;
+                if (ReferenceEquals(primeiraPendente, null)) ultimaPendente = null;
+                if (vinculo != null && !vinculo.gameObject.activeInHierarchy && raiz != null)
+                    Devolver(vinculo.Chave, vinculo.gameObject);
+            }
+        }
+
+        internal void EncerrarCena()
+        {
+            raiz = null;
+            livres.Clear();
+            primeiraPendente = ultimaPendente = null;
+        }
+
+        private void RemoverDestruidos()
+        {
+            for (int i = livres.Count - 1; i >= 0; i--)
+                if (livres[i] == null) RetirarLivre(i);
+        }
+
+        private void RetirarLivre(int indice)
+        {
+            int ultimo = livres.Count - 1;
+            livres[indice] = livres[ultimo];
+            livres.RemoveAt(ultimo);
+        }
+    }
+
+    // Componentes criados em execução; não são anexados a prefabs nem serializados em cenas.
+    [DisallowMultipleComponent]
+    public sealed class VinculoPoolObjetos : MonoBehaviour
+    {
+        internal PoolObjetos Dono;
+        internal string Chave;
+        internal bool Guardado, Descartado, Pendente;
+        internal VinculoPoolObjetos Proximo;
+        private void OnDisable() => Dono?.AgendarDevolucao(this);
+    }
+
+    public sealed class RaizPoolObjetos : MonoBehaviour
+    {
+        internal PoolObjetos Dono;
+        private void LateUpdate() => Dono?.RecolherDesligados();
+        private void OnDestroy() => Dono?.EncerrarCena();
     }
 }

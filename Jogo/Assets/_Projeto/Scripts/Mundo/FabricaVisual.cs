@@ -15,7 +15,6 @@ namespace Jogo.Mundo
         private static readonly Dictionary<Color, Material> semLuz = new Dictionary<Color, Material>();
         private static Material baseComLuz;
         private static Material baseSemLuz;
-        private static int alternadorBarril;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Limpar()
@@ -24,7 +23,6 @@ namespace Jogo.Mundo
             semLuz.Clear();
             baseComLuz = null;
             baseSemLuz = null;
-            alternadorBarril = 0;
         }
 
         /// <summary>Material cartoon (iluminado) de uma cor. Reaproveitado entre objetos.</summary>
@@ -79,12 +77,12 @@ namespace Jogo.Mundo
         }
 
         /// <summary>Modelo de um item solto no mundo (boiando ou no chão da ilha).</summary>
-        public static GameObject CriarItem(ItemDefinicao item, Vector3 posicao)
+        public static GameObject CriarItem(ItemDefinicao item, Vector3 posicao, int sementeVisual = 0)
         {
             var raiz = new GameObject(item.nome);
             raiz.transform.position = posicao;
             Transform t = raiz.transform;
-            GameObject modelo = item.prefabVisual != null ? item.prefabVisual : CarregarModeloItem(item.id);
+            GameObject modelo = item.prefabVisual != null ? item.prefabVisual : CarregarModeloItem(item.id, sementeVisual);
             if (modelo != null)
             {
                 // Só monta quando o pool está vazio. A raiz continua pertencendo ao ItemFlutuante.
@@ -145,19 +143,15 @@ namespace Jogo.Mundo
         }
 
         /// <summary>
-        /// B4: para "barril", alterna deterministicamente entre barril de madeira com aros escuros (2/3)
+        /// Para "barril", a semente do entulho escolhe entre barril de madeira com aros escuros (2/3)
         /// e caixote de madeira com ripas claras (1/3), ambos reconhecíveis de longe e reaproveitados pelo pool.
         /// </summary>
-        private static GameObject CarregarModeloItem(string id)
+        private static GameObject CarregarModeloItem(string id, int sementeVisual)
         {
-            if (id == "barril")
+            if (id == "barril" && EntulhoVariante.ECaixote(sementeVisual))
             {
-                int passo = alternadorBarril++;
-                if (passo % 3 == 2)
-                {
-                    var caixote = Resources.Load<GameObject>("Modelos/Itens/caixote_entulho");
-                    if (caixote != null) return caixote;
-                }
+                var caixote = Resources.Load<GameObject>("Modelos/Itens/caixote_entulho");
+                if (caixote != null) return caixote;
             }
             return Resources.Load<GameObject>("Modelos/Itens/" + id);
         }

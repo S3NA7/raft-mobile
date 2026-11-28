@@ -16,13 +16,16 @@
 #   powershell -ExecutionPolicy Bypass -File ferramentas\gerar-apk.ps1 -EstresseIlha caverna   estresse + a ilha temática
 #       carregada e o jogador dentro dela (E8+: "a cena de estresse da caverna está dentro do orçamento"),
 #       em Builds\jogo-estresse-caverna.apk
+#   powershell -ExecutionPolicy Bypass -File ferramentas\gerar-apk.ps1 -EstresseNavio 2   (ou 1)
+#       combate contínuo na cena de estresse, em Builds\jogo-estresse-navio-t2.apk
 
 param(
     [switch]$Desenvolvimento,
     [ValidateSet('vulkan', 'gles3')][string]$Comparacao,
     [switch]$Estresse,
     [switch]$Prototipo,
-    [string]$EstresseIlha = ''
+    [string]$EstresseIlha = '',
+    [ValidateSet(1, 2)][int]$EstresseNavio
 )
 
 . (Join-Path $PSScriptRoot '_comum.ps1')
@@ -34,10 +37,14 @@ function Stop-Resultado([int]$codigo, [string]$texto, [ConsoleColor]$cor) {
 }
 
 try {
+    if ($EstresseNavio -and ($Prototipo -or $EstresseIlha)) {
+        Stop-Resultado 1 'Use -EstresseNavio separado de -Prototipo e -EstresseIlha.' Red
+    }
     Write-Titulo 'Gerar APK de teste'
     # O ConstrutorBuild gera num arquivo temporário e só troca este APK no fim, se deu certo.
     # Mesmo nome que o ConstrutorBuild.cs usa.
     $nomeApk = if ($Prototipo) { 'jogo-prototipo' } elseif ($EstresseIlha) { "jogo-estresse-$EstresseIlha" } elseif ($Estresse) { 'jogo-estresse' } elseif ($Comparacao) { 'jogo-comparacao' } else { 'jogo-teste' }
+    if ($EstresseNavio) { $nomeApk = "jogo-estresse-navio-t$EstresseNavio" }
     if ($Comparacao) { $nomeApk += "-$Comparacao" }
     $apk = Join-Path $Raiz "Builds\$nomeApk.apk"
 
@@ -47,6 +54,7 @@ try {
     if ($Estresse) { $argumentos += '-cenaEstresse' }
     if ($Prototipo) { $argumentos += '-prototipoE1c' }
     if ($EstresseIlha) { $argumentos += @('-cenaEstresse', '-estresseIlha', $EstresseIlha) }
+    if ($EstresseNavio) { $argumentos += @('-cenaEstresse', '-estresseNavio', "$EstresseNavio") }
     Write-Host 'Abrindo o Unity 6.3 sem janela para gerar o APK (o primeiro pode levar de 10 a 20 minutos)...'
     $r = Invoke-UnityBatch -NomeLog 'gerar-apk.log' -Argumentos $argumentos -ComGraficos
     Write-Host ("O Unity terminou em {0} min {1} s (código {2})." -f [int][Math]::Floor($r.Segundos / 60), ($r.Segundos % 60), $r.Codigo)

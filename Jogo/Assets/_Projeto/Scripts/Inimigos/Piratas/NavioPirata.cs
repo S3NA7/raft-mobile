@@ -10,6 +10,7 @@ using Jogo.Itens;
 using Jogo.Jogador;
 using Jogo.Mundo;
 using Jogo.Progressao;
+using Jogo.UI;
 using UnityEngine;
 
 namespace Jogo.Inimigos.Piratas
@@ -28,6 +29,12 @@ namespace Jogo.Inimigos.Piratas
     {
         private const float MeiaLarguraNavio = 2.5f;
         private const float ProfundidadeAfundamento = 8.5f;
+        private const float DuracaoIcarBandeira = 1.6f;
+        private const float CursoIcarBandeira = 3.8f;
+
+        private static readonly int IdBaseColor = Shader.PropertyToID("_BaseColor");
+        private static readonly int IdBordaCor = Shader.PropertyToID("_BordaCor");
+        private static readonly int IdBordaForca = Shader.PropertyToID("_BordaForca");
 
         [SerializeField] private CorpoFlutuante corpoFlutuante;
         [SerializeField] private PlataformaNavio plataforma;
@@ -42,6 +49,10 @@ namespace Jogo.Inimigos.Piratas
         [SerializeField] private GameObject bandeiraBranca;
         [SerializeField] private Transform velaInteira;
         [SerializeField] private Transform velaRasgada;
+        [Tooltip("Renderizadores da prancha e das escadas que ganham destaque sutil quando abordável.")]
+        [SerializeField] private Renderer[] renderersAbordagem = new Renderer[0];
+        [Tooltip("Marcadores emissivos sutis na prancha e nas escadas, ligados só no estado Abordavel.")]
+        [SerializeField] private GameObject[] marcadoresAbordagem = new GameObject[0];
 
         private NavioPirataDefinicao definicao;
         private ConfigNavio config;
@@ -64,6 +75,14 @@ namespace Jogo.Inimigos.Piratas
         private Quaternion rotBaseVelaRasgada = Quaternion.identity;
         private Quaternion rotBaseBandeiraPirata = Quaternion.identity;
         private Quaternion rotBaseBandeiraBranca = Quaternion.identity;
+        private Vector3 posBaseBandeiraPirata;
+        private Vector3 posBaseBandeiraBranca;
+        private bool animandoBandeira;
+        private float tempoIcarBandeira;
+        private bool destaqueAbordagemAtivo;
+        private float faseDestaqueAbordagem;
+        private MaterialPropertyBlock blocoAbordagem;
+        private EfeitoPoolPirata[] fumacasPontosFracos;
         private float[] vidasTemp;
         private readonly List<PilhaItem> lootTemp = new List<PilhaItem>(8);
 
@@ -82,6 +101,13 @@ namespace Jogo.Inimigos.Piratas
         /// <summary>Usado pelo editor MontarNavio para ligar todas as referências do prefab.</summary>
         /// <summary>Editor (tier 2+): os atiradores do convés.</summary>
         public void ConfigurarTripulacao(AtiradorPirata[] novos) => atiradores = novos ?? new AtiradorPirata[0];
+
+        /// <summary>Editor (M2-02): renderizadores e marcadores sutis de destaque na prancha e nas escadas.</summary>
+        public void ConfigurarDestaquesAbordagem(Renderer[] renderers, GameObject[] marcadores)
+        {
+            renderersAbordagem = renderers ?? new Renderer[0];
+            marcadoresAbordagem = marcadores ?? new GameObject[0];
+        }
 
         public void ConfigurarPrefab(
             CorpoFlutuante novoCorpo,
@@ -113,8 +139,17 @@ namespace Jogo.Inimigos.Piratas
             if (plataforma == null) plataforma = GetComponent<PlataformaNavio>();
             if (velaInteira != null) rotBaseVelaInteira = velaInteira.localRotation;
             if (velaRasgada != null) rotBaseVelaRasgada = velaRasgada.localRotation;
-            if (bandeiraPirata != null) rotBaseBandeiraPirata = bandeiraPirata.transform.localRotation;
-            if (bandeiraBranca != null) rotBaseBandeiraBranca = bandeiraBranca.transform.localRotation;
+            if (bandeiraPirata != null)
+            {
+                rotBaseBandeiraPirata = bandeiraPirata.transform.localRotation;
+                posBaseBandeiraPirata = bandeiraPirata.transform.localPosition;
+            }
+            if (bandeiraBranca != null)
+            {
+                rotBaseBandeiraBranca = bandeiraBranca.transform.localRotation;
+                posBaseBandeiraBranca = bandeiraBranca.transform.localPosition;
+            }
+            blocoAbordagem = new MaterialPropertyBlock();
         }
 
         private void OnEnable() => OrigemFlutuante.Recentrou += AoRecentrar;
@@ -122,6 +157,8 @@ namespace Jogo.Inimigos.Piratas
         private void OnDisable()
         {
             OrigemFlutuante.Recentrou -= AoRecentrar;
+            PararTodasFumacasDano();
+            AplicarDestaqueAbordagem(false);
             for (int i = 0; i < canhoes.Length; i++)
                 if (canhoes[i] != null) canhoes[i].CancelarAviso();
         }
@@ -159,7 +196,8 @@ namespace Jogo.Inimigos.Piratas
             corpoFlutuante.AdernarZ = 0f;
             corpoFlutuante.Teleportar(posicaoPlano, rumo);
 
-            AplicarBandeira(rendido: false);
+            AplicarBandeira(rendido: false, animar: false);
+            AplicarDestaqueAbordagem(false);
             if (prancha != null) prancha.Recolher();
 
             SistemaAudio.Tocar("navio_sino", transform.position);
@@ -227,14 +265,18 @@ namespace Jogo.Inimigos.Piratas
             corpoFlutuante.AdernarZ = 0f;
             corpoFlutuante.Teleportar(posicaoPlano, rumo);
 
-            AplicarBandeira(jaRendido);
+            AplicarBandeira(jaRendido, animar: false);
+            if (estadoAtual != EstadoNavio.Afundando)
+                SincronizarFumacasPontosFracos();
             if (estadoAtual == EstadoNavio.Abordavel)
             {
                 ConfigurarAbordagemComJangada();
+                AplicarDestaqueAbordagem(true);
             }
-            else if (prancha != null)
+            else
             {
-                prancha.Recolher();
+                AplicarDestaqueAbordagem(false);
+                if (prancha != null) prancha.Recolher();
             }
 
             if (trazerJogadorParaConves && estadoAtual != EstadoNavio.Afundando)
@@ -359,6 +401,7 @@ namespace Jogo.Inimigos.Piratas
 
             AtualizarMovimento(dt, jangada, centroJangada);
             AtualizarCanhoes(dt, jangada, jogador);
+            if (destaqueAbordagemAtivo) AtualizarPulsoAbordagem(dt);
         }
 
         private void TrocarEstado(EstadoNavio novo, float distanciaAtual)
@@ -369,6 +412,8 @@ namespace Jogo.Inimigos.Piratas
             if (novo == EstadoNavio.Removido && anterior != EstadoNavio.Afundando && distanciaAtual < config.distanciaDesistencia)
             {
                 desistindo = true;
+                PararTodasFumacasDano();
+                AplicarDestaqueAbordagem(false);
                 for (int i = 0; i < canhoes.Length; i++)
                     if (canhoes[i] != null) canhoes[i].CancelarAviso();
                 Partida.Instancia?.Avisar(Textos.T("pirata.desistiu"));
@@ -382,7 +427,8 @@ namespace Jogo.Inimigos.Piratas
             switch (novo)
             {
                 case EstadoNavio.Rendido:
-                    AplicarBandeira(rendido: true);
+                    AplicarBandeira(rendido: true, animar: true);
+                    SincronizarFumacasPontosFracos();
                     for (int i = 0; i < canhoes.Length; i++)
                         if (canhoes[i] != null) canhoes[i].CancelarAviso();
                     SistemaAudio.Tocar("navio_rendido", transform.position);
@@ -396,10 +442,13 @@ namespace Jogo.Inimigos.Piratas
 
                 case EstadoNavio.Abordavel:
                     ConfigurarAbordagemComJangada();
+                    AplicarDestaqueAbordagem(true);
                     Partida.Instancia?.Avisar(Textos.T("pirata.abordavel"));
                     break;
 
                 case EstadoNavio.Afundando:
+                    PararTodasFumacasDano();
+                    AplicarDestaqueAbordagem(false);
                     if (prancha != null) prancha.Recolher();
                     // O convés deixa de ser piso: quem estiver em cima cai na água e nada (revisão do Antigravity).
                     if (plataforma != null) plataforma.enabled = false;
@@ -613,11 +662,57 @@ namespace Jogo.Inimigos.Piratas
             if (velaRasgada != null && velaRasgada.gameObject.activeSelf)
                 velaRasgada.localRotation = rotBaseVelaRasgada * Quaternion.Euler(balancoVela * 1.4f, 0f, 0f);
 
+            if (animandoBandeira) AnimarIcarBandeiraBranca(dt);
+
+            float multBandeiraBranca = animandoBandeira ? 1.65f : 1f;
             float balancoBandeira = Mathf.Sin(faseVela * 4.2f) * 8f;
             if (bandeiraPirata != null && bandeiraPirata.activeSelf)
                 bandeiraPirata.transform.localRotation = rotBaseBandeiraPirata * Quaternion.Euler(0f, balancoBandeira, 0f);
             if (bandeiraBranca != null && bandeiraBranca.activeSelf)
-                bandeiraBranca.transform.localRotation = rotBaseBandeiraBranca * Quaternion.Euler(0f, balancoBandeira, 0f);
+                bandeiraBranca.transform.localRotation = rotBaseBandeiraBranca * Quaternion.Euler(0f, balancoBandeira * multBandeiraBranca, 0f);
+        }
+
+        private void AnimarIcarBandeiraBranca(float dt)
+        {
+            tempoIcarBandeira += dt;
+            float u = Mathf.Clamp01(tempoIcarBandeira / DuracaoIcarBandeira);
+
+            // Bandeira pirata desce rápido no início enquanto a branca sobe até o topo do mastro.
+            if (bandeiraPirata != null && bandeiraPirata.activeSelf)
+            {
+                float uDescer = Mathf.Clamp01(tempoIcarBandeira / (DuracaoIcarBandeira * 0.35f));
+                bandeiraPirata.transform.localPosition = posBaseBandeiraPirata - Vector3.up * (uDescer * uDescer * 2.8f);
+                if (uDescer >= 1f)
+                {
+                    bandeiraPirata.SetActive(false);
+                    bandeiraPirata.transform.localPosition = posBaseBandeiraPirata;
+                }
+            }
+
+            if (bandeiraBranca != null)
+            {
+                // Ease-out cúbico para chegada firme no topo do mastro + leve estalo de escala.
+                float inv = 1f - u;
+                float curva = 1f - inv * inv * inv;
+                bandeiraBranca.transform.localPosition = posBaseBandeiraBranca - Vector3.up * (CursoIcarBandeira * (1f - curva));
+                float escalaPop = 1f + Mathf.Sin(u * Mathf.PI) * 0.14f;
+                bandeiraBranca.transform.localScale = Vector3.one * Mathf.Lerp(0.82f, 1f, curva) * escalaPop;
+            }
+
+            if (u >= 1f)
+            {
+                animandoBandeira = false;
+                if (bandeiraPirata != null)
+                {
+                    bandeiraPirata.SetActive(false);
+                    bandeiraPirata.transform.localPosition = posBaseBandeiraPirata;
+                }
+                if (bandeiraBranca != null)
+                {
+                    bandeiraBranca.transform.localPosition = posBaseBandeiraBranca;
+                    bandeiraBranca.transform.localScale = Vector3.one;
+                }
+            }
         }
 
         // ---------- Callbacks dos pontos fracos e do saque ----------
@@ -633,6 +728,8 @@ namespace Jogo.Inimigos.Piratas
         {
             situacao.tempoSemAtencao = 0f;
             situacao.pontos = ColetarPontosFracos();
+            if (!encerrado && !desistindo && estadoAtual != EstadoNavio.Afundando)
+                LigarFumacaPontoFraco(ponto);
             EstadoMudou?.Invoke(this);
         }
 
@@ -707,6 +804,8 @@ namespace Jogo.Inimigos.Piratas
 
         private void PrepararBase(NavioPirataDefinicao novaDefinicao)
         {
+            PararTodasFumacasDano();
+            AplicarDestaqueAbordagem(false);
             definicao = novaDefinicao != null ? novaDefinicao : NavioPirataDefinicao.Tier1;
             config = definicao.ParaConfig();
             desistindo = false;
@@ -715,6 +814,10 @@ namespace Jogo.Inimigos.Piratas
             deuXPSaque = false;
             encerrado = false;
             temDeslocamentoAbordagem = false;
+            animandoBandeira = false;
+            tempoIcarBandeira = 0f;
+            if (fumacasPontosFracos == null || fumacasPontosFracos.Length != pontosFracos.Length)
+                fumacasPontosFracos = new EfeitoPoolPirata[pontosFracos.Length];
             PoolPiratas.PreAquecer();
             if (prancha != null) prancha.Inicializar(this, plataforma);
         }
@@ -820,10 +923,152 @@ namespace Jogo.Inimigos.Piratas
             return sentidoCirculo;
         }
 
-        private void AplicarBandeira(bool rendido)
+        private void AplicarBandeira(bool rendido, bool animar)
         {
-            if (bandeiraPirata != null) bandeiraPirata.SetActive(!rendido);
-            if (bandeiraBranca != null) bandeiraBranca.SetActive(rendido);
+            animandoBandeira = false;
+            tempoIcarBandeira = 0f;
+
+            if (!rendido)
+            {
+                if (bandeiraPirata != null)
+                {
+                    bandeiraPirata.transform.localPosition = posBaseBandeiraPirata;
+                    bandeiraPirata.SetActive(true);
+                }
+                if (bandeiraBranca != null)
+                {
+                    bandeiraBranca.transform.localPosition = posBaseBandeiraBranca;
+                    bandeiraBranca.transform.localScale = Vector3.one;
+                    bandeiraBranca.SetActive(false);
+                }
+                return;
+            }
+
+            if (animar && bandeiraBranca != null)
+            {
+                animandoBandeira = true;
+                tempoIcarBandeira = 0f;
+                if (bandeiraPirata != null)
+                {
+                    bandeiraPirata.transform.localPosition = posBaseBandeiraPirata;
+                    bandeiraPirata.SetActive(true);
+                }
+                bandeiraBranca.transform.localPosition = posBaseBandeiraBranca - Vector3.up * CursoIcarBandeira;
+                bandeiraBranca.transform.localScale = Vector3.one * 0.82f;
+                bandeiraBranca.SetActive(true);
+                return;
+            }
+
+            if (bandeiraPirata != null)
+            {
+                bandeiraPirata.transform.localPosition = posBaseBandeiraPirata;
+                bandeiraPirata.SetActive(false);
+            }
+            if (bandeiraBranca != null)
+            {
+                bandeiraBranca.transform.localPosition = posBaseBandeiraBranca;
+                bandeiraBranca.transform.localScale = Vector3.one;
+                bandeiraBranca.SetActive(true);
+            }
+        }
+
+        private void SincronizarFumacasPontosFracos()
+        {
+            if (pontosFracos == null || pontosFracos.Length == 0) return;
+            if (fumacasPontosFracos == null || fumacasPontosFracos.Length != pontosFracos.Length)
+                fumacasPontosFracos = new EfeitoPoolPirata[pontosFracos.Length];
+
+            for (int i = 0; i < pontosFracos.Length; i++)
+            {
+                PontoFracoNavio pf = pontosFracos[i];
+                if (pf != null && !pf.Vivo && fumacasPontosFracos[i] == null)
+                    fumacasPontosFracos[i] = PoolPiratas.IniciarFumacaDano(pf.transform, OffsetFumacaPontoFraco(pf.Tipo));
+            }
+        }
+
+        private void LigarFumacaPontoFraco(PontoFracoNavio ponto)
+        {
+            if (ponto == null || pontosFracos == null) return;
+            if (fumacasPontosFracos == null || fumacasPontosFracos.Length != pontosFracos.Length)
+                fumacasPontosFracos = new EfeitoPoolPirata[pontosFracos.Length];
+
+            for (int i = 0; i < pontosFracos.Length; i++)
+            {
+                if (pontosFracos[i] == ponto)
+                {
+                    if (fumacasPontosFracos[i] == null)
+                        fumacasPontosFracos[i] = PoolPiratas.IniciarFumacaDano(ponto.transform, OffsetFumacaPontoFraco(ponto.Tipo));
+                    return;
+                }
+            }
+        }
+
+        private void PararTodasFumacasDano()
+        {
+            if (fumacasPontosFracos == null) return;
+            for (int i = 0; i < fumacasPontosFracos.Length; i++)
+            {
+                if (fumacasPontosFracos[i] == null) continue;
+                PoolPiratas.PararEfeito(fumacasPontosFracos[i]);
+                fumacasPontosFracos[i] = null;
+            }
+        }
+
+        private static Vector3 OffsetFumacaPontoFraco(TipoPontoFraco tipo)
+        {
+            switch (tipo)
+            {
+                case TipoPontoFraco.Mastro: return new Vector3(0f, 2.20f, 0f);
+                case TipoPontoFraco.Leme: return new Vector3(0f, 1.15f, -0.20f);
+                default: return new Vector3(0f, 0.55f, 0.20f);
+            }
+        }
+
+        private void AplicarDestaqueAbordagem(bool ativo)
+        {
+            destaqueAbordagemAtivo = ativo;
+            faseDestaqueAbordagem = 0f;
+
+            if (marcadoresAbordagem != null)
+            {
+                for (int i = 0; i < marcadoresAbordagem.Length; i++)
+                {
+                    if (marcadoresAbordagem[i] != null && marcadoresAbordagem[i].activeSelf != ativo)
+                        marcadoresAbordagem[i].SetActive(ativo);
+                }
+            }
+
+            if (!ativo && renderersAbordagem != null)
+            {
+                for (int i = 0; i < renderersAbordagem.Length; i++)
+                    if (renderersAbordagem[i] != null) renderersAbordagem[i].SetPropertyBlock(null);
+            }
+            else if (ativo)
+            {
+                AtualizarPulsoAbordagem(0f);
+            }
+        }
+
+        private void AtualizarPulsoAbordagem(float dt)
+        {
+            faseDestaqueAbordagem += dt;
+            if (renderersAbordagem == null || renderersAbordagem.Length == 0 || blocoAbordagem == null) return;
+
+            float pulso = 0.5f + 0.5f * Mathf.Sin(faseDestaqueAbordagem * 2.8f);
+            Color corTint = Color.Lerp(Color.white, new Color(1.16f, 1.10f, 0.92f, 1f), pulso * 0.65f);
+            float forcaBorda = Mathf.Lerp(0.24f, 0.68f, pulso);
+
+            blocoAbordagem.Clear();
+            blocoAbordagem.SetColor(IdBaseColor, corTint);
+            blocoAbordagem.SetColor(IdBordaCor, TemaUI.Latao);
+            blocoAbordagem.SetFloat(IdBordaForca, forcaBorda);
+
+            for (int i = 0; i < renderersAbordagem.Length; i++)
+            {
+                Renderer r = renderersAbordagem[i];
+                if (r == null || !r.gameObject.activeInHierarchy) continue;
+                r.SetPropertyBlock(blocoAbordagem);
+            }
         }
 
         private void AvancarParaFrente(float passo)
@@ -906,6 +1151,8 @@ namespace Jogo.Inimigos.Piratas
         {
             if (encerrado) return;
             encerrado = true;
+            PararTodasFumacasDano();
+            AplicarDestaqueAbordagem(false);
             if (prancha != null) prancha.Recolher();
             for (int i = 0; i < canhoes.Length; i++)
                 if (canhoes[i] != null) canhoes[i].CancelarAviso();

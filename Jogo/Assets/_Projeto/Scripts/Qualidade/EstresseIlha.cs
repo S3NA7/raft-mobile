@@ -22,6 +22,8 @@ namespace Jogo.Qualidade
         public static readonly string Bioma = "savana";
 #elif ESTRESSE_ILHA_PIRATA
         public static readonly string Bioma = "pirata";
+#elif ESTRESSE_ILHA_VULCAO
+        public static readonly string Bioma = "vulcao";
 #else
         public static readonly string Bioma = null;
 #endif

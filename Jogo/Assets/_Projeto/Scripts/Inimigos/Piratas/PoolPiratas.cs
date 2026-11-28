@@ -15,17 +15,19 @@ namespace Jogo.Inimigos.Piratas
         private const string ChaveAnel = "anel_impacto";
         private const string ChaveFumaca = "fumaca_canhao";
         private const string ChaveBolha = "bolhas_navio";
+        private const string ChaveFumacaDano = "fumaca_dano_navio";
 
         private static PoolObjetos pool;
         private static readonly Dictionary<GameObject, BalaCanhaoPirata> balas = new Dictionary<GameObject, BalaCanhaoPirata>(12);
         private static readonly Dictionary<GameObject, AnelImpactoNavio> aneis = new Dictionary<GameObject, AnelImpactoNavio>(8);
-        private static readonly Dictionary<GameObject, EfeitoPoolPirata> efeitos = new Dictionary<GameObject, EfeitoPoolPirata>(16);
+        private static readonly Dictionary<GameObject, EfeitoPoolPirata> efeitos = new Dictionary<GameObject, EfeitoPoolPirata>(24);
 
         private static GameObject prefabBala;
         private static GameObject prefabAnel;
         private static GameObject prefabFumaca;
         private static GameObject prefabBolha;
-        private static bool buscouFumaca, buscouBolha;
+        private static GameObject prefabFumacaDano;
+        private static bool buscouFumaca, buscouBolha, buscouFumacaDano;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Limpar()
@@ -38,8 +40,10 @@ namespace Jogo.Inimigos.Piratas
             prefabAnel = null;
             prefabFumaca = null;
             prefabBolha = null;
+            prefabFumacaDano = null;
             buscouFumaca = false;
             buscouBolha = false;
+            buscouFumacaDano = false;
         }
 
         private static PoolObjetos Pool
@@ -55,7 +59,7 @@ namespace Jogo.Inimigos.Piratas
         public static void PreAquecer()
         {
             GarantirPool(ChaveBala, ref prefabBala, "Piratas/BalaCanhaoPirata", 4);
-            GarantirPool(ChaveAnel, ref prefabAnel, "Piratas/AnelImpacto", 3);
+            GarantirPool(ChaveAnel, ref prefabAnel, "Piratas/AnelImpacto", 4);
             if (!buscouFumaca)
             {
                 buscouFumaca = true;
@@ -68,6 +72,12 @@ namespace Jogo.Inimigos.Piratas
                 prefabBolha = Resources.Load<GameObject>("Piratas/BolhasNavio");
             }
             if (prefabBolha != null) GarantirPoolExistente(ChaveBolha, prefabBolha, 3);
+            if (!buscouFumacaDano)
+            {
+                buscouFumacaDano = true;
+                prefabFumacaDano = Resources.Load<GameObject>("Piratas/FumacaDanoNavio");
+            }
+            if (prefabFumacaDano != null) GarantirPoolExistente(ChaveFumacaDano, prefabFumacaDano, 5);
         }
 
         public static BalaCanhaoPirata PegarBala()
@@ -138,9 +148,40 @@ namespace Jogo.Inimigos.Piratas
             EmitirEfeito(ChaveBolha, prefabBolha, posicao);
         }
 
+        /// <summary>
+        /// Inicia um emissor contínuo do pool de fumaça cinza fina seguindo um ponto fraco destruído.
+        /// Devolver com <see cref="PararEfeito"/> quando o navio afundar ou encerrar.
+        /// </summary>
+        public static EfeitoPoolPirata IniciarFumacaDano(Transform alvo, Vector3 offsetLocal)
+        {
+            if (alvo == null) return null;
+            if (!buscouFumacaDano)
+            {
+                buscouFumacaDano = true;
+                prefabFumacaDano = Resources.Load<GameObject>("Piratas/FumacaDanoNavio");
+            }
+            if (prefabFumacaDano == null) return null;
+            EfeitoPoolPirata efeito = PegarEfeito(ChaveFumacaDano, prefabFumacaDano);
+            if (efeito == null) return null;
+            efeito.IniciarContinuo(Pool, ChaveFumacaDano, alvo, offsetLocal);
+            return efeito;
+        }
+
+        public static void PararEfeito(EfeitoPoolPirata efeito)
+        {
+            if (efeito == null) return;
+            efeito.PararEDevolver();
+        }
+
         private static void EmitirEfeito(string chave, GameObject prefab, Vector3 posicao)
         {
-            if (prefab == null) return;
+            EfeitoPoolPirata efeito = PegarEfeito(chave, prefab);
+            if (efeito != null) efeito.Emitir(Pool, chave, posicao);
+        }
+
+        private static EfeitoPoolPirata PegarEfeito(string chave, GameObject prefab)
+        {
+            if (prefab == null) return null;
             GameObject obj = Pool.TentarPegar(chave);
             if (obj == null) obj = Object.Instantiate(prefab);
             if (!efeitos.TryGetValue(obj, out EfeitoPoolPirata efeito) || efeito == null)
@@ -149,7 +190,7 @@ namespace Jogo.Inimigos.Piratas
                 if (efeito == null) efeito = obj.AddComponent<EfeitoPoolPirata>();
                 efeitos[obj] = efeito;
             }
-            efeito.Emitir(Pool, chave, posicao);
+            return efeito;
         }
 
         private static void GarantirPool(string chave, ref GameObject prefab, string recurso, int minimo)

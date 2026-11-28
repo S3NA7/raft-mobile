@@ -1,3 +1,4 @@
+using Jogo.Combate;
 using Jogo.Construcao;
 using Jogo.Core;
 using Jogo.Mundo;
@@ -164,8 +165,21 @@ namespace Jogo.Jogador
         public static void TremerGolpe(bool acertou)
         {
             if (instancia == null) return;
-            if (acertou) instancia.DispararTremida(0.68f, 0.19f, 32f);
-            else instancia.DispararTremida(0.24f, 0.11f, 26f);
+            var config = ConfiguracaoCombate.Atual;
+            if (config == null) return;
+            RetornoArma retorno = config.retornoCorpoACorpo;
+            instancia.DispararTremida(retorno.intensidadeCamera * (acertou ? 1f : 0.45f),
+                retorno.duracaoCamera, retorno.frequenciaCamera);
+        }
+
+        /// <summary>Arco/besta dão um pulso seco; canhão dá um tranco mais pesado e um pouco mais longo.</summary>
+        public static void TremerDisparo(TipoArma tipo)
+        {
+            if (instancia == null) return;
+            var config = ConfiguracaoCombate.Atual;
+            if (config == null) return;
+            RetornoArma retorno = config.Retorno(tipo);
+            instancia.DispararTremida(retorno.intensidadeCamera, retorno.duracaoCamera, retorno.frequenciaCamera);
         }
 
         /// <summary>Tremida curta ao ser mordido ou sofrer impacto forte.</summary>

@@ -5,7 +5,9 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Jogo.Core",
-        "Jogo"
+        "Jogo",
+        "Jogo.Editor",
+        "Unity.TextMeshPro"
     ],
     "includePlatforms": [
         "Editor"

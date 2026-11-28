@@ -7,6 +7,7 @@ using Jogo.Inimigos;
 using Jogo.Itens;
 using Jogo.Jogador;
 using Jogo.Mundo;
+using Jogo.UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Random = UnityEngine.Random;
@@ -134,6 +135,7 @@ namespace Jogo.Core
         }
 
         private bool carregamentoConcluido; // Salvar() só depois de o jogador estar no lugar (revisão do Antigravity)
+        private bool salvarAoConcluirCarregamento;
 
         private IEnumerator Start()
         {
@@ -169,14 +171,22 @@ namespace Jogo.Core
             yield return null; // o navio salvo (se houver) leva o jogador de volta ao convés neste meio-tempo
             yield return null;
             carregamentoConcluido = true;
+            if (salvarAoConcluirCarregamento)
+            {
+                salvarAoConcluirCarregamento = false;
+                Salvar();
+            }
         }
 
         private void OnDestroy()
         {
             OrigemFlutuante.Recentrou -= AoRecentrar;
             Eventos.Limpar();
-            PausaJogo.Definir(false);
-            if (Instancia == this) Instancia = null;
+            if (Instancia == this)
+            {
+                PausaJogo.EncerrarPartida();
+                Instancia = null;
+            }
         }
 
         private void AoRecentrar(Vector3 deslocamento)
@@ -191,6 +201,7 @@ namespace Jogo.Core
 
         private void Update()
         {
+            if (PausaJogo.Pausado) return;
             Estado.tempoDeJogo += Time.deltaTime;
             relogioSalvar += Time.deltaTime;
             if (relogioSalvar >= intervaloSalvar) Salvar();
@@ -198,7 +209,23 @@ namespace Jogo.Core
 
         private void OnApplicationPause(bool pausado)
         {
-            if (pausado) Salvar();
+            if (!Application.isMobilePlatform) return; // não pausa as provas do editor ao trocar de janela
+            if (PausaJogo.DefinirSuspensao(pausado)) AoEntrarEmSegundoPlano();
+        }
+
+        private void OnApplicationFocus(bool temFoco)
+        {
+            if (!Application.isMobilePlatform) return;
+            if (PausaJogo.DefinirFoco(temFoco)) AoEntrarEmSegundoPlano();
+        }
+
+        private void AoEntrarEmSegundoPlano()
+        {
+            // A pausa já foi aplicada. Não escreve posições provisórias durante o carregamento
+            // e não grava duas vezes quando o Android envia perda de foco seguida de suspensão.
+            ControlesToque.CancelarGestos();
+            if (carregamentoConcluido) Salvar();
+            else salvarAoConcluirCarregamento = true;
         }
 
         private void OnApplicationQuit() => Salvar();
@@ -393,6 +420,8 @@ namespace Jogo.Core
                 : jangada.transform.InverseTransformPoint(jogador.transform.position);
             Estado.posicaoJogadorMundo = jogador.transform.position;
             Estado.olharJogador = jogador.Yaw;
+            // O fôlego vive no JogadorControle, não no save v3: ao reabrir a cena ele começa cheio.
+            // Voltar do segundo plano no mesmo processo mantém o fôlego parcial, com o tempo pausado.
 
             // Arquivo temporário, conferência, cópia do save anterior (.bak) e troca: ver ArmazemSave.
             string erro = armazem.Salvar(EspacoAtual, Estado);
@@ -415,7 +444,7 @@ namespace Jogo.Core
         /// <summary>Apaga o save e recomeça do zero.</summary>
         public void NovoJogo()
         {
-            PausaJogo.Definir(false); // a cena nova não pode nascer com o tempo parado
+            PausaJogo.EncerrarPartida(); // a cena nova não pode nascer com o tempo parado
             naoSalvarMais = true;
             if (!usarSave)
             {

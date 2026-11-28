@@ -485,6 +485,58 @@
                        "texto":  "Modo livre: o mar continua seu"
                    },
                    {
+                       "chave":  "combate.alvo_atirador",
+                       "texto":  "Pirata atirador"
+                   },
+                   {
+                       "chave":  "combate.alvo_canhao",
+                       "texto":  "Canhão pirata"
+                   },
+                   {
+                       "chave":  "combate.alvo_leme",
+                       "texto":  "Leme pirata"
+                   },
+                   {
+                       "chave":  "combate.alvo_mastro",
+                       "texto":  "Mastro pirata"
+                   },
+                   {
+                       "chave":  "combate.alvo_padrao",
+                       "texto":  "Alvo"
+                   },
+                   {
+                       "chave":  "combate.alvo_pirata",
+                       "texto":  "Navio pirata"
+                   },
+                   {
+                       "chave":  "combate.alvo_tubarao",
+                       "texto":  "Tubarão"
+                   },
+                   {
+                       "chave":  "hud.diario_aba_ilhas",
+                       "texto":  "ILHAS"
+                   },
+                   {
+                       "chave":  "hud.diario_aba_pistas",
+                       "texto":  "PISTAS"
+                   },
+                   {
+                       "chave":  "hud.diario_aba_progresso",
+                       "texto":  "PROGRESSO"
+                   },
+                   {
+                       "chave":  "hud.diario_marco_liberado",
+                       "texto":  "Nível {0} · Liberado"
+                   },
+                   {
+                       "chave":  "hud.diario_marco_nivel",
+                       "texto":  "Nível {0}"
+                   },
+                   {
+                       "chave":  "hud.diario_puzzles_ilha",
+                       "texto":  "Puzzles · {0}"
+                   },
+                   {
                        "chave":  "aviso.sem_ar",
                        "texto":  "Sem ar! Suba"
                    },
@@ -846,6 +898,25 @@
     {"chave":"colecionavel.pirata/pista_casco","texto":"Pista: o capitão escondeu o diário na cabine da popa"},
     {"chave":"colecionavel.pirata/pista_baia","texto":"Pista: o baú afundou junto aos destroços e corais"},
     {"chave":"colecionavel.pirata/artefato_ancora","texto":"Relíquia: medalhão preso à âncora submersa"},
-    {"chave":"colecionavel.pirata/pista_vulcao","texto":"Nota: leve roupa térmica e água para a ilha do vulcão"}
+    {"chave":"colecionavel.pirata/pista_vulcao","texto":"Nota: leve roupa térmica e água para a ilha do vulcão"},
+    {"chave":"bioma.vulcao","texto":"Ilha Vulcão"},
+    {"chave":"vulcao.fechar_valvula","texto":"Fechar válvula de vapor"},
+    {"chave":"vulcao.valvula_fechada","texto":"Válvula fechada — o vapor cessou"},
+    {"chave":"vulcao.valvulas_fechadas","texto":"Todas as válvulas fechadas! O caminho até os selos está livre"},
+    {"chave":"vulcao.ativar_selo_savana","texto":"Ativar Selo da Savana"},
+    {"chave":"vulcao.ativar_selo_caverna","texto":"Ativar Selo da Caverna"},
+    {"chave":"vulcao.ativar_selo_pirata","texto":"Ativar Selo Pirata"},
+    {"chave":"vulcao.selo_falta_savana","texto":"Falta um artefato da Ilha Savana"},
+    {"chave":"vulcao.selo_falta_caverna","texto":"Falta o coração de cristal da Ilha Caverna"},
+    {"chave":"vulcao.selo_falta_pirata","texto":"Falta o ouro ou a relíquia da Ilha Pirata"},
+    {"chave":"vulcao.selo_ativado","texto":"Selo antigo despertado!"},
+    {"chave":"vulcao.porta_selos_aberta","texto":"O portal dos selos abriu! O Núcleo do Farol está na câmara"},
+    {"chave":"vulcao.pegar_nucleo","texto":"Pegar Núcleo do Farol"},
+    {"chave":"vulcao.nucleo_coletado","texto":"Núcleo do Farol obtido! Receita do Farol de Resgate aprendida"},
+    {"chave":"colecionavel.vulcao/pista_calor","texto":"Pista: o calor da lava fere sem a roupa térmica"},
+    {"chave":"colecionavel.vulcao/pista_valvulas","texto":"Pista: feche as 3 válvulas para cortar o vapor da trilha"},
+    {"chave":"colecionavel.vulcao/pista_selos","texto":"Pista: os 3 selos pedem as relíquias da Savana, Caverna e Pirata"},
+    {"chave":"colecionavel.vulcao/artefato_obsidiana","texto":"Coração de obsidiana da cratera"},
+    {"chave":"colecionavel.vulcao/pista_farol","texto":"Nota: monte o Farol na jangada, ligue à noite e dispare 3 sinalizadores"}
   ]
 }

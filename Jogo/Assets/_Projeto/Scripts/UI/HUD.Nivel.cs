@@ -53,36 +53,55 @@ namespace Jogo.UI
         private void CriarNivel()
         {
             // Insígnia compacta ao lado direito da placa de status (X 382..470, Y -23..-95):
-            // fica acima da mochila em 16:9 e bem longe da bússola no topo central.
+            // alinhada acima da placa de calor e bem longe da bússola no topo central.
             Image placa = Placa("Nivel fundo", raiz, CimaEsquerda, new Vector2(426f, -59f), new Vector2(88f, 72f), Superficie.Painel);
             placa.color = new Color(1f, 1f, 1f, 0.82f);
 
-            Texto("Nivel rotulo", raiz, CimaEsquerda, new Vector2(426f, -35f), new Vector2(74f, 18f),
-                Textos.T("hud.nivel_abrev"), 13f, TemaUI.Latao, true, TextAlignmentOptions.Center, true);
+            Image frisoNivel = Placa("Nivel friso", raiz, CimaEsquerda, new Vector2(426f, -29f), new Vector2(66f, 3f), Superficie.Preenchimento);
+            frisoNivel.color = Transparencia(TemaUI.Latao, 0.78f);
 
-            textoNivel = Texto("Nivel numero", dinamico, CimaEsquerda, new Vector2(426f, -57f), new Vector2(76f, 32f),
-                "", 26f, TemaUI.TextoClaro, true, TextAlignmentOptions.Center, true);
+            Image estrelaNivel = Imagem("Nivel icone", raiz, CimaEsquerda, new Vector2(405f, -40f), Vector2.one * 15f,
+                IconeTemaOuReserva("ic_xp", "seta"), TemaUI.Latao);
+            estrelaNivel.preserveAspect = true;
 
-            Placa("XP trilho", raiz, CimaEsquerda, new Vector2(426f, -81f), new Vector2(LarguraBarraXP + 4f, 8f), Superficie.Trilho);
-            barraXP = Placa("XP preenchimento", dinamico, CimaEsquerda, new Vector2(426f - LarguraBarraXP * 0.5f, -81f),
+            Texto("Nivel rotulo", raiz, CimaEsquerda, new Vector2(434f, -40f), new Vector2(44f, 18f),
+                Textos.T("hud.nivel_abrev"), 13f, TemaUI.Latao, true, TextAlignmentOptions.MidlineLeft, true);
+
+            textoNivel = Texto("Nivel numero", dinamico, CimaEsquerda, new Vector2(426f, -60f), new Vector2(76f, 30f),
+                "", 25f, TemaUI.TextoClaro, true, TextAlignmentOptions.Center, true);
+
+            Placa("XP trilho", raiz, CimaEsquerda, new Vector2(426f, -82f), new Vector2(LarguraBarraXP + 4f, 9f), Superficie.Trilho);
+            barraXP = Placa("XP preenchimento", dinamico, CimaEsquerda, new Vector2(426f - LarguraBarraXP * 0.5f, -82f),
                 new Vector2(LarguraBarraXP, 5f), Superficie.Preenchimento);
             barraXP.rectTransform.pivot = new Vector2(0f, 0.5f);
             barraXP.color = TemaUI.Latao;
 
             // Faixa curta "Nível X!" no topo central (2 s + fade suave). Desativada em repouso.
-            // Posicionada entre a bússola (y -12..-56) e os avisos (y -133..-197) sem sobrepor.
+            // Posicionada entre a bússola (y -10..-58) e os avisos (y -133..-197) sem sobrepor.
+            // Sem sombra externa separada para o fade do CanvasGroup afetar toda a faixa junto.
             faixaNivel = Placa("Faixa nivel", dinamico, CimaMeio, new Vector2(0f, -97f), new Vector2(460f, 66f), Superficie.Painel);
-            Image icone = Imagem("Icone", faixaNivel.transform, Meio, new Vector2(-190f, 0f), Vector2.one * 36f,
-                IconeTemaOuReserva("ic_xp", "seta"), TemaUI.Latao);
+
+            Image frisoFaixa = Placa("Friso faixa nivel", faixaNivel.transform, CimaMeio, Vector2.zero, new Vector2(0f, 3f), Superficie.Preenchimento);
+            frisoFaixa.rectTransform.anchorMin = new Vector2(0f, 1f);
+            frisoFaixa.rectTransform.anchorMax = new Vector2(1f, 1f);
+            frisoFaixa.rectTransform.offsetMin = new Vector2(14f, -6f);
+            frisoFaixa.rectTransform.offsetMax = new Vector2(-14f, -3f);
+            frisoFaixa.color = Transparencia(TemaUI.Latao, 0.85f);
+
+            Image medalhao = Placa("Medalhao", faixaNivel.transform, new Vector2(0f, 0.5f), new Vector2(38f, 0f),
+                Vector2.one * 44f, Superficie.Latao);
+            Image icone = Imagem("Icone", medalhao.transform, Meio, Vector2.zero, Vector2.one * 28f,
+                IconeTemaOuReserva("ic_xp", "seta"), TemaUI.TextoEscuro);
             icone.preserveAspect = true;
 
-            textoFaixaNivel = Texto("Titulo", faixaNivel.transform, Meio, new Vector2(14f, 11f), new Vector2(360f, 32f),
+            textoFaixaNivel = Texto("Titulo", faixaNivel.transform, Meio, new Vector2(24f, 11f), new Vector2(360f, 32f),
                 "", 26f, TemaUI.Latao, true, TextAlignmentOptions.Center, true);
-            textoFaixaDesbloqueio = Texto("Desbloqueio", faixaNivel.transform, Meio, new Vector2(14f, -15f), new Vector2(360f, 24f),
+            textoFaixaDesbloqueio = Texto("Desbloqueio", faixaNivel.transform, Meio, new Vector2(24f, -15f), new Vector2(360f, 24f),
                 "", 18f, TemaUI.TextoClaro, false, TextAlignmentOptions.Center, true);
 
             grupoFaixaNivel = faixaNivel.gameObject.AddComponent<CanvasGroup>();
             grupoFaixaNivel.alpha = 0f;
+            grupoFaixaNivel.interactable = false;
             grupoFaixaNivel.blocksRaycasts = false;
             faixaNivel.gameObject.SetActive(false);
 
@@ -122,13 +141,13 @@ namespace Jogo.UI
             if (temDesbloqueio)
             {
                 textoFaixaDesbloqueio.text = Textos.F("hud.nivel_liberado", nomeLiberado);
-                textoFaixaNivel.rectTransform.anchoredPosition = new Vector2(14f, 11f);
+                textoFaixaNivel.rectTransform.anchoredPosition = new Vector2(24f, 11f);
                 faixaNivel.rectTransform.sizeDelta = new Vector2(460f, 66f);
             }
             else
             {
-                textoFaixaNivel.rectTransform.anchoredPosition = new Vector2(14f, 0f);
-                faixaNivel.rectTransform.sizeDelta = new Vector2(360f, 52f);
+                textoFaixaNivel.rectTransform.anchoredPosition = new Vector2(24f, 0f);
+                faixaNivel.rectTransform.sizeDelta = new Vector2(360f, 54f);
             }
 
             tempoFaixaNivel = DuracaoFaixaNivel + FadeSaidaFaixaNivel;
@@ -189,10 +208,11 @@ namespace Jogo.UI
             if (Mathf.Abs(exibido - alvoFracao) < 0.0005f) exibido = alvoFracao;
 
             float largura = exibido * LarguraBarraXP;
-            if (barraXP.rectTransform.sizeDelta.x != largura)
+            if (Mathf.Abs(barraXP.rectTransform.sizeDelta.x - largura) > 0.05f)
                 barraXP.rectTransform.sizeDelta = new Vector2(largura, 5f);
             xpFracaoExibida = exibido;
-            barraXP.enabled = exibido > 0.002f;
+            bool barraVisivel = exibido > 0.002f;
+            if (barraXP.enabled != barraVisivel) barraXP.enabled = barraVisivel;
 
             if (pulsoNivel > 0f)
             {

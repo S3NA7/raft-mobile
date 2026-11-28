@@ -45,13 +45,23 @@ namespace Jogo.Mundo
             detalhesMarcados = true;
             MeshFilter[] malhas = GetComponentsInChildren<MeshFilter>(true);
             for (int i = 0; i < malhas.Length; i++)
-            {
-                MeshFilter mf = malhas[i];
-                if (mf.sharedMesh == null) continue;
-                Vector3 tamanho = Vector3.Scale(mf.sharedMesh.bounds.size, mf.transform.lossyScale);
-                float maior = Mathf.Max(Mathf.Abs(tamanho.x), Mathf.Max(Mathf.Abs(tamanho.y), Mathf.Abs(tamanho.z)));
-                if (maior <= TamanhoDetalhe) mf.gameObject.layer = CamadaDetalhe;
-            }
+                if (EhDetalhe(malhas[i])) malhas[i].gameObject.layer = CamadaDetalhe;
+        }
+
+        /// <summary>
+        /// Peça pequena que pode sumir de longe? NUNCA para o que o jogador precisa achar (M1-04): qualquer coisa
+        /// dentro de um interagível, gatilho, controlador de puzzle ou colecionável fica sempre visível.
+        /// </summary>
+        public static bool EhDetalhe(MeshFilter mf)
+        {
+            if (mf == null || mf.sharedMesh == null) return false;
+            if (mf.GetComponentInParent<Jogo.Interacao.IInteragivel>(true) != null) return false;
+            if (mf.GetComponentInParent<Jogo.Puzzles.Gatilho>(true) != null) return false;
+            if (mf.GetComponentInParent<Jogo.Puzzles.ControladorPuzzle>(true) != null) return false;
+            if (mf.GetComponentInParent<Jogo.Puzzles.Colecionavel>(true) != null) return false;
+            Vector3 tamanho = Vector3.Scale(mf.sharedMesh.bounds.size, mf.transform.lossyScale);
+            float maior = Mathf.Max(Mathf.Abs(tamanho.x), Mathf.Max(Mathf.Abs(tamanho.y), Mathf.Abs(tamanho.z)));
+            return maior <= TamanhoDetalhe;
         }
 
         /// <summary>Liga o próximo lote de filhos. Devolve true quando todos já estão ligados.</summary>

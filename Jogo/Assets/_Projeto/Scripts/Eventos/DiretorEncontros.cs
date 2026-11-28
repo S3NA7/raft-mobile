@@ -30,6 +30,9 @@ namespace Jogo.Eventos
         private static readonly GameObject[] prefabsAviao = new GameObject[4];
         private static GameObject prefabDrop;
         private static readonly GameObject[] prefabsNavio = new GameObject[4];
+        private readonly PoolObjetos poolCeu = new PoolObjetos("Pool encontros do céu", 4, 1);
+        private static readonly string[] chavesAviao = { "", "aviao_1", "aviao_2", "aviao_3" };
+        private const string ChaveDrop = "supply_drop";
 
         public NavioPirata NavioAtivo => navio;
 
@@ -92,6 +95,12 @@ namespace Jogo.Eventos
             RegistroBussola.Remover(alvoNavio);
             RegistroBussola.Remover(alvoAviao);
             RegistroBussola.Remover(alvoDrop);
+            if (aviao != null)
+            {
+                poolCeu.Devolver(chavesAviao[Mathf.Clamp(aviao.tier, 1, 3)], aviao.gameObject);
+                aviao = null;
+            }
+            if (drop != null) poolCeu.Devolver(ChaveDrop, drop.gameObject);
         }
 
         private void OnDestroy()
@@ -145,9 +154,9 @@ namespace Jogo.Eventos
             if (partida == null || partida.Jangada == null) return;
             DadosEncontros e = partida.Estado.encontros;
 
-            if (aviao != null && aviao.Terminou)
+            if (aviao != null && (aviao.Terminou || !aviao.isActiveAndEnabled))
             {
-                Destroy(aviao.gameObject);
+                poolCeu.Devolver(chavesAviao[Mathf.Clamp(aviao.tier, 1, 3)], aviao.gameObject);
                 aviao = null;
             }
 
@@ -365,7 +374,8 @@ namespace Jogo.Eventos
             Vector3 lado = new Vector3(-direcao.z, 0f, direcao.x);
             Vector3 maisPerto = jangada + lado * Random.Range(-60f, 60f);
             float altura = tier == 1 ? 70f : tier == 2 ? 90f : 105f;
-            GameObject objeto = Instantiate(prefab);
+            GameObject objeto = poolCeu.TentarPegar(chavesAviao[tier]);
+            if (objeto == null) objeto = Instantiate(prefab);
             aviao = objeto.GetComponent<Aviao>();
             if (aviao == null)
             {
@@ -374,6 +384,7 @@ namespace Jogo.Eventos
                 return false;
             }
             aviao.tier = tier;
+            poolCeu.Registrar(chavesAviao[tier], objeto);
             aviao.Iniciar(maisPerto, direcao, altura);
             return true;
         }
@@ -425,9 +436,12 @@ namespace Jogo.Eventos
                 Debug.LogError("[DiretorEncontros] Falta o prefab Modelos/Ceu/SupplyDrop (rode MontarEventosCeu).");
                 return;
             }
-            GameObject objeto = Instantiate(prefabDrop, posicao, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            GameObject objeto = poolCeu.TentarPegar(ChaveDrop);
+            if (objeto == null) objeto = Instantiate(prefabDrop);
+            objeto.transform.SetPositionAndRotation(posicao, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
             drop = objeto.GetComponent<SupplyDrop>();
             if (drop == null) { Destroy(objeto); return; }
+            drop.VincularPool(poolCeu, ChaveDrop);
             drop.Configurar(tier, itens, naAgua, tempoRestante);
             drop.Terminou += AoTerminarDrop;
             dropSalvoFalhou = false;

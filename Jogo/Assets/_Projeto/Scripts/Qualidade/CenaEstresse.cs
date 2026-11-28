@@ -80,6 +80,9 @@ namespace Jogo.Qualidade
             if (Tempestade.Instancia != null) Tempestade.Instancia.Definir(1f, imediato: true);
             jangadaMontada = jangada; // daqui em diante o Update repõe o entulho
             if (EstresseIlha.Bioma != null) gameObject.AddComponent<EstresseIlha>(); // APK -EstresseIlha <bioma>
+#if ESTRESSE_NAVIO
+            gameObject.AddComponent<EstresseNavio>(); // APK -EstresseNavio 1|2
+#endif
             Debug.Log($"[Estresse] Montada: jangada {ladoJangada}×{ladoJangada}, {andares} andares provisórios, " +
                       $"{quantidadeEntulho} entulhos, ilha a {distanciaIlha:0} m.");
         }

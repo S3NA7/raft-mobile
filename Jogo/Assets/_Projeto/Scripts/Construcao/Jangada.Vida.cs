@@ -18,10 +18,19 @@ namespace Jogo.Construcao
             vida.Mudou += valor => { dadosCelula.vida = valor; NotificarVisualFundacaoMudou(celula); };
             vida.Morreu += dano =>
             {
-                if (dados.celulas.Count <= 1) vida.Restaurar(1f);
+                // A fundação do Farol de Resgate não cai: o núcleo é único e perdê-lo travaria o final
+                // (provar-final.ps1: o navio da prova final derrubava a estação).
+                if (dados.celulas.Count <= 1 || EstacaoProtegida(celula)) vida.Restaurar(1f);
                 else RemoverFundacao(celula);
             };
             return vida;
+        }
+
+        /// <summary>Estações que nunca podem ser perdidas por dano (hoje só o Farol de Resgate).</summary>
+        private bool EstacaoProtegida(Vector2Int celula)
+        {
+            DadosEstacao e = dados.Estacao(celula.x, celula.y);
+            return e != null && e.tipo == "farol";
         }
     }
 }

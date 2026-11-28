@@ -20,8 +20,8 @@ namespace Jogo.UI
     {
         private const int MaximoMarcadoresBussola = 3;
         private const int CapacidadeAlvosBussola = 8;
-        private const float MeiaLarguraUtilBussola = 172f;
-        private const float SeparacaoMinimaMarcadores = 84f;
+        private const float MeiaLarguraUtilBussola = 178f;
+        private const float SeparacaoMinimaMarcadores = 88f;
 
         private struct AlvoBussolaColetado
         {
@@ -56,25 +56,44 @@ namespace Jogo.UI
 
         private void CriarBussola()
         {
-            faixaBussola = Placa("Bussola", dinamico, CimaMeio, new Vector2(0f, -34f), new Vector2(440f, 44f), Superficie.Painel);
-            faixaBussola.color = new Color(1f, 1f, 1f, 0.78f);
+            faixaBussola = Placa("Bussola", dinamico, CimaMeio, new Vector2(0f, -34f), new Vector2(460f, 48f), Superficie.Painel);
+            faixaBussola.color = new Color(1f, 1f, 1f, 0.88f);
 
-            // Tracinho sutil no centro indicando o rumo do olhar.
-            Image centro = Placa("Centro bussola", faixaBussola.transform, Meio, new Vector2(0f, 15f), new Vector2(4f, 10f), Superficie.Preenchimento);
-            centro.color = Transparencia(TemaUI.Latao, 0.65f);
+            // Canal rebaixado em madeira escura + filete de latão no topo (estética P6, 100% AtlasUI).
+            Image trilho = Placa("Canal bussola", faixaBussola.transform, Meio, Vector2.zero, new Vector2(436f, 32f), Superficie.Trilho);
+            trilho.color = new Color(1f, 1f, 1f, 0.65f);
+
+            Image friso = Placa("Friso bussola", faixaBussola.transform, Meio, new Vector2(0f, 20f), new Vector2(424f, 3f), Superficie.Preenchimento);
+            friso.color = Transparencia(TemaUI.Latao, 0.72f);
+
+            // Tracinhos sutis de escala nas laterais e ponteiro de rumo em latão no centro.
+            for (int i = -2; i <= 2; i++)
+            {
+                if (i == 0) continue;
+                Image marca = Placa("Escala bussola " + i, faixaBussola.transform, Meio, new Vector2(i * 75f, 13f),
+                    new Vector2(2f, 6f), Superficie.Preenchimento);
+                marca.color = Transparencia(TemaUI.TextoClaro, 0.28f);
+            }
+
+            Image centroTopo = Placa("Centro bussola", faixaBussola.transform, Meio, new Vector2(0f, 15f), new Vector2(6f, 10f), Superficie.Preenchimento);
+            centroTopo.color = TemaUI.Latao;
+
+            Image centroBase = Placa("Centro bussola base", faixaBussola.transform, Meio, new Vector2(0f, -15f), new Vector2(4f, 6f), Superficie.Preenchimento);
+            centroBase.color = Transparencia(TemaUI.Latao, 0.6f);
 
             for (int i = 0; i < MaximoMarcadoresBussola; i++)
             {
-                RectTransform item = Novo("Marcador " + i, faixaBussola.transform, Meio, Vector2.zero, new Vector2(86f, 36f));
+                RectTransform item = Novo("Marcador " + i, faixaBussola.transform, Meio, Vector2.zero, new Vector2(92f, 36f));
                 var grupo = item.gameObject.AddComponent<CanvasGroup>();
+                grupo.interactable = false;
                 grupo.blocksRaycasts = false;
 
-                Image icone = Imagem("Icone", item, Meio, new Vector2(-19f, 0f), Vector2.one * 24f,
+                Image icone = Imagem("Icone", item, Meio, new Vector2(-21f, 0f), Vector2.one * 26f,
                     IconeAlvoBussola(TipoAlvoBussola.Ilha), TemaUI.Latao);
                 icone.preserveAspect = true;
 
-                TextMeshProUGUI distancia = Texto("Distancia", item, Meio, new Vector2(18f, 0f), new Vector2(56f, 26f),
-                    "", 17f, TemaUI.TextoClaro, false, TextAlignmentOptions.MidlineLeft, true);
+                TextMeshProUGUI distancia = Texto("Distancia", item, Meio, new Vector2(20f, 0f), new Vector2(58f, 28f),
+                    "", 18f, TemaUI.TextoClaro, true, TextAlignmentOptions.MidlineLeft, true);
 
                 item.gameObject.SetActive(false);
                 marcadoresBussola[i] = new MarcadorBussolaUI
@@ -304,6 +323,7 @@ namespace Jogo.UI
             {
                 case TipoAlvoBussola.Navio: return TemaUI.Perigo;
                 case TipoAlvoBussola.Drop: return TemaUI.BarraSede;
+                case TipoAlvoBussola.Aviao: return TemaUI.TextoClaro;
                 default: return TemaUI.Latao;
             }
         }

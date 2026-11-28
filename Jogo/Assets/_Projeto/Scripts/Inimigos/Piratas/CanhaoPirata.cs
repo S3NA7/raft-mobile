@@ -59,15 +59,17 @@ namespace Jogo.Inimigos.Piratas
 
             FaseCanhao anterior = logica.Fase;
             FaseCanhao fase = logica.Avancar(dt, podeAtirar);
+            float duracaoTotal = definicao.tempoAvisoTiro + definicao.tempoVooBala;
+            float fracaoAviso = duracaoTotal > 0.01f ? definicao.tempoAvisoTiro / duracaoTotal : 0.5f;
 
             if (fase == FaseCanhao.Avisando)
             {
                 if (anterior != FaseCanhao.Avisando) IniciarAviso(jangada, jogador);
-                if (anelAtivo != null) anelAtivo.Atualizar(logica.ProgressoAviso);
+                if (anelAtivo != null) anelAtivo.Atualizar(logica.ProgressoAviso * fracaoAviso);
             }
             else if (fase == FaseCanhao.Disparou)
             {
-                Disparar(jangada);
+                Disparar(jangada, fracaoAviso);
             }
             else if (anelAtivo != null)
             {
@@ -152,14 +154,16 @@ namespace Jogo.Inimigos.Piratas
             return melhor;
         }
 
-        private void Disparar(Jangada jangada)
+        private void Disparar(Jangada jangada, float fracaoAviso)
         {
             Vector3 destino;
             if (anelAtivo != null)
             {
-                anelAtivo.Atualizar(1f);
+                anelAtivo.Atualizar(fracaoAviso);
                 destino = anelAtivo.PosicaoAlvo;
-                SoltarAnel();
+                // O anel continua preenchendo durante o voo da bala e volta sozinho ao pool no impacto.
+                anelAtivo.IniciarVoo(definicao.tempoVooBala, fracaoAviso, destino);
+                anelAtivo = null;
             }
             else
             {

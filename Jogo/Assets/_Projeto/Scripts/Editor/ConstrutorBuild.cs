@@ -66,7 +66,15 @@ namespace Jogo.Ferramentas
                 bool prototipo = argumentos.Contains("-prototipoE1c");
                 int posIlha = Array.IndexOf(argumentos, "-estresseIlha");
                 string ilha = posIlha >= 0 && posIlha + 1 < argumentos.Length ? argumentos[posIlha + 1] : null;
-                codigo = Construir(desenvolvimento, api, estresse || prototipo || ilha != null, prototipo, ilha) != null ? 0 : 1;
+                int posNavio = Array.IndexOf(argumentos, "-estresseNavio");
+                int tierNavio = 0;
+                if (posNavio >= 0 && (posNavio + 1 >= argumentos.Length ||
+                    !int.TryParse(argumentos[posNavio + 1], out tierNavio) || (tierNavio != 1 && tierNavio != 2)))
+                    throw new ArgumentException("-estresseNavio exige o tier 1 ou 2.");
+                if (tierNavio > 0 && (prototipo || posIlha >= 0))
+                    throw new ArgumentException("Use -estresseNavio separado de -prototipoE1c e -estresseIlha.");
+                codigo = Construir(desenvolvimento, api, estresse || prototipo || ilha != null || tierNavio > 0,
+                    prototipo, ilha, tierNavio) != null ? 0 : 1;
             }
             catch (Exception erro)
             {
@@ -79,7 +87,7 @@ namespace Jogo.Ferramentas
         private const string CenaIlhaTeste = "Assets/_Projeto/Cenas/IlhaTeste.unity";
 
         /// <summary>Gera o APK. Devolve o caminho do APK pronto, ou null se falhou.</summary>
-        private static string Construir(bool desenvolvimento, string apiComparacao, bool estresse, bool prototipo = false, string estresseIlha = null)
+        private static string Construir(bool desenvolvimento, string apiComparacao, bool estresse, bool prototipo = false, string estresseIlha = null, int estresseNavio = 0)
         {
             // No terminal, o "-buildTarget Android" já abre o Unity no Android. Trocar aqui não daria
             // tempo de recompilar os scripts antes do build.
@@ -125,7 +133,7 @@ namespace Jogo.Ferramentas
                     return null;
                 }
                 // Qualidade/EstresseIlha só conhece estes (um #if por bioma).
-                if (estresseIlha != "caverna" && estresseIlha != "savana" && estresseIlha != "pirata")
+                if (estresseIlha != "caverna" && estresseIlha != "savana" && estresseIlha != "pirata" && estresseIlha != "vulcao")
                 {
                     Debug.LogError($"{Marca} ERRO: EstresseIlha ainda não tem o bioma {estresseIlha} (acrescente o #elif ESTRESSE_ILHA_{estresseIlha.ToUpperInvariant()}).");
                     return null;
@@ -155,6 +163,7 @@ namespace Jogo.Ferramentas
             }
 
             string nome = prototipo ? "jogo-prototipo" : cenaIlhaEstresse != null ? "jogo-estresse-" + estresseIlha : estresse ? "jogo-estresse" : (apiComparacao != null ? "jogo-comparacao" : "jogo-teste");
+            if (estresseNavio > 0) nome = "jogo-estresse-navio-t" + estresseNavio;
             if (apiComparacao != null) nome += "-" + apiComparacao;
             string final = Path.Combine(PastaBuilds, nome + ".apk");
             // Gera num arquivo temporário; o APK oficial só é trocado se o build der certo.
@@ -168,6 +177,11 @@ namespace Jogo.Ferramentas
             if (apiComparacao != null) listaSimbolos.Add(SimboloComparacao);
             if (prototipo) listaSimbolos.Add("PROTOTIPO_E1C"); // independente da comparação de API
             if (cenaIlhaEstresse != null) listaSimbolos.Add("ESTRESSE_ILHA_" + estresseIlha.ToUpperInvariant());
+            if (estresseNavio > 0)
+            {
+                listaSimbolos.Add("ESTRESSE_NAVIO");
+                listaSimbolos.Add("ESTRESSE_NAVIO_T" + estresseNavio);
+            }
             string[] simbolos = listaSimbolos.ToArray();
 
             var configuracao = new BuildPlayerOptions

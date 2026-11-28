@@ -93,6 +93,8 @@ namespace Jogo.Eventos
         /// <summary>Começa o voo cruzando perto do <paramref name="pontoMaisPerto"/> na direção dada.</summary>
         public void Iniciar(Vector3 pontoMaisPerto, Vector3 direcaoVoo, float altura)
         {
+            circulando = false; // pode estar voltando do pool depois da passagem do final
+            tempoCirculo = 0f;
             direcaoVoo.y = 0f;
             direcao = direcaoVoo.sqrMagnitude > 1e-4f ? direcaoVoo.normalized : Vector3.forward;
             pontoRota = new Vector3(pontoMaisPerto.x, altura, pontoMaisPerto.z);

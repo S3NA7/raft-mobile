@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Jogo.Combate;
 using Jogo.Inimigos.Piratas;
 using Jogo.Mundo;
@@ -43,7 +44,7 @@ namespace Jogo.Ferramentas
             EditorUtility.SetDirty(def);
         }
 
-        private static void MontarPrefabNavioTier2(Material matComum)
+        private static void MontarPrefabNavioTier2(Material matComum, Material matDestaqueAbordagem)
         {
             var raiz = new GameObject("NavioPirata_T2");
             try
@@ -106,8 +107,10 @@ namespace Jogo.Ferramentas
                 Transform subidaBom = CriarPonto(p, "SubidaBombordo", new Vector3(-3.04f, YConves + 0.05f, -0.60f), Quaternion.Euler(0f, 90f, 0f));
                 plataforma.Configurar(new[] { pisoConves, pisoProa, pisoTombadilho, rampa }, paredes, new[] { subidaEst, subidaBom });
 
-                MontarEscada(raiz.transform, "EscadaEstibordo", matComum, new Vector3(3.04f, 2.48f, -0.60f), 90f);
-                MontarEscada(raiz.transform, "EscadaBombordo", matComum, new Vector3(-3.04f, 2.48f, -0.60f), -90f);
+                var renderersAbordagem = new List<Renderer>(6);
+                var marcadoresAbordagem = new List<GameObject>(3);
+                MontarEscada(raiz.transform, "EscadaEstibordo", matComum, matDestaqueAbordagem, new Vector3(3.04f, 2.48f, -0.60f), 90f, renderersAbordagem, marcadoresAbordagem);
+                MontarEscada(raiz.transform, "EscadaBombordo", matComum, matDestaqueAbordagem, new Vector3(-3.04f, 2.48f, -0.60f), -90f, renderersAbordagem, marcadoresAbordagem);
 
                 // 3. Pontos fracos na ordem canônica: [0..2] canhões, [3] mastro, [4] leme.
                 PontoFracoNavio pfC0 = MontarCanhao(raiz.transform, "Canhao_EstibordoProa", 0, 1, matComum, new Vector3(2.04f, YConves, 2.80f), 90f, out CanhaoPirata c0);
@@ -119,11 +122,12 @@ namespace Jogo.Ferramentas
 
                 // 4. Tripulação: 2 atiradores nos postos de tiro.
                 Material matBrilho = ObterMaterialBrilhoCano();
-                AtiradorPirata a0 = MontarAtirador(raiz.transform, "Atirador_Estibordo", matComum, matBrilho, new Vector3(2.12f, YConves, 1.00f), 90f, 11u);
-                AtiradorPirata a1 = MontarAtirador(raiz.transform, "Atirador_Tombadilho", matComum, matBrilho, new Vector3(-1.72f, YTombadilho, -5.20f), -90f, 29u);
+                Mesh malhaFaisca = ObterMalhaFaiscaCano();
+                AtiradorPirata a0 = MontarAtirador(raiz.transform, "Atirador_Estibordo", matComum, matBrilho, malhaFaisca, new Vector3(2.12f, YConves, 1.00f), 90f, 11u);
+                AtiradorPirata a1 = MontarAtirador(raiz.transform, "Atirador_Tombadilho", matComum, matBrilho, malhaFaisca, new Vector3(-1.72f, YTombadilho, -5.20f), -90f, 29u);
 
                 // 5. Prancha e saque (baú do capitão no tombadilho + 3 no convés).
-                PranchaAbordagem prancha = MontarPrancha(raiz.transform, matComum);
+                PranchaAbordagem prancha = MontarPrancha(raiz.transform, matComum, matDestaqueAbordagem, renderersAbordagem, marcadoresAbordagem);
                 prancha.transform.localPosition = new Vector3(5.0f, 2.0f, -0.6f);
                 ContainerSaqueNavio bau = MontarBau(raiz.transform, matComum);
                 bau.transform.localPosition = new Vector3(0.45f, YTombadilho, -6.35f);
@@ -137,6 +141,7 @@ namespace Jogo.Ferramentas
                     new[] { bau, caixote1, barril, caixote2 },
                     prancha, bandeiraPirata, bandeiraBranca, velaInteira, velaRasgada);
                 navio.ConfigurarTripulacao(new[] { a0, a1 });
+                navio.ConfigurarDestaquesAbordagem(renderersAbordagem.ToArray(), marcadoresAbordagem.ToArray());
 
                 SalvarPrefab(raiz, PastaPiratas + "NavioPirata_T2.prefab");
             }
@@ -219,7 +224,7 @@ namespace Jogo.Ferramentas
             return pf;
         }
 
-        private static AtiradorPirata MontarAtirador(Transform pai, string nome, Material mat, Material matBrilho, Vector3 pos, float rotY, uint semente)
+        private static AtiradorPirata MontarAtirador(Transform pai, string nome, Material mat, Material matBrilho, Mesh malhaFaisca, Vector3 pos, float rotY, uint semente)
         {
             var obj = new GameObject(nome);
             obj.transform.SetParent(pai, false);
@@ -238,6 +243,15 @@ namespace Jogo.Ferramentas
             brilho.name = "BrilhoAviso";
             brilho.transform.SetParent(cano, false);
             brilho.transform.localPosition = Vector3.zero;
+            Renderer desenhoNucleo = brilho.GetComponentInChildren<Renderer>(true);
+            if (desenhoNucleo != null)
+            {
+                desenhoNucleo.shadowCastingMode = ShadowCastingMode.Off;
+                desenhoNucleo.receiveShadows = false;
+            }
+
+            // Estrela/faísca cruzada (M2-02) para leitura nítida do telegráfico a 40 m no celular.
+            MeshRenderer desenhoFaisca = CriarCamadaMalha(brilho.transform, "FaiscaCano", malhaFaisca, matBrilho, Vector3.zero);
             brilho.SetActive(false);
 
             var capsula = corpo.gameObject.AddComponent<CapsuleCollider>();
@@ -256,6 +270,7 @@ namespace Jogo.Ferramentas
             so.ApplyModifiedPropertiesWithoutUndo();
             alvo.enabled = false;
             atirador.ConfigurarPrefab(corpo, cano, brilho.transform, capsula, alvo, semente);
+            atirador.ConfigurarFaisca(desenhoFaisca.transform, desenhoNucleo, desenhoFaisca);
             return atirador;
         }
 
@@ -270,6 +285,56 @@ namespace Jogo.Ferramentas
             return null;
         }
 
+        private static Mesh ObterMalhaFaiscaCano()
+        {
+            return SalvarOuAtualizarMalhaAsset(PastaMateriais + "MalhaFaiscaCano.asset", "MalhaFaiscaCano", m =>
+            {
+                var verts = new List<Vector3>(16);
+                var normais = new List<Vector3>(16);
+                var uvs = new List<Vector2>(16);
+                var cores = new List<Color32>(16);
+                var tris = new List<int>(24);
+
+                // Estrela de 4 pontas principais (cruz horizontal/vertical) + 4 pontas diagonais menores.
+                AdicionarLosangoXY(verts, normais, uvs, cores, tris, 0.95f, 0.14f, 0f);
+                AdicionarLosangoXY(verts, normais, uvs, cores, tris, 0.95f, 0.14f, 90f);
+                AdicionarLosangoXY(verts, normais, uvs, cores, tris, 0.58f, 0.09f, 45f);
+                AdicionarLosangoXY(verts, normais, uvs, cores, tris, 0.58f, 0.09f, 135f);
+
+                m.SetVertices(verts);
+                m.SetNormals(normais);
+                m.SetUVs(0, uvs);
+                m.SetColors(cores);
+                m.SetTriangles(tris, 0);
+                m.RecalculateBounds();
+            });
+        }
+
+        private static void AdicionarLosangoXY(
+            List<Vector3> verts, List<Vector3> normais, List<Vector2> uvs, List<Color32> cores, List<int> tris,
+            float meioComprimento, float meiaLargura, float anguloGraus)
+        {
+            int b = verts.Count;
+            float rad = anguloGraus * Mathf.Deg2Rad;
+            float c = Mathf.Cos(rad);
+            float s = Mathf.Sin(rad);
+            Vector3 eixoL = new Vector3(c * meioComprimento, s * meioComprimento, 0f);
+            Vector3 eixoW = new Vector3(-s * meiaLargura, c * meiaLargura, 0f);
+            var branco = new Color32(255, 255, 255, 255);
+
+            verts.Add(-eixoL);
+            verts.Add(eixoW);
+            verts.Add(eixoL);
+            verts.Add(-eixoW);
+            for (int i = 0; i < 4; i++) { normais.Add(Vector3.forward); cores.Add(branco); }
+            uvs.Add(new Vector2(0f, 0.5f));
+            uvs.Add(new Vector2(0.5f, 1f));
+            uvs.Add(new Vector2(1f, 0.5f));
+            uvs.Add(new Vector2(0.5f, 0f));
+            tris.Add(b); tris.Add(b + 1); tris.Add(b + 2);
+            tris.Add(b); tris.Add(b + 2); tris.Add(b + 3);
+        }
+
         private static Material ObterMaterialBrilhoCano()
         {
             string caminho = PastaMateriais + "BrilhoCano.mat";
@@ -281,9 +346,13 @@ namespace Jogo.Ferramentas
                 AssetDatabase.CreateAsset(mat, caminho);
             }
             if (emissivo != null && mat.shader != emissivo) mat.shader = emissivo;
-            mat.SetColor("_CorBase", new Color(1f, 0.78f, 0.35f));
-            mat.SetColor("_CorBrilho", new Color(1f, 0.97f, 0.85f));
-            mat.SetFloat("_Intensidade", 1.8f);
+            mat.SetColor("_CorBase", new Color(1f, 0.82f, 0.32f, 1f));
+            mat.SetColor("_CorBrilho", new Color(1f, 0.99f, 0.90f, 1f));
+            mat.SetFloat("_Intensidade", 2.6f);
+            mat.SetFloat("_RuidoForca", 0.08f);
+            mat.SetFloat("_PulsoVelocidade", 0f);
+            mat.SetFloat("_PulsoAmplitude", 0f);
+            mat.SetFloat("_BordaForca", 0.15f);
             mat.SetFloat("_Cull", (float)CullMode.Off);
             EditorUtility.SetDirty(mat);
             return mat;

@@ -28,12 +28,31 @@ namespace Jogo.Qualidade
             partida.Dar(Sinalizador.IdPistola, 1);
             partida.Dar(Sinalizador.IdCartucho, 10);
 
-            diretor.DepuracaoLigarFarol();
-            bool ok = true;
+            // Estação Farol de Resgate DE VERDADE (M0-01): construída numa fundação livre e ligada pelo Usar.
+            partida.Estado.final.farolForcado = false;
+            var jangada = partida.Jangada;
+            bool construiu = false;
+            Vector2Int celulaFarol = default;
+            foreach (CelulaJangada c in jangada.Dados.celulas)
+            {
+                var cel = new Vector2Int(c.x, c.z);
+                if (!jangada.PodeColocarEstacao(cel)) continue;
+                if (jangada.AdicionarEstacao(cel, DiretorFinal.TipoEstacaoFarol)) { construiu = true; celulaFarol = cel; break; }
+            }
+            DadosEstacao farol = construiu ? jangada.Dados.Estacao(celulaFarol.x, celulaFarol.y) : null;
+            yield return null;
+            bool ligou = farol != null &&
+                Jogo.Construcao.Estacoes.Interagir(jangada, farol, new Jogo.Interacao.ContextoInteracao(partida, null)) == Jogo.Interacao.ResultadoInteracao.Concluida &&
+                farol.ativa;
+            bool lampada = construiu && GameObject.Find("Estacao " + DiretorFinal.TipoEstacaoFarol) != null;
+            rel.AppendLine($"estação farol real: construída {(construiu ? "SIM" : "NÃO")}, modelo na jangada {(lampada ? "SIM" : "NÃO")}, ligada pelo Usar {(ligou ? "SIM" : "NÃO")}");
+            bool ok = construiu && ligou && lampada;
+            if (!ok) { Directory.CreateDirectory(PastaLogs); File.WriteAllText(Path.Combine(PastaLogs, "prova-final.txt"), rel.ToString(), new UTF8Encoding(false)); Terminar(false, rel.ToString()); yield break; }
+
             for (int passagem = 1; passagem <= 2; passagem++)
             {
                 partida.Estado.horaDoDia = 0.9f;
-                diretor.DepuracaoLigarFarol(); // segura a noite e encurta a espera
+                diretor.DepuracaoNoite(); // segura a noite e encurta a espera (o farol é o da estação)
                 espera = 40f;
                 while (diretor.Etapa != EtapaFinal.Passagem && espera > 0f) { espera -= Time.deltaTime; partida.Estado.horaDoDia = 0.9f; yield return null; }
                 bool chegou = diretor.Etapa == EtapaFinal.Passagem;
@@ -56,6 +75,8 @@ namespace Jogo.Qualidade
                     espera = 140f;
                     while (diretor.Etapa == EtapaFinal.Passagem && espera > 0f) { espera -= Time.deltaTime; partida.Estado.horaDoDia = 0.9f; yield return null; }
                     bool voltou = diretor.Etapa == EtapaFinal.FarolLigado;
+                    DadosEstacao depois = jangada.Dados.Estacao(celulaFarol.x, celulaFarol.y);
+                    rel.AppendLine($"  estação do farol depois da passagem: {(depois == null ? "SUMIU (destruída?)" : depois.tipo + (depois.ativa ? ", ligada" : ", DESLIGADA"))}; fundações {jangada.Dados.celulas.Count}");
                     rel.AppendLine($"  com 2 sinais o avião foi embora e o farol segue ligado: {(voltou ? "SIM" : "NÃO")} ({diretor.Etapa})");
                     ok &= voltou;
                 }

@@ -3,18 +3,22 @@ using UnityEngine;
 
 namespace Jogo.Combate
 {
+    public enum TipoAlvoMira { Comum, AtiradorExposto, PontoFraco }
+
     /// <summary>Dados geométricos de um alvo candidato para mira assistida (lógica pura).</summary>
     public readonly struct CandidatoMira
     {
         public readonly Vector3 posicao;
         public readonly float raio;
         public readonly bool valido;
+        public readonly TipoAlvoMira tipo;
 
-        public CandidatoMira(Vector3 posicao, float raio = 0.5f, bool valido = true)
+        public CandidatoMira(Vector3 posicao, float raio = 0.5f, bool valido = true, TipoAlvoMira tipo = TipoAlvoMira.Comum)
         {
             this.posicao = posicao;
             this.raio = Mathf.Max(0f, raio);
             this.valido = valido;
+            this.tipo = tipo;
         }
     }
 
@@ -26,7 +30,7 @@ namespace Jogo.Combate
     {
         /// <summary>
         /// Escolhe o melhor alvo dentro do cone de <paramref name="anguloConeGraus"/> e do alcance.
-        /// Prefere o mais próximo; empates de distância usam o menor ângulo.
+        /// Prioriza expostos e pontos fracos no cone central; nos demais casos, prefere o mais próximo.
         /// </summary>
         public static bool EscolherAlvo(
             Vector3 origem,
@@ -35,7 +39,8 @@ namespace Jogo.Combate
             float anguloConeGraus,
             IReadOnlyList<CandidatoMira> candidatos,
             out int indiceMelhor,
-            out float anguloMelhor)
+            out float anguloMelhor,
+            float fracaoConeCentral = 0.5f)
         {
             indiceMelhor = -1;
             anguloMelhor = float.MaxValue;
@@ -47,6 +52,7 @@ namespace Jogo.Combate
             Vector3 frente = direcaoMira / Mathf.Sqrt(dirSq);
 
             float melhorDistancia = float.MaxValue;
+            TipoAlvoMira melhorTipo = TipoAlvoMira.Comum;
             for (int i = 0; i < candidatos.Count; i++)
             {
                 CandidatoMira c = candidatos[i];
@@ -61,18 +67,42 @@ namespace Jogo.Combate
                 float anguloEfetivo = anguloCentro;
                 if (anguloEfetivo > anguloConeGraus) continue;
 
-                bool melhor = indiceMelhor < 0
-                    || distancia < melhorDistancia
-                    || (Mathf.Approximately(distancia, melhorDistancia) && anguloEfetivo < anguloMelhor);
+                bool melhor = indiceMelhor < 0 || CandidatoMelhor(distancia, anguloEfetivo, c.tipo,
+                    melhorDistancia, anguloMelhor, melhorTipo, anguloConeGraus * Mathf.Clamp01(fracaoConeCentral));
                 if (melhor)
                 {
                     indiceMelhor = i;
                     anguloMelhor = anguloEfetivo;
                     melhorDistancia = distancia;
+                    melhorTipo = c.tipo;
                 }
             }
 
             return indiceMelhor >= 0;
+        }
+
+        /// <summary>Mesma comparação na consulta da cena e nos testes; sem lista temporária.</summary>
+        public static bool CandidatoMelhor(float distancia, float angulo, TipoAlvoMira tipo,
+            float distanciaMelhor, float anguloMelhor, TipoAlvoMira tipoMelhor, float coneCentral)
+        {
+            bool prioritario = tipo != TipoAlvoMira.Comum && angulo <= coneCentral;
+            bool melhorPrioritario = tipoMelhor != TipoAlvoMira.Comum && anguloMelhor <= coneCentral;
+            if (prioritario != melhorPrioritario) return prioritario;
+            // Entre dois alvos especiais, acompanha a intenção do dedo: o mais central.
+            if (prioritario && !Mathf.Approximately(angulo, anguloMelhor)) return angulo < anguloMelhor;
+            if (Mathf.Approximately(distancia, distanciaMelhor)) return angulo < anguloMelhor;
+            return distancia < distanciaMelhor;
+        }
+
+        /// <summary>Reduz a ajuda durante arrasto rápido e recupera suavemente ao estabilizar o dedo.</summary>
+        public static float SuavizarPesoAssistencia(float pesoAtual, float movimentoGraus, float dt,
+            float velocidadeReducao, float pesoMinimo, float suavizacao)
+        {
+            if (dt <= 0f) return Mathf.Clamp01(pesoAtual);
+            float velocidade = Mathf.Abs(movimentoGraus) / dt;
+            float arrasto = Mathf.Clamp01(velocidade / Mathf.Max(1f, velocidadeReducao));
+            float alvo = Mathf.Lerp(1f, Mathf.Clamp01(pesoMinimo), arrasto);
+            return Mathf.Lerp(Mathf.Clamp01(pesoAtual), alvo, 1f - Mathf.Exp(-Mathf.Max(0f, suavizacao) * dt));
         }
 
         /// <summary>

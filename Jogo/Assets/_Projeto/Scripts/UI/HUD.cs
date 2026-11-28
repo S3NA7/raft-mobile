@@ -147,6 +147,12 @@ namespace Jogo.UI
             AtualizarColetas();
             if (MochilaAberta && mochilaSuja) AtualizarMochila();
             if (ConstrucaoAberta) AtualizarConstrucao();
+            // M4-02: voltando do segundo plano, o jogo continua pausado com o menu aberto (o jogador escolhe continuar).
+            if (PausaJogo.MenuRetomadaPendente)
+            {
+                if (!FinalAberto && !painelMenu.Visivel) { FecharPaineis(); painelMenu.Mostrar(true); }
+                PausaJogo.ConfirmarMenuRetomada();
+            }
             AtualizarBloqueio();
 #if UNITY_EDITOR
             Atalhos();

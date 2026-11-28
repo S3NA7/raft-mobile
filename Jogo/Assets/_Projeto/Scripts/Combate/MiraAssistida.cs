@@ -43,16 +43,23 @@ namespace Jogo.Combate
         {
             AlvoCombate melhor = null;
             float menor = float.MaxValue;
+            float menorAngulo = float.MaxValue;
+            TipoAlvoMira melhorTipo = TipoAlvoMira.Comum;
+            var config = ConfiguracaoCombate.Atual;
+            float coneCentral = cone * (config != null ? Mathf.Clamp01(config.fracaoConeCentral) : 0.5f);
             var todos = AlvoCombate.Todos;
             for (int i = 0; i < todos.Count; i++)
             {
                 var a = todos[i];
-                if (!a.Valido || Aliancas.Aliados(origemFaccao, a.Receptor.Faccao)) continue;
+                if (!a.DisponivelParaMira || Aliancas.Aliados(origemFaccao, a.Receptor.Faccao)) continue;
                 float raio = corpoACorpo ? 0f : a.Raio;
-                if (!LogicaMiraAssistida.AlvoNoConeCorpoACorpo(origem, direcao, a.Centro, raio, alcance, cone, out float d, out _)) continue;
-                if (!corpoACorpo && Vector3.Angle(direcao, a.Centro - origem) > cone) continue;
-                if (d >= menor || !Visivel(origem, a, ignorar)) continue;
-                menor = d; melhor = a;
+                if (!LogicaMiraAssistida.AlvoNoConeCorpoACorpo(origem, direcao, a.Centro, raio, alcance, cone, out float d, out float angulo)) continue;
+                if (!corpoACorpo && angulo > cone) continue;
+                TipoAlvoMira tipo = a.TipoMira;
+                bool prefere = corpoACorpo ? d < menor : LogicaMiraAssistida.CandidatoMelhor(
+                    d, angulo, tipo, menor, menorAngulo, melhorTipo, coneCentral);
+                if (!prefere || !Visivel(origem, a, ignorar)) continue;
+                menor = d; menorAngulo = angulo; melhorTipo = tipo; melhor = a;
             }
             return melhor;
         }

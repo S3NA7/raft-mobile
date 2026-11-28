@@ -206,6 +206,16 @@ namespace Jogo.Core
                 estado.versao = 3;
             }
             // Sempre: nada de bloco ou lista nula (saves feitos à mão ou por versões de teste).
+            // As fundações continuam obrigatórias (Valido); listas opcionais antigas também podem faltar.
+            if (estado.inventario == null) estado.inventario = new List<PilhaItem>();
+            if (estado.coletadosNaIlha == null) estado.coletadosNaIlha = new List<string>();
+            if (estado.jangada.estacoes == null) estado.jangada.estacoes = new List<DadosEstacao>();
+            if (estado.jangada.paredes == null) estado.jangada.paredes = new List<DadosParede>();
+            for (int i = 0; i < estado.jangada.estacoes.Count; i++)
+            {
+                DadosEstacao estacao = estado.jangada.estacoes[i];
+                if (estacao != null && estacao.guardado == null) estacao.guardado = new List<PilhaItem>();
+            }
             if (estado.progressao == null) estado.progressao = new DadosProgressao();
             if (estado.progressao.nivel < 1) estado.progressao.nivel = 1;
             if (estado.progressao.desbloqueios == null) estado.progressao.desbloqueios = new List<string>();

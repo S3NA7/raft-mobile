@@ -5,7 +5,6 @@ using Jogo.Core;
 using Jogo.Construcao;
 using Jogo.Itens;
 using Jogo.Jogador;
-using Jogo.UI;
 using UnityEngine;
 
 namespace Jogo.Combate
@@ -23,6 +22,7 @@ namespace Jogo.Combate
         private readonly Dictionary<GameObject, EfeitoImpacto> impactos = new Dictionary<GameObject, EfeitoImpacto>();
         private readonly PoolObjetos pool = new PoolObjetos("Pool combate");
         private readonly PoolObjetos poolImpactos = new PoolObjetos("Pool impactos combate");
+        private readonly VibracaoCombate vibracao = new VibracaoCombate();
         public MiraAssistida Consulta { get; } = new MiraAssistida();
         private FerramentasJogador ferramentas;
         private JogadorControle jogador;
@@ -32,6 +32,7 @@ namespace Jogo.Combate
         private string selecionada;
         private Transform canoSinalizador, visualSinalizador;
         private bool pronta;
+        private float pesoAssistencia = 1f;
         public CanhaoJangada Canhao { get; private set; }
         public float Carga => carga.CargaNormalizada;
         [Range(0f, 1f)] public float forcaAssistencia = 1f;
@@ -48,6 +49,7 @@ namespace Jogo.Combate
         {
             var config = ConfiguracaoCombate.Atual;
             if (config == null) { Debug.LogError("[E6] Execute MontarCombate.Montar antes de jogar."); return; }
+            vibracao.Inicializar();
             foreach (var d in config.armas)
             {
                 if (d == null || string.IsNullOrEmpty(d.itemId) || armas.ContainsKey(d.itemId)) continue;
@@ -84,6 +86,7 @@ namespace Jogo.Combate
         private void OnDisable() => SairDoCanhao();
         private void OnDestroy()
         {
+            vibracao.Dispose();
             // A raiz do pool pertence à cena; remove também os tiros ativos se o jogador sair antes dela.
             foreach (var par in projeteis) if (par.Key != null) Destroy(par.Key);
             foreach (var par in impactos) if (par.Key != null) Destroy(par.Key);
@@ -94,7 +97,11 @@ namespace Jogo.Combate
             var partida = Partida.Instancia;
             if (partida == null || partida.Estado == null) return;
             if (Entrada.AcaoBloqueada || (construtor != null && construtor.Ativo) || partida.Estado.vida <= 0f)
-            { Cancelar(); if (Canhao != null) SairDoCanhao(); return; }
+            { Cancelar(); pesoAssistencia = 1f; if (Canhao != null) SairDoCanhao(); return; }
+            var config = ConfiguracaoCombate.Atual;
+            pesoAssistencia = LogicaMiraAssistida.SuavizarPesoAssistencia(pesoAssistencia,
+                Entrada.Olhar.magnitude, Time.deltaTime, config.velocidadeOlharReduzAssistencia,
+                config.assistenciaMinimaArrasto, config.suavizacaoAssistencia);
             if (Canhao != null)
             {
                 if (!Canhao.PodeOperar(jogador)) { SairDoCanhao(); return; }
@@ -122,9 +129,14 @@ namespace Jogo.Combate
                 if (!estado.cadencia.TentarDisparar(Time.timeAsDouble, d.cadencia)) return;
                 mao?.Golpear();
                 Vector3 origem = jogador.Cabeca.position;
-                Vector3 direcao = Consulta.Corrigir(origem, jogador.Cabeca.forward, d, transform, forcaAssistencia);
+                Vector3 direcao = Consulta.Corrigir(origem, jogador.Cabeca.forward, d, transform, forcaAssistencia * pesoAssistencia);
                 var alvo = Consulta.Escolher(origem, direcao, d.alcance, d.coneGolpe, Faccao.Jogador, transform, true);
-                bool acertou = AplicarImpacto(alvo, d, alvo != null ? alvo.Centro : origem + direcao * d.alcance, direcao);
+                Vector3 ponto = alvo != null ? alvo.Centro : origem + direcao * d.alcance;
+                // O efeito do golpe nasce na superfície visível, não escondido no centro do corpo.
+                if (alvo != null && Consulta.PrimeiroAcerto(origem, ponto, transform, out var atingido, out var superficie)
+                    && atingido == alvo) ponto = superficie;
+                bool acertou = AplicarImpacto(alvo, d, ponto, direcao);
+                if (acertou) mao?.Recuar(TipoArma.CorpoACorpo);
                 SensacaoCamera.TremerGolpe(acertou);
                 if (!acertou) SistemaAudio.Tocar(d.audioErro, origem);
             }
@@ -151,11 +163,12 @@ namespace Jogo.Combate
             float velocidade = d.velocidade * Mathf.Lerp(d.velocidadeCargaMinima, 1f, intensidade);
             // Canhão: mira de artilharia, a elevação é do jogador (a assistência em 3D puxava o tiro para baixo e
             // ele caía curto entre 15 e 32 m — revisão do Antigravity). Arco e besta: assistência + compensa a queda.
-            if (d.tipo != TipoArma.Canhao) direcao = Consulta.Corrigir(origem, direcao, d, emissor, forcaAssistencia, velocidade);
+            if (d.tipo != TipoArma.Canhao) direcao = Consulta.Corrigir(origem, direcao, d, emissor, forcaAssistencia * pesoAssistencia, velocidade);
             else direcao = direcao.normalized;
             projeteis[objeto].Disparar(this, d, origem, direcao * velocidade, emissor);
             SistemaAudio.Tocar(d.audioDisparo, origem);
-            mao?.Golpear();
+            mao?.Recuar(d.tipo);
+            SensacaoCamera.TremerDisparo(d.tipo);
         }
         public bool AplicarImpacto(AlvoCombate alvo, ArmaDefinicao d, Vector3 ponto, Vector3 direcao)
         {
@@ -164,9 +177,11 @@ namespace Jogo.Combate
             alvo.Receptor.ReceberDano(new Dano(d.dano, d.tipoDano, Faccao.Jogador, "jogador", ponto, direcao));
             if (alvo.Vida != null && alvo.Vida.Atual >= antes) return false;
             alvo.Piscar();
+            bool forte = d.tipo == TipoArma.Canhao || alvo.PontoFraco;
             var efeito = poolImpactos.TentarPegar("impacto");
-            if (efeito != null) impactos[efeito].Emitir(poolImpactos, ponto);
-            ControlesToque.Vibrar(); SistemaAudio.Tocar(d.audioAcerto, ponto);
+            if (efeito != null) impactos[efeito].Emitir(poolImpactos, ponto, forte, direcao);
+            vibracao.Vibrar(forte);
+            SistemaAudio.Tocar(d.audioAcerto, ponto);
             Acertou?.Invoke(alvo); return true;
         }
         public void Devolver(string chave, GameObject objeto) => pool.Devolver(chave, objeto);

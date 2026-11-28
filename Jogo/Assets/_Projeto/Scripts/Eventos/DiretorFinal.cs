@@ -91,6 +91,15 @@ namespace Jogo.Eventos
             if (DiretorEncontros.Instancia != null) DiretorEncontros.Instancia.BloqueadoPeloFinal = false;
         }
 
+        /// <summary>Provas: põe a noite e encurta a espera do avião, SEM forçar o farol (vale a estação de verdade).</summary>
+        public void DepuracaoNoite()
+        {
+            Partida partida = Partida.Instancia;
+            if (partida == null) return;
+            partida.Estado.horaDoDia = 0.9f;
+            tempoNaEtapa = Mathf.Max(tempoNaEtapa, config.esperaAteAviao);
+        }
+
         /// <summary>Depuração: liga um farol "de mentira" (sem a estação) e já põe a noite.</summary>
         public void DepuracaoLigarFarol()
         {

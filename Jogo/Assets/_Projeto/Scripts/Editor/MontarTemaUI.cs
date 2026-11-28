@@ -1,5 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
+using Jogo.Core;
 using Jogo.UI;
 using TMPro;
 using UnityEditor;
@@ -9,19 +12,79 @@ using UnityEngine.TextCore.LowLevel;
 namespace Jogo.Ferramentas
 {
     /// <summary>
-    /// P6: monta o tema da interface (Resources/TemaUI.asset): sprites 9-slice (UI/Sprites, do
+    /// P6 / M0-03: monta o tema da interface (Resources/TemaUI.asset): sprites 9-slice (UI/Sprites, do
     /// GerarSpritesUI), ícones do game-icons.net (UI/Icones, CC BY 3.0), fontes TextMeshPro Fredoka
     /// SemiBold e Bold (UI/Fontes, OFL) com materiais de contorno escuro (#24160C 85%) e sombra (preto 45%).
     /// Rode antes Jogo.Ferramentas.MontarTemaUI.ImportarEssenciaisTMP (uma vez por projeto).
     /// </summary>
     public static class MontarTemaUI
     {
-        private const string Raiz = "Assets/_Projeto/UI";
+        public const string CaminhoTema = "Assets/_Projeto/Resources/TemaUI.asset";
+        public const string CaminhoTextosPtBr = "Assets/_Projeto/Resources/Textos/pt-BR.json";
+        public const string CaminhoCreditos = "Assets/_Projeto/Resources/Textos/creditos.txt";
 
-        // Letras usadas no jogo (português) — o atlas fica estático e pronto, sem gerar letra no celular.
-        private const string Letras =
+        private const string Raiz = "Assets/_Projeto/UI";
+        private const int TamanhoPontoSdf = 72;
+        private const int MargemSdf = 8;
+        private const int TamanhoAtlasInicial = 1024;
+        private const int TamanhoAtlasExpandido = 2048;
+
+        // Caracteres fixos usados no jogo (português, dígitos e símbolos de UI/HUD) —
+        // somados aos caracteres reais de pt-BR.json e creditos.txt para manter o atlas estático completo.
+        private const string LetrasBase =
             " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" +
             "ÀÁÂÃÄÇÈÉÊËÍÎÏÓÔÕÖÚÛÜàáâãäçèéêëíîïóôõöúûü°ºª·…–—“”‘’•×÷±";
+
+        /// <summary>
+        /// Devolve, sem efeito colateral, todos os caracteres únicos que precisam existir no atlas
+        /// estático das fontes Fredoka (TMP): caracteres fixos + todos os campos "texto" decodificados
+        /// de Resources/Textos/pt-BR.json + Resources/Textos/creditos.txt (sem caracteres de controle).
+        /// </summary>
+        public static string CaracteresNecessarios()
+        {
+            var conjunto = new SortedSet<char>();
+            AdicionarCaracteres(conjunto, LetrasBase);
+
+            string jsonTextos = LerTextoAsset(CaminhoTextosPtBr);
+            if (!string.IsNullOrEmpty(jsonTextos))
+            {
+                try
+                {
+                    // JsonUtility decodifica \n, \t, \", \\ e escapes \uXXXX automaticamente.
+                    Textos.Tabela tabela = JsonUtility.FromJson<Textos.Tabela>(jsonTextos);
+                    if (tabela?.textos != null)
+                    {
+                        for (int i = 0; i < tabela.textos.Length; i++)
+                        {
+                            Textos.Entrada entrada = tabela.textos[i];
+                            if (entrada != null) AdicionarCaracteres(conjunto, entrada.texto);
+                        }
+                    }
+                }
+                catch (ArgumentException erro)
+                {
+                    Debug.LogWarning($"[MontarTemaUI] Falha ao ler {CaminhoTextosPtBr}: {erro.Message}");
+                }
+            }
+            else
+            {
+                Debug.LogWarning($"[MontarTemaUI] Arquivo de textos não encontrado em {CaminhoTextosPtBr}.");
+            }
+
+            string creditos = LerTextoAsset(CaminhoCreditos);
+            if (!string.IsNullOrEmpty(creditos))
+            {
+                AdicionarCaracteres(conjunto, creditos);
+            }
+            else
+            {
+                Debug.LogWarning($"[MontarTemaUI] Arquivo de créditos não encontrado em {CaminhoCreditos}.");
+            }
+
+            var resultado = new char[conjunto.Count];
+            conjunto.CopyTo(resultado);
+            return new string(resultado);
+        }
 
         [MenuItem("Jogo/Importar recursos do TextMeshPro", priority = 50)]
         public static void ImportarEssenciaisTMP()
@@ -40,11 +103,11 @@ namespace Jogo.Ferramentas
         [MenuItem("Jogo/Montar tema da interface", priority = 51)]
         public static void Montar()
         {
-            var tema = AssetDatabase.LoadAssetAtPath<TemaUI>("Assets/_Projeto/Resources/TemaUI.asset");
+            var tema = AssetDatabase.LoadAssetAtPath<TemaUI>(CaminhoTema);
             if (tema == null)
             {
                 tema = ScriptableObject.CreateInstance<TemaUI>();
-                AssetDatabase.CreateAsset(tema, "Assets/_Projeto/Resources/TemaUI.asset");
+                AssetDatabase.CreateAsset(tema, CaminhoTema);
             }
 
             // Sprites 9-slice (o importador e as bordas já vêm do GerarSpritesUI).
@@ -64,46 +127,32 @@ namespace Jogo.Ferramentas
             tema.joystickPino = S("joystick_pino");
             tema.sombra = S("sombra");
 
-            // Ícones: brancos, pequenos e comprimidos (vão de 40 a 90 px na tela).
-            var icones = new List<Sprite>();
-            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { Raiz + "/Icones" }))
+            // Ícones: garante importação como Sprite (128 px, ASTC 4x4 Android) para todos os .png de UI/Icones.
+            MontarAtlasUI.GarantirImportacaoIcones();
+            string[] caminhosIcones = MontarAtlasUI.IconesEsperados();
+            var icones = new List<Sprite>(caminhosIcones.Length);
+            for (int i = 0; i < caminhosIcones.Length; i++)
             {
-                string caminho = AssetDatabase.GUIDToAssetPath(guid);
-                var importador = (TextureImporter)AssetImporter.GetAtPath(caminho);
-                bool mudou = importador.textureType != TextureImporterType.Sprite || importador.maxTextureSize != 128;
-                if (mudou)
-                {
-                    importador.textureType = TextureImporterType.Sprite;
-                    importador.spriteImportMode = SpriteImportMode.Single;
-                    importador.alphaIsTransparency = true;
-                    importador.mipmapEnabled = true;
-                    importador.maxTextureSize = 128;
-                    importador.textureCompression = TextureImporterCompression.Compressed;
-                    var android = importador.GetPlatformTextureSettings("Android");
-                    android.overridden = true;
-                    android.maxTextureSize = 128;
-                    android.format = TextureImporterFormat.ASTC_4x4;
-                    importador.SetPlatformTextureSettings(android);
-                    importador.SaveAndReimport();
-                }
-                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(caminho);
+                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(caminhosIcones[i]);
                 if (sprite != null) icones.Add(sprite);
             }
             icones.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
             tema.icones = icones.ToArray();
 
-            // Fontes TextMeshPro.
-            tema.fonteBold = CriarFonte("Fredoka-Bold", out tema.contornoBold);
-            tema.fonteSemiBold = CriarFonte("Fredoka-SemiBold", out tema.contornoSemiBold);
+            // Fontes TextMeshPro com todos os caracteres únicos de pt-BR.json + creditos.txt + base.
+            string caracteres = CaracteresNecessarios();
+            tema.fonteBold = CriarFonte("Fredoka-Bold", caracteres, out tema.contornoBold);
+            tema.fonteSemiBold = CriarFonte("Fredoka-SemiBold", caracteres, out tema.contornoSemiBold);
 
             EditorUtility.SetDirty(tema);
             AssetDatabase.SaveAssets();
             MontarAtlasUI.Montar();
-            Debug.Log($"[MontarTemaUI] Tema montado: {icones.Count} ícones, botão {(tema.botaoMadeira != null ? "ok" : "FALTA")}, " +
+            Debug.Log($"[MontarTemaUI] Tema montado: {icones.Count} ícones, {caracteres.Length} caracteres necessários, " +
+                      $"botão {(tema.botaoMadeira != null ? "ok" : "FALTA")}, " +
                       $"fontes {(tema.fonteBold != null ? "ok" : "FALTA")}/{(tema.fonteSemiBold != null ? "ok" : "FALTA")}");
         }
 
-        private static TMP_FontAsset CriarFonte(string nome, out Material contorno)
+        private static TMP_FontAsset CriarFonte(string nome, string caracteres, out Material contorno)
         {
             contorno = null;
             string caminhoTtf = Raiz + "/Fontes/" + nome + ".ttf";
@@ -118,7 +167,14 @@ namespace Jogo.Ferramentas
             var sdf = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(caminhoSdf);
             if (sdf == null)
             {
-                sdf = TMP_FontAsset.CreateFontAsset(fonte, 72, 8, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic);
+                sdf = TMP_FontAsset.CreateFontAsset(
+                    fonte,
+                    TamanhoPontoSdf,
+                    MargemSdf,
+                    GlyphRenderMode.SDFAA,
+                    TamanhoAtlasInicial,
+                    TamanhoAtlasInicial,
+                    AtlasPopulationMode.Dynamic);
                 sdf.name = nome + " SDF";
                 AssetDatabase.CreateAsset(sdf, caminhoSdf);
                 sdf.atlasTextures[0].name = nome + " Atlas";
@@ -126,13 +182,35 @@ namespace Jogo.Ferramentas
                 sdf.material.name = nome + " Material";
                 AssetDatabase.AddObjectToAsset(sdf.material, sdf);
             }
-            // Só acrescenta se faltar alguma letra (a fonte estática já salva não precisa e nem consegue).
-            if (!sdf.HasCharacters(Letras, out List<char> faltando) && faltando != null && faltando.Count > 0)
+
+            // Mantém a regra de só chamar TryAddCharacters quando faltar algum caractere no atlas.
+            if (!sdf.HasCharacters(caracteres, out List<char> faltando) && faltando != null && faltando.Count > 0)
             {
                 sdf.atlasPopulationMode = AtlasPopulationMode.Dynamic; // só aceita letras novas no modo dinâmico
-                sdf.TryAddCharacters(Letras, out string faltaram);
-                if (!string.IsNullOrEmpty(faltaram)) Debug.LogWarning("[MontarTemaUI] " + nome + " sem as letras: " + faltaram);
+                sdf.TryAddCharacters(caracteres, out string faltaram);
+
+                // Se algum caractere que existe no .ttf não coube na textura atual, aumenta o atlas mantendo SDF.
+                if (!string.IsNullOrEmpty(faltaram) && AlgumExisteNaFonte(fonte, faltaram))
+                {
+                    if (sdf.atlasWidth < TamanhoAtlasExpandido || sdf.atlasHeight < TamanhoAtlasInicial)
+                    {
+                        ExpandirAtlasSdf(sdf, caracteres, TamanhoAtlasExpandido, TamanhoAtlasInicial, out faltaram);
+                        Debug.Log($"[MontarTemaUI] {nome}: atlas SDF expandido para {TamanhoAtlasExpandido}x{TamanhoAtlasInicial}.");
+                    }
+                    if (!string.IsNullOrEmpty(faltaram) && AlgumExisteNaFonte(fonte, faltaram)
+                        && sdf.atlasHeight < TamanhoAtlasExpandido)
+                    {
+                        ExpandirAtlasSdf(sdf, caracteres, TamanhoAtlasExpandido, TamanhoAtlasExpandido, out faltaram);
+                        Debug.Log($"[MontarTemaUI] {nome}: atlas SDF expandido para {TamanhoAtlasExpandido}x{TamanhoAtlasExpandido}.");
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(faltaram))
+                {
+                    Debug.LogWarning("[MontarTemaUI] " + nome + " sem as letras: " + faltaram);
+                }
             }
+
             sdf.atlasPopulationMode = AtlasPopulationMode.Static; // atlas pronto: nada é gerado no celular
             EditorUtility.SetDirty(sdf);
 
@@ -147,6 +225,8 @@ namespace Jogo.Ferramentas
             Shader movel = Shader.Find("TextMeshPro/Mobile/Distance Field");
             if (movel != null) contorno.shader = movel;
             contorno.SetTexture("_MainTex", sdf.atlasTexture);
+            contorno.SetFloat(ShaderUtilities.ID_TextureWidth, sdf.atlasWidth);
+            contorno.SetFloat(ShaderUtilities.ID_TextureHeight, sdf.atlasHeight);
             contorno.EnableKeyword("OUTLINE_ON");
             contorno.SetColor("_OutlineColor", new Color(0x24 / 255f, 0x16 / 255f, 0x0C / 255f, 0.85f));
             contorno.SetFloat("_OutlineWidth", 0.22f);
@@ -158,6 +238,75 @@ namespace Jogo.Ferramentas
             ShaderUtilities.UpdateShaderRatios(contorno);
             EditorUtility.SetDirty(contorno);
             return sdf;
+        }
+
+        private static bool AlgumExisteNaFonte(Font fonte, string caracteres)
+        {
+            if (fonte == null || string.IsNullOrEmpty(caracteres)) return false;
+            for (int i = 0; i < caracteres.Length; i++)
+            {
+                if (fonte.HasCharacter(caracteres[i])) return true;
+            }
+            return false;
+        }
+
+        private static void ExpandirAtlasSdf(TMP_FontAsset sdf, string caracteres, int largura, int altura, out string faltaram)
+        {
+            faltaram = null;
+            if (sdf == null || sdf.atlasTexture == null) return;
+
+            sdf.atlasPopulationMode = AtlasPopulationMode.Dynamic;
+            sdf.atlasTexture.Reinitialize(largura, altura);
+            var zerados = new Color32[largura * altura];
+            sdf.atlasTexture.SetPixels32(zerados);
+            sdf.atlasTexture.Apply(false, false);
+
+            var so = new SerializedObject(sdf);
+            SerializedProperty propLargura = so.FindProperty("m_AtlasWidth");
+            SerializedProperty propAltura = so.FindProperty("m_AtlasHeight");
+            if (propLargura != null) propLargura.intValue = largura;
+            if (propAltura != null) propAltura.intValue = altura;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            if (sdf.material != null)
+            {
+                sdf.material.SetFloat(ShaderUtilities.ID_TextureWidth, largura);
+                sdf.material.SetFloat(ShaderUtilities.ID_TextureHeight, altura);
+                EditorUtility.SetDirty(sdf.material);
+            }
+
+            sdf.ClearFontAssetData(setAtlasSizeToZero: false);
+            sdf.ReadFontAssetDefinition();
+            sdf.TryAddCharacters(caracteres, out faltaram);
+            EditorUtility.SetDirty(sdf.atlasTexture);
+            EditorUtility.SetDirty(sdf);
+        }
+
+        private static void AdicionarCaracteres(SortedSet<char> destino, string texto)
+        {
+            if (string.IsNullOrEmpty(texto)) return;
+            for (int i = 0; i < texto.Length; i++)
+            {
+                char c = texto[i];
+                // Caracteres de controle (\n, \r, \t) e BOM não geram glifos no atlas SDF do TextMeshPro.
+                if (char.IsControl(c) || c == '\uFEFF') continue;
+                destino.Add(c);
+            }
+        }
+
+        private static string LerTextoAsset(string caminhoAsset)
+        {
+            if (!string.IsNullOrEmpty(caminhoAsset) && caminhoAsset.StartsWith("Assets/", StringComparison.Ordinal))
+            {
+                string caminhoDisco = Path.Combine(Application.dataPath, caminhoAsset.Substring("Assets/".Length));
+                if (File.Exists(caminhoDisco))
+                {
+                    return File.ReadAllText(caminhoDisco, Encoding.UTF8);
+                }
+            }
+
+            TextAsset asset = AssetDatabase.LoadAssetAtPath<TextAsset>(caminhoAsset);
+            return asset != null ? asset.text : null;
         }
     }
 }

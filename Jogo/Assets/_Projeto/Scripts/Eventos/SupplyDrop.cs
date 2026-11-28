@@ -26,6 +26,8 @@ namespace Jogo.Eventos
         private float fase;
         private float rumo;
         private bool encerrado;
+        private PoolObjetos pool;
+        private string chavePool;
 
         public int Tier { get; private set; }
         public bool Ativo => isActiveAndEnabled;
@@ -36,6 +38,13 @@ namespace Jogo.Eventos
         /// <summary>Some do mundo (pego ou expirado).</summary>
         public event System.Action<SupplyDrop> Terminou;
 
+        public void VincularPool(PoolObjetos dono, string chave)
+        {
+            pool = dono;
+            chavePool = chave;
+            pool.Registrar(chave, gameObject);
+        }
+
         public void Configurar(int tier, IReadOnlyList<PilhaItem> itens, bool jaNaAgua, float tempoRestante)
         {
             Tier = tier;
@@ -43,6 +52,7 @@ namespace Jogo.Eventos
             for (int i = 0; i < itens.Count; i++) loot.Add(itens[i]);
             naAgua = jaNaAgua;
             relogioAgua = jaNaAgua ? Mathf.Max(0f, tempoNaAguaMaximo - tempoRestante) : 0f;
+            relogioMurcho = 0f;
             if (paraquedas != null) paraquedas.gameObject.SetActive(!jaNaAgua);
             if (paraquedasMurcho != null) paraquedasMurcho.gameObject.SetActive(false);
             fase = Random.value * 10f;
@@ -51,7 +61,15 @@ namespace Jogo.Eventos
         }
 
         private void OnEnable() => RegistroInteracao.RegistrarCone(this, transform);
-        private void OnDisable() => RegistroInteracao.RemoverCone(this);
+        private void OnDisable()
+        {
+            RegistroInteracao.RemoverCone(this);
+            // Também avisa o diretor se outro sistema desligar/destruir a caixa.
+            NotificarFim();
+        }
+
+        // Só guarda velocidades, ângulos e tempos: a posição vem do Transform, deslocado pela origem.
+        // Não somar Recentrou aqui, pois deslocaria a caixa duas vezes.
 
         private void Update()
         {
@@ -108,10 +126,22 @@ namespace Jogo.Eventos
         private void Encerrar()
         {
             if (encerrado) return;
+            try { NotificarFim(); }
+            finally
+            {
+                if (pool != null) pool.Devolver(chavePool, gameObject);
+                else Destroy(gameObject);
+            }
+        }
+
+        private void NotificarFim()
+        {
+            if (encerrado) return;
             encerrado = true;
             loot.Clear();
-            Terminou?.Invoke(this);
-            Destroy(gameObject);
+            var avisar = Terminou;
+            Terminou = null; // não retém o diretor da utilização anterior no pool
+            avisar?.Invoke(this);
         }
     }
 }

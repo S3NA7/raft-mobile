@@ -6,31 +6,77 @@ using UnityEngine.Rendering;
 namespace Jogo.Construcao
 {
     /// <summary>
-    /// P9-02: combina por material as malhas estáticas da jangada (fundações, flutuadores, paredes e pilares)
-    /// em malhas filhas no espaço local da jangada, reduzindo as chamadas de desenho sem prejudicar o recorte
-    /// da câmera e do passe de sombra.
+    /// P9-02 / M0-02: combina por material e modo de sombra as malhas estáticas da jangada (fundações,
+    /// flutuadores, paredes e pilares) em malhas filhas no espaço local da jangada, reduzindo as chamadas
+    /// de desenho sem prejudicar o recorte da câmera nem inflar triângulos no passe de sombra.
     ///
     /// - Os objetos originais continuam intactos (colisores, PecaJangada, dano, reparo, construção e save);
     ///   somente os MeshRenderers combinados são desligados (o que também desliga a projeção de sombra deles).
     /// - Estações não são registradas aqui e ficam separadas.
-    /// - Divide a grade em blocos espaciais pequenos de 4×4 células por andar/altura (centrados na origem,
-    ///   então a jangada inicial 2×2 fica em 1 bloco e a 10×10 de estresse em 3×3 = 9 blocos por andar),
-    ///   mantendo o frustum culling da câmera e do passe de sombra e cabendo em índices UInt16.
+    /// - Particiona a estrutura (fundações, paredes e pilares — 83% dos triângulos em 2 materiais) em setores
+    ///   finos de 3×3 células alinhados à origem, preservando o frustum culling em jangadas grandes (10×10 = 16
+    ///   setores simétricos [2,3|3,2]).
+    /// - Particiona os flutuadores submersos sob o piso (4 materiais leves em triângulos) em setores maiores de
+    ///   5×5 células (10×10 = 4 setores [5|5]), evitando explosão de chamadas de desenho por material.
+    /// - No andar 0 (nível do mar), piso da fundação e flutuadores submersos não precisam projetar sombra
+    ///   (o oceano não recebe sombras e nada fica sob o convés além dos próprios flutuadores), mantendo
+    ///   receiveShadows intacto e ShadowCastingMode original em paredes, pilares e andares superiores.
     /// - Recombina apenas os blocos sujos, no máximo 1 bloco por quadro, com prioridade para blocos que
     ///   tiveram peça removida ou destacada (sem nunca desenhar em dobro).
     /// - Zero alocação por quadro quando nada muda.
-    /// - Peças que usam MaterialPropertyBlock (ex.: piscando ao levar dano) ou marcadas como destacadas
-    ///   ficam fora da combinação enquanto piscam, mantendo seus MeshRenderers originais ligados.
     /// - Tudo fica no espaço local da jangada, compatível com a OrigemFlutuante.
     /// </summary>
     [DefaultExecutionOrder(90)]
     public class CombinadorMalhasJangada : MonoBehaviour
     {
-        private const int TamanhoBloco = 4;
-        private const int DeslocamentoBloco = TamanhoBloco / 2; // [-2..+1] no bloco (0, andar, 0)
+        private const int TamanhoBloco = 3;
+        private const int TamanhoBlocoSubmerso = 5;
         private const float AlturaAndar = 2.5f;
         private const float FolgaBaseAndar = AlturaAndar * 0.5f; // y em [-1,25..+1,25) cai no andar 0 (inclui flutuadores submersos)
+        private const float LimiteTopoSubmerso = -0.10f; // flutuadores sob as tábuas ficam abaixo de -0,16 m
+        private const float LimiteTopoPisoNivelMar = 0.06f; // tábuas, amarras e pinos do piso ficam até +0,01 m; paredes/pilares passam de 1,4 m
         private const int LimiteVerticesUInt16 = 65535;
+
+        [Tooltip("Omite projeção de sombra do piso no nível do mar e dos flutuadores submersos (o oceano não recebe sombras; paredes, pilares e andares superiores continuam projetando).")]
+        [SerializeField] private bool omitirSombraPisoSubmerso = true;
+
+        private readonly struct ChaveBlocoEspacial : IEquatable<ChaveBlocoEspacial>
+        {
+            public readonly int x;
+            public readonly int andar;
+            public readonly int z;
+            public readonly bool submerso;
+
+            public ChaveBlocoEspacial(int x, int andar, int z, bool submerso)
+            {
+                this.x = x;
+                this.andar = andar;
+                this.z = z;
+                this.submerso = submerso;
+            }
+
+            public bool Equals(ChaveBlocoEspacial outro)
+            {
+                return x == outro.x
+                    && andar == outro.andar
+                    && z == outro.z
+                    && submerso == outro.submerso;
+            }
+
+            public override bool Equals(object obj) => obj is ChaveBlocoEspacial outro && Equals(outro);
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    int h = x;
+                    h = (h * 397) ^ andar;
+                    h = (h * 397) ^ z;
+                    h = (h * 397) ^ (submerso ? 1 : 0);
+                    return h;
+                }
+            }
+        }
 
         private readonly struct ChaveGrupo : IEquatable<ChaveGrupo>
         {
@@ -82,12 +128,17 @@ namespace Jogo.Construcao
         private sealed class PecaRegistrada
         {
             public GameObject raiz;
-            public Vector3Int bloco;
+            public int andar;
+            public ChaveBlocoEspacial blocoEstrutura;
+            public ChaveBlocoEspacial blocoSubmerso;
+            public bool temEstrutura;
+            public bool temSubmerso;
             public bool destacada;
             public readonly List<MeshRenderer> renderers = new List<MeshRenderer>();
             public readonly List<MeshFilter> filtros = new List<MeshFilter>();
             public readonly List<bool> controlado = new List<bool>();
             public readonly List<bool> combinadoAtualmente = new List<bool>();
+            public readonly List<bool> ehSubmerso = new List<bool>();
         }
 
         private sealed class LoteCombinado
@@ -96,11 +147,12 @@ namespace Jogo.Construcao
             public MeshFilter filtro;
             public MeshRenderer renderer;
             public Mesh malha;
+            public int triangulos;
         }
 
         private sealed class Bloco
         {
-            public Vector3Int coordenada;
+            public ChaveBlocoEspacial chave;
             public bool sujo;
             public bool urgente;
             public bool temLoteAtivo;
@@ -114,7 +166,7 @@ namespace Jogo.Construcao
             public int totalVertices;
         }
 
-        private readonly Dictionary<Vector3Int, Bloco> blocos = new Dictionary<Vector3Int, Bloco>();
+        private readonly Dictionary<ChaveBlocoEspacial, Bloco> blocos = new Dictionary<ChaveBlocoEspacial, Bloco>();
         private readonly Dictionary<GameObject, PecaRegistrada> pecasPorObjeto = new Dictionary<GameObject, PecaRegistrada>();
         private readonly List<Bloco> blocosSujos = new List<Bloco>();
         private readonly Dictionary<ChaveGrupo, AcumuladorGrupo> gruposTemp = new Dictionary<ChaveGrupo, AcumuladorGrupo>();
@@ -153,17 +205,15 @@ namespace Jogo.Construcao
             if (raiz == null) return;
             if (pecasPorObjeto.ContainsKey(raiz)) RemoverPecaInterno(raiz, restaurarRenderers: true);
 
-            Vector3Int coordBloco = ChaveBloco(celula, andar);
-            if (!blocos.TryGetValue(coordBloco, out Bloco bloco))
-            {
-                bloco = new Bloco { coordenada = coordBloco };
-                blocos[coordBloco] = bloco;
-            }
+            ChaveBlocoEspacial coordEstrutura = ChaveBloco(celula, andar, submerso: false);
+            ChaveBlocoEspacial coordSubmerso = ChaveBloco(celula, andar, submerso: true);
 
             var peca = new PecaRegistrada
             {
                 raiz = raiz,
-                bloco = coordBloco,
+                andar = andar,
+                blocoEstrutura = coordEstrutura,
+                blocoSubmerso = coordSubmerso,
                 destacada = false,
             };
 
@@ -175,17 +225,38 @@ namespace Jogo.Construcao
                 if (mr == null) continue;
                 MeshFilter mf = mr.GetComponent<MeshFilter>();
                 if (mf == null) continue;
+
+                bool submerso = EhRendererSubmerso(mf, andar);
+                bool gerenciado = mr.enabled;
                 peca.renderers.Add(mr);
                 peca.filtros.Add(mf);
                 // Só gerenciamos renderers que nasceram ligados; renderers desligados de propósito permanecem intocados.
-                peca.controlado.Add(mr.enabled);
+                peca.controlado.Add(gerenciado);
                 peca.combinadoAtualmente.Add(false);
+                peca.ehSubmerso.Add(submerso);
+
+                if (gerenciado)
+                {
+                    if (submerso) peca.temSubmerso = true;
+                    else peca.temEstrutura = true;
+                }
             }
             bufferRenderers.Clear();
 
-            bloco.pecas.Add(peca);
+            if (peca.temEstrutura)
+            {
+                Bloco bloco = ObterOuCriarBloco(coordEstrutura);
+                bloco.pecas.Add(peca);
+                MarcarBlocoSujo(bloco, urgente: false);
+            }
+            if (peca.temSubmerso)
+            {
+                Bloco bloco = ObterOuCriarBloco(coordSubmerso);
+                bloco.pecas.Add(peca);
+                MarcarBlocoSujo(bloco, urgente: false);
+            }
+
             pecasPorObjeto[raiz] = peca;
-            MarcarBlocoSujo(bloco, urgente: false);
         }
 
         /// <summary>Remove uma peça registrada (ex.: destruída pelo tubarão) e agenda recombinação do bloco.</summary>
@@ -199,11 +270,16 @@ namespace Jogo.Construcao
             if (raiz == null || !pecasPorObjeto.TryGetValue(raiz, out PecaRegistrada peca)) return;
             pecasPorObjeto.Remove(raiz);
 
-            bool estavaCombinada = false;
+            bool combinadaEstrutura = false;
+            bool combinadaSubmerso = false;
             for (int i = 0; i < peca.renderers.Count; i++)
             {
                 if (!peca.controlado[i]) continue;
-                if (peca.combinadoAtualmente[i]) estavaCombinada = true;
+                if (peca.combinadoAtualmente[i])
+                {
+                    if (peca.ehSubmerso[i]) combinadaSubmerso = true;
+                    else combinadaEstrutura = true;
+                }
                 peca.combinadoAtualmente[i] = false;
                 MeshRenderer mr = peca.renderers[i];
                 if (mr != null)
@@ -214,10 +290,15 @@ namespace Jogo.Construcao
                 }
             }
 
-            if (blocos.TryGetValue(peca.bloco, out Bloco bloco))
+            if (peca.temEstrutura && blocos.TryGetValue(peca.blocoEstrutura, out Bloco blocoEst))
             {
-                bloco.pecas.Remove(peca);
-                MarcarBlocoSujo(bloco, urgente: estavaCombinada && bloco.temLoteAtivo);
+                blocoEst.pecas.Remove(peca);
+                MarcarBlocoSujo(blocoEst, urgente: combinadaEstrutura && blocoEst.temLoteAtivo);
+            }
+            if (peca.temSubmerso && blocos.TryGetValue(peca.blocoSubmerso, out Bloco blocoSub))
+            {
+                blocoSub.pecas.Remove(peca);
+                MarcarBlocoSujo(blocoSub, urgente: combinadaSubmerso && blocoSub.temLoteAtivo);
             }
         }
 
@@ -231,16 +312,22 @@ namespace Jogo.Construcao
             if (peca.destacada == destacada) return;
             peca.destacada = destacada;
 
-            bool urgente = false;
+            bool urgenteEstrutura = false;
+            bool urgenteSubmerso = false;
             if (destacada)
             {
-                urgente = AlgumRendererCombinado(peca);
+                urgenteEstrutura = AlgumRendererCombinado(peca, submerso: false);
+                urgenteSubmerso = AlgumRendererCombinado(peca, submerso: true);
                 RestaurarRenderersPeca(peca);
             }
 
-            if (blocos.TryGetValue(peca.bloco, out Bloco bloco))
+            if (peca.temEstrutura && blocos.TryGetValue(peca.blocoEstrutura, out Bloco blocoEst))
             {
-                MarcarBlocoSujo(bloco, urgente: urgente && bloco.temLoteAtivo);
+                MarcarBlocoSujo(blocoEst, urgente: urgenteEstrutura && blocoEst.temLoteAtivo);
+            }
+            if (peca.temSubmerso && blocos.TryGetValue(peca.blocoSubmerso, out Bloco blocoSub))
+            {
+                MarcarBlocoSujo(blocoSub, urgente: urgenteSubmerso && blocoSub.temLoteAtivo);
             }
         }
 
@@ -252,30 +339,47 @@ namespace Jogo.Construcao
         {
             if (raiz == null || !pecasPorObjeto.TryGetValue(raiz, out PecaRegistrada peca)) return;
 
-            bool precisaRecombinar = false;
-            bool urgente = false;
+            bool precisaEstrutura = false;
+            bool urgenteEstrutura = false;
+            bool precisaSubmerso = false;
+            bool urgenteSubmerso = false;
+
             for (int i = 0; i < peca.renderers.Count; i++)
             {
                 if (!peca.controlado[i]) continue;
                 MeshRenderer mr = peca.renderers[i];
                 if (mr == null) continue;
+                bool submerso = peca.ehSubmerso[i];
                 bool temBloco = mr.HasPropertyBlock();
                 if (temBloco && peca.combinadoAtualmente[i])
                 {
                     mr.enabled = true;
                     peca.combinadoAtualmente[i] = false;
-                    precisaRecombinar = true;
-                    urgente = true;
+                    if (submerso)
+                    {
+                        precisaSubmerso = true;
+                        urgenteSubmerso = true;
+                    }
+                    else
+                    {
+                        precisaEstrutura = true;
+                        urgenteEstrutura = true;
+                    }
                 }
                 else if (!temBloco && !peca.combinadoAtualmente[i] && !peca.destacada)
                 {
-                    precisaRecombinar = true;
+                    if (submerso) precisaSubmerso = true;
+                    else precisaEstrutura = true;
                 }
             }
 
-            if (precisaRecombinar && blocos.TryGetValue(peca.bloco, out Bloco bloco))
+            if (precisaEstrutura && peca.temEstrutura && blocos.TryGetValue(peca.blocoEstrutura, out Bloco blocoEst))
             {
-                MarcarBlocoSujo(bloco, urgente: urgente && bloco.temLoteAtivo);
+                MarcarBlocoSujo(blocoEst, urgente: urgenteEstrutura && blocoEst.temLoteAtivo);
+            }
+            if (precisaSubmerso && peca.temSubmerso && blocos.TryGetValue(peca.blocoSubmerso, out Bloco blocoSub))
+            {
+                MarcarBlocoSujo(blocoSub, urgente: urgenteSubmerso && blocoSub.temLoteAtivo);
             }
         }
 
@@ -339,6 +443,7 @@ namespace Jogo.Construcao
                     LoteCombinado lote = bloco.lotes[i];
                     if (lote.malha != null) Destroy(lote.malha);
                     lote.malha = null;
+                    lote.triangulos = 0;
                 }
             }
             blocos.Clear();
@@ -357,6 +462,16 @@ namespace Jogo.Construcao
                 return;
             }
             RecombinarProximoSujo();
+        }
+
+        private Bloco ObterOuCriarBloco(ChaveBlocoEspacial chave)
+        {
+            if (!blocos.TryGetValue(chave, out Bloco bloco))
+            {
+                bloco = new Bloco { chave = chave };
+                blocos[chave] = bloco;
+            }
+            return bloco;
         }
 
         private void MarcarBlocoSujo(Bloco bloco, bool urgente)
@@ -441,6 +556,8 @@ namespace Jogo.Construcao
             bloco.urgente = false;
             DevolverGruposTemp();
 
+            bool blocoSubmerso = bloco.chave.submerso;
+
             // Calcula o centro geométrico local do bloco para centralizar o pivô e os vértices de cada lote.
             Vector3 minPos = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
             Vector3 maxPos = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
@@ -479,18 +596,18 @@ namespace Jogo.Construcao
 
                 if (peca.destacada || !peca.raiz.activeInHierarchy)
                 {
-                    RestaurarRenderersPeca(peca);
+                    RestaurarRenderersPecaDoBloco(peca, blocoSubmerso);
                     continue;
                 }
 
                 for (int i = 0; i < peca.renderers.Count; i++)
                 {
-                    if (!peca.controlado[i]) continue;
+                    if (!peca.controlado[i] || peca.ehSubmerso[i] != blocoSubmerso) continue;
                     MeshRenderer mr = peca.renderers[i];
                     MeshFilter mf = peca.filtros[i];
                     if (mr == null || mf == null) continue;
 
-                    if (!TentarAdicionarRenderer(mr, mf, paraPivoBloco))
+                    if (!TentarAdicionarRenderer(mr, mf, paraPivoBloco, bloco.chave.andar, blocoSubmerso))
                     {
                         mr.enabled = true;
                         peca.combinadoAtualmente[i] = false;
@@ -503,6 +620,7 @@ namespace Jogo.Construcao
             }
 
             int indiceLote = 0;
+            string prefixo = blocoSubmerso ? "Sub" : "Est";
             foreach (KeyValuePair<ChaveGrupo, AcumuladorGrupo> par in gruposTemp)
             {
                 AcumuladorGrupo grupo = par.Value;
@@ -510,16 +628,17 @@ namespace Jogo.Construcao
 
                 var malha = new Mesh
                 {
-                    name = $"Jangada_{bloco.coordenada.x}_{bloco.coordenada.y}_{bloco.coordenada.z}_{par.Key.material.name}",
+                    name = $"Jangada_{prefixo}_{bloco.chave.x}_{bloco.chave.andar}_{bloco.chave.z}_{par.Key.material.name}",
                     indexFormat = grupo.totalVertices >= LimiteVerticesUInt16 ? IndexFormat.UInt32 : IndexFormat.UInt16,
                 };
                 malha.CombineMeshes(grupo.instancias.ToArray(), true, true, false);
-                if (malha.vertexCount == 0)
+                int triangulosLote = ContarTriangulosMalha(malha);
+                if (malha.vertexCount == 0 || triangulosLote == 0)
                 {
                     Destroy(malha);
                     continue;
                 }
-                // Recalcula o AABB exato dos vértices deste bloco antes de liberar os dados na CPU.
+                // Recalcula o AABB exato dos vértices deste setor antes de liberar os dados na CPU.
                 malha.RecalculateBounds();
                 malha.UploadMeshData(true);
 
@@ -537,6 +656,7 @@ namespace Jogo.Construcao
                 tLote.localScale = Vector3.one;
 
                 lote.malha = malha;
+                lote.triangulos = triangulosLote;
                 lote.filtro.sharedMesh = malha;
                 lote.renderer.sharedMaterial = par.Key.material;
                 lote.renderer.shadowCastingMode = par.Key.sombras;
@@ -555,7 +675,8 @@ namespace Jogo.Construcao
             DevolverGruposTemp();
         }
 
-        private bool TentarAdicionarRenderer(MeshRenderer mr, MeshFilter mf, Matrix4x4 paraPivoBloco)
+        private bool TentarAdicionarRenderer(MeshRenderer mr, MeshFilter mf, Matrix4x4 paraPivoBloco,
+            int andar, bool submerso)
         {
             if (!mr.gameObject.activeInHierarchy) return false;
             if (mr.HasPropertyBlock()) return false;
@@ -581,21 +702,27 @@ namespace Jogo.Construcao
             mr.GetSharedMaterials(bufferMateriais);
             if (bufferMateriais.Count < malha.subMeshCount) return false;
 
+            bool temSubmalhaValida = false;
             for (int s = 0; s < malha.subMeshCount; s++)
             {
+                if (malha.GetIndexCount(s) == 0u) continue;
                 if (bufferMateriais[s] == null) return false;
+                temSubmalhaValida = true;
             }
+            if (!temSubmalhaValida) return false;
 
             Matrix4x4 matrizNoLote = paraPivoBloco * matrizLocal;
+            float topoLocalY = TopoLocalY(malha, matrizLocal);
             bool temCores = malha.HasVertexAttribute(VertexAttribute.Color);
             bool temTangentes = malha.HasVertexAttribute(VertexAttribute.Tangent);
-            ShadowCastingMode sombras = mr.shadowCastingMode;
+            ShadowCastingMode sombras = ResolverModoSombra(mr.shadowCastingMode, andar, submerso, topoLocalY);
             bool recebeSombras = mr.receiveShadows;
             int camada = mr.gameObject.layer;
             int vertices = malha.vertexCount;
 
             for (int s = 0; s < malha.subMeshCount; s++)
             {
+                if (malha.GetIndexCount(s) == 0u) continue;
                 var chave = new ChaveGrupo(bufferMateriais[s], sombras, recebeSombras, camada, temCores, temTangentes);
                 if (!gruposTemp.TryGetValue(chave, out AcumuladorGrupo grupo))
                 {
@@ -616,11 +743,21 @@ namespace Jogo.Construcao
             return true;
         }
 
+        private ShadowCastingMode ResolverModoSombra(ShadowCastingMode original, int andar, bool submerso, float topoLocalY)
+        {
+            if (original == ShadowCastingMode.Off || !omitirSombraPisoSubmerso) return original;
+            if (submerso) return ShadowCastingMode.Off;
+            // Piso do andar 0 (nível do mar): o oceano não recebe sombras; paredes, pilares e andares > 0 mantêm sombra.
+            if (andar == 0 && topoLocalY <= LimiteTopoPisoNivelMar) return ShadowCastingMode.Off;
+            return original;
+        }
+
         private LoteCombinado ObterOuCriarLote(Bloco bloco, int indice)
         {
             if (indice < bloco.lotes.Count) return bloco.lotes[indice];
 
-            var objeto = new GameObject($"Lote_{bloco.coordenada.x}_{bloco.coordenada.y}_{bloco.coordenada.z}_{indice}");
+            string prefixo = bloco.chave.submerso ? "Sub" : "Est";
+            var objeto = new GameObject($"Lote_{prefixo}_{bloco.chave.x}_{bloco.chave.andar}_{bloco.chave.z}_{indice}");
             objeto.transform.SetParent(conteiner, false);
             objeto.transform.localPosition = Vector3.zero;
             objeto.transform.localRotation = Quaternion.identity;
@@ -644,6 +781,7 @@ namespace Jogo.Construcao
                 Destroy(lote.malha);
                 lote.malha = null;
             }
+            lote.triangulos = 0;
             if (lote.objeto != null) lote.objeto.SetActive(false);
         }
 
@@ -655,10 +793,11 @@ namespace Jogo.Construcao
             }
             bloco.temLoteAtivo = false;
             bloco.urgente = false;
+            bool submerso = bloco.chave.submerso;
             for (int p = 0; p < bloco.pecas.Count; p++)
             {
                 PecaRegistrada peca = bloco.pecas[p];
-                if (peca.raiz != null) RestaurarRenderersPeca(peca);
+                if (peca.raiz != null) RestaurarRenderersPecaDoBloco(peca, submerso);
             }
         }
 
@@ -673,11 +812,11 @@ namespace Jogo.Construcao
             gruposTemp.Clear();
         }
 
-        private static bool AlgumRendererCombinado(PecaRegistrada peca)
+        private static bool AlgumRendererCombinado(PecaRegistrada peca, bool submerso)
         {
             for (int i = 0; i < peca.combinadoAtualmente.Count; i++)
             {
-                if (peca.combinadoAtualmente[i]) return true;
+                if (peca.ehSubmerso[i] == submerso && peca.combinadoAtualmente[i]) return true;
             }
             return false;
         }
@@ -687,6 +826,17 @@ namespace Jogo.Construcao
             for (int i = 0; i < peca.renderers.Count; i++)
             {
                 if (!peca.controlado[i]) continue;
+                MeshRenderer mr = peca.renderers[i];
+                if (mr != null) mr.enabled = true;
+                peca.combinadoAtualmente[i] = false;
+            }
+        }
+
+        private static void RestaurarRenderersPecaDoBloco(PecaRegistrada peca, bool submerso)
+        {
+            for (int i = 0; i < peca.renderers.Count; i++)
+            {
+                if (!peca.controlado[i] || peca.ehSubmerso[i] != submerso) continue;
                 MeshRenderer mr = peca.renderers[i];
                 if (mr != null) mr.enabled = true;
                 peca.combinadoAtualmente[i] = false;
@@ -712,16 +862,15 @@ namespace Jogo.Construcao
                     }
                 }
                 if (ativo) blocosAtivos++;
+            }
 
-                for (int p = 0; p < bloco.pecas.Count; p++)
+            foreach (PecaRegistrada peca in pecasPorObjeto.Values)
+            {
+                for (int r = 0; r < peca.controlado.Count; r++)
                 {
-                    PecaRegistrada peca = bloco.pecas[p];
-                    for (int r = 0; r < peca.controlado.Count; r++)
-                    {
-                        if (!peca.controlado[r]) continue;
-                        if (peca.combinadoAtualmente[r]) combinados++;
-                        else fora++;
-                    }
+                    if (!peca.controlado[r]) continue;
+                    if (peca.combinadoAtualmente[r]) combinados++;
+                    else fora++;
                 }
             }
 
@@ -743,29 +892,126 @@ namespace Jogo.Construcao
             logDiagnosticoEmitido = true;
             aguardandoLogDiagnostico = false;
 
-            int originaisDesligados = 0;
-            int originaisLigados = 0;
+            int triCombinados = 0;
+            int lotesComSombra = 0;
+            int triSombra = 0;
+
             foreach (Bloco bloco in blocos.Values)
             {
-                for (int p = 0; p < bloco.pecas.Count; p++)
+                for (int i = 0; i < bloco.lotes.Count; i++)
                 {
-                    PecaRegistrada peca = bloco.pecas[p];
-                    if (peca.raiz == null) continue;
-                    for (int r = 0; r < peca.renderers.Count; r++)
+                    LoteCombinado lote = bloco.lotes[i];
+                    if (lote.objeto == null || !lote.objeto.activeSelf) continue;
+                    triCombinados += lote.triangulos;
+                    if (lote.renderer != null && lote.renderer.shadowCastingMode != ShadowCastingMode.Off)
                     {
-                        if (!peca.controlado[r]) continue;
-                        MeshRenderer mr = peca.renderers[r];
-                        if (mr == null) continue;
-                        if (mr.enabled) originaisLigados++;
-                        else originaisDesligados++;
+                        lotesComSombra++;
+                        triSombra += lote.triangulos;
                     }
                 }
             }
 
+            int originaisDesligados = 0;
+            int originaisLigados = 0;
+            int triOriginais = 0;
+            int triSombraOriginais = 0;
+            int duplicados = 0;
+            int pecasMultiLote = 0;
+
+            var renderersVistos = new HashSet<MeshRenderer>();
+            var lotesDaPeca = new HashSet<(bool submerso, ChaveGrupo grupo)>();
+
+            foreach (PecaRegistrada peca in pecasPorObjeto.Values)
+            {
+                if (peca.raiz == null) continue;
+                lotesDaPeca.Clear();
+
+                for (int r = 0; r < peca.renderers.Count; r++)
+                {
+                    if (!peca.controlado[r]) continue;
+                    MeshRenderer mr = peca.renderers[r];
+                    if (mr == null) continue;
+
+                    if (!renderersVistos.Add(mr)) duplicados++;
+
+                    if (mr.enabled && mr.gameObject.activeInHierarchy) originaisLigados++;
+                    else if (!mr.enabled) originaisDesligados++;
+
+                    if (!peca.combinadoAtualmente[r]) continue;
+
+                    MeshFilter mf = peca.filtros[r];
+                    Mesh malha = mf != null ? mf.sharedMesh : null;
+                    if (malha == null) continue;
+
+                    int triRenderer = ContarTriangulosMalha(malha);
+                    triOriginais += triRenderer;
+                    if (mr.shadowCastingMode != ShadowCastingMode.Off)
+                    {
+                        triSombraOriginais += triRenderer;
+                    }
+
+                    bufferMateriais.Clear();
+                    mr.GetSharedMaterials(bufferMateriais);
+                    Matrix4x4 matrizLocal = MatrizNoEspacoLocal(mf.transform, transform);
+                    float topoLocalY = TopoLocalY(malha, matrizLocal);
+                    bool submerso = peca.ehSubmerso[r];
+                    ShadowCastingMode sombras = ResolverModoSombra(mr.shadowCastingMode, peca.andar, submerso, topoLocalY);
+                    bool temCores = malha.HasVertexAttribute(VertexAttribute.Color);
+                    bool temTangentes = malha.HasVertexAttribute(VertexAttribute.Tangent);
+                    int camada = mr.gameObject.layer;
+
+                    int limiteSub = Mathf.Min(malha.subMeshCount, bufferMateriais.Count);
+                    for (int s = 0; s < limiteSub; s++)
+                    {
+                        if (malha.GetIndexCount(s) == 0u || bufferMateriais[s] == null) continue;
+                        var chave = new ChaveGrupo(bufferMateriais[s], sombras, mr.receiveShadows, camada, temCores, temTangentes);
+                        lotesDaPeca.Add((submerso, chave));
+                    }
+                }
+
+                if (lotesDaPeca.Count > 1) pecasMultiLote++;
+            }
+
             Debug.Log($"[Combinador] blocos={QuantidadeChunksAtivos} lotes={QuantidadeMalhasCombinadas} " +
-                      $"originais_desligados={originaisDesligados} originais_ligados={originaisLigados}");
+                      $"originais_desligados={originaisDesligados} originais_ligados={originaisLigados} " +
+                      $"tri_combinados={triCombinados} tri_originais={triOriginais} " +
+                      $"lotes_com_sombra={lotesComSombra} tri_sombra={triSombra} " +
+                      $"tri_sombra_originais={triSombraOriginais} duplicados={duplicados} " +
+                      $"pecas_multi_lote={pecasMultiLote}");
         }
 #endif
+
+        private bool EhRendererSubmerso(MeshFilter mf, int andar)
+        {
+            if (andar != 0 || mf == null || mf.sharedMesh == null) return false;
+            Matrix4x4 matrizLocal = MatrizNoEspacoLocal(mf.transform, transform);
+            return TopoLocalY(mf.sharedMesh, matrizLocal) <= LimiteTopoSubmerso;
+        }
+
+        private static float TopoLocalY(Mesh malha, Matrix4x4 matrizLocal)
+        {
+            Bounds b = malha.bounds;
+            float centroY = matrizLocal.MultiplyPoint3x4(b.center).y;
+            float meiaAltura = Mathf.Abs(matrizLocal.m10) * b.extents.x
+                + Mathf.Abs(matrizLocal.m11) * b.extents.y
+                + Mathf.Abs(matrizLocal.m12) * b.extents.z;
+            return centroY + meiaAltura;
+        }
+
+        private static int ContarTriangulosMalha(Mesh malha)
+        {
+            if (malha == null) return 0;
+            int total = 0;
+            int subMalhas = malha.subMeshCount;
+            for (int s = 0; s < subMalhas; s++)
+            {
+                if (malha.GetTopology(s) == MeshTopology.Triangles)
+                {
+                    total += (int)(malha.GetIndexCount(s) / 3u);
+                }
+            }
+            return total;
+        }
 
         private int CalcularAndar(Transform origem)
         {
@@ -793,12 +1039,14 @@ namespace Jogo.Construcao
             return referencia.worldToLocalMatrix * origem.localToWorldMatrix;
         }
 
-        private static Vector3Int ChaveBloco(Vector2Int celula, int andar)
+        private static ChaveBlocoEspacial ChaveBloco(Vector2Int celula, int andar, bool submerso)
         {
-            return new Vector3Int(
-                DividirPiso(celula.x + DeslocamentoBloco, TamanhoBloco),
+            int tamanho = submerso ? TamanhoBlocoSubmerso : TamanhoBloco;
+            return new ChaveBlocoEspacial(
+                DividirPiso(celula.x, tamanho),
                 andar,
-                DividirPiso(celula.y + DeslocamentoBloco, TamanhoBloco));
+                DividirPiso(celula.y, tamanho),
+                submerso);
         }
 
         private static int DividirPiso(int valor, int divisor)

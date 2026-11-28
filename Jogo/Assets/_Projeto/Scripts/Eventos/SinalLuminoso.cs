@@ -11,6 +11,9 @@ namespace Jogo.Eventos
         private Vector3 velocidade;
         private float vida;
 
+        // Não guarda pontos mundiais: a raiz e o histórico do TrailRenderer são movidos
+        // pela OrigemFlutuante. Velocidade é um vetor e não recebe o deslocamento da origem.
+
         public void Lancar(Vector3 direcao)
         {
             velocidade = direcao.normalized * velocidadeInicial;

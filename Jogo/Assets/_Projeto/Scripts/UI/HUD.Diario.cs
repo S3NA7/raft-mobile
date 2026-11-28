@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Jogo.Core;
 using Jogo.Progressao;
@@ -9,30 +10,37 @@ using Superficie = Jogo.UI.EstiloUI.Superficie;
 namespace Jogo.UI
 {
     /// <summary>
-    /// Painel "Mapa e diário" acessível pelo menu de pausa (E2, GDD seções 6 e 15):
-    /// mostra as ilhas descobertas e "Colecionáveis X/Y" (registro puro, sem tom de tutorial).
-    /// Reaproveita cartões sem destruir/recriar.
+    /// Painel "Mapa e diário" acessível pelo menu de pausa (E2 / M3-01):
+    /// organizado em 3 abas limpas (Ilhas, Pistas/Puzzles e Progresso) no estilo TemaUI (madeira, latão,
+    /// pergaminho 9-slice e Fredoka). Reaproveita um único pool de cartões sem LayoutGroup nem trabalho no Update.
     /// </summary>
     public partial class HUD
     {
+        private enum AbaDiario { Ilhas = 0, Pistas = 1, Progresso = 2 }
+
+        private const float LarguraBarraXPDiario = 160f;
+        private const float AlturaListaDiario = 464f;
+
         private sealed class CartaoDiarioUI
         {
             public GameObject objeto;
             public RectTransform rect;
+            public Image fundo;
             public Image icone;
             public TextMeshProUGUI titulo;
             public TextMeshProUGUI detalhe;
+            public bool destacado;
         }
 
         private TransicaoPainelUI painelDiario;
         private TextMeshProUGUI resumoNivelDiario;
         private TextMeshProUGUI resumoColecionaveisDiario;
-        private RectTransform listaIlhasDiario;
-        private RectTransform listaColecionaveisDiario;
-        private GameObject textoSemIlhasDiario;
-        private GameObject textoSemRegistrosDiario;
-        private readonly List<CartaoDiarioUI> cartoesIlhasDiario = new List<CartaoDiarioUI>(6);
-        private readonly List<CartaoDiarioUI> cartoesColecionaveisDiario = new List<CartaoDiarioUI>(12);
+        private Image barraXPDiario;
+        private readonly Image[] fundosAbasDiario = new Image[3];
+        private RectTransform listaConteudoDiario;
+        private TextMeshProUGUI textoVazioDiario;
+        private readonly List<CartaoDiarioUI> cartoesDiario = new List<CartaoDiarioUI>(16);
+        private AbaDiario abaDiarioAtual = AbaDiario.Ilhas;
 
         public bool DiarioAberto => painelDiario != null && painelDiario.Aberto;
 
@@ -52,38 +60,70 @@ namespace Jogo.UI
                 Textos.T("hud.mapa_diario"), 36f, TemaUI.TextoClaro);
             BotaoFechar(t, FecharDiarioTotal);
 
-            // Faixa de resumo: nível/XP à esquerda, colecionáveis X/Y à direita.
-            resumoNivelDiario = Texto("Resumo nivel", t, CimaEsquerda, new Vector2(346f, -98f), new Vector2(616f, 34f),
-                "", 22f, TemaUI.Latao, true, TextAlignmentOptions.MidlineLeft, true);
-            resumoColecionaveisDiario = Texto("Resumo colecionaveis", t, CimaDireita, new Vector2(-346f, -98f), new Vector2(616f, 34f),
-                "", 22f, TemaUI.TextoClaro, true, TextAlignmentOptions.MidlineRight, true);
+            // Faixa de resumo: nível/XP com barra fina à esquerda, colecionáveis X/Y à direita.
+            resumoNivelDiario = Texto("Resumo nivel", t, CimaEsquerda, new Vector2(216f, -96f), new Vector2(352f, 32f),
+                "", 21f, TemaUI.Latao, true, TextAlignmentOptions.MidlineLeft, true);
 
-            // Coluna esquerda: Ilhas descobertas.
-            Image esquerda = Placa("Ilhas", t, Meio, new Vector2(-324f, -52f), new Vector2(616f, 524f), Superficie.Pergaminho);
-            Texto("Cabecalho", esquerda.transform, CimaMeio, new Vector2(0f, -28f), new Vector2(560f, 38f),
-                Textos.T("hud.diario_ilhas"), 24f, TemaUI.TextoEscuro, true, TextAlignmentOptions.Center, false);
-            CriarRolagem(esquerda.transform, new Vector2(0f, -24f), new Vector2(592f, 452f), true, out listaIlhasDiario);
-            textoSemIlhasDiario = Texto("Vazio ilhas", listaIlhasDiario, CimaEsquerda, new Vector2(296f, -64f), new Vector2(540f, 44f),
-                Textos.T("hud.diario_sem_ilhas"), 22f, Transparencia(TemaUI.TextoEscuro, 0.58f), false,
-                TextAlignmentOptions.Center, false).gameObject;
+            Placa("XP diario trilho", t, CimaEsquerda, new Vector2(486f, -96f),
+                new Vector2(LarguraBarraXPDiario + 4f, 12f), Superficie.Trilho);
+            barraXPDiario = Placa("XP diario preenchimento", t, CimaEsquerda,
+                new Vector2(486f - LarguraBarraXPDiario * 0.5f, -96f),
+                new Vector2(LarguraBarraXPDiario, 8f), Superficie.Preenchimento);
+            barraXPDiario.rectTransform.pivot = new Vector2(0f, 0.5f);
+            barraXPDiario.color = TemaUI.Latao;
 
-            // Coluna direita: Colecionáveis e registros.
-            Image direita = Placa("Colecionaveis", t, Meio, new Vector2(324f, -52f), new Vector2(616f, 524f), Superficie.Pergaminho);
-            Texto("Cabecalho", direita.transform, CimaMeio, new Vector2(0f, -28f), new Vector2(560f, 38f),
-                Textos.T("hud.diario_colecionaveis"), 24f, TemaUI.TextoEscuro, true, TextAlignmentOptions.Center, false);
-            CriarRolagem(direita.transform, new Vector2(0f, -24f), new Vector2(592f, 452f), true, out listaColecionaveisDiario);
-            textoSemRegistrosDiario = Texto("Vazio registros", listaColecionaveisDiario, CimaEsquerda, new Vector2(296f, -64f), new Vector2(540f, 44f),
-                Textos.T("hud.diario_sem_registros"), 22f, Transparencia(TemaUI.TextoEscuro, 0.58f), false,
-                TextAlignmentOptions.Center, false).gameObject;
+            resumoColecionaveisDiario = Texto("Resumo colecionaveis", t, CimaDireita, new Vector2(-216f, -96f), new Vector2(352f, 32f),
+                "", 21f, TemaUI.TextoClaro, true, TextAlignmentOptions.MidlineRight, true);
+
+            // 3 abas limpas (latão na ativa, madeira nas inativas).
+            fundosAbasDiario[0] = CriarBotaoAbaDiario(t, "Aba ilhas", -310f, Textos.T("hud.diario_aba_ilhas"), AbaDiario.Ilhas);
+            fundosAbasDiario[1] = CriarBotaoAbaDiario(t, "Aba pistas", 0f, Textos.T("hud.diario_aba_pistas"), AbaDiario.Pistas);
+            fundosAbasDiario[2] = CriarBotaoAbaDiario(t, "Aba progresso", 310f, Textos.T("hud.diario_aba_progresso"), AbaDiario.Progresso);
+
+            // Área única de pergaminho rolável sem LayoutGroup (cartões posicionados por coordenadas fixas).
+            Image pergaminho = Placa("Pergaminho diario", t, CimaMeio, new Vector2(0f, -432f), new Vector2(1260f, 488f), Superficie.Pergaminho);
+            CriarRolagem(pergaminho.transform, Vector2.zero, new Vector2(1232f, AlturaListaDiario), true, out listaConteudoDiario);
+
+            textoVazioDiario = Texto("Vazio diario", listaConteudoDiario, CimaEsquerda, new Vector2(616f, -96f), new Vector2(1100f, 48f),
+                "", 24f, Transparencia(TemaUI.TextoEscuro, 0.58f), false, TextAlignmentOptions.Center, false);
+            textoVazioDiario.gameObject.SetActive(false);
+
+            AtualizarVisualAbasDiario();
         }
 
-        private void AbrirDiario()
+        private Image CriarBotaoAbaDiario(Transform pai, string nome, float posX, string rotulo, AbaDiario aba)
+        {
+            Button botao = BotaoTexto(nome, pai, CimaMeio, new Vector2(posX, -148f), new Vector2(290f, 54f),
+                rotulo, () => SelecionarAbaDiario(aba), Superficie.Madeira, 22f, false);
+            return (Image)botao.targetGraphic;
+        }
+
+        public void AbrirDiario()
         {
             if (painelDiario == null) return;
             FecharPaineis();
             painelDiario.Mostrar(true);
+            AtualizarVisualAbasDiario();
             AtualizarDiario();
             AtualizarBloqueio();
+        }
+
+        private void SelecionarAbaDiario(AbaDiario aba)
+        {
+            if (abaDiarioAtual == aba) return;
+            abaDiarioAtual = aba;
+            AtualizarVisualAbasDiario();
+            AtualizarDiario();
+        }
+
+        private void AtualizarVisualAbasDiario()
+        {
+            int selecionada = (int)abaDiarioAtual;
+            for (int i = 0; i < fundosAbasDiario.Length; i++)
+            {
+                if (fundosAbasDiario[i] == null) continue;
+                PintarBotaoTexto(fundosAbasDiario[i], i == selecionada ? Superficie.Latao : Superficie.Madeira);
+            }
         }
 
         private void VoltarDoDiarioParaMenu()
@@ -104,34 +144,91 @@ namespace Jogo.UI
             Partida partida = Partida.Instancia;
             EstadoJogo estado = partida != null ? partida.Estado : null;
 
-            // Resumo de nível e XP.
+            // Resumo de nível, XP e barra fina.
             SistemaProgressao prog = progressaoLigada != null ? progressaoLigada : SistemaProgressao.Instancia;
             int nivel = prog != null ? prog.Nivel : (estado != null && estado.progressao != null ? estado.progressao.nivel : 1);
             int xp = prog != null ? prog.XP : (estado != null && estado.progressao != null ? estado.progressao.xp : 0);
             int xpProx = prog != null ? prog.XPProximoNivel : 0;
+            float fracaoXP = prog != null ? prog.FracaoNivel : (xpProx > 0 ? Mathf.Clamp01((float)xp / xpProx) : 1f);
 
             resumoNivelDiario.text = xpProx > 0
                 ? Textos.F("hud.diario_resumo_nivel", nivel, xp, xpProx)
                 : Textos.F("hud.nivel_maximo", nivel);
 
-            // Ilhas descobertas (ilha comum atual + ilhas temáticas do save v3).
-            int indiceIlha = 0;
-            int totalColecionaveisAchados = 0;
-            int totalColecionaveisEsperados = 0;
-            int indiceColecionavel = 0;
-
-            if (estado != null && estado.chegouNaIlha)
+            if (barraXPDiario != null)
             {
-                CartaoDiarioUI cartao = ObterCartaoDiario(cartoesIlhasDiario, listaIlhasDiario, indiceIlha, 86f);
-                cartao.icone.sprite = IconeTemaOuReserva("ic_ilha", "folha");
-                cartao.titulo.text = Textos.T("diario.ilha_comum");
-                cartao.detalhe.text = Textos.T("hud.diario_visitada");
-                cartao.rect.anchoredPosition = new Vector2(296f, -52f - indiceIlha * 96f);
-                cartao.objeto.SetActive(true);
-                indiceIlha++;
+                barraXPDiario.rectTransform.sizeDelta = new Vector2(LarguraBarraXPDiario * fracaoXP, 8f);
+                barraXPDiario.enabled = fracaoXP > 0.002f;
             }
 
+            // Contagem total de colecionáveis em todas as ilhas registradas.
+            int totalColecionaveisAchados = 0;
+            int totalColecionaveisEsperados = 0;
             if (estado != null && estado.ilhas != null)
+            {
+                for (int i = 0; i < estado.ilhas.Count; i++)
+                {
+                    DadosIlhaTematica ilha = estado.ilhas[i];
+                    if (ilha == null) continue;
+                    int achados = ilha.colecionaveis != null ? ilha.colecionaveis.Count : 0;
+                    totalColecionaveisAchados += achados;
+                    totalColecionaveisEsperados += TotalColecionaveisDoBioma(ilha.bioma, achados);
+                }
+            }
+            resumoColecionaveisDiario.text = Textos.F("hud.diario_colecionaveis_contagem",
+                totalColecionaveisAchados, totalColecionaveisEsperados);
+
+            // Preenche a aba atual reaproveitando o mesmo pool de cartões (2 colunas, sem LayoutGroup).
+            int quantidade = 0;
+            string mensagemVazio;
+            switch (abaDiarioAtual)
+            {
+                case AbaDiario.Pistas:
+                    quantidade = PreencherAbaPistasDiario(estado);
+                    mensagemVazio = Textos.T("hud.diario_sem_registros");
+                    break;
+                case AbaDiario.Progresso:
+                    quantidade = PreencherAbaProgressoDiario(prog, nivel);
+                    mensagemVazio = Textos.T("hud.diario_sem_registros");
+                    break;
+                default:
+                    quantidade = PreencherAbaIlhasDiario(estado);
+                    mensagemVazio = Textos.T("hud.diario_sem_ilhas");
+                    break;
+            }
+
+            for (int i = quantidade; i < cartoesDiario.Count; i++)
+            {
+                if (cartoesDiario[i].objeto.activeSelf) cartoesDiario[i].objeto.SetActive(false);
+            }
+
+            bool vazio = quantidade == 0;
+            textoVazioDiario.gameObject.SetActive(vazio);
+            if (vazio) textoVazioDiario.text = mensagemVazio;
+
+            int linhas = (quantidade + 1) / 2;
+            listaConteudoDiario.sizeDelta = new Vector2(1232f, Mathf.Max(AlturaListaDiario, linhas * 98f + 22f));
+            listaConteudoDiario.anchoredPosition = Vector2.zero;
+        }
+
+        private int PreencherAbaIlhasDiario(EstadoJogo estado)
+        {
+            int indice = 0;
+            if (estado == null) return 0;
+
+            if (estado.chegouNaIlha)
+            {
+                ConfigurarCartaoDiario(
+                    indice++,
+                    IconeTemaOuReserva("ic_ilha", "folha"),
+                    TemaUI.TextoEscuro,
+                    Textos.T("diario.ilha_comum"),
+                    TemaUI.TextoEscuro,
+                    Textos.T("hud.diario_visitada"),
+                    destacado: false);
+            }
+
+            if (estado.ilhas != null)
             {
                 for (int i = 0; i < estado.ilhas.Count; i++)
                 {
@@ -139,82 +236,175 @@ namespace Jogo.UI
                     if (ilha == null) continue;
 
                     int achados = ilha.colecionaveis != null ? ilha.colecionaveis.Count : 0;
+                    int puzzles = ilha.puzzlesResolvidos != null ? ilha.puzzlesResolvidos.Count : 0;
+                    if (!ilha.visitada && achados == 0 && puzzles == 0) continue;
+
                     int esperados = TotalColecionaveisDoBioma(ilha.bioma, achados);
-                    totalColecionaveisAchados += achados;
-                    totalColecionaveisEsperados += esperados;
-
-                    // Mostra no diário as ilhas já descobertas (ou com progresso registrado).
-                    if (!ilha.visitada && achados == 0 && (ilha.puzzlesResolvidos == null || ilha.puzzlesResolvidos.Count == 0))
-                        continue;
-
-                    CartaoDiarioUI cartao = ObterCartaoDiario(cartoesIlhasDiario, listaIlhasDiario, indiceIlha, 86f);
-                    cartao.icone.sprite = IconeTemaOuReserva("ic_ilha", "folha");
-                    string nomeIlha = NomeBiomaDiario(ilha.bioma, ilha.id);
-                    cartao.titulo.text = nomeIlha;
-                    cartao.detalhe.text = MontarDetalheIlha(ilha, achados, esperados);
-                    cartao.rect.anchoredPosition = new Vector2(296f, -52f - indiceIlha * 96f);
-                    cartao.objeto.SetActive(true);
-                    indiceIlha++;
-
-                    if (ilha.colecionaveis != null)
-                    {
-                        for (int c = 0; c < ilha.colecionaveis.Count; c++)
-                        {
-                            string idColecionavel = ilha.colecionaveis[c];
-                            if (string.IsNullOrEmpty(idColecionavel)) continue;
-
-                            CartaoDiarioUI item = ObterCartaoDiario(cartoesColecionaveisDiario, listaColecionaveisDiario, indiceColecionavel, 68f);
-                            item.icone.sprite = IconeTemaOuReserva("ic_xp", "folha");
-                            item.titulo.text = Textos.Tentar("colecionavel." + idColecionavel, out string rotulo) ? rotulo : idColecionavel;
-                            item.detalhe.text = nomeIlha;
-                            item.rect.anchoredPosition = new Vector2(296f, -44f - indiceColecionavel * 78f);
-                            item.objeto.SetActive(true);
-                            indiceColecionavel++;
-                        }
-                    }
+                    bool completa = ilha.visitada && esperados > 0 && achados >= esperados;
+                    ConfigurarCartaoDiario(
+                        indice++,
+                        IconeTemaOuReserva("ic_ilha", "folha"),
+                        completa ? TemaUI.LataoBorda : TemaUI.TextoEscuro,
+                        NomeBiomaDiario(ilha.bioma, ilha.id),
+                        TemaUI.TextoEscuro,
+                        MontarDetalheIlha(ilha, achados, esperados),
+                        destacado: completa);
                 }
             }
 
-            // Desativa cartões excedentes reaproveitados.
-            for (int i = indiceIlha; i < cartoesIlhasDiario.Count; i++)
-                cartoesIlhasDiario[i].objeto.SetActive(false);
-            for (int i = indiceColecionavel; i < cartoesColecionaveisDiario.Count; i++)
-                cartoesColecionaveisDiario[i].objeto.SetActive(false);
-
-            textoSemIlhasDiario.SetActive(indiceIlha == 0);
-            textoSemRegistrosDiario.SetActive(indiceColecionavel == 0);
-
-            listaIlhasDiario.sizeDelta = new Vector2(592f, Mathf.Max(452f, indiceIlha * 96f + 20f));
-            listaColecionaveisDiario.sizeDelta = new Vector2(592f, Mathf.Max(452f, indiceColecionavel * 78f + 20f));
-
-            resumoColecionaveisDiario.text = Textos.F("hud.diario_colecionaveis_contagem",
-                totalColecionaveisAchados, totalColecionaveisEsperados);
+            return indice;
         }
 
-        private CartaoDiarioUI ObterCartaoDiario(List<CartaoDiarioUI> pool, RectTransform pai, int indice, float altura)
+        private int PreencherAbaPistasDiario(EstadoJogo estado)
         {
-            if (indice < pool.Count) return pool[indice];
+            int indice = 0;
+            if (estado == null || estado.ilhas == null) return 0;
 
-            Image fundo = Placa("Cartao diario " + indice, pai, CimaEsquerda, Vector2.zero, new Vector2(572f, altura), Superficie.Cartao);
-            Image icone = Imagem("Icone", fundo.transform, new Vector2(0f, 0.5f), new Vector2(40f, 0f), Vector2.one * 40f,
-                IconeTemaOuReserva("ic_ilha", "folha"), TemaUI.TextoEscuro);
+            for (int i = 0; i < estado.ilhas.Count; i++)
+            {
+                DadosIlhaTematica ilha = estado.ilhas[i];
+                if (ilha == null) continue;
+
+                string nomeIlha = NomeBiomaDiario(ilha.bioma, ilha.id);
+                int puzzles = ilha.puzzlesResolvidos != null ? ilha.puzzlesResolvidos.Count : 0;
+                if (puzzles > 0)
+                {
+                    ConfigurarCartaoDiario(
+                        indice++,
+                        IconeTemaOuReserva("ic_xp", "martelo"),
+                        TemaUI.LataoBorda,
+                        Textos.F("hud.diario_puzzles_ilha", nomeIlha),
+                        TemaUI.TextoEscuro,
+                        Textos.F("hud.diario_puzzles", puzzles),
+                        destacado: true);
+                }
+
+                if (ilha.colecionaveis == null) continue;
+                for (int c = 0; c < ilha.colecionaveis.Count; c++)
+                {
+                    string idColecionavel = ilha.colecionaveis[c];
+                    if (string.IsNullOrEmpty(idColecionavel)) continue;
+
+                    bool ehPistaOuMapa =
+                        idColecionavel.IndexOf("pista", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        idColecionavel.IndexOf("mapa", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                    string rotulo = Textos.Tentar("colecionavel." + idColecionavel, out string texto) ? texto : idColecionavel;
+                    ConfigurarCartaoDiario(
+                        indice++,
+                        ehPistaOuMapa ? IconeTemaOuReserva("ic_diario", "folha") : IconeTemaOuReserva("ic_xp", "folha"),
+                        ehPistaOuMapa ? TemaUI.TextoEscuro : TemaUI.LataoBorda,
+                        rotulo,
+                        TemaUI.TextoEscuro,
+                        nomeIlha,
+                        destacado: !ehPistaOuMapa);
+                }
+            }
+
+            return indice;
+        }
+
+        private int PreencherAbaProgressoDiario(SistemaProgressao prog, int nivelAtual)
+        {
+            ConfigProgressao config = prog != null ? prog.Config : ConfigProgressao.Atual;
+            if (config == null || config.desbloqueios == null) return 0;
+
+            int indice = 0;
+            Color corBloqueado = Transparencia(TemaUI.TextoEscuro, 0.52f);
+            Color corIconeBloqueado = Transparencia(TemaUI.TextoEscuro, 0.42f);
+
+            for (int i = 0; i < config.desbloqueios.Length; i++)
+            {
+                DesbloqueioNivel marco = config.desbloqueios[i];
+                bool liberado = nivelAtual >= marco.nivel || (prog != null && prog.EstaDesbloqueado(marco.id));
+                string detalhe = liberado
+                    ? Textos.F("hud.diario_marco_liberado", marco.nivel)
+                    : Textos.F("hud.diario_marco_nivel", marco.nivel);
+
+                ConfigurarCartaoDiario(
+                    indice++,
+                    IconeMarcoDiario(marco.id),
+                    liberado ? TemaUI.LataoBorda : corIconeBloqueado,
+                    NomeDesbloqueio(marco),
+                    liberado ? TemaUI.TextoEscuro : corBloqueado,
+                    detalhe,
+                    destacado: liberado);
+            }
+
+            return indice;
+        }
+
+        private void ConfigurarCartaoDiario(
+            int indice,
+            Sprite spriteIcone,
+            Color corIcone,
+            string textoTitulo,
+            Color corTitulo,
+            string textoDetalhe,
+            bool destacado)
+        {
+            CartaoDiarioUI cartao = ObterCartaoDiario(indice);
+            if (cartao.destacado != destacado)
+            {
+                cartao.destacado = destacado;
+                EstiloUI.Aplicar(cartao.fundo, destacado ? Superficie.CartaoSelecionado : Superficie.Cartao);
+            }
+
+            cartao.icone.sprite = spriteIcone;
+            cartao.icone.color = corIcone;
+            cartao.titulo.text = textoTitulo;
+            cartao.titulo.color = corTitulo;
+            cartao.detalhe.text = textoDetalhe;
+
+            int coluna = indice & 1;
+            int linha = indice >> 1;
+            cartao.rect.anchoredPosition = new Vector2(coluna == 0 ? 308f : 924f, -54f - linha * 98f);
+            if (!cartao.objeto.activeSelf) cartao.objeto.SetActive(true);
+        }
+
+        private CartaoDiarioUI ObterCartaoDiario(int indice)
+        {
+            if (indice < cartoesDiario.Count) return cartoesDiario[indice];
+
+            Image fundo = Placa("Cartao diario " + indice, listaConteudoDiario, CimaEsquerda,
+                Vector2.zero, new Vector2(596f, 88f), Superficie.Cartao);
+            Image icone = Imagem("Icone", fundo.transform, new Vector2(0f, 0.5f), new Vector2(40f, 0f),
+                Vector2.one * 40f, IconeTemaOuReserva("ic_ilha", "folha"), TemaUI.TextoEscuro);
             icone.preserveAspect = true;
 
-            TextMeshProUGUI titulo = Texto("Titulo", fundo.transform, new Vector2(0f, 0.5f), new Vector2(316f, 15f), new Vector2(470f, 32f),
-                "", 23f, TemaUI.TextoEscuro, true, TextAlignmentOptions.MidlineLeft, false);
-            TextMeshProUGUI detalhe = Texto("Detalhe", fundo.transform, new Vector2(0f, 0.5f), new Vector2(316f, -16f), new Vector2(470f, 26f),
-                "", 18f, Transparencia(TemaUI.TextoEscuro, 0.76f), false, TextAlignmentOptions.MidlineLeft, false);
+            TextMeshProUGUI titulo = Texto("Titulo", fundo.transform, new Vector2(0f, 0.5f), new Vector2(328f, 14f),
+                new Vector2(492f, 42f), "", 21f, TemaUI.TextoEscuro, true, TextAlignmentOptions.MidlineLeft, false);
+            titulo.enableAutoSizing = true;
+            titulo.fontSizeMin = 14f;
+            titulo.fontSizeMax = 21f;
+            titulo.overflowMode = TextOverflowModes.Ellipsis;
+
+            TextMeshProUGUI detalhe = Texto("Detalhe", fundo.transform, new Vector2(0f, 0.5f), new Vector2(328f, -22f),
+                new Vector2(492f, 24f), "", 17f, Transparencia(TemaUI.TextoEscuro, 0.76f), false, TextAlignmentOptions.MidlineLeft, false);
+            detalhe.overflowMode = TextOverflowModes.Ellipsis;
 
             var novo = new CartaoDiarioUI
             {
                 objeto = fundo.gameObject,
                 rect = fundo.rectTransform,
+                fundo = fundo,
                 icone = icone,
                 titulo = titulo,
                 detalhe = detalhe,
             };
-            pool.Add(novo);
+            cartoesDiario.Add(novo);
             return novo;
+        }
+
+        private static Sprite IconeMarcoDiario(string idMarco)
+        {
+            if (string.IsNullOrEmpty(idMarco)) return IconeTemaOuReserva("ic_xp", "seta");
+            if (idMarco.StartsWith("ilha_", StringComparison.Ordinal)) return IconeTemaOuReserva("ic_ilha", "folha");
+            if (idMarco.StartsWith("aviao_", StringComparison.Ordinal)) return IconeTemaOuReserva("ic_aviao", "seta");
+            if (idMarco.StartsWith("piratas_", StringComparison.Ordinal)) return IconeTemaOuReserva("ic_navio", "vela");
+            if (string.Equals(idMarco, DesbloqueiosProgressao.FarolResgate, StringComparison.Ordinal))
+                return IconeTemaOuReserva("ic_sinalizador", "ancora");
+            return IconeTemaOuReserva("ic_xp", "seta");
         }
 
         private static string NomeBiomaDiario(string bioma, string idFallback)

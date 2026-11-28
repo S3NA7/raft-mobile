@@ -1,3 +1,4 @@
+using Jogo.Combate;
 using Jogo.Construcao;
 using Jogo.Core;
 using Jogo.Mundo;
@@ -137,6 +138,16 @@ namespace Jogo.Jogador
             // Impulso imediato para frente e leve giro de pulso: dá peso ao golpe.
             velocidadePosicao += new Vector3(-0.35f, 0.2f, 3.6f);
             velocidadeRotacao += new Vector3(45f, -65f, 55f);
+        }
+
+        /// <summary>Recuo curto por tipo de arma, retornando pelas molas já existentes.</summary>
+        public void Recuar(TipoArma tipo)
+        {
+            var config = ConfiguracaoCombate.Atual;
+            if (config == null) return;
+            RetornoArma retorno = config.Retorno(tipo);
+            velocidadePosicao += retorno.impulsoMao;
+            velocidadeRotacao += retorno.giroMao;
         }
 
         /// <summary>

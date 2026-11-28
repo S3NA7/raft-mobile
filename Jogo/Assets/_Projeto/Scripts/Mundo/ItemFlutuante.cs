@@ -6,6 +6,24 @@ using UnityEngine;
 
 namespace Jogo.Mundo
 {
+    /// <summary>Escolha pura da aparência: não depende da cena, da posição nem da ordem de criação.</summary>
+    public static class EntulhoVariante
+    {
+        public static bool ECaixote(int semente)
+        {
+            unchecked
+            {
+                uint hash = (uint)semente;
+                hash ^= hash >> 16;
+                hash *= 0x7feb352du;
+                hash ^= hash >> 15;
+                hash *= 0x846ca68bu;
+                hash ^= hash >> 16;
+                return hash % 3u == 2u;
+            }
+        }
+    }
+
     /// <summary>
     /// Um item solto no mundo: boiando no mar (entulho) ou parado no chão da ilha.
     /// Pode ser pego com o gancho (no mar) ou com o botão Usar (de perto).
@@ -17,6 +35,9 @@ namespace Jogo.Mundo
 
         public ItemDefinicao Definicao { get; private set; }
         public int Quantidade { get; private set; } = 1;
+
+        /// <summary>Semente deste entulho. Reutilize-a em Criar para reconstruir a mesma aparência.</summary>
+        public int SementeVisual { get; private set; }
 
         /// <summary>true = boia no mar; false = parado no chão (ilha).</summary>
         public bool Boiando { get; set; } = true;
@@ -30,6 +51,7 @@ namespace Jogo.Mundo
         private float fase;
         private string rotulo;
         private int versaoRotulo = -1;
+        private string chavePool;
         public int Prioridade => 100;
         public bool PodeInteragir(in ContextoInteracao contexto) => contexto.capacidades != null &&
             isActiveAndEnabled && !Preso && Definicao != null;
@@ -68,10 +90,17 @@ namespace Jogo.Mundo
         /// <summary>
         /// Põe um item no mundo: reaproveita um guardado do mesmo tipo ou monta um novo.
         /// Use sempre isto (e <see cref="Devolver"/>) em vez de criar/destruir.
+        /// Sem semente, nasce outro entulho; com semente, a variante é preservada mesmo em outra instância.
         /// </summary>
-        public static ItemFlutuante Criar(ItemDefinicao definicao, Vector3 posicao, int quantidade = 1)
+        public static ItemFlutuante Criar(ItemDefinicao definicao, Vector3 posicao, int quantidade = 1,
+            int? sementeVisual = null)
         {
-            GameObject objeto = pool.TentarPegar(definicao.id);
+            int semente = sementeVisual ?? Random.Range(0, int.MaxValue);
+            // Cada variante tem sua pilha: reutilizar não troca nem remonta o modelo.
+            // A chave constante evita concatenar strings a cada nascimento.
+            string chave = definicao.id == "barril" && EntulhoVariante.ECaixote(semente)
+                ? "barril:caixote" : definicao.id;
+            GameObject objeto = pool.TentarPegar(chave);
             ItemFlutuante item;
             if (objeto != null)
             {
@@ -80,10 +109,12 @@ namespace Jogo.Mundo
             }
             else
             {
-                objeto = FabricaVisual.CriarItem(definicao, posicao);
+                objeto = FabricaVisual.CriarItem(definicao, posicao, semente);
                 item = objeto.AddComponent<ItemFlutuante>();
                 MontadosDoZero++;
             }
+            item.SementeVisual = semente;
+            item.chavePool = chave;
             item.Configurar(definicao, quantidade);
             return item;
         }
@@ -99,7 +130,7 @@ namespace Jogo.Mundo
                 Destroy(gameObject); // sem tipo não dá para reaproveitar
                 return;
             }
-            pool.Devolver(Definicao.id, gameObject);
+            pool.Devolver(chavePool ?? Definicao.id, gameObject);
         }
 
         public void Configurar(ItemDefinicao definicao, int quantidade)

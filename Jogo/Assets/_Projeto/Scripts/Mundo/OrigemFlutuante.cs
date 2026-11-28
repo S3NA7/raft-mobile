@@ -20,6 +20,9 @@ namespace Jogo.Mundo
         /// <summary>Permite medir o mesmo instante antes e depois da troca de coordenadas.</summary>
         public static event Action<Vector3> AntesDeRecentrar;
 
+        /// <summary>Provas: todas as posições guardadas pelos inscritos em Recentrou já foram corrigidas.</summary>
+        public static event Action<Vector3> DepoisDeRecentrar;
+
         private static OrigemMundo origem;
         /// <summary>Raízes de cenas aditivas (ilhas, E4) que também devem ser deslocadas (GDD 0.1).</summary>
         private static readonly List<Transform> raizesRegistradas = new List<Transform>(8);
@@ -28,6 +31,8 @@ namespace Jogo.Mundo
         private readonly List<CharacterController> controladores = new List<CharacterController>(64);
         private readonly List<CharacterController> religar = new List<CharacterController>(64);
         private readonly List<LineRenderer> linhas = new List<LineRenderer>(64);
+        private readonly List<TrailRenderer> rastros = new List<TrailRenderer>(32);
+        private Vector3[] pontosRastro = new Vector3[256];
         private Transform jangada;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -36,6 +41,7 @@ namespace Jogo.Mundo
             Instancia = null;
             Recentrou = null;
             AntesDeRecentrar = null;
+            DepoisDeRecentrar = null;
             raizesRegistradas.Clear();
             Restaurar(0d, 0d);
         }
@@ -97,7 +103,8 @@ namespace Jogo.Mundo
 
         private void Recentrar(Vector3 deslocamento)
         {
-            Scene cena = SceneManager.GetActiveScene();
+            // A cena dona da partida continua sendo a base mesmo se uma ilha virar a cena ativa.
+            Scene cena = gameObject.scene;
             AntesDeRecentrar?.Invoke(deslocamento);
             // Sobrecargas com List reutilizam memória; não usamos arrays nem buscas globais por quadro.
             cena.GetRootGameObjects(raizes);
@@ -106,7 +113,9 @@ namespace Jogo.Mundo
             {
                 Transform extra = raizesRegistradas[i];
                 if (extra == null) { raizesRegistradas.RemoveAt(i); continue; }
-                if (extra.gameObject.scene != cena) raizes.Add(extra.gameObject);
+                // Uma raiz registrada pode ter sido anexada a outra hierarquia desde o registro.
+                // Nesse caso a raiz superior já a desloca: nunca mover o mesmo objeto duas vezes.
+                if (extra.parent == null && extra.gameObject.scene != cena) raizes.Add(extra.gameObject);
             }
             religar.Clear();
             try
@@ -136,6 +145,17 @@ namespace Jogo.Mundo
                         for (int k = 0; k < linha.positionCount; k++)
                             linha.SetPosition(k, linha.GetPosition(k) + deslocamento);
                     }
+                    // TrailRenderer guarda o histórico em coordenadas mundiais (sinalizador/balas).
+                    raiz.GetComponentsInChildren(true, rastros);
+                    for (int j = 0; j < rastros.Count; j++)
+                    {
+                        TrailRenderer rastro = rastros[j];
+                        if (rastro.positionCount > pontosRastro.Length)
+                            Array.Resize(ref pontosRastro, Mathf.NextPowerOfTwo(rastro.positionCount));
+                        int quantidade = rastro.GetPositions(pontosRastro);
+                        for (int k = 0; k < quantidade; k++)
+                            rastro.SetPosition(k, pontosRastro[k] + deslocamento);
+                    }
                 }
                 origem.Acumular(deslocamento);
                 EnviarOrigemParaShader();
@@ -148,6 +168,7 @@ namespace Jogo.Mundo
                 Physics.SyncTransforms();
             }
             Recentrou?.Invoke(deslocamento);
+            DepoisDeRecentrar?.Invoke(deslocamento);
         }
     }
 }
