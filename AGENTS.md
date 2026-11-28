@@ -9,10 +9,20 @@ Escreva tudo em **português**: o dono do projeto (Arthur) não entende inglês 
 - Projeto Unity: `C:\RAFT-MOBILE\Jogo` (é onde ficam `Assets`, `Packages` e `ProjectSettings`)
 - Plano detalhado de design, marcos e testes: **Plano-do-jogo.md**. Este AGENTS.md resume as decisões e define as regras de trabalho. Em caso de conflito sobre design, vale o Plano-do-jogo.md (exceto o conteúdo da expansão, que segue o GDD.md). Sobre regras de trabalho, vale este arquivo.
 - **GDD.md** (raiz): design e arquitetura da **expansão**. Vale para o conteúdo da expansão e, **onde houver conflito, substitui as seções 8 a 11 do Plano-do-jogo.md** (catálogo de conteúdo, progressão, história e camadas C3 em diante). **Nenhum código da expansão** antes de o Arthur aprovar o GDD e responder as decisões da seção 27 dele; depois disso, o trabalho começa pela **fase E1** (seção 25 do GDD). (registrado em 22/11/2026, a pedido do Arthur.)
-- **Fase atual: polimento** — **Plano-polimento.md** (tarefas P0 a P9). Vem antes de tudo; ver a seção abaixo.
+- **Rodada atual (28/11/2026): MELHORIAS** — **Plano-melhorias.md** (tarefas M0 a M6, 7 portões). Os ajustes da seção 0 dele valem por cima do resto. **Nada novo entra até o Arthur aprovar o Portão 6.** Ver a seção abaixo.
+- Fase anterior de polimento: **Plano-polimento.md** (tarefas P0 a P9).
 - Diário do que já foi feito: **NOTAS.md**. Ferramentas do terminal: **ferramentas/COMO-USAR.md**. Créditos e licenças: **CREDITOS.md**.
 
-## Fase atual: POLIMENTO (decisão do Arthur, 22/11/2026)
+## Rodada atual: MELHORIAS (decisão do Arthur, 28/11/2026)
+
+- **Plano:** **Plano-melhorias.md** (plano técnico do Gemini, M0 a M6, com 23 tarefas e 7 portões). A **seção 0** dele (ajustes do Claude do PC) vale por cima do resto.
+- **Escopo:** melhorar o que já existe. **Nenhuma funcionalidade nova até o Arthur aprovar o Portão 6** (os sons essenciais do M2-04 entram, porque os ganchos já existem).
+- **Quem trabalha:** Claude Code e Antigravity, cada um no seu território de arquivos (seção 2 do plano; o `pt-BR.json` e o `EstadoJogo.cs` são só do Claude Code).
+- **Sem revisão cruzada, com prova obrigatória:** a tarefa só fecha quando o critério de pronto foi provado com a ferramenta indicada, com o número medido anotado no NOTAS.md. Se a prova falhar, a tarefa continua aberta.
+- **Commits:** um por tarefa, com o código (ex.: `M0-01: Ilha Vulcão montada`), e `[x]` no Plano-melhorias.md.
+- **Portões:** parar em cada um e mostrar ao Arthur os prints antes e depois lado a lado e os números medidos. Medições no S24 FE: juntar tudo numa ida só e chamar o Arthur.
+
+## Fase anterior: POLIMENTO (decisão do Arthur, 22/11/2026)
 
 > **Atualização (22/11/2026, Arthur):** a Frente 2 foi aprovada. Agora andam **em paralelo**: o **P7** (sensação), as **otimizações do P9** (atlas da interface e malhas combinadas da jangada) e a **E1** do GDD (v1.1: E1a save/pausa/eventos/origem → E1b dano/interação/itens → E1c protótipo técnico no S24 FE). A E1 é refatoração: o jogo continua igual por fora. Cada IA trabalha só nos arquivos combinados no pedido dela.
 
