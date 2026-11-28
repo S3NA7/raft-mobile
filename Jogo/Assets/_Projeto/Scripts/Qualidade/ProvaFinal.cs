@@ -75,6 +75,13 @@ namespace Jogo.Qualidade
             rel.AppendLine($"resgatado (modo livre): {(concluido ? "SIM" : "NÃO")}; aviões e piratas liberados de novo: {(liberou ? "SIM" : "NÃO")}");
             ok &= concluido && liberou;
 
+            // A tela do resgate abre sozinha uns 4 s depois (e pausa o jogo: espera em tempo real).
+            yield return new WaitForSecondsRealtime(5.5f);
+            var hud = FindAnyObjectByType<Jogo.UI.HUD>();
+            bool tela = hud != null && hud.FinalAberto && PausaJogo.Pausado;
+            rel.AppendLine($"tela do resgate abriu e pausou: {(tela ? "SIM" : "NÃO")}");
+            ok &= tela;
+
             Directory.CreateDirectory(PastaLogs);
             File.WriteAllText(Path.Combine(PastaLogs, "prova-final.txt"), rel.ToString(), new UTF8Encoding(false));
             Debug.Log("[ProvaFinal] " + rel.ToString().TrimEnd().Replace("\n", " | "));

@@ -461,6 +461,30 @@
                        "texto":  "Obsidiana"
                    },
                    {
+                       "chave":  "final.titulo",
+                       "texto":  "Resgatado!"
+                   },
+                   {
+                       "chave":  "final.frase",
+                       "texto":  "Depois de tanto mar, alguém finalmente te viu."
+                   },
+                   {
+                       "chave":  "final.estatisticas",
+                       "texto":  "{0} dias no mar  ·  nível {1}\n{2} ilhas visitadas  ·  {3} colecionáveis\n{4} itens puxados do mar  ·  {5} ataques de tubarão repelidos\n{6} receitas aprendidas"
+                   },
+                   {
+                       "chave":  "final.continuar",
+                       "texto":  "Continuar no modo livre"
+                   },
+                   {
+                       "chave":  "final.creditos",
+                       "texto":  "Créditos"
+                   },
+                   {
+                       "chave":  "final.modo_livre",
+                       "texto":  "Modo livre: o mar continua seu"
+                   },
+                   {
                        "chave":  "aviso.sem_ar",
                        "texto":  "Sem ar! Suba"
                    },

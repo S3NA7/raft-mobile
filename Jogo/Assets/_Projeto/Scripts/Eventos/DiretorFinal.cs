@@ -26,6 +26,9 @@ namespace Jogo.Eventos
         private const float VelocidadeBote = 4f;
 
         public static DiretorFinal Instancia { get; private set; }
+
+        /// <summary>Uma vez, ao concluir o resgate (a HUD abre a tela final).</summary>
+        public static event Action Resgatado;
         public EtapaFinal Etapa => etapa;
         public int SinaisVistos => sinais;
 
@@ -39,7 +42,11 @@ namespace Jogo.Eventos
         private ConfigFinal config = ConfigFinal.Padrao;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reiniciar() => Instancia = null;
+        private static void Reiniciar()
+        {
+            Instancia = null;
+            Resgatado = null;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AoAbrir()
@@ -162,6 +169,7 @@ namespace Jogo.Eventos
                     if (SistemaProgressao.Instancia != null) SistemaProgressao.Instancia.GanharXP("final", 500, "final/resgate");
                     partida.Avisar(Textos.T("final.resgatado"));
                     partida.Salvar();
+                    Resgatado?.Invoke();
                     break;
             }
         }

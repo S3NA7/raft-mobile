@@ -38,7 +38,7 @@ Material:
     - _BumpScale: 1
     - _Cull: 2
     - _Faixas: 3
-    - _OndulacaoFase: 0
+    - _OndulacaoFase: 4.4462333
     - _OndulacaoForca: 0.26
     - _OndulacaoFrequencia: 2.4
     - _OndulacaoIntensidade: 1.15

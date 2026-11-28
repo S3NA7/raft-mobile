@@ -136,6 +136,8 @@ namespace Jogo.Core
         public bool concluido;
         /// <summary>Depuração e testes: o farol conta como construído e ligado sem a estação.</summary>
         public bool farolForcado;
+        /// <summary>A tela do resgate já foi mostrada (não reabre).</summary>
+        public bool telaVista;
     }
 
     [Serializable]

@@ -94,6 +94,7 @@ namespace Jogo.Qualidade
                 Par("Navio pirata agora", () => { if (Jogo.Eventos.DiretorEncontros.Instancia != null) Jogo.Eventos.DiretorEncontros.Instancia.ForcarNavioAgora(); }),
                 Par("Render navio", () => { if (Jogo.Eventos.DiretorEncontros.Instancia != null) Jogo.Eventos.DiretorEncontros.Instancia.RenderNavioAtivo(); }),
                 Par("Final: farol + noite", () => { if (Jogo.Eventos.DiretorFinal.Instancia != null) Jogo.Eventos.DiretorFinal.Instancia.DepuracaoLigarFarol(); }),
+                Par("Ver tela do resgate", () => { var hud = FindAnyObjectByType<Jogo.UI.HUD>(); if (hud != null) hud.AbrirTelaFinal(); }),
                 Par("Fechar", AlternarPainel),
             };
 

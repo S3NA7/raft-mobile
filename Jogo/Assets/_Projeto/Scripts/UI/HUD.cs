@@ -99,6 +99,7 @@ namespace Jogo.UI
             CriarPainelMochila();
             CriarPainelMenu();
             CriarPainelDiario();
+            CriarPainelFinal(); // E12: tela do resgate
         }
 
         private void Start()
@@ -136,6 +137,7 @@ namespace Jogo.UI
             AtualizarNivel();
             AtualizarCalor();
             AtualizarOxigenio();
+            AtualizarFinal();
             AtualizarAcoes();
             AtualizarFerramentas();
             AtualizarAlerta();
@@ -464,7 +466,7 @@ namespace Jogo.UI
 
         private void AtualizarBloqueio()
         {
-            bool pausaAtiva = painelMenu.Visivel || (painelDiario != null && painelDiario.Visivel);
+            bool pausaAtiva = painelMenu.Visivel || (painelDiario != null && painelDiario.Visivel) || FinalAberto;
             bool bloquear = painelMochila.Visivel || pausaAtiva;
             if (bloquear != bloqueioAnterior)
             {
