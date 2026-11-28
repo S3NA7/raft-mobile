@@ -44,6 +44,7 @@ namespace Jogo.Ferramentas
 
         public const string CaminhoCena = Raiz + "/Cenas/Ilha_Pirata.unity";
         private const string PastaModelosFbx = Raiz + "/Modelos/IlhaPirata";
+        private const string PastaModelosAssados = PastaModelosFbx + "/Assados";
         private const string PastaPrefabs = Raiz + "/Resources/Modelos/IlhaPirata";
         private const string PastaMateriais = Raiz + "/Materiais/IlhaPirata";
         private const string PastaItens = Raiz + "/Resources/Itens";
@@ -153,6 +154,9 @@ namespace Jogo.Ferramentas
         /// <summary>Monta prefabs, itens, receitas, terreno, cena Ilha_Pirata.unity, bioma e Build Settings.</summary>
         public static void Montar()
         {
+            // M1-06: garante que os modelos CC0 (KayKit, Quaternius e Kenney) e os materiais do bioma estejam importados.
+            ImportarPacotesCC0.GarantirImportados();
+
             Shader shaderToon = Shader.Find("Jogo/Toon")
                 ?? AssetDatabase.LoadAssetAtPath<Shader>(Raiz + "/Shaders/Toon.shader");
             if (shaderToon == null)
@@ -165,16 +169,24 @@ namespace Jogo.Ferramentas
 
             GarantirPasta(Raiz + "/Cenas");
             GarantirPasta(PastaModelosFbx);
+            GarantirPasta(PastaModelosAssados);
             GarantirPasta(PastaPrefabs);
             GarantirPasta(PastaMateriais);
             GarantirPasta(PastaItens);
             GarantirPasta(PastaReceitas);
             GarantirPasta(PastaBiomas);
 
-            // 1. Materiais compartilhados
+            // 1. Materiais compartilhados (4 materiais Jogo/Toon de superfície: Terreno, CorDeVertice, KayKit_Pirata, Kenney_pirate-kit + AlgaPirata submersa)
             Material matCorVertice = ObterMaterialCorDeVertice(shaderToon);
             Material matTerreno = ObterMaterialTerreno(shaderToon);
             Material matAlga = ObterMaterialAlga(shaderToon);
+            Material matKayKit = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesCC0.CaminhoMatKayKitPirata);
+            if (matKayKit == null)
+                throw new InvalidOperationException($"{Marca} Material ausente: {ImportarPacotesCC0.CaminhoMatKayKitPirata}");
+            Material matKenneyPirate = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesCC0.CaminhoMatKenneyPirate);
+            if (matKenneyPirate == null)
+                throw new InvalidOperationException($"{Marca} Material ausente: {ImportarPacotesCC0.CaminhoMatKenneyPirate}");
+
             Material matBrilho = ObterMaterialEmissivo(
                 CaminhoMatBrilho, shaderEmissivo, "BrilhoPirata",
                 new Color(0.98f, 0.78f, 0.24f, 1f), new Color(1.00f, 0.96f, 0.72f, 1f),
@@ -186,8 +198,9 @@ namespace Jogo.Ferramentas
                 intensidade: 2.15f, rolagem: new Vector4(0.04f, 0.18f, 2.0f, 2.0f),
                 ruidoForca: 0.48f, ruidoEscala: 3.2f, pulsoVel: 2.6f, pulsoAmp: 0.20f, borda: 0.55f);
 
-            // 2. Prefabs dos 34 FBX (com fallback placeholder se algum FBX faltar) + prefabs auxiliares
-            int prefabsFbx = MontarPrefabsPirata(matCorVertice, matAlga, out int placeholders);
+            // 2. Prefabs base (Ruínas do Forte e Palmeiras substituídos por CC0) + prefabs CC0 extras + auxiliares
+            int prefabsFbx = MontarPrefabsPirata(matCorVertice, matAlga, matKayKit, matKenneyPirate, out int placeholders);
+            int prefabsCC0 = CriarPrefabsCC0Pirata(matCorVertice, matKayKit, matKenneyPirate);
             CriarPrefabsAuxiliares(matCorVertice, matMarca, matBrilho);
 
             // 3. Itens (v2), Blueprints e Receitas (roupa térmica + besta com precisaBlueprint = true)
@@ -208,13 +221,14 @@ namespace Jogo.Ferramentas
             AdicionarCenaNaBuild(CaminhoCena);
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"{Marca} Concluído: {prefabsFbx} prefabs FBX (+{placeholders} placeholders) em {PastaPrefabs}, " +
+            Debug.Log($"{Marca} Concluído: {prefabsFbx} prefabs base (+{placeholders} placeholders) + {prefabsCC0} prefabs CC0 em {PastaPrefabs}, " +
                       $"itens/receitas, bioma {CaminhoBioma} e cena {CaminhoCena}.");
         }
 
-        // ==================== 1. Prefabs dos 34 FBX ====================
+        // ==================== 1. Prefabs dos 34 FBX + CC0 (M1-06) ====================
 
-        private static int MontarPrefabsPirata(Material matCorVertice, Material matAlga, out int placeholders)
+        private static int MontarPrefabsPirata(Material matCorVertice, Material matAlga,
+            Material matKayKit, Material matKenneyPirate, out int placeholders)
         {
             int feitos = 0;
             placeholders = 0;
@@ -222,6 +236,39 @@ namespace Jogo.Ferramentas
             for (int i = 0; i < ModelosPirata.Length; i++)
             {
                 SpecFbx spec = ModelosPirata[i];
+
+                // M1-06: substitui os muros cinza lisos do forte e as palmeiras magras por modelos CC0 estilizados.
+                if (spec.Nome == "RuinaMuro_A")
+                {
+                    CriarPrefabRuinaMuroACC0(matKayKit);
+                    feitos++;
+                    continue;
+                }
+                if (spec.Nome == "RuinaMuro_B")
+                {
+                    CriarPrefabRuinaMuroBCC0(matKayKit);
+                    feitos++;
+                    continue;
+                }
+                if (spec.Nome == "RuinaArco")
+                {
+                    CriarPrefabRuinaArcoCC0(matKayKit);
+                    feitos++;
+                    continue;
+                }
+                if (spec.Nome == "TorreForte")
+                {
+                    CriarPrefabTorreForteCC0(matKayKit);
+                    feitos++;
+                    continue;
+                }
+                if (spec.Nome == "PalmeiraTorta")
+                {
+                    CriarPrefabPalmeiraCC0("PalmeiraTorta", "palm-detailed-bend", matKenneyPirate, alturaAlvo: 6.8f);
+                    feitos++;
+                    continue;
+                }
+
                 string caminhoFbx = PastaModelosFbx + "/" + spec.Nome + ".fbx";
                 Material matUsado = spec.UsarAlgaOndulada ? matAlga : matCorVertice;
 
@@ -287,6 +334,458 @@ namespace Jogo.Ferramentas
             }
 
             return feitos;
+        }
+
+        private static void CriarPrefabRuinaMuroACC0(Material matKayKit)
+        {
+            GameObject fbxMuro = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("wall_cracked"));
+            GameObject fbxPilar = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("pillar"));
+            GameObject fbxEntulho = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("rubble_half"));
+
+            var raiz = new GameObject("RuinaMuro_A");
+            try
+            {
+                InstanciarNormalizadoBox(fbxMuro, raiz.transform, "Muro_KayKit", matKayKit,
+                    new Vector3(4.06f, 3.25f, 1.02f), Vector3.zero, Vector3.zero, sombra: true);
+                InstanciarNormalizadoBox(fbxPilar, raiz.transform, "Pilar_KayKit", matKayKit,
+                    new Vector3(0.92f, 3.55f, 1.16f), new Vector3(-1.92f, 0f, 0f), Vector3.zero, sombra: true);
+                InstanciarNormalizadoBox(fbxEntulho, raiz.transform, "Entulho_KayKit", matKayKit,
+                    new Vector3(1.40f, 0.58f, 1.15f), new Vector3(1.10f, -0.04f, 0.52f), new Vector3(0f, 22f, 0f), sombra: false);
+
+                AplicarColisorSimples(raiz, TipoColisorPrefab.MuroReto);
+                LimparFlagsStatic(raiz);
+                SalvarPrefabPirata(raiz, "RuinaMuro_A");
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        private static void CriarPrefabRuinaMuroBCC0(Material matKayKit)
+        {
+            GameObject fbxQuebrado = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("wall_broken"));
+            GameObject fbxEntulho = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("rubble_large"));
+
+            var raiz = new GameObject("RuinaMuro_B");
+            try
+            {
+                InstanciarNormalizadoBox(fbxQuebrado, raiz.transform, "MuroQuebrado_KayKit", matKayKit,
+                    new Vector3(4.08f, 3.05f, 1.02f), Vector3.zero, Vector3.zero, sombra: true);
+                InstanciarNormalizadoBox(fbxEntulho, raiz.transform, "EntulhoBrecha_KayKit", matKayKit,
+                    new Vector3(1.80f, 0.72f, 1.35f), new Vector3(0.15f, -0.06f, 0.35f), new Vector3(0f, 15f, 0f), sombra: false);
+
+                AplicarColisorSimples(raiz, TipoColisorPrefab.MuroBrecha);
+                LimparFlagsStatic(raiz);
+                SalvarPrefabPirata(raiz, "RuinaMuro_B");
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        private static void CriarPrefabRuinaArcoCC0(Material matKayKit)
+        {
+            GameObject fbxArco = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("wall_arched"));
+            GameObject fbxPilar = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("pillar_decorated"));
+            GameObject fbxEstandarte = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("banner_patternA_red"));
+
+            var raiz = new GameObject("RuinaArco");
+            try
+            {
+                InstanciarNormalizadoBox(fbxArco, raiz.transform, "Arco_KayKit", matKayKit,
+                    new Vector3(4.06f, 3.85f, 1.08f), Vector3.zero, Vector3.zero, sombra: true, removerPortas: true);
+                InstanciarNormalizadoBox(fbxPilar, raiz.transform, "PilarEsq_KayKit", matKayKit,
+                    new Vector3(0.96f, 4.10f, 1.24f), new Vector3(-1.82f, 0f, 0f), Vector3.zero, sombra: true);
+                InstanciarNormalizadoBox(fbxPilar, raiz.transform, "PilarDir_KayKit", matKayKit,
+                    new Vector3(0.96f, 4.10f, 1.24f), new Vector3(1.82f, 0f, 0f), Vector3.zero, sombra: true);
+                InstanciarNormalizadoBox(fbxEstandarte, raiz.transform, "Estandarte_KayKit", matKayKit,
+                    new Vector3(0.75f, 1.55f, 0.22f), new Vector3(-1.82f, 1.65f, -0.66f), new Vector3(0f, 180f, 0f), sombra: false);
+
+                AplicarColisorSimples(raiz, TipoColisorPrefab.ArcoForte);
+                LimparFlagsStatic(raiz);
+                SalvarPrefabPirata(raiz, "RuinaArco");
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        private static void CriarPrefabTorreForteCC0(Material matKayKit)
+        {
+            GameObject fbxArco = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("wall_arched"));
+            GameObject fbxJanela = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("wall_archedwindow_open"));
+            GameObject fbxMuro = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("wall_cracked"));
+            GameObject fbxQuebrado = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("wall_broken"));
+            GameObject fbxMeio = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("wall_half"));
+            GameObject fbxPilar = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("pillar_decorated"));
+            GameObject fbxPiso = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("floor_tile_large"));
+
+            var raiz = new GameObject("TorreForte");
+            try
+            {
+                // Piso de lajes de pedra no interior da torre (y = 0..0.14 m)
+                InstanciarNormalizadoBox(fbxPiso, raiz.transform, "PisoTorre_KayKit", matKayKit,
+                    new Vector3(4.50f, 0.16f, 4.50f), Vector3.zero, Vector3.zero, sombra: false);
+
+                // 1º andar: portal em +Z aberto (para o Cofre do Capitão!), janelas nas laterais e parede forte atrás
+                InstanciarNormalizadoBox(fbxArco, raiz.transform, "Frente_Arco", matKayKit,
+                    new Vector3(4.40f, 3.65f, 0.88f), new Vector3(0f, 0f, 2.12f), Vector3.zero, sombra: true, removerPortas: true);
+                InstanciarNormalizadoBox(fbxMuro, raiz.transform, "Fundo_Muro", matKayKit,
+                    new Vector3(4.40f, 3.65f, 0.88f), new Vector3(0f, 0f, -2.12f), Vector3.zero, sombra: true);
+                InstanciarNormalizadoBox(fbxJanela, raiz.transform, "LadoOeste", matKayKit,
+                    new Vector3(4.40f, 3.65f, 0.88f), new Vector3(-2.12f, 0f, 0f), new Vector3(0f, 90f, 0f), sombra: true);
+                InstanciarNormalizadoBox(fbxJanela, raiz.transform, "LadoLeste", matKayKit,
+                    new Vector3(4.40f, 3.65f, 0.88f), new Vector3(2.12f, 0f, 0f), new Vector3(0f, 90f, 0f), sombra: true);
+
+                // 2º andar em ruínas (silhueta recortada legível a 120 m do mar)
+                InstanciarNormalizadoBox(fbxQuebrado, raiz.transform, "TopoFundo", matKayKit,
+                    new Vector3(4.40f, 2.35f, 0.86f), new Vector3(0f, 3.55f, -2.12f), Vector3.zero, sombra: true);
+                InstanciarNormalizadoBox(fbxQuebrado, raiz.transform, "TopoOeste", matKayKit,
+                    new Vector3(4.40f, 2.20f, 0.86f), new Vector3(-2.12f, 3.55f, 0f), new Vector3(0f, 90f, 0f), sombra: true);
+                InstanciarNormalizadoBox(fbxMeio, raiz.transform, "TopoFrente", matKayKit,
+                    new Vector3(4.40f, 1.85f, 0.86f), new Vector3(0f, 3.55f, 2.12f), Vector3.zero, sombra: true);
+                InstanciarNormalizadoBox(fbxMeio, raiz.transform, "TopoLeste", matKayKit,
+                    new Vector3(4.40f, 1.75f, 0.86f), new Vector3(2.12f, 3.55f, 0f), new Vector3(0f, 90f, 0f), sombra: true);
+
+                // 4 pilares de canto robustos amarrando a torre
+                Vector3[] cantos =
+                {
+                    new Vector3(-2.15f, 0f, -2.15f),
+                    new Vector3( 2.15f, 0f, -2.15f),
+                    new Vector3(-2.15f, 0f,  2.15f),
+                    new Vector3( 2.15f, 0f,  2.15f),
+                };
+                for (int c = 0; c < cantos.Length; c++)
+                {
+                    float altPilar = c < 2 ? 6.05f : 5.45f;
+                    InstanciarNormalizadoBox(fbxPilar, raiz.transform, $"PilarCanto_{c + 1}", matKayKit,
+                        new Vector3(1.06f, altPilar, 1.06f), cantos[c], Vector3.zero, sombra: true);
+                }
+
+                AplicarColisorSimples(raiz, TipoColisorPrefab.TorreOca);
+                LimparFlagsStatic(raiz);
+                SalvarPrefabPirata(raiz, "TorreForte");
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        private static void CriarPrefabPalmeiraCC0(string nomePrefab, string arquivoKenneyPirate,
+            Material matKenneyPirate, float alturaAlvo)
+        {
+            GameObject fbx = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxKenneyPirate(arquivoKenneyPirate));
+            var raiz = new GameObject(nomePrefab);
+            try
+            {
+                InstanciarNormalizadoUniforme(fbx, raiz.transform, "Malha_Kenney", matKenneyPirate, alturaAlvo, sombra: true);
+                AplicarColisorSimples(raiz, TipoColisorPrefab.CapsulaPalmeira);
+                LimparFlagsStatic(raiz);
+                SalvarPrefabPirata(raiz, nomePrefab);
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        private static int CriarPrefabsCC0Pirata(Material matCorVertice, Material matKayKit, Material matKenneyPirate)
+        {
+            int feitos = 0;
+
+            // 1. 5 Falésias/Rochedos Quaternius normalizados (4,4 m) com cor de vértice calcário quente -> CorDeVertice.mat
+            Color pedraSombra = CorLinear(0x69, 0x62, 0x54);
+            Color pedraBase = CorLinear(0xAB, 0xA1, 0x8B);
+            Color pedraLuz = CorLinear(0xD2, 0xC9, 0xB3);
+            for (int i = 1; i <= 5; i++)
+            {
+                CriarPrefabMalhaAssada(
+                    ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_" + i),
+                    "RochedoPirata_" + i,
+                    tamanhoAlvo: 4.4f,
+                    pedraSombra, pedraBase, pedraLuz,
+                    semente: 810 + i * 71,
+                    matCorVertice, comColisor: true, sombra: true);
+                feitos++;
+            }
+
+            // 2. Vegetação tropical sólida Kenney Nature assada em cor de vértice -> CorDeVertice.mat (0 mat extra!)
+            Color vegSombra = CorLinear(0x32, 0x4A, 0x22);
+            Color vegBase = CorLinear(0x56, 0x7A, 0x34);
+            Color vegLuz = CorLinear(0x88, 0xA8, 0x48);
+            CriarPrefabMalhaAssada(ImportarPacotesCC0.CaminhoFbxKenneyNature("plant_bush"),
+                "ArbustoPirata_P", 1.35f, vegSombra, vegBase, vegLuz, 861, matCorVertice, comColisor: false, sombra: false);
+            CriarPrefabMalhaAssada(ImportarPacotesCC0.CaminhoFbxKenneyNature("plant_bushLarge"),
+                "ArbustoPirata_G", 2.20f, vegSombra, vegBase, vegLuz, 867, matCorVertice, comColisor: false, sombra: true);
+            CriarPrefabMalhaAssada(ImportarPacotesCC0.CaminhoFbxKenneyNature("grass_large"),
+                "CapimPirata_CC0", 0.95f, vegSombra, vegBase, CorLinear(0xA4, 0xB8, 0x56), 877, matCorVertice, comColisor: false, sombra: false);
+            feitos += 3;
+
+            // 3. Palmeira reta extra + Cais quebrado + Barco a remo (Kenney Pirate Kit, material único Kenney_pirate-kit)
+            CriarPrefabPalmeiraCC0("PalmeiraRetaPirata", "palm-detailed-straight", matKenneyPirate, alturaAlvo: 6.2f);
+            CriarPrefabCaisCaminhavel("CaisGrandePirata", "structure-platform-dock", matKenneyPirate, larguraAlvo: 4.1f);
+            CriarPrefabCaisCaminhavel("CaisPequenoPirata", "structure-platform-dock-small", matKenneyPirate, larguraAlvo: 3.1f);
+            CriarPrefabCC0Simples(ImportarPacotesCC0.CaminhoFbxKenneyPirate("structure-roof"), "AbrigoCaisPirata", matKenneyPirate, 4.2f, comColisor: false, sombra: true);
+            CriarPrefabCC0Simples(ImportarPacotesCC0.CaminhoFbxKenneyPirate("boat-row-small"), "BarcoRemoPirata", matKenneyPirate, 3.1f, comColisor: true, sombra: true);
+            feitos += 5;
+
+            // 4. Escada, entulho, pilares e barris/caixotes KayKit Dungeon (material único KayKit_Pirata)
+            CriarPrefabCC0Simples(ImportarPacotesCC0.CaminhoFbxDungeon("stairs_wide"), "EscadaFortePirata", matKayKit, 3.8f, comColisor: false, sombra: true);
+            CriarPrefabCC0Simples(ImportarPacotesCC0.CaminhoFbxDungeon("wall_half"), "MuretaFortePirata", matKayKit, 3.0f, comColisor: true, sombra: true);
+            CriarPrefabCC0Simples(ImportarPacotesCC0.CaminhoFbxDungeon("pillar_decorated"), "PilarFortePirata", matKayKit, 3.2f, comColisor: true, sombra: true);
+            CriarPrefabCC0Simples(ImportarPacotesCC0.CaminhoFbxDungeon("rubble_large"), "EntulhoForte_G", matKayKit, 2.3f, comColisor: true, sombra: true);
+            CriarPrefabCC0Simples(ImportarPacotesCC0.CaminhoFbxDungeon("rubble_half"), "EntulhoForte_M", matKayKit, 1.4f, comColisor: false, sombra: false);
+            CriarPrefabCC0Simples(ImportarPacotesCC0.CaminhoFbxDungeon("barrel_large"), "BarrilPirataCC0", matKayKit, 1.05f, comColisor: true, sombra: true);
+            CriarPrefabCC0Simples(ImportarPacotesCC0.CaminhoFbxDungeon("crates_stacked"), "CaixotesPirataCC0", matKayKit, 1.65f, comColisor: true, sombra: true);
+            feitos += 7;
+
+            return feitos;
+        }
+
+        private static void CriarPrefabCaisCaminhavel(string nomePrefab, string arquivoKenneyPirate, Material mat, float larguraAlvo)
+        {
+            GameObject fbx = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxKenneyPirate(arquivoKenneyPirate));
+            var raiz = new GameObject(nomePrefab);
+            try
+            {
+                InstanciarNormalizadoUniforme(fbx, raiz.transform, "Malha_Cais", mat, larguraAlvo, sombra: true);
+                Bounds b = LimitesLocais(raiz);
+                // Colisor plano no tablado superior do cais para o jogador caminhar por cima sem tropeçar!
+                AdicionarCaixaColisor(raiz,
+                    new Vector3(b.center.x, b.max.y - 0.14f, b.center.z),
+                    new Vector3(b.size.x * 0.94f, 0.28f, b.size.z * 0.94f));
+                LimparFlagsStatic(raiz);
+                SalvarPrefabPirata(raiz, nomePrefab);
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        private static void CriarPrefabCC0Simples(string caminhoFbx, string nomePrefab, Material mat,
+            float maiorDimensaoAlvo, bool comColisor, bool sombra)
+        {
+            GameObject fbx = CarregarFbxObrigatorio(caminhoFbx);
+            var raiz = new GameObject(nomePrefab);
+            try
+            {
+                InstanciarNormalizadoUniforme(fbx, raiz.transform, "Malha_CC0", mat, maiorDimensaoAlvo, sombra);
+                if (comColisor)
+                {
+                    Bounds b = LimitesLocais(raiz);
+                    if (b.size.sqrMagnitude > 1e-4f)
+                        AdicionarCaixaColisor(raiz, b.center, b.size * 0.84f);
+                }
+                LimparFlagsStatic(raiz);
+                SalvarPrefabPirata(raiz, nomePrefab);
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        private static GameObject CarregarFbxObrigatorio(string caminhoFbx)
+        {
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(caminhoFbx);
+            if (fbx == null)
+                throw new InvalidOperationException($"{Marca} FBX CC0 ausente: {caminhoFbx}. Rode Jogo > Importar pacotes CC0 (M1).");
+            return fbx;
+        }
+
+        private static void SalvarPrefabPirata(GameObject raiz, string nomePrefab)
+        {
+            string destino = PastaPrefabs + "/" + nomePrefab + ".prefab";
+            PrefabUtility.SaveAsPrefabAsset(raiz, destino, out bool ok);
+            if (!ok) throw new InvalidOperationException($"{Marca} Falha ao salvar {destino}");
+        }
+
+        private static void InstanciarNormalizadoBox(GameObject fbx, Transform pai, string nome, Material mat,
+            Vector3 tamanhoAlvo, Vector3 posLocal, Vector3 rotEuler, bool sombra, bool removerPortas = false)
+        {
+            var container = new GameObject(nome);
+            container.transform.SetParent(pai, false);
+            container.transform.localPosition = posLocal;
+            container.transform.localRotation = Quaternion.Euler(rotEuler);
+
+            GameObject corpo = Object.Instantiate(fbx, container.transform, false);
+            corpo.name = "Malha";
+            corpo.transform.localPosition = Vector3.zero;
+            corpo.transform.localRotation = Quaternion.identity;
+            corpo.transform.localScale = Vector3.one;
+
+            if (removerPortas)
+                RemoverSubobjetosPorta(corpo);
+
+            AplicarMaterialCC0EmFilhos(corpo, mat, sombra);
+
+            Bounds b = LimitesLocais(container);
+            float sx = b.size.x > 1e-4f ? tamanhoAlvo.x / b.size.x : 1f;
+            float sy = b.size.y > 1e-4f ? tamanhoAlvo.y / b.size.y : 1f;
+            float sz = b.size.z > 1e-4f ? tamanhoAlvo.z / b.size.z : 1f;
+            corpo.transform.localScale = new Vector3(sx, sy, sz);
+
+            Bounds b2 = LimitesLocais(container);
+            corpo.transform.localPosition = new Vector3(-b2.center.x, -b2.min.y, -b2.center.z);
+        }
+
+        private static void InstanciarNormalizadoUniforme(GameObject fbx, Transform pai, string nome, Material mat,
+            float maiorDimensaoAlvo, bool sombra)
+        {
+            GameObject corpo = Object.Instantiate(fbx, pai, false);
+            corpo.name = nome;
+            corpo.transform.localPosition = Vector3.zero;
+            corpo.transform.localRotation = Quaternion.identity;
+            corpo.transform.localScale = Vector3.one;
+            AplicarMaterialCC0EmFilhos(corpo, mat, sombra);
+
+            Bounds b = LimitesLocais(pai.gameObject);
+            float maior = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            if (maior > 1e-4f)
+                corpo.transform.localScale = Vector3.one * (maiorDimensaoAlvo / maior);
+
+            Bounds b2 = LimitesLocais(pai.gameObject);
+            corpo.transform.localPosition = new Vector3(-b2.center.x, -b2.min.y, -b2.center.z);
+        }
+
+        private static void RemoverSubobjetosPorta(GameObject corpo)
+        {
+            var remover = new List<GameObject>();
+            foreach (Transform t in corpo.GetComponentsInChildren<Transform>(true))
+            {
+                if (t != corpo.transform &&
+                    (t.name.IndexOf("door", StringComparison.OrdinalIgnoreCase) >= 0
+                     || t.name.IndexOf("gate", StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    remover.Add(t.gameObject);
+                }
+            }
+            for (int i = 0; i < remover.Count; i++)
+                if (remover[i] != null) Object.DestroyImmediate(remover[i]);
+        }
+
+        private static void AplicarMaterialCC0EmFilhos(GameObject corpo, Material mat, bool sombra)
+        {
+            foreach (Collider c in corpo.GetComponentsInChildren<Collider>(true))
+                Object.DestroyImmediate(c);
+            foreach (MeshRenderer r in corpo.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var f = r.GetComponent<MeshFilter>();
+                int slots = f != null && f.sharedMesh != null && f.sharedMesh.subMeshCount > 0
+                    ? f.sharedMesh.subMeshCount : Math.Max(1, r.sharedMaterials.Length);
+                var mats = new Material[slots];
+                for (int m = 0; m < slots; m++) mats[m] = mat;
+                r.sharedMaterials = mats;
+                r.shadowCastingMode = sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                r.receiveShadows = true;
+            }
+        }
+
+        private static void CriarPrefabMalhaAssada(string caminhoFbx, string nomePrefab, float tamanhoAlvo,
+            Color corSombra, Color corBase, Color corLuz, int semente, Material matCorVertice,
+            bool comColisor, bool sombra)
+        {
+            Mesh malha = ExtrairMalhaNormalizadaComCor(caminhoFbx, nomePrefab, tamanhoAlvo, corSombra, corBase, corLuz, semente);
+            Mesh malhaAsset = SalvarMalhaAsset(PastaModelosAssados + "/" + nomePrefab + ".asset", malha);
+
+            var raiz = new GameObject(nomePrefab);
+            try
+            {
+                raiz.AddComponent<MeshFilter>().sharedMesh = malhaAsset;
+                var r = raiz.AddComponent<MeshRenderer>();
+                r.sharedMaterial = matCorVertice;
+                r.shadowCastingMode = sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                r.receiveShadows = true;
+
+                if (comColisor)
+                {
+                    Bounds b = malhaAsset.bounds;
+                    AdicionarCaixaColisor(raiz, b.center, b.size * 0.80f);
+                }
+
+                LimparFlagsStatic(raiz);
+                SalvarPrefabPirata(raiz, nomePrefab);
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        private static Mesh ExtrairMalhaNormalizadaComCor(string caminhoFbx, string nomeDestino, float tamanhoAlvo,
+            Color corSombra, Color corBase, Color corLuz, int semente)
+        {
+            var imp = AssetImporter.GetAtPath(caminhoFbx) as ModelImporter;
+            bool eraLegivel = imp != null && imp.isReadable;
+            if (imp != null && !eraLegivel)
+            {
+                imp.isReadable = true;
+                imp.SaveAndReimport();
+            }
+
+            try
+            {
+                GameObject fbx = CarregarFbxObrigatorio(caminhoFbx);
+                MeshFilter[] filtros = fbx.GetComponentsInChildren<MeshFilter>(true);
+                var verts = new List<Vector3>(256);
+                var norms = new List<Vector3>(256);
+                var tris = new List<int>(512);
+
+                Matrix4x4 invRaiz = fbx.transform.worldToLocalMatrix;
+                for (int f = 0; f < filtros.Length; f++)
+                {
+                    Mesh m = filtros[f].sharedMesh;
+                    if (m == null) continue;
+                    Matrix4x4 mat = invRaiz * filtros[f].transform.localToWorldMatrix;
+                    Matrix4x4 matNorm = mat.inverse.transpose;
+                    Vector3[] mv = m.vertices;
+                    Vector3[] mn = m.normals;
+                    int[] mt = m.triangles;
+                    int baseIdx = verts.Count;
+                    bool temN = mn != null && mn.Length == mv.Length;
+
+                    for (int i = 0; i < mv.Length; i++)
+                    {
+                        verts.Add(mat.MultiplyPoint3x4(mv[i]));
+                        Vector3 n = temN ? matNorm.MultiplyVector(mn[i]) : Vector3.up;
+                        norms.Add(n.sqrMagnitude > 1e-8f ? n.normalized : Vector3.up);
+                    }
+                    for (int i = 0; i < mt.Length; i++)
+                        tris.Add(baseIdx + mt[i]);
+                }
+
+                if (verts.Count == 0)
+                    throw new InvalidOperationException($"{Marca} FBX sem vértices: {caminhoFbx}");
+
+                Vector3 min = verts[0];
+                Vector3 max = verts[0];
+                for (int i = 1; i < verts.Count; i++)
+                {
+                    min = Vector3.Min(min, verts[i]);
+                    max = Vector3.Max(max, verts[i]);
+                }
+
+                Vector3 dim = max - min;
+                float maior = Mathf.Max(dim.x, Mathf.Max(dim.y, dim.z));
+                float escala = maior > 1e-5f ? tamanhoAlvo / maior : 1f;
+                Vector3 centroBase = new Vector3((min.x + max.x) * 0.5f, min.y, (min.z + max.z) * 0.5f);
+                float alturaFinal = Mathf.Max(0.25f, dim.y * escala);
+
+                var cores = new Color[verts.Count];
+                for (int i = 0; i < verts.Count; i++)
+                {
+                    Vector3 p = (verts[i] - centroBase) * escala;
+                    verts[i] = p;
+
+                    float hNorm = Mathf.Clamp01(p.y / alturaFinal);
+                    float tAo = Mathf.Clamp01(1f - p.y / (alturaFinal * 0.36f)) * 0.56f;
+                    float tLuz = Mathf.Clamp01(hNorm * 0.72f + Mathf.Max(0f, norms[i].y) * 0.28f) * 0.50f;
+
+                    Color c = Color.Lerp(corBase, corLuz, tLuz);
+                    c = Color.Lerp(c, corSombra, tAo);
+
+                    float h = Mathf.Sin(p.x * 12.9898f + p.y * 78.233f + p.z * 37.719f + semente) * 43758.5453f;
+                    float variacao = 0.93f + (h - Mathf.Floor(h)) * 0.14f;
+                    cores[i] = new Color(Mathf.Clamp01(c.r * variacao), Mathf.Clamp01(c.g * variacao), Mathf.Clamp01(c.b * variacao), 1f);
+                }
+
+                var malha = new Mesh { name = nomeDestino };
+                malha.SetVertices(verts);
+                malha.SetNormals(norms);
+                malha.SetColors(cores);
+                malha.SetTriangles(tris, 0);
+                malha.RecalculateBounds();
+                return malha;
+            }
+            finally
+            {
+                if (imp != null && !eraLegivel)
+                {
+                    imp.isReadable = false;
+                    imp.SaveAndReimport();
+                }
+            }
         }
 
         private static void ConfigurarImportadorFbx(string caminhoFbx)
@@ -684,7 +1183,7 @@ namespace Jogo.Ferramentas
             bioma.nomeCena = "Ilha_Pirata";
             bioma.raioPraia = GerarTerrenoPirata.RaioPraiaMedio; // 25 m
             bioma.sobrescreverAmbiente = true;
-            bioma.corNeblina = new Color(0.92f, 0.85f, 0.69f, 1f); // neblina quente levemente dourada
+            bioma.corNeblina = new Color(0.66f, 0.90f, 0.86f, 1f); // M1-03: tropical saturado (água-marinha clara)
             bioma.forcaAmbiente = 0.42f;
             bioma.calorBase = 0;
             bioma.recursos = new[] { "sucata_rara", "tecido", "polvora", "cartucho", "corda" };
@@ -743,6 +1242,8 @@ namespace Jogo.Ferramentas
             MontarTerrenoEPontoEstresse(loteTerreno, malhaTerreno, matTerreno, matAlga);
             MontarNavioNaufragadoEDiario(loteNaufragio, matBrilho);
             MontarRuinasDoForte(loteForte);
+            MontarCaisQuebrado(loteDecorPraia);
+            MontarFalesiasERochasCosta(loteForte, loteDecorPraia);
             MontarDestrocosEBauSubmerso(loteDestrocosBaia, matBrilho);
             MontarCorais(loteCorais);
             MontarAlgas(loteAlgas);
@@ -886,6 +1387,113 @@ namespace Jogo.Ferramentas
                 new Vector3(-0.9f, yForte + 0.05f, 15.2f), new Vector3(0f, -108f, 0f), 1.0f);
             ColocarNoChao(pai, "CanhaoVelho", "Canhao_PraiaLeste",
                 new Vector2(14.5f, -3.5f), giroY: 145f, escala: 1.0f, afundar: 0.08f);
+
+            // 8. M1-06: Falésias rochosas na encosta sob o forte (eliminam qualquer quina de muro parecendo flutuar)
+            //    + marcos e entulho na rampa de subida e no pátio do forte.
+            (int rockIdx, Vector2 pos, float giro, float escala, float afundar)[] baseForte =
+            {
+                (1, new Vector2(12.8f,  9.2f),  28f, 1.38f, 0.45f), // quina sudeste sob a muralha sul-leste
+                (3, new Vector2( 9.2f,  8.6f), 145f, 1.22f, 0.48f), // encosta sul-leste vista na 20_ilha_de_dentro
+                (2, new Vector2( 6.6f,  8.8f), 210f, 0.96f, 0.45f), // margem direita da rampa
+                (4, new Vector2( 0.0f,  9.0f),  65f, 1.15f, 0.42f), // margem esquerda da rampa
+                (5, new Vector2(-3.2f, 10.6f), 120f, 1.30f, 0.48f), // bastião sudoeste
+                (2, new Vector2(-4.4f, 15.2f), 255f, 1.32f, 0.45f), // encosta oeste do forte
+                (1, new Vector2(14.6f, 13.8f), 320f, 1.40f, 0.45f), // falésia leste sob a torre
+                (4, new Vector2(11.4f, 20.4f), 185f, 1.36f, 0.42f), // costão norte atrás da torre
+                (3, new Vector2( 2.8f, 20.6f),  90f, 1.28f, 0.42f), // costão norte atrás do pátio
+            };
+            for (int i = 0; i < baseForte.Length; i++)
+            {
+                var r = baseForte[i];
+                ColocarNoChao(pai, $"RochedoPirata_{r.rockIdx}", $"BaseForte_Rocha_{i + 1:00}", r.pos, r.giro, r.escala, afundar: r.afundar);
+            }
+
+            // Pilares quebrados, muretas e entulho emoldurando o acesso da rampa ao Arco de Entrada
+            ColocarNoChao(pai, "PilarFortePirata", "Rampa_PilarOeste", new Vector2(0.8f, 5.4f),  14f, 0.90f, afundar: 0.14f);
+            ColocarNoChao(pai, "PilarFortePirata", "Rampa_PilarLeste", new Vector2(5.4f, 5.8f), -22f, 0.85f, afundar: 0.14f);
+            ColocarNoChao(pai, "MuretaFortePirata", "Rampa_MuretaLeste", new Vector2(5.6f, 8.2f), 78f, 0.88f, afundar: 0.14f);
+            ColocarNoChao(pai, "EntulhoForte_G", "Forte_EntulhoEntrada", new Vector2(6.2f, 9.6f), 42f, 0.92f, afundar: 0.10f);
+            ColocarNoChao(pai, "EntulhoForte_M", "Forte_EntulhoPatio1", new Vector2(1.4f, 13.8f), 118f, 0.95f, afundar: 0.06f);
+            ColocarNoChao(pai, "EntulhoForte_M", "Forte_EntulhoPatio2", new Vector2(8.8f, 13.2f), 260f, 0.90f, afundar: 0.06f);
+        }
+
+        /// <summary>
+        /// M1-06: referência de escala humana legível do mar a 80-120 m — cais quebrado de madeira entrando
+        /// na baía rasa com cobertura, barco a remo encalhado, barris, caixotes e bandeira.
+        /// </summary>
+        private static void MontarCaisQuebrado(Transform pai)
+        {
+            var setor = new GameObject("CaisQuebrado_Pirata");
+            setor.transform.SetParent(pai, false);
+
+            // 3 módulos de píer descendo da praia sudeste (8.6, -4.4) rumo à baía rasa (5.4, -12.2)
+            InstanciarPrefab(setor.transform, "CaisGrandePirata", "Cais_Trecho1_Praia",
+                new Vector3(8.5f, 0.25f, -4.8f), new Vector3(0f, 202f, 0f), 1.05f);
+            InstanciarPrefab(setor.transform, "CaisGrandePirata", "Cais_Trecho2_Agua",
+                new Vector3(7.1f, 0.18f, -8.3f), new Vector3(0f, 204f, -2f), 1.02f);
+            // Ponta quebrada e tombada mergulhando na baía rasa
+            InstanciarPrefab(setor.transform, "CaisPequenoPirata", "Cais_Trecho3_Quebrado",
+                new Vector3(5.6f, -0.35f, -11.5f), new Vector3(10f, 194f, -13f), 1.00f);
+
+            // Cobertura rústica de madeira no pé do cais (silhueta humana claríssima a 100 m!)
+            ColocarNoChao(setor.transform, "AbrigoCaisPirata", "Cais_Abrigo",
+                new Vector2(9.2f, -3.4f), giroY: 22f, escala: 1.05f, afundar: 0.12f);
+
+            // Barco a remo encalhado na areia molhada ao lado do cais + carga pirata
+            ColocarNoChao(setor.transform, "BarcoRemoPirata", "Cais_BarcoEncalhado",
+                new Vector2(11.0f, -7.4f), giroY: 132f, escala: 1.08f, afundar: 0.08f);
+            ColocarNoChao(setor.transform, "BarrilPirataCC0", "Cais_Barril1",
+                new Vector2(9.8f, -4.6f), giroY: 35f, escala: 1.05f, afundar: 0.06f);
+            ColocarNoChao(setor.transform, "CaixotesPirataCC0", "Cais_Caixotes",
+                new Vector2(10.4f, -2.6f), giroY: 165f, escala: 1.00f, afundar: 0.06f);
+            InstanciarPrefab(setor.transform, "BandeiraRasgada", "Cais_Bandeira",
+                new Vector3(6.4f, 1.35f, -9.2f), new Vector3(0f, 145f, 6f), 0.92f);
+        }
+
+        /// <summary>
+        /// M1-06: falésias e rochedos costeiros nos promontórios da meia-lua em grupos (1 principal + 1-2 médios + arbustos).
+        /// </summary>
+        private static void MontarFalesiasERochasCosta(Transform paiForte, Transform paiDecor)
+        {
+            (int rockIdx, Vector2 pos, float giro, float escala, bool comGrupo)[] falesias =
+            {
+                // Promontório Oeste / Noroeste (falésias atrás do naufrágio e ponta oeste da baía)
+                (5, new Vector2(-17.8f,  -7.8f),  35f, 1.35f, true),
+                (2, new Vector2(-19.5f,  -1.5f), 110f, 1.45f, true),
+                (1, new Vector2(-18.2f,   9.6f), 195f, 1.52f, true),
+                (4, new Vector2(-13.8f,  15.6f), 260f, 1.40f, true),
+                (3, new Vector2( -8.5f,  19.2f),  15f, 1.32f, true),
+
+                // Promontório Leste / Sudeste (falésias protegendo o cabo leste e o cais)
+                (1, new Vector2( 16.8f,  -8.4f),  78f, 1.36f, true),
+                (5, new Vector2( 19.6f,  -1.2f), 148f, 1.48f, true),
+                (2, new Vector2( 18.8f,   6.5f), 225f, 1.42f, true),
+                (3, new Vector2( 17.5f,  15.2f), 305f, 1.38f, true),
+
+                // Costão Norte atrás do forte
+                (4, new Vector2( -2.2f,  23.4f),  48f, 1.45f, false),
+                (5, new Vector2(  7.6f,  24.2f), 175f, 1.50f, false),
+                (2, new Vector2( 14.2f,  21.4f), 240f, 1.32f, false),
+            };
+
+            for (int i = 0; i < falesias.Length; i++)
+            {
+                var f = falesias[i];
+                Transform pai = i < 6 ? paiDecor : paiForte;
+                ColocarNoChao(pai, $"RochedoPirata_{f.rockIdx}", $"Falesia_{i + 1:00}", f.pos, f.giro, f.escala, afundar: 0.36f);
+
+                if (f.comGrupo)
+                {
+                    float rad = f.giro * Mathf.Deg2Rad;
+                    Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+                    Vector2 perp = new Vector2(-dir.y, dir.x);
+                    int sub = (f.rockIdx % 5) + 1;
+                    ColocarNoChao(pai, $"RochedoPirata_{sub}", $"FalesiaPedra_{i + 1:00}",
+                        f.pos + dir * (2.15f * f.escala), f.giro + 85f, f.escala * 0.42f, afundar: 0.16f);
+                    ColocarNoChao(pai, "ArbustoPirata_G", $"FalesiaArbusto_{i + 1:00}",
+                        f.pos + perp * (1.85f * f.escala), f.giro + 160f, 1.05f, afundar: 0.08f);
+                }
+            }
         }
 
         private static void MontarDestrocosEBauSubmerso(Transform pai, Material matBrilho)
@@ -1004,21 +1612,44 @@ namespace Jogo.Ferramentas
 
         private static void MontarPalmeirasEBandeiras(Transform pai)
         {
-            // 7 palmeiras tortas emoldurando a praia clara e a colina (deixando (4, 3.2, -6) livre para o FotografoIlha!)
-            (Vector2 pos, float giro, float escala)[] palmeiras =
+            // M1-06: 13 palmeiras CC0 detalhadas em grupos naturais de 2-3 árvores (alturas variadas),
+            // deixando o corredor da câmera 20_ilha_de_dentro (4, 3.2, -6) -> (0, 2, 4) desobstruído!
+            (string prefab, Vector2 pos, float giro, float escala, bool comGrupoBase)[] palmeiras =
             {
-                (new Vector2(-14.2f, -5.2f), 35f, 1.05f),   // ponta oeste da baía
-                (new Vector2(-14.6f, 6.8f),  115f, 1.10f),  // atrás do naufrágio
-                (new Vector2(-1.8f,  -2.2f), 210f, 0.96f),  // sombra junto à MesaMapa
-                (new Vector2(10.8f,  -4.6f), 315f, 1.08f),  // praia clara leste
-                (new Vector2(15.6f,  2.2f),  250f, 1.02f),  // promontório leste
-                (new Vector2(14.8f,  8.8f),  165f, 0.94f),  // encosta leste do forte
-                (new Vector2(-6.5f,  15.6f), 48f, 1.00f),   // flanco oeste do forte
+                // Grupo ponta oeste da baía
+                ("PalmeiraTorta",      new Vector2(-14.2f, -5.2f),  35f, 1.08f, true),
+                ("PalmeiraRetaPirata", new Vector2(-12.6f, -6.4f), 140f, 0.86f, false),
+                // Grupo atrás do naufrágio
+                ("PalmeiraTorta",      new Vector2(-14.6f,  6.8f), 115f, 1.14f, true),
+                ("PalmeiraRetaPirata", new Vector2(-13.2f,  9.2f), 235f, 0.92f, false),
+                // Palmeira junto à MesaMapa (sem bloquear a câmera)
+                ("PalmeiraTorta",      new Vector2( -2.2f, -2.6f), 225f, 0.96f, true),
+                // Grupo praia leste + cabo leste (emoldura o cais quebrado)
+                ("PalmeiraTorta",      new Vector2( 11.4f, -4.2f), 315f, 1.10f, true),
+                ("PalmeiraRetaPirata", new Vector2( 13.4f, -5.4f),  75f, 0.90f, false),
+                ("PalmeiraTorta",      new Vector2( 15.8f,  2.2f), 250f, 1.06f, true),
+                ("PalmeiraRetaPirata", new Vector2( 16.8f,  0.4f),  18f, 0.88f, false),
+                // Grupo encosta leste e oeste do forte
+                ("PalmeiraTorta",      new Vector2( 14.8f,  8.8f), 165f, 0.98f, true),
+                ("PalmeiraTorta",      new Vector2( -6.5f, 15.6f),  48f, 1.05f, true),
+                ("PalmeiraRetaPirata", new Vector2( -8.6f, 13.8f), 185f, 0.88f, false),
+                ("PalmeiraRetaPirata", new Vector2(  8.6f,  6.8f), 295f, 0.94f, true),
             };
             for (int i = 0; i < palmeiras.Length; i++)
             {
                 var p = palmeiras[i];
-                ColocarNoChao(pai, "PalmeiraTorta", $"Palmeira_{i + 1}", p.pos, p.giro, p.escala, afundar: 0.14f);
+                ColocarNoChao(pai, p.prefab, $"Palmeira_{i + 1:00}", p.pos, p.giro, p.escala, afundar: 0.16f);
+
+                if (p.comGrupoBase)
+                {
+                    float a = i * 1.1f + 0.4f;
+                    Vector2 offA = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 1.65f;
+                    Vector2 offB = new Vector2(Mathf.Cos(a + 2.2f), Mathf.Sin(a + 2.2f)) * 1.85f;
+                    ColocarNoChao(pai, "ArbustoPirata_G", $"ArbustoPalmeira_{i + 1:00}_A", p.pos + offA, p.giro + 50f, 0.92f, afundar: 0.06f);
+                    ColocarNoChao(pai, "ArbustoPirata_P", $"ArbustoPalmeira_{i + 1:00}_B", p.pos + offB, p.giro + 185f, 1.05f, afundar: 0.05f);
+                    ColocarNoChao(pai, $"RochedoPirata_{(i % 5) + 1}", $"PedraPalmeira_{i + 1:00}",
+                        p.pos - offA * 0.95f, p.giro + 120f, 0.30f, afundar: 0.10f);
+                }
             }
 
             // 3 Bandeiras piratas rasgadas (praia junto ao naufrágio, entrada do forte e pátio da torre)
@@ -1032,7 +1663,7 @@ namespace Jogo.Ferramentas
 
         private static void MontarDecoracaoPraiaEForte(Transform pai)
         {
-            // Barris quebrados, cordas enroladas, caveiras e conchas dando storytelling autoral.
+            // Barris quebrados, caixotes KayKit, cordas enroladas, caveiras e conchas dando storytelling autoral.
             (Vector2 pos, float giro, float escala)[] barris =
             {
                 (new Vector2(-4.4f, -1.6f), 25f, 1.00f),
@@ -1044,6 +1675,12 @@ namespace Jogo.Ferramentas
             };
             for (int i = 0; i < barris.Length; i++)
                 ColocarNoChao(pai, "BarrilQuebrado", $"Barril_{i + 1}", barris[i].pos, barris[i].giro, barris[i].escala, afundar: 0.06f);
+
+            // Grupos de suprimentos piratas (barris + caixotes KayKit) na praia e no pátio do forte
+            ColocarNoChao(pai, "CaixotesPirataCC0", "Suprimentos_PraiaCentro", new Vector2(3.8f, 2.2f), 18f, 0.88f, afundar: 0.05f);
+            ColocarNoChao(pai, "BarrilPirataCC0",   "Suprimentos_BarrilMesa",  new Vector2(0.0f, 1.8f), 125f, 0.95f, afundar: 0.05f);
+            ColocarNoChao(pai, "CaixotesPirataCC0", "Suprimentos_ForteOeste",  new Vector2(-0.6f, 13.4f), 85f, 0.96f, afundar: 0.05f);
+            ColocarNoChao(pai, "BarrilPirataCC0",   "Suprimentos_ForteLeste",  new Vector2(11.4f, 14.8f), 210f, 1.00f, afundar: 0.05f);
 
             (Vector2 pos, float giro, float escala)[] cordas =
             {
@@ -1078,6 +1715,40 @@ namespace Jogo.Ferramentas
             };
             for (int i = 0; i < conchas.Length; i++)
                 ColocarNoChao(pai, "Concha", $"Concha_{i + 1}", conchas[i].pos, conchas[i].giro, conchas[i].escala, afundar: 0.01f);
+
+            // M1-06: vegetação costeira (arbustos baixos, tufos de capim e pedregulhos na praia/restinga e encosta do forte)
+            // para eliminar o visual de praia vazia em 20_ilha_de_dentro e dar leitura natural da costa.
+            Vector2[] pontosRestinga =
+            {
+                new Vector2( 0.2f, -3.4f),
+                new Vector2( 5.6f, -1.2f),
+                new Vector2( 7.6f,  2.4f),
+                new Vector2( 9.4f,  4.8f),
+                new Vector2(12.2f,  5.2f),
+                new Vector2( 0.8f,  6.8f),
+                new Vector2(-1.4f,  8.0f),
+                new Vector2(-4.2f,  9.2f),
+                new Vector2(-9.6f, 11.4f),
+                new Vector2(-12.4f, 4.2f),
+                new Vector2(-13.8f, -2.2f),
+                new Vector2( 11.2f, -0.4f),
+                new Vector2( 4.6f,  7.4f),
+                new Vector2( 8.2f,  8.0f),
+            };
+            for (int i = 0; i < pontosRestinga.Length; i++)
+            {
+                Vector2 p = pontosRestinga[i];
+                float g = i * 53f + 18f;
+                ColocarNoChao(pai, (i % 3) == 0 ? "ArbustoPirata_G" : "ArbustoPirata_P",
+                    $"RestingaArbusto_{i + 1:00}", p, g, 0.82f + (i % 3) * 0.14f, afundar: 0.05f);
+                ColocarNoChao(pai, "CapimPirata_CC0", $"RestingaCapim_{i + 1:00}_A",
+                    p + new Vector2(0.85f, 0.55f), g + 70f, 0.95f, afundar: 0.04f);
+                ColocarNoChao(pai, "CapimPirata_CC0", $"RestingaCapim_{i + 1:00}_B",
+                    p + new Vector2(-0.75f, 0.45f), g + 190f, 0.82f, afundar: 0.04f);
+                if ((i & 1) == 0)
+                    ColocarNoChao(pai, $"RochedoPirata_{(i % 5) + 1}", $"RestingaPedra_{i + 1:00}",
+                        p + new Vector2(-0.6f, -0.7f), g + 120f, 0.24f, afundar: 0.08f);
+            }
         }
 
         // ---------- Puzzle 1: "O mapa rasgado" (3 PedacoMapa na MesaMapa -> revela as 3 alavancas nas ruínas) ----------

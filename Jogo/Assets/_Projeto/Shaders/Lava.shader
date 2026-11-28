@@ -6,18 +6,18 @@ Shader "Jogo/Lava"
     Properties
     {
         [MainTexture] _BaseMap ("Textura (opcional)", 2D) = "white" {}
-        _CorCrosta ("Cor da crosta resfriada", Color) = (0.24, 0.04, 0.02, 1)
-        _CorLava ("Cor da lava fluida", Color) = (1.00, 0.34, 0.05, 1)
-        _CorNucleo ("Cor dos veios quentes", Color) = (1.00, 0.88, 0.42, 1)
-        _Intensidade ("Intensidade emissiva", Range(0.5, 4.0)) = 2.05
+        _CorCrosta ("Cor da crosta resfriada", Color) = (0.18, 0.025, 0.01, 1)
+        _CorLava ("Cor da lava fluida", Color) = (1.00, 0.42, 0.04, 1)
+        _CorNucleo ("Cor dos veios quentes", Color) = (1.00, 0.95, 0.62, 1)
+        _Intensidade ("Intensidade emissiva", Range(0.5, 4.0)) = 2.65
         _FluxoUV ("Fluxo UV (XY vel, ZW escala)", Vector) = (0.02, -0.18, 1.35, 1.35)
         _RuidoEscala ("Escala das placas de crosta", Range(0.5, 16.0)) = 3.2
         _Distorcao ("Distorção do fluxo", Range(0.0, 1.2)) = 0.42
-        _LimiarCrosta ("Limiar da crosta", Range(0.0, 0.8)) = 0.36
+        _LimiarCrosta ("Limiar da crosta", Range(0.0, 0.8)) = 0.26
         _PulsoVelocidade ("Velocidade do pulso", Range(0.0, 6.0)) = 1.65
         _PulsoAmplitude ("Amplitude do pulso", Range(0.0, 0.35)) = 0.11
-        _BordaForca ("Brilho de borda quente", Range(0.0, 1.5)) = 0.32
-        _PesoCorVertice ("Influência da cor de vértice", Range(0.0, 1.0)) = 0.65
+        _BordaForca ("Brilho de borda quente", Range(0.0, 1.5)) = 0.48
+        _PesoCorVertice ("Influência da cor de vértice", Range(0.0, 1.0)) = 0.72
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Faces descartadas", Float) = 2
     }
 
@@ -163,18 +163,21 @@ Shader "Jogo/Lava"
                 float2 uvB = uvBase * (_RuidoEscala * 1.48) - deslocamento * 0.45 + dist + float2(4.3, 7.1);
                 half ruidoB = RuidoSuave(uvB);
 
-                // Veios vivos nas cristas onde os dois ruídos se somam; crosta escura onde ambos caem.
+                // Veios vivos nas cristas onde os dois ruídos se cruzam; crosta escura onde ambos caem.
                 half fluxo = ruidoA * 0.55h + ruidoB * 0.45h;
-                half veio = 1.0h - abs(ruidoA * 2.0h - 1.0h);
-                veio = veio * veio;
+                half veioA = 1.0h - abs(ruidoA * 2.0h - 1.0h);
+                half veioB = 1.0h - abs(ruidoB * 2.0h - 1.0h);
+                half veio = max(veioA * veioA, veioB * veioB * 0.85h);
 
                 // Cor de vértice pintada no Blender define margens mais frias e miolo mais quente.
-                half calorVertice = saturate(dot(entrada.cor.rgb, half3(0.35h, 0.55h, 0.10h)) * 1.55h);
-                half calorBase = lerp(0.55h, calorVertice, _PesoCorVertice);
-                half calor = saturate(fluxo * 0.72h + veio * 0.34h + (calorBase - 0.5h) * 0.65h);
+                half calorVertice = saturate(dot(entrada.cor.rgb, half3(0.35h, 0.55h, 0.10h)) * 1.65h);
+                half calorBase = lerp(0.58h, calorVertice, _PesoCorVertice);
+                half calor = saturate(fluxo * 0.64h + veio * 0.42h + (calorBase - 0.48h) * 0.68h);
 
-                half tLava = smoothstep(_LimiarCrosta, _LimiarCrosta + 0.28h, calor);
-                half tNucleo = smoothstep(_LimiarCrosta + 0.34h, 0.94h, calor);
+                // M1-09: contraste nítido entre crosta escura, lava vibrante e núcleo incandescente legível sem bloom.
+                half tLava = smoothstep(_LimiarCrosta, _LimiarCrosta + 0.22h, calor);
+                half tNucleo = smoothstep(_LimiarCrosta + 0.24h, 0.82h, calor);
+                half tFenda = smoothstep(0.66h, 0.94h, calor + veio * 0.20h);
 
                 half3 normal = NormalizeNormalPerPixel(entrada.normalMundo);
                 half3 paraCamera = GetWorldSpaceNormalizeViewDir(entrada.posicaoMundo);
@@ -182,13 +185,16 @@ Shader "Jogo/Lava"
                 borda = borda * borda * _BordaForca;
 
                 half3 corLava = lerp(_CorCrosta.rgb, _CorLava.rgb, tLava);
-                corLava = lerp(corLava, _CorNucleo.rgb, saturate(tNucleo + borda * 0.35h));
+                corLava = lerp(corLava, _CorNucleo.rgb, saturate(tNucleo + borda * 0.40h));
+                // Núcleo branco-amarelado nos veios mais quentes garante leitura brilhante mesmo em LDR (URP Médio/Baixo).
+                corLava = lerp(corLava, half3(1.0h, 0.98h, 0.82h), tFenda * 0.72h);
                 corLava *= textura;
 
                 // Pulso térmico lento variando levemente ao longo da superfície.
                 half fasePulso = (half)(_Time.y * _PulsoVelocidade + (uvBase.x + uvBase.y) * 0.85);
                 half pulso = 1.0h + (half)sin(fasePulso) * _PulsoAmplitude;
-                half brilho = lerp(0.62h, _Intensidade, saturate(tLava * 0.65h + tNucleo * 0.55h)) * pulso;
+                half fatorEmissao = saturate(tLava * 0.58h + tNucleo * 0.50h + tFenda * 0.28h);
+                half brilho = lerp(0.42h, _Intensidade, fatorEmissao) * pulso;
 
                 half3 corFinal = corLava * brilho;
                 return half4(MixFog(corFinal, entrada.neblina), 1.0h);

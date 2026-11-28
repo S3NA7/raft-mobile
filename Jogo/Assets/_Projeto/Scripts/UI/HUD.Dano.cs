@@ -169,6 +169,8 @@ namespace Jogo.UI
             }
         }
 
+        private Color ultimaCorVinheta;
+
         private void AtualizarVinhetaDano(float dt)
         {
             if (intensidadeDano > 0f)
@@ -182,6 +184,14 @@ namespace Jogo.UI
                 : 0f;
 
             float alfa = Mathf.Clamp01(Mathf.Max(alfaGolpe, alfaContinuo));
+            // M2-03: pulso nas bordas (fôlego < 25%, calor 3, subida de nível) quando não há dano mais forte.
+            Color cor = TemaUI.Perigo;
+            float alfaSensacao = Jogo.Efeitos.EstadoSensacaoTela.IntensidadeBordaDominante(out Color corSensacao);
+            if (alfaSensacao > alfa)
+            {
+                alfa = Mathf.Clamp01(alfaSensacao);
+                cor = corSensacao;
+            }
             bool visivel = alfa > 0.002f;
 
             if (vinhetaDano.gameObject.activeSelf != visivel)
@@ -194,10 +204,11 @@ namespace Jogo.UI
                 return;
             }
 
-            if (Mathf.Abs(alfa - ultimoAlfaVinheta) > 0.002f)
+            if (Mathf.Abs(alfa - ultimoAlfaVinheta) > 0.002f || cor != ultimaCorVinheta)
             {
                 ultimoAlfaVinheta = alfa;
-                vinhetaDano.color = Transparencia(TemaUI.Perigo, alfa);
+                ultimaCorVinheta = cor;
+                vinhetaDano.color = Transparencia(cor, alfa);
             }
         }
     }

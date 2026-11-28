@@ -28,6 +28,10 @@ namespace Jogo.Mundo
     {
         private static Color C(string hex) => ColorUtility.TryParseHtmlString(hex, out Color cor) ? cor : Color.magenta;
 
+        // Valores escolhidos em linear, guardados em sRGB como o restante da paleta.
+        // Só roda na inicialização: RenderSettings e CicloDia.Cor fazem a conversão na aplicação.
+        private static Color DeLinear(float r, float g, float b) => new Color(r, g, b, 1f).gamma;
+
         private static MomentoDoDia Noite(float hora) => new MomentoDoDia
         {
             hora = hora,
@@ -93,11 +97,13 @@ namespace Jogo.Mundo
                 hora = 0.75f,
                 ceuTopo = C("#4A55A8"), ceuMeio = C("#C27AB6"), ceuHorizonte = C("#FFA27A"),
                 luzCor = C("#FF9A5C"), luzIntensidade = 0.85f,
-                ambienteCeu = C("#9A7CC0"), ambienteHorizonte = C("#E8A088"), ambienteChao = C("#34407A"),
+                // M1-08: preenchimento roxo-azulado nas faces sem sol, inclusive voltadas para baixo.
+                ambienteCeu = DeLinear(0.40f, 0.36f, 0.58f),
+                ambienteHorizonte = DeLinear(0.46f, 0.44f, 0.62f), ambienteChao = DeLinear(0.18f, 0.20f, 0.32f),
                 solDisco = C("#FFE0B0"), solBrilhoCor = C("#FF7A4A"), solBrilho = 0.9f,
                 nuvemClara = C("#FFB48A"), nuvemSombra = C("#7E5A9E"), nuvemCobertura = 0.36f,
                 estrelas = 0.05f,
-                aguaRasa = C("#3C4888"), aguaFunda = C("#141842"),
+                aguaRasa = C("#77758D"), aguaFunda = C("#141842"),
             },
             Noite(0.85f),
         };
@@ -109,7 +115,8 @@ namespace Jogo.Mundo
             luzCor = C("#C8D4E8"), luzIntensidade = 0.45f,
             ambienteCeu = C("#64789A"), ambienteHorizonte = C("#72849E"), ambienteChao = C("#26364C"),
             solDisco = C("#FFFFFF"), solBrilhoCor = C("#000000"), solBrilho = 0f,
-            nuvemClara = C("#4C566E"), nuvemSombra = C("#242B3C"), nuvemCobertura = 0.9f,
+            // M1-11: mantém o peso da tempestade sem uma barriga quase preta sobre a neblina.
+            nuvemClara = C("#626F88"), nuvemSombra = C("#3C4962"), nuvemCobertura = 0.9f,
             estrelas = 0f,
             aguaRasa = C("#2C6680"), aguaFunda = C("#0E263C"),
         };

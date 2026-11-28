@@ -23,6 +23,13 @@ namespace Jogo.Mundo
         private static readonly int IdEntulhos = Shader.PropertyToID("_Entulhos");
         private static readonly int IdQuantidade = Shader.PropertyToID("_EntulhosQuantidade");
         private static readonly int IdIlha = Shader.PropertyToID("_IlhaPosicaoRaio");
+        // M1-05: máscara da costa da ilha mais perto (contrato em MascaraCosta).
+        private static readonly int IdMascaraTex = Shader.PropertyToID("_MascaraIlhaTex");
+        private static readonly int IdMascaraBounds = Shader.PropertyToID("_MascaraIlhaBounds");
+        private MascaraCosta mascaraComum;
+        private MascaraCosta mascaraTematica;
+        private string idTematicaCarregada;
+        private bool procurouComum;
 
         private readonly Vector4[] entulhos = new Vector4[MaximoEntulhos];
         private readonly float[] distancias = new float[MaximoEntulhos];
@@ -37,6 +44,7 @@ namespace Jogo.Mundo
         {
             Shader.SetGlobalFloat(IdQuantidade, 0f);
             Shader.SetGlobalVector(IdIlha, Vector4.zero);
+            Shader.SetGlobalVector(IdMascaraBounds, Vector4.zero);
         }
 
         private void LateUpdate()
@@ -48,6 +56,8 @@ namespace Jogo.Mundo
             Vector4 escolhida = ilha != null && ilha.isActiveAndEnabled
                 ? new Vector4(ilha.transform.position.x, 0f, ilha.transform.position.z, raioPraiaIlha)
                 : Vector4.zero;
+            if (!procurouComum) { procurouComum = true; mascaraComum = MascaraCosta.Carregar("comum"); }
+            MascaraCosta mascara = escolhida.w > 0f ? mascaraComum : null;
             if (SistemaIlhas.IlhaCarregada(out Vector3 centro, out float raio))
             {
                 Vector3 referencia = camera != null ? camera.transform.position : centro;
@@ -55,9 +65,22 @@ namespace Jogo.Mundo
                 float distComum = escolhida.w > 0f
                     ? (new Vector2(escolhida.x, escolhida.z) - new Vector2(referencia.x, referencia.z)).sqrMagnitude
                     : float.MaxValue;
-                if (distTematica < distComum) escolhida = new Vector4(centro.x, 0f, centro.z, raio);
+                if (distTematica < distComum)
+                {
+                    escolhida = new Vector4(centro.x, 0f, centro.z, raio);
+                    string id = SistemaIlhas.BiomaCarregadoId;
+                    if (id != idTematicaCarregada) { idTematicaCarregada = id; mascaraTematica = MascaraCosta.Carregar(id); }
+                    mascara = mascaraTematica;
+                }
             }
             Shader.SetGlobalVector(IdIlha, escolhida);
+            // A máscara anda junto com a ilha (a OrigemFlutuante move a raiz: o centro é lido todo quadro).
+            if (mascara != null && mascara.textura != null)
+            {
+                Shader.SetGlobalTexture(IdMascaraTex, mascara.textura);
+                Shader.SetGlobalVector(IdMascaraBounds, new Vector4(escolhida.x, escolhida.z, 0.5f / Mathf.Max(1f, mascara.meioLado), 1f));
+            }
+            else Shader.SetGlobalVector(IdMascaraBounds, Vector4.zero); // fallback: anel por raio de hoje
         }
 
         /// <summary>Escolhe os mais perto com inserção ordenada num vetor fixo (sem lista nova).</summary>

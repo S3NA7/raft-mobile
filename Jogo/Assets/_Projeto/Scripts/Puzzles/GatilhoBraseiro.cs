@@ -1,6 +1,7 @@
 using System;
 using Jogo.Audio;
 using Jogo.Core;
+using Jogo.Itens;
 using UnityEngine;
 
 namespace Jogo.Puzzles
@@ -33,7 +34,16 @@ namespace Jogo.Puzzles
 
             if (!string.IsNullOrEmpty(itemExigido) && !string.Equals(itemNaMao, itemExigido, StringComparison.Ordinal))
             {
-                Partida.Instancia?.Avisar(Textos.T("puzzle.precisa_tocha"));
+                Partida partida = Partida.Instancia;
+                if (partida != null)
+                {
+                    if (string.Equals(itemExigido, "tocha", StringComparison.Ordinal))
+                        partida.Avisar(partida.Inventario.Tem(itemExigido) ? Textos.T("puzzle.tocha_na_mao") : Textos.T("puzzle.precisa_tocha"));
+                    else if (BancoItens.Item(itemExigido) != null)
+                        partida.Avisar(Textos.F("puzzle.falta_item", BancoItens.Nome(itemExigido)));
+                    else
+                        partida.Avisar(Textos.T("puzzle.precisa_tocha"));
+                }
                 return false;
             }
 

@@ -1,6 +1,7 @@
 using System;
 using Jogo.Audio;
 using Jogo.Core;
+using Jogo.Itens;
 using UnityEngine;
 
 namespace Jogo.Puzzles
@@ -33,7 +34,13 @@ namespace Jogo.Puzzles
                 bool naMochila = partida != null && partida.Inventario.Quantidade(idChaveExigida) > 0;
                 if (!naMao && !naMochila)
                 {
-                    partida?.Avisar(Textos.T("puzzle.precisa_chave"));
+                    if (partida != null)
+                    {
+                        if (BancoItens.Item(idChaveExigida) != null)
+                            partida.Avisar(Textos.F("puzzle.falta_item", BancoItens.Nome(idChaveExigida)));
+                        else
+                            partida.Avisar(Textos.T("puzzle.precisa_chave"));
+                    }
                     return false;
                 }
 
@@ -46,7 +53,7 @@ namespace Jogo.Puzzles
         }
 
         /// <summary>Texto pronto da tabela de localização para o botão Usar (E1b).</summary>
-        public string RotuloSugerido() => Textos.T("puzzle.destrancar");
+        public string RotuloSugerido() => Valor == 0 ? Textos.T("puzzle.destrancar") : Textos.T("puzzle.destrancado");
 
         protected override void AoMudarValor(int novoValor, bool silencioso)
         {

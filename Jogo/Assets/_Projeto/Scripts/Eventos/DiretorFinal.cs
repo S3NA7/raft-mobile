@@ -222,6 +222,7 @@ namespace Jogo.Eventos
             Vector3 inicio = centro + de * DistanciaBote;
             if (Ondas.Instancia != null) inicio.y = Ondas.Instancia.AlturaEm(inicio);
             bote = Instantiate(prefabBote, inicio, Quaternion.LookRotation(-de)).transform;
+            SinalizadorBote.Anexar(bote);
         }
 
         private void AtualizarAviaoEBote(Partida partida, float dt)

@@ -26,7 +26,7 @@ namespace Jogo.Ferramentas
             ("canhao_tiro", 1f, 250f, 220), ("canhao_impacto", 1f, 150f, 210), ("canhao_pavio", 0.6f, 60f, 200),
             ("madeira_quebra", 0.9f, 60f, 190), ("bau_abre", 0.7f, 20f, 150),
             ("navio_afunda", 1f, 200f, 200), ("navio_rendido", 0.8f, 150f, 180), ("navio_sino", 1f, 300f, 230),
-            ("nivel_subiu", 0.7f, 0f, 240), ("desbloqueio", 0.6f, 0f, 235), ("puzzle_resolvido", 0.8f, 0f, 245),
+            ("nivel_subiu", 0.7f, 0f, 240), ("desbloqueio", 0.6f, 0f, 235), ("puzzle_resolvido", 0.8f, 0f, 245), ("puzzle_erro", 0.7f, 0f, 235),
             ("colecionavel", 0.7f, 0f, 240),
             ("pirata_tiro", 0.8f, 150f, 190), ("pirata_morre", 0.7f, 60f, 150),
             ("aviao_motor_longe", 0.9f, 600f, 230), ("aviao_drop", 0.6f, 200f, 160), ("drop_agua", 0.9f, 200f, 180),

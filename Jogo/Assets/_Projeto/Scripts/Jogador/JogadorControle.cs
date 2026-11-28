@@ -40,6 +40,10 @@ namespace Jogo.Jogador
         public float Yaw => yaw;
         public float Pitch => pitch;
         public bool Nadando { get; private set; }
+        /// <summary>Movimento medido pelo controlador; a animação filtra o empuxo sem comando.</summary>
+        public Vector3 VelocidadeMovimento => controlador != null && controlador.enabled
+            ? controlador.velocity : Vector3.zero;
+        public float VelocidadeNadoReferencia => velocidadeNadar;
 
         // ---------- Mergulho (E8): olhar para baixo + ir para a frente desce; Pular ou olhar para cima sobe ----------
         public const string IdTanqueOxigenio = "tanque_oxigenio";

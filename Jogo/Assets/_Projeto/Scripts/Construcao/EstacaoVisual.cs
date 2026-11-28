@@ -1,11 +1,13 @@
 using Jogo.Core;
+using Jogo.Efeitos;
 using UnityEngine;
 
 namespace Jogo.Construcao
 {
     /// <summary>
     /// Anima as partes de uma estação conforme os dados: a planta da horta cresce,
-    /// a vela aparece quando içada e gira, a bandeirinha mostra o vento.
+    /// a vela aparece quando içada e gira, a bandeirinha mostra o vento, e o Farol de Resgate
+    /// gira a lâmpada com feixe volumétrico aditivo leve à noite (M2-03, 1 draw call).
     /// </summary>
     public class EstacaoVisual : MonoBehaviour
     {
@@ -15,11 +17,13 @@ namespace Jogo.Construcao
         private Transform giratorio;
         private GameObject pano;
         private Transform bandeira;
-        // Farol de Resgate (E12): a lâmpada gira e acende só ligada.
+        // Farol de Resgate (E12 + M2-03): a lâmpada gira e acende só ligada; cone aditivo único à noite.
         private Transform lampada;
         private Renderer lampadaRender;
         private Material[] matsLigado, matsDesligado;
         private bool lampadaLigada = true;
+        private GameObject feixeFarol;
+        private bool feixeVisivel;
 
         public void Configurar(DadosEstacao estacao, Jangada dona)
         {
@@ -38,7 +42,32 @@ namespace Jogo.Construcao
                     matsLigado = lampadaRender.sharedMaterials; // [0] cor de vértice, [1] emissivo
                     matsDesligado = new[] { matsLigado[0], matsLigado[0] };
                 }
+                GarantirFeixeFarol();
             }
+        }
+
+        private void GarantirFeixeFarol()
+        {
+            if (feixeFarol != null || lampada == null) return;
+            Transform existente = lampada.Find("FeixeFarol");
+            if (existente != null)
+            {
+                feixeFarol = existente.gameObject;
+                feixeVisivel = feixeFarol.activeSelf;
+                return;
+            }
+
+            // Cone aditivo único (1 malha simples compartilhada, 1 material compartilhado, 1 chamada, sem Light).
+            var obj = new GameObject("FeixeFarol");
+            obj.transform.SetParent(lampada, false);
+            obj.transform.localPosition = Vector3.zero;
+            obj.transform.localRotation = Quaternion.identity;
+            obj.AddComponent<MeshFilter>().sharedMesh = RecursosEfeitos.MalhaConeFarol();
+            var rend = obj.AddComponent<MeshRenderer>();
+            RecursosEfeitos.ConfigurarRendererBarato(rend, RecursosEfeitos.ObterMaterialFeixeFarol());
+            obj.SetActive(false);
+            feixeFarol = obj;
+            feixeVisivel = false;
         }
 
         private void Update()
@@ -68,6 +97,17 @@ namespace Jogo.Construcao
                 {
                     lampadaLigada = dados.ativa;
                     lampadaRender.sharedMaterials = dados.ativa ? matsLigado : matsDesligado; // só ao trocar
+                }
+                if (feixeFarol != null)
+                {
+                    Partida partida = Partida.Instancia;
+                    bool noite = partida != null && partida.Estado != null && LogicaFinal.EhNoite(partida.Estado.horaDoDia);
+                    bool mostrarFeixe = dados.ativa && noite;
+                    if (feixeVisivel != mostrarFeixe)
+                    {
+                        feixeVisivel = mostrarFeixe;
+                        feixeFarol.SetActive(mostrarFeixe);
+                    }
                 }
             }
 

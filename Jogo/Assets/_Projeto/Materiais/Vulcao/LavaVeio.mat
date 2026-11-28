@@ -29,19 +29,19 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BordaForca: 0.25
+    - _BordaForca: 0.42
     - _Cull: 2
     - _Distorcao: 0.35
-    - _Intensidade: 1.95
-    - _LimiarCrosta: 0.28
-    - _PesoCorVertice: 0.5
+    - _Intensidade: 2.55
+    - _LimiarCrosta: 0.22
+    - _PesoCorVertice: 0.55
     - _PulsoAmplitude: 0.1
     - _PulsoVelocidade: 1.5
     - _RuidoEscala: 3.6
     m_Colors:
-    - _CorCrosta: {r: 0.32, g: 0.06, b: 0.02, a: 1}
-    - _CorLava: {r: 1, g: 0.36, b: 0.05, a: 1}
-    - _CorNucleo: {r: 1, g: 0.86, b: 0.38, a: 1}
+    - _CorCrosta: {r: 0.24, g: 0.04, b: 0.015, a: 1}
+    - _CorLava: {r: 1, g: 0.44, b: 0.05, a: 1}
+    - _CorNucleo: {r: 1, g: 0.94, b: 0.58, a: 1}
     - _FluxoUV: {r: 0.03, g: -0.1, b: 2, a: 2}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

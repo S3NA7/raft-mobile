@@ -43,6 +43,8 @@ Material:
     - _OndulacaoIntensidade: 1
     - _OndulacaoVelocidade: 4
     - _Recorte: 0.5
+    - _RimForca: 0.36
+    - _RimPotencia: 3.2
     - _Suavidade: 0.15
     - _SuavidadeFaixas: 0.45
     - _UsarNormal: 0

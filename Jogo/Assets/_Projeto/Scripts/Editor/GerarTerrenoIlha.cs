@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using Jogo.Mundo;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -38,9 +40,9 @@ namespace Jogo.Ferramentas
         private const uint SementeCor = 7817u;
         private const uint SementeJitter = 9103u;
 
-        // Paleta da ilha (seção 4.2 + diretrizes P5-01, sRGB; sem cinza sujo).
-        private static readonly Color CorAreiaFunda = CorHex(0xB5, 0x92, 0x5B);
-        private static readonly Color CorAreiaMolhada = CorHex(0xC9, 0xA6, 0x6B);
+        // Paleta da ilha (seção 4.2 + diretrizes P5-01 / M1-05, sRGB; sem cinza sujo).
+        private static readonly Color CorAreiaFunda = CorHex(0x8E, 0x6F, 0x41);
+        private static readonly Color CorAreiaMolhada = CorHex(0xA6, 0x81, 0x48);
         private static readonly Color CorAreiaSeca = CorHex(0xF2, 0xD8, 0x9B);
         private static readonly Color CorAreiaClara = CorHex(0xF7, 0xE2, 0xAE);
 
@@ -76,9 +78,8 @@ namespace Jogo.Ferramentas
             }
         }
 
-        // Grade radial adaptativa:
-        //   16 -> 32 -> 64 (morro, platô, degrau, praia e raso) -> 32 (fundo externo até 26 m).
-        //   Total exato: 3.040 triângulos (faixa alvo: 2.500 a 4.000).
+        // Grade radial adaptativa (M1-05):
+        //   16 -> 32 -> 64 (morro e platô) -> 128 (faixa da praia e linha d'água, sem bicos) -> 64 -> 32 (fundo até 26 m).
         private static readonly DefinicaoAnel[] Aneis =
         {
             // Miolo do platô (16 setores)
@@ -90,7 +91,7 @@ namespace Jogo.Ferramentas
             new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.285f, 0.90f),
             new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.350f, 0.95f),
 
-            // Transição 32 -> 64: morro, platô, degrau, praia seca/molhada e linha d'água (64 setores)
+            // Transição 32 -> 64: morro, platô e degrau (64 setores)
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.405f, 1.00f),
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.460f, 1.00f),
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.515f, 1.00f),
@@ -99,25 +100,27 @@ namespace Jogo.Ferramentas
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.670f, 0.85f),
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.720f, 0.80f),
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.768f, 0.75f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.815f, 0.65f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.860f, 0.55f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.902f, 0.40f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.940f, 0.25f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.972f, 0.12f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 1.000f, 0.00f), // linha d'água exata (y = 0)
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.815f, 0.60f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.860f, 0.35f),
 
-            // Água rasa imediata (64 setores, areia visível com cáusticas)
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 0.60f, 0.20f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 1.35f, 0.35f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 2.30f, 0.45f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 3.50f, 0.50f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 4.90f, 0.45f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 6.40f, 0.35f),
+            // Transição 64 -> 128: faixa da praia molhada, linha d'água e raso imediato (128 setores, sem jitter na costa)
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.902f, 0.08f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.938f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.970f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 1.000f, 0.00f), // linha d'água exata (y = 0)
+
+            // Água rasa imediata (128 setores -> 64 setores, areia visível com cáusticas)
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 0.55f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 1.25f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 2.20f, 0.08f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 3.50f, 0.25f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 4.90f, 0.30f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 6.40f, 0.25f),
 
             // Transição 64 -> 32 e fundo externo até 26 m (32 setores)
-            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.26f, 0.25f),
-            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.52f, 0.20f),
-            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.77f, 0.10f),
+            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.26f, 0.20f),
+            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.52f, 0.16f),
+            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.77f, 0.08f),
             new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 1.00f, 0.00f) // borda circular limpa (r = 26 m)
         };
 
@@ -181,6 +184,9 @@ namespace Jogo.Ferramentas
 
             AssetDatabase.SaveAssets();
 
+            // M1-05: assa a máscara da costa ("comum") com a mesma função de altura da malha.
+            AssarMascaraCosta("comum", RaioBordaExterna, Altura);
+
             float alturaMin = float.MaxValue;
             float alturaMax = float.MinValue;
             for (int i = 0; i < verticesFinais.Length; i++)
@@ -213,14 +219,15 @@ namespace Jogo.Ferramentas
 
             if (distCosta >= 0f)
             {
-                // Fundo de areia descendo suavemente no raso até ~-3,1 m na borda (r = 26 m).
-                // Derivada inicial (~-0,189 m/m) casa exatamente com a inclinação da praia seca.
+                // Fundo de areia descendo firme logo abaixo da linha d'água (evita "dedos" quando o vale da onda passa)
+                // e suavizando até ~-3,20 m na borda externa (r = 26 m).
                 float tFundo = Mathf.Clamp01(distCosta / 12.5f);
-                float hAgua = -3.10f * (0.76f * tFundo + 0.24f * SuavizarQuintica(tFundo));
+                float quedaInicial = -0.35f * (1f - Mathf.Exp(-distCosta / 2.2f));
+                float hAgua = quedaInicial - 2.85f * (0.72f * tFundo + 0.28f * SuavizarQuintica(tFundo));
 
                 // Leve ondulação submersa nos bancos de areia (zero perto da linha d'água).
-                float pesoBanco = SuavizarQuintica(Mathf.Clamp01((distCosta - 0.8f) / 4.0f));
-                float bancoAreia = (Perlin2D(x * 0.11f + 9.2f, z * 0.11f + 3.4f, SementeRelevo + 31u) - 0.5f) * 0.22f;
+                float pesoBanco = SuavizarQuintica(Mathf.Clamp01((distCosta - 2.2f) / 4.2f));
+                float bancoAreia = (Perlin2D(x * 0.11f + 9.2f, z * 0.11f + 3.4f, SementeRelevo + 31u) - 0.5f) * 0.20f;
                 return hAgua + bancoAreia * pesoBanco;
             }
 
@@ -255,9 +262,14 @@ namespace Jogo.Ferramentas
         /// <summary>
         /// Raio da linha d'água (y = 0) na direção unitária (dirX, dirZ):
         /// ~22 x 20 m no geral, com 3 lóbulos gordinhos e uma enseada acolhedora em Sul-Sudeste.
-        /// Avaliado sobre (dirX, dirZ) no círculo unitário -> 100% contínuo em ±180°.
+        /// Suavizado por filtro angular passa-baixa (M1-05) para garantir costa orgânica sem bicos.
         /// </summary>
         private static float RaioCosta(float dirX, float dirZ)
+        {
+            return SuavizarRaioCircular(dirX, dirZ, RaioCostaBruto);
+        }
+
+        private static float RaioCostaBruto(float dirX, float dirZ)
         {
             // Base levemente ovalada (um pouco mais larga em X que em Z).
             float raio = 10.25f + 0.65f * (dirX * dirX - dirZ * dirZ);
@@ -272,9 +284,29 @@ namespace Jogo.Ferramentas
             raio -= 2.45f * PesoDirecao(dirX, dirZ, 0.5000f, -0.8660f, 0.58f);
             raio -= 1.05f * PesoDirecao(dirX, dirZ, -0.7880f, -0.6157f, 0.65f);
 
-            // Irregularidade suave de baixa frequência (sem serrilhado).
-            float irreg = (Perlin2D(dirX * 1.45f + 3.1f, dirZ * 1.45f + 7.4f, SementeCosta) - 0.5f) * 0.85f;
+            // Irregularidade suave de baixa frequência (sem serrilhado nem bicos).
+            float irreg = (Perlin2D(dirX * 1.00f + 3.1f, dirZ * 1.00f + 7.4f, SementeCosta) - 0.5f) * 0.65f;
             return raio + irreg;
+        }
+
+        /// <summary>
+        /// Filtro gaussiano circular de 5 pontos (±6° e ±12°, sem trigonometria por amostra) compartilhado
+        /// entre todos os geradores de terreno (M1-05) para arredondar quinas da borda da praia.
+        /// </summary>
+        internal static float SuavizarRaioCircular(float dirX, float dirZ, Func<float, float, float> raioBruto)
+        {
+            const float cos6 = 0.99452190f;
+            const float sin6 = 0.10452846f;
+            const float cos12 = 0.97814760f;
+            const float sin12 = 0.20791169f;
+
+            float r0 = raioBruto(dirX, dirZ);
+            float rp1 = raioBruto(dirX * cos6 - dirZ * sin6, dirX * sin6 + dirZ * cos6);
+            float rm1 = raioBruto(dirX * cos6 + dirZ * sin6, -dirX * sin6 + dirZ * cos6);
+            float rp2 = raioBruto(dirX * cos12 - dirZ * sin12, dirX * sin12 + dirZ * cos12);
+            float rm2 = raioBruto(dirX * cos12 + dirZ * sin12, -dirX * sin12 + dirZ * cos12);
+
+            return r0 * 0.30f + (rp1 + rm1) * 0.23f + (rp2 + rm2) * 0.12f;
         }
 
         private static float PesoDirecao(float dirX, float dirZ, float alvoX, float alvoZ, float cosAbertura)
@@ -652,12 +684,18 @@ namespace Jogo.Ferramentas
             float ruidoManchaMedia = Perlin2D(x * 0.33f + 2.4f, z * 0.33f + 27.5f, SementeCor + 211u);
             float ruidoPedra = Perlin2D(x * 0.28f + 31.1f, z * 0.28f + 9.8f, SementeCor + 307u);
 
-            // 1. Areia: fundo submerso -> molhada (#C9A66B) -> seca clara (#F2D89B).
-            float tFundaParaMolhada = SuavizarCubica(Mathf.Clamp01((y + 2.60f) / 2.15f));
+            // 1. Areia (M1-05): fundo submerso -> faixa de areia molhada escura (y de -0,3 a +0,6 m) -> seca clara.
+            float tFundaParaMolhada = SuavizarCubica(Mathf.Clamp01((y + 2.40f) / 2.10f));
             Color corAreia = Color.Lerp(CorAreiaFunda, CorAreiaMolhada, tFundaParaMolhada);
 
-            float linhaSeca = 0.20f + (ruidoBorda - 0.5f) * 0.10f;
-            float tMolhadaParaSeca = SuavizarCubica(Mathf.Clamp01((y - (linhaSeca - 0.14f)) / 0.28f));
+            // Leve escurecimento úmido no coração da linha d'água (y entre -0,3 e +0,25 m).
+            float centroUmido = SuavizarCubica(Mathf.Clamp01((y + 0.45f) / 0.30f))
+                              * (1f - SuavizarCubica(Mathf.Clamp01((y - 0.15f) / 0.35f)));
+            corAreia = Color.Lerp(corAreia, corAreia * 0.88f, centroUmido);
+            corAreia.a = 1f;
+
+            float linhaSeca = 0.56f + (ruidoBorda - 0.5f) * 0.12f;
+            float tMolhadaParaSeca = SuavizarCubica(Mathf.Clamp01((y - (linhaSeca - 0.28f)) / 0.32f));
             Color areiaSecaVariada = Color.Lerp(CorAreiaSeca, CorAreiaClara, ruidoManchaGrande * 0.35f);
             corAreia = Color.Lerp(corAreia, areiaSecaVariada, tMolhadaParaSeca);
 
@@ -705,6 +743,114 @@ namespace Jogo.Ferramentas
             Color corFinal = converterLinear ? cor.linear : cor;
             corFinal.a = 1f;
             return corFinal;
+        }
+
+        // ---------- Máscara da costa (M1-05) compartilhada por todas as ilhas ----------
+
+        /// <summary>
+        /// Assa a <see cref="MascaraCosta"/> em <c>Assets/_Projeto/Resources/Biomas/Costa/{id}.asset</c>
+        /// com a textura 128×128 R8 (linear, clamp, bilinear, sem mipmaps) como sub-asset, usando a mesma
+        /// função de altura da malha. Fora da borda do terreno desvanece suavemente até mar aberto (0).
+        /// </summary>
+        internal static MascaraCosta AssarMascaraCosta(string id, float raioBordaExterna, Func<float, float, float> funcaoAltura)
+        {
+            const int resolucao = 128;
+            float meioLado = raioBordaExterna + 10f;
+
+            GarantirPasta(PastaRaiz, "Resources");
+            GarantirPasta(PastaRaiz + "/Resources", "Biomas");
+            GarantirPasta(PastaRaiz + "/Resources/Biomas", "Costa");
+
+            string caminhoAsset = PastaRaiz + "/Resources/Biomas/Costa/" + id + ".asset";
+            MascaraCosta asset = AssetDatabase.LoadAssetAtPath<MascaraCosta>(caminhoAsset);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<MascaraCosta>();
+                asset.name = id;
+                AssetDatabase.CreateAsset(asset, caminhoAsset);
+            }
+
+            byte[] dados = new byte[resolucao * resolucao];
+            float minH = MascaraCosta.AlturaMinima; // -4 m
+            float maxH = MascaraCosta.AlturaMaxima; // +2 m
+            float invFaixa = 1f / (maxH - minH);
+            float inicioFadeRaio = Mathf.Max(4f, raioBordaExterna - 4f);
+            float fimFadeRaio = meioLado - 2f;
+            float invFadeRaio = 1f / Mathf.Max(1f, fimFadeRaio - inicioFadeRaio);
+
+            int pixelsTerra = 0;
+            for (int py = 0; py < resolucao; py++)
+            {
+                float v = (py + 0.5f) / resolucao;
+                float z = (v * 2f - 1f) * meioLado;
+                bool bordaY = py == 0 || py == resolucao - 1;
+                int linha = py * resolucao;
+
+                for (int px = 0; px < resolucao; px++)
+                {
+                    if (bordaY || px == 0 || px == resolucao - 1)
+                    {
+                        dados[linha + px] = 0; // borda externa garantidamente mar aberto (clamp seguro)
+                        continue;
+                    }
+
+                    float u = (px + 0.5f) / resolucao;
+                    float x = (u * 2f - 1f) * meioLado;
+                    float y = funcaoAltura(x, z);
+
+                    // Desvanece suavemente até -4 m (mar aberto = 0) antes da borda do quadrado,
+                    // evitando qualquer contorno quadrado em ilhas cujo fundo para em -3,1..-3,5 m.
+                    float r = Mathf.Sqrt(x * x + z * z);
+                    if (r > inicioFadeRaio)
+                    {
+                        float tFade = SuavizarCubica(Mathf.Clamp01((r - inicioFadeRaio) * invFadeRaio));
+                        y = Mathf.Lerp(y, minH, tFade);
+                    }
+
+                    if (y >= 0f) pixelsTerra++;
+                    float t = Mathf.Clamp01((y - minH) * invFaixa);
+                    dados[linha + px] = (byte)Mathf.RoundToInt(t * 255f);
+                }
+            }
+
+            Texture2D tex = asset.textura;
+            bool podeReaproveitar = tex != null
+                && AssetDatabase.GetAssetPath(tex) == caminhoAsset
+                && tex.width == resolucao
+                && tex.height == resolucao
+                && tex.format == TextureFormat.R8
+                && tex.mipmapCount == 1
+                && !tex.isDataSRGB
+                && tex.isReadable;
+
+            if (!podeReaproveitar)
+            {
+                UnityEngine.Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(caminhoAsset);
+                for (int i = 0; i < subAssets.Length; i++)
+                {
+                    if (subAssets[i] is Texture2D antiga)
+                        UnityEngine.Object.DestroyImmediate(antiga, allowDestroyingAssets: true);
+                }
+
+                tex = new Texture2D(resolucao, resolucao, TextureFormat.R8, mipChain: false, linear: true);
+                AssetDatabase.AddObjectToAsset(tex, asset);
+            }
+
+            tex.name = "MascaraCosta_" + id;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            tex.anisoLevel = 0;
+            tex.SetPixelData(dados, mipLevel: 0);
+            tex.Apply(updateMipmaps: false, makeNoLongerReadable: false);
+
+            asset.textura = tex;
+            asset.meioLado = meioLado;
+            EditorUtility.SetDirty(tex);
+            EditorUtility.SetDirty(asset);
+            AssetDatabase.SaveAssets();
+
+            Debug.Log($"[MascaraCosta] Assada '{id}' em {caminhoAsset}: 128x128 R8 linear, meioLado={meioLado:F1} m, pixelsTerra={pixelsTerra}.");
+            return asset;
         }
 
         // ---------- Auxiliares matemáticos e de asset ----------

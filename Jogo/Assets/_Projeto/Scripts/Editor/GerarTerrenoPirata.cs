@@ -40,19 +40,21 @@ namespace Jogo.Ferramentas
         private const uint SementeCor = 8443u;
         private const uint SementeJitter = 8563u;
 
-        // Paleta alinhada a modelar_ilha_pirata.py (areia clara quente, pedra creme e musgo/grama costeira).
+        // Paleta alinhada a modelar_ilha_pirata.py + areia molhada M1-05 + variação de chão e falésias M1-06.
         private static readonly Color CorFundoProfundo = CorHex(0x46, 0x6A, 0x6B);
         private static readonly Color CorFundoBaia = CorHex(0x6D, 0x94, 0x8A);
-        private static readonly Color CorAreiaSubmersa = CorHex(0xB8, 0xAB, 0x86);
-        private static readonly Color CorAreiaMolhada = CorHex(0xB8, 0x9C, 0x6E);
-        private static readonly Color CorAreiaClara = CorHex(0xD6, 0xBC, 0x8C);
-        private static readonly Color CorAreiaLuz = CorHex(0xE2, 0xCB, 0x9C);
+        private static readonly Color CorAreiaSubmersa = CorHex(0x9A, 0x8B, 0x64);
+        private static readonly Color CorAreiaMolhada = CorHex(0x88, 0x6D, 0x44);
+        private static readonly Color CorCascalhoCosteiro = CorHex(0xA8, 0x96, 0x76);
+        private static readonly Color CorAreiaClara = CorHex(0xD2, 0xB6, 0x84);
+        private static readonly Color CorAreiaLuz = CorHex(0xDE, 0xC6, 0x96);
+        private static readonly Color CorTerraCosteira = CorHex(0x9B, 0x81, 0x55);
 
-        private static readonly Color CorGramaCosteira = CorHex(0x74, 0x86, 0x46);
-        private static readonly Color CorGramaEscura = CorHex(0x58, 0x69, 0x35);
-        private static readonly Color CorTrilhaAreia = CorHex(0xB8, 0x9A, 0x6C);
-        private static readonly Color CorPedraForte = CorHex(0xB9, 0xAE, 0x97);
-        private static readonly Color CorPedraEscura = CorHex(0x8E, 0x84, 0x70);
+        private static readonly Color CorGramaCosteira = CorHex(0x6F, 0x84, 0x42);
+        private static readonly Color CorGramaEscura = CorHex(0x4E, 0x62, 0x30);
+        private static readonly Color CorTrilhaAreia = CorHex(0x9C, 0x7E, 0x52);
+        private static readonly Color CorPedraForte = CorHex(0xB5, 0xAA, 0x92);
+        private static readonly Color CorPedraEscura = CorHex(0x7F, 0x76, 0x64);
 
         private enum ModoRaioAnel
         {
@@ -92,22 +94,24 @@ namespace Jogo.Ferramentas
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.575f, 0.78f),
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.640f, 0.72f),
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.705f, 0.65f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.765f, 0.58f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.820f, 0.48f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.870f, 0.38f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.915f, 0.26f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.955f, 0.14f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.982f, 0.06f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 1.000f, 0.00f), // linha d'água (y = 0)
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.765f, 0.56f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.820f, 0.44f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.870f, 0.28f),
 
-            // Baía rasa detalhada (64 setores)
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 1.10f, 0.18f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 2.45f, 0.26f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 4.10f, 0.32f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 6.00f, 0.34f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 8.20f, 0.30f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 10.20f, 0.24f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 12.00f, 0.20f),
+            // Transição 64 -> 128: faixa da praia molhada, linha d'água e raso imediato (128 setores, sem bicos)
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.915f, 0.06f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.952f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.978f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 1.000f, 0.00f), // linha d'água (y = 0)
+
+            // Baía rasa detalhada (128 -> 64 setores)
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 0.85f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 2.00f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 3.60f, 0.06f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 5.60f, 0.22f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 7.80f, 0.26f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 10.00f, 0.22f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 12.00f, 0.18f),
 
             // Borda externa da baía e declive marinho até 46 m (32 setores)
             new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.25f, 0.18f),
@@ -148,6 +152,10 @@ namespace Jogo.Ferramentas
             else AssetDatabase.CreateAsset(malha, CaminhoAssetMalha);
 
             AssetDatabase.SaveAssets();
+
+            // M1-05: assa a máscara da costa ("pirata") com a mesma função de altura da malha.
+            GerarTerrenoIlha.AssarMascaraCosta("pirata", RaioBordaExterna, Altura);
+
             Debug.Log($"[GerarTerrenoPirata] Malha {(existente ? "atualizada" : "gerada")} em {CaminhoAssetMalha}: " +
                       $"{indicesBase.Length / 3} triângulos, {posicoesBase.Length} vértices.");
             return malha;
@@ -165,9 +173,10 @@ namespace Jogo.Ferramentas
 
             if (distCosta >= 0f)
             {
-                // Fundo marinho normal ao redor da ilha (~-4.2 m na borda externa)
+                // Fundo marinho com rampa submersa inicial firme (M1-05): evita "dedos" quando o vale da onda cruza a praia.
                 float tFundo = Mathf.Clamp01(distCosta / 22f);
-                float hAgua = -4.20f * (0.68f * tFundo + 0.32f * SuavizarQuintica(tFundo));
+                float quedaInicial = -0.60f * (1f - Mathf.Exp(-distCosta / 2.5f));
+                float hAgua = quedaInicial - 3.70f * (0.68f * tFundo + 0.32f * SuavizarQuintica(tFundo));
 
                 // Bacia da BAÍA RASA (2 a 8 m de profundidade) centrada em (-4.5, -17.0):
                 // desce suavemente até ~-6.8 m no coração dos destroços e do baú submerso!
@@ -175,12 +184,12 @@ namespace Jogo.Ferramentas
                 float bz = (z + 17.0f) / 12.5f;
                 float distBaia = Mathf.Sqrt(bx * bx + bz * bz);
                 float pesoBaia = 1f - SuavizarCubica(Mathf.Clamp01((distBaia - 0.30f) / 0.78f));
-                float bordaPraia = SuavizarQuintica(Mathf.Clamp01(distCosta / 3.2f));
+                float bordaPraia = SuavizarQuintica(Mathf.Clamp01((distCosta - 1.8f) / 4.0f));
                 float fundoBaia = Mathf.Lerp(-2.40f, -6.75f, pesoBaia);
                 hAgua = Mathf.Lerp(hAgua, Mathf.Min(hAgua, fundoBaia), pesoBaia * bordaPraia);
 
-                // Pequenos bancos de areia e ondulações naturais do leito
-                float ondFundo = (Perlin2D(x * 0.09f + 4.7f, z * 0.09f + 8.3f, SementeFundo) - 0.5f) * 0.42f;
+                // Pequenos bancos de areia e ondulações naturais do leito (zero perto da linha d'água).
+                float ondFundo = (Perlin2D(x * 0.09f + 4.7f, z * 0.09f + 8.3f, SementeFundo) - 0.5f) * 0.38f;
                 return hAgua + ondFundo * bordaPraia;
             }
 
@@ -194,35 +203,46 @@ namespace Jogo.Ferramentas
             float tDuna = SuavizarQuintica(Mathf.Clamp01((dentro - 4.0f) / 4.5f));
             float hBase = hPraia + 0.55f * tDuna;
 
-            // 3. Ondulação orgânica leve da praia/restingas
-            float ond = (Perlin2D(x * 0.075f + 2.4f, z * 0.075f + 10.6f, SementeRelevo) - 0.5f) * 0.44f
-                      + (Perlin2D(x * 0.16f + 18.2f, z * 0.16f + 4.1f, SementeRelevo + 41u) - 0.5f) * 0.14f;
+            // 3. Ondulação orgânica das dunas/restingas costeiras (M1-06)
+            float ond = (Perlin2D(x * 0.078f + 2.4f, z * 0.078f + 10.6f, SementeRelevo) - 0.5f) * 0.62f
+                      + (Perlin2D(x * 0.17f + 18.2f, z * 0.17f + 4.1f, SementeRelevo + 41u) - 0.5f) * 0.20f;
             float h = hBase + ond * SuavizarQuintica(Mathf.Clamp01(dentro / 3.5f));
 
-            // 4. Colina do Forte Costeiro a Norte-Nordeste (centro em (5.0, +15.2))
-            float fx = (x - 5.0f) / 14.8f;
-            float fz = (z - 15.2f) / 11.4f;
+            // 4. Colina do Forte Costeiro a Norte-Nordeste (centro em (5.0, +15.2)) com encostas mais escarpadas de falésia
+            float fx = (x - 5.0f) / 15.4f;
+            float fz = (z - 15.2f) / 11.8f;
             float qForte = Mathf.Sqrt(fx * fx + fz * fz);
-            float mascaraColina = SuavizarQuintica(Mathf.Clamp01((dentro - 1.6f) / 3.6f));
-            float hColina = (AlturaPatioForte - 1.45f) * SuavizarCubica(Mathf.Clamp01(1f - qForte));
+            float mascaraColina = SuavizarQuintica(Mathf.Clamp01((dentro - 1.4f) / 3.2f));
+            float perfilFalesia = SuavizarCubica(Mathf.Clamp01((1.05f - qForte) / 0.72f));
+            float hColina = (AlturaPatioForte - 1.35f) * perfilFalesia;
             h += hColina * mascaraColina;
 
-            // 5. Lombinho rochoso/arenoso a Oeste-Noroeste (-14.5, +12.5) emoldurando o naufrágio
-            float ox = (x + 14.5f) / 8.5f;
-            float oz = (z - 12.5f) / 7.8f;
+            // 5. Falésia Oeste-Noroeste (-15.0, +11.8) atrás do naufrágio + falésia Leste (+16.4, +3.6) + duna Sudoeste (-15.2, -5.2)
+            float ox = (x + 15.0f) / 8.8f;
+            float oz = (z - 11.8f) / 8.0f;
             float qOeste = Mathf.Sqrt(ox * ox + oz * oz);
-            h += 1.65f * SuavizarCubica(Mathf.Clamp01(1f - qOeste)) * mascaraColina;
+            h += 3.35f * SuavizarCubica(Mathf.Clamp01((1f - qOeste) / 0.78f)) * mascaraColina;
+
+            float lx = (x - 16.4f) / 7.8f;
+            float lz = (z - 3.6f) / 7.4f;
+            float qLeste = Mathf.Sqrt(lx * lx + lz * lz);
+            h += 2.55f * SuavizarCubica(Mathf.Clamp01((1f - qLeste) / 0.80f)) * mascaraColina;
+
+            float swx = (x + 15.2f) / 6.2f;
+            float swz = (z + 5.2f) / 5.6f;
+            float qSudoeste = Mathf.Sqrt(swx * swx + swz * swz);
+            h += 1.25f * SuavizarCubica(Mathf.Clamp01(1f - qSudoeste)) * mascaraColina;
 
             // 6. Rampa caminhável suave da praia (2.5, +3.0) até a entrada do forte (3.5, +10.2)
             float pesoRampa = PesoCorredorRampa(x, z, out float tRampa);
             if (pesoRampa > 0.001f)
             {
                 float hRampa = Mathf.Lerp(1.38f, AlturaPatioForte, SuavizarCubica(tRampa));
-                h = Mathf.Lerp(h, hRampa, pesoRampa * 0.86f);
+                h = Mathf.Lerp(h, hRampa, pesoRampa * 0.88f);
             }
 
             // 7. Pátio nivelado das Ruínas do Forte (x in [-3.2, +13.2], z in [+10.2, +20.2]) em y = 4,45 m
-            float pesoPatio = PesoRetanguloSuave(x, z, -2.8f, 12.8f, 10.5f, 19.6f, 2.8f);
+            float pesoPatio = PesoRetanguloSuave(x, z, -3.2f, 13.4f, 10.2f, 19.8f, 3.0f);
             h = Mathf.Lerp(h, AlturaPatioForte, pesoPatio * mascaraColina);
 
             // 8. Clareira da praia central (MesaMapa em (1.4, +0.8)) suavemente nivelada em ~1,35 m
@@ -239,9 +259,14 @@ namespace Jogo.Ferramentas
 
         /// <summary>
         /// Contorno da linha d'água (y = 0): meia-lua abraçando a BAÍA RASA ao Sul-Sudoeste
-        /// e estendendo-se para a colina do forte ao Norte-Nordeste.
+        /// e estendendo-se para a colina do forte ao Norte-Nordeste (suavizado M1-05).
         /// </summary>
         public static float RaioCosta(float dirX, float dirZ)
+        {
+            return GerarTerrenoIlha.SuavizarRaioCircular(dirX, dirZ, RaioCostaBruto);
+        }
+
+        private static float RaioCostaBruto(float dirX, float dirZ)
         {
             float raio = 24.4f;
 
@@ -257,7 +282,7 @@ namespace Jogo.Ferramentas
             // Grande enseada da BAÍA RASA ao Sul-Sudoeste (recua a praia até ~9,5 m no miolo sul!)
             raio -= 15.2f * PesoDirecao(dirX, dirZ, -0.22f, -0.975f, 0.48f);
 
-            float irreg = (Perlin2D(dirX * 1.45f + 5.1f, dirZ * 1.45f + 9.3f, SementeCosta) - 0.5f) * 1.50f;
+            float irreg = (Perlin2D(dirX * 0.95f + 5.1f, dirZ * 0.95f + 9.3f, SementeCosta) - 0.5f) * 1.00f;
             return Mathf.Max(8.2f, raio + irreg);
         }
 
@@ -444,44 +469,76 @@ namespace Jogo.Ferramentas
         {
             float ruidoA = Perlin2D(pos.x * 0.11f + 3.7f, pos.z * 0.11f + 7.9f, SementeCor);
             float ruidoB = Perlin2D(pos.x * 0.25f + 16.4f, pos.z * 0.25f + 5.1f, SementeCor + 83u);
+            float y = pos.y;
 
-            Color cor;
-            if (pos.y < 0f)
-            {
-                // Fundo da baía rasa (turquesa escuro no fundo -> areia clara submersa perto da praia)
-                float tProf = SuavizarCubica(Mathf.Clamp01((-pos.y - 0.5f) / 6.0f));
-                Color areiaFundo = Color.Lerp(CorAreiaSubmersa, CorFundoBaia, SuavizarCubica(Mathf.Clamp01(-pos.y / 3.4f)));
-                cor = Color.Lerp(areiaFundo, CorFundoProfundo, tProf * 0.72f);
-                cor = Color.Lerp(cor, CorAreiaMolhada, (1f - Mathf.Clamp01(-pos.y / 0.9f)) * 0.65f);
-            }
-            else
-            {
-                // Praia clara luminosa -> grama costeira na colina -> laje de pedra no forte
-                float tSeca = SuavizarCubica(Mathf.Clamp01(pos.y / 0.65f));
-                Color praia = Color.Lerp(CorAreiaClara, CorAreiaLuz, ruidoA * 0.75f);
-                cor = Color.Lerp(CorAreiaMolhada, praia, tSeca);
+            // 1. Transição contínua (M1-05): fundo da baía -> areia molhada escura (y de -0,3 a +0,6 m) -> praia seca.
+            float tProf = SuavizarCubica(Mathf.Clamp01((-y - 0.6f) / 5.8f));
+            Color areiaFundo = Color.Lerp(CorAreiaSubmersa, CorFundoBaia, SuavizarCubica(Mathf.Clamp01((-y - 0.35f) / 3.2f)));
+            Color corSubmersa = Color.Lerp(areiaFundo, CorFundoProfundo, tProf * 0.72f);
 
-                // Grama costeira tropical acima de ~1,75 m (fora da praia clara)
-                float tGrama = SuavizarCubica(Mathf.Clamp01((pos.y - 1.65f) / 1.10f));
+            float tFundoParaMolhada = SuavizarCubica(Mathf.Clamp01((y + 1.55f) / 1.25f));
+            Color cor = Color.Lerp(corSubmersa, CorAreiaMolhada, tFundoParaMolhada);
+
+            // Escurecimento úmido extra bem no espraiamento (y de -0,3 a +0,25 m).
+            float centroUmido = SuavizarCubica(Mathf.Clamp01((y + 0.45f) / 0.30f))
+                              * (1f - SuavizarCubica(Mathf.Clamp01((y - 0.20f) / 0.35f)));
+            cor = Color.Lerp(cor, cor * 0.86f, centroUmido);
+            cor.a = 1f;
+
+            float linhaSeca = 0.58f + (ruidoA - 0.5f) * 0.14f;
+            float tSeca = SuavizarCubica(Mathf.Clamp01((y - (linhaSeca - 0.30f)) / 0.34f));
+            Color praia = Color.Lerp(CorAreiaClara, CorAreiaLuz, ruidoA * 0.72f);
+            cor = Color.Lerp(cor, praia, tSeca);
+
+            if (y > 0.2f)
+            {
+                // Faixa de cascalho costeiro úmido entre a maré e a areia seca (M1-06).
+                float faixaCascalho = SuavizarCubica(Mathf.Clamp01((y - 0.44f) / 0.24f))
+                                    * (1f - SuavizarCubica(Mathf.Clamp01((y - 0.90f) / 0.34f)))
+                                    * (0.45f + 0.55f * ruidoB);
+                cor = Color.Lerp(cor, CorCascalhoCosteiro, faixaCascalho * 0.62f);
+
+                // Manchas de terra costeira/restinga e grama tropical espalhadas atrás da praia (quebra o amarelo chapado).
+                float ruidoMancha = Perlin2D(pos.x * 0.14f + 29.3f, pos.z * 0.14f + 14.8f, SementeCor + 167u);
+                float tRestinga = SuavizarCubica(Mathf.Clamp01((y - 0.96f) / 0.55f));
+                if (tRestinga > 0.001f)
+                {
+                    float pesoTerra = SuavizarCubica(Mathf.Clamp01((ruidoMancha - 0.44f) / 0.28f)) * tRestinga;
+                    cor = Color.Lerp(cor, CorTerraCosteira, pesoTerra * 0.64f);
+
+                    float pesoTouceira = SuavizarCubica(Mathf.Clamp01((ruidoB - 0.52f) / 0.22f)) * tRestinga;
+                    Color gramaBaixa = Color.Lerp(CorGramaEscura, CorGramaCosteira, ruidoA);
+                    cor = Color.Lerp(cor, gramaBaixa, pesoTouceira * 0.58f);
+                }
+
+                // Cobertura densa de grama costeira tropical acima de ~1,60 m
+                float tGrama = SuavizarCubica(Mathf.Clamp01((y - 1.55f) / 1.05f));
                 if (tGrama > 0.001f)
                 {
                     Color grama = Color.Lerp(CorGramaEscura, CorGramaCosteira, ruidoA * 0.7f + ruidoB * 0.3f);
-                    cor = Color.Lerp(cor, grama, tGrama * 0.92f);
+                    cor = Color.Lerp(cor, grama, tGrama * 0.90f);
                 }
 
-                // Encostas íngremes mostram afloramento de pedra costeira creme
+                // Encostas íngremes e falésias mostram afloramento de pedra costeira creme/cinza
                 float declive = 1f - Mathf.Clamp01(normal.y);
-                if (pos.y > 1.3f && declive > 0.10f)
+                if (y > 0.95f && declive > 0.075f)
                 {
-                    float pesoRocha = SuavizarCubica(Mathf.Clamp01((declive - 0.10f) / 0.22f));
+                    float pesoRocha = SuavizarCubica(Mathf.Clamp01((declive - 0.075f) / 0.20f));
                     Color pedra = Color.Lerp(CorPedraEscura, CorPedraForte, ruidoB);
-                    cor = Color.Lerp(cor, pedra, pesoRocha * 0.85f);
+                    cor = Color.Lerp(cor, pedra, pesoRocha * 0.88f);
                 }
 
-                // Trilha de areia/terra batida na rampa para o forte
+                // Trilhas de terra batida ligando o cais quebrado -> MesaMapa -> naufrágio -> rampa do forte
                 float pesoRampa = PesoCorredorRampa(pos.x, pos.z, out _);
-                if (pesoRampa > 0.01f)
-                    cor = Color.Lerp(cor, CorTrilhaAreia, pesoRampa * 0.72f);
+                float pesoTrilha = Mathf.Max(
+                    pesoRampa,
+                    Mathf.Max(
+                        PesoTrilhaSegmento(pos.x, pos.z, 7.2f, -5.8f, 1.4f, 0.8f, 1.25f, 1.4f),
+                        Mathf.Max(
+                            PesoTrilhaSegmento(pos.x, pos.z, -6.4f, 1.8f, 1.4f, 0.8f, 1.25f, 1.4f),
+                            PesoTrilhaSegmento(pos.x, pos.z, 1.4f, 0.8f, 2.4f, 3.0f, 1.35f, 1.3f))));
+                if (pesoTrilha > 0.01f)
+                    cor = Color.Lerp(cor, CorTrilhaAreia, pesoTrilha * 0.76f);
 
                 // Pátio das ruínas do forte (chão de pedra desgastada com manchas de musgo/areia)
                 float pesoPatio = PesoRetanguloSuave(pos.x, pos.z, -2.5f, 12.5f, 10.6f, 19.4f, 2.2f);
@@ -492,11 +549,27 @@ namespace Jogo.Ferramentas
                         chaoForte = Color.Lerp(chaoForte, CorGramaCosteira, (ruidoA - 0.62f) / 0.38f * 0.52f);
                     cor = Color.Lerp(cor, chaoForte, pesoPatio * 0.88f);
                 }
+
+                // Micro-variação de grão para quebrar superfícies lisas
+                cor *= 0.92f + Perlin2D(pos.x * 0.36f + 9.2f, pos.z * 0.36f + 22.7f, SementeCor + 271u) * 0.16f;
+                cor.a = 1f;
             }
 
             Color finalCor = converterLinear ? cor.linear : cor;
             finalCor.a = 1f;
             return finalCor;
+        }
+
+        private static float PesoTrilhaSegmento(float x, float z, float ax, float az, float bx, float bz,
+            float meiaLargura, float margem)
+        {
+            float vx = bx - ax, vz = bz - az;
+            float len2 = vx * vx + vz * vz;
+            float t = len2 > 1e-5f ? Mathf.Clamp01(((x - ax) * vx + (z - az) * vz) / len2) : 0f;
+            float dx = x - (ax + vx * t);
+            float dz = z - (az + vz * t);
+            float d = Mathf.Sqrt(dx * dx + dz * dz);
+            return 1f - SuavizarCubica(Mathf.Clamp01((d - meiaLargura) / Mathf.Max(0.05f, margem)));
         }
 
         private static void GarantirPasta(string pai, string nome)

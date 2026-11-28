@@ -80,7 +80,9 @@ namespace Jogo.Mundo.Pirata
             if (rotuloCache == null || versaoTextosCache != Textos.Versao)
             {
                 versaoTextosCache = Textos.Versao;
-                rotuloCache = Textos.T(chaveRotulo);
+                rotuloCache = string.IsNullOrEmpty(chaveRotulo) || string.Equals(chaveRotulo, "pirata.ler_diario", StringComparison.Ordinal)
+                    ? Textos.T("pirata.ler_diario_curto")
+                    : Textos.T(chaveRotulo);
             }
             return rotuloCache;
         }

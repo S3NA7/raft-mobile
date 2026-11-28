@@ -52,6 +52,8 @@ namespace Jogo.Mundo
         private string rotulo;
         private int versaoRotulo = -1;
         private string chavePool;
+        // Medido uma vez por instância; inclui o giro e a inclinação do entulho.
+        private float raioVisual;
         public int Prioridade => 100;
         public bool PodeInteragir(in ContextoInteracao contexto) => contexto.capacidades != null &&
             isActiveAndEnabled && !Preso && Definicao != null;
@@ -116,6 +118,7 @@ namespace Jogo.Mundo
             item.SementeVisual = semente;
             item.chavePool = chave;
             item.Configurar(definicao, quantidade);
+            item.MedirRaioVisual();
             return item;
         }
 
@@ -147,14 +150,68 @@ namespace Jogo.Mundo
         private void OnEnable() { Todos.Add(this); RegistroInteracao.RegistrarCone(this, transform); }
         private void OnDisable() { Todos.Remove(this); RegistroInteracao.RemoverCone(this); }
 
-        private void Update()
+        private void MedirRaioVisual()
         {
-            if (Preso || !Boiando) return;
+            if (raioVisual > 0f) return;
+            raioVisual = 0.1f;
+            // Só quando o pool monta a instância: nenhuma busca/alocação por quadro.
+            foreach (MeshFilter filtro in GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filtro.sharedMesh == null) continue;
+                Bounds limites = filtro.sharedMesh.bounds;
+                Matrix4x4 matriz = transform.worldToLocalMatrix * filtro.transform.localToWorldMatrix;
+                for (int canto = 0; canto < 8; canto++)
+                {
+                    Vector3 ponto = limites.center + Vector3.Scale(limites.extents,
+                        new Vector3((canto & 1) == 0 ? -1f : 1f,
+                            (canto & 2) == 0 ? -1f : 1f, (canto & 4) == 0 ? -1f : 1f));
+                    raioVisual = Mathf.Max(raioVisual, matriz.MultiplyPoint3x4(ponto).magnitude);
+                }
+            }
+        }
+
+        private void AfastarDoConves(ref Vector3 posicao)
+        {
+            var jangada = Partida.Instancia != null ? Partida.Instancia.Jangada : null;
+            if (jangada == null || jangada.QuantidadeFundacoes == 0) return;
+            Rect limites = jangada.Limites;
+            if (limites.width <= 0f || limites.height <= 0f) return;
+
+            // O mar não tem colisão física com o convés: desvia os itens livres pela borda.
+            // Usa o volume inteiro do modelo, não apenas seu pivô (tábuas compridas).
+            // O retângulo externo também evita entulho preso nos vãos de jangadas em U.
+            Transform referencia = jangada.transform;
+            Vector3 local = referencia.InverseTransformPoint(posicao);
+            float margem = raioVisual + 0.08f;
+            float esquerda = local.x - (limites.xMin - margem);
+            float direita = limites.xMax + margem - local.x;
+            float tras = local.z - (limites.yMin - margem);
+            float frente = limites.yMax + margem - local.z;
+            if (esquerda <= 0f || direita <= 0f || tras <= 0f || frente <= 0f) return;
+
+            float menor = Mathf.Min(Mathf.Min(esquerda, direita), Mathf.Min(tras, frente));
+            if (menor == esquerda) local.x -= esquerda;
+            else if (menor == direita) local.x += direita;
+            else if (menor == tras) local.z -= tras;
+            else local.z += frente;
+
+            // Mantém a altura do mar ao projetar pela jangada inclinada.
+            Vector3 cima = referencia.up;
+            if (Mathf.Abs(cima.y) > 0.1f)
+                local.y = (posicao.y - referencia.position.y
+                    - referencia.right.y * local.x - referencia.forward.y * local.z) / cima.y;
+            posicao = referencia.TransformPoint(local);
+        }
+
+        private void LateUpdate()
+        {
+            if (Preso || !Boiando || PausaJogo.Pausado || Time.deltaTime <= 0f) return;
 
             Ondas ondas = Ondas.Instancia;
             if (ondas == null) return;
 
             Vector3 posicao = transform.position;
+            AfastarDoConves(ref posicao);
             posicao.y = ondas.AlturaEm(posicao) + 0.02f;
             transform.position = posicao;
             transform.rotation = Quaternion.Euler(

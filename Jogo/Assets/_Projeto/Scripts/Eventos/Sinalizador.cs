@@ -18,13 +18,16 @@ namespace Jogo.Eventos
         /// <summary>Um sinal foi disparado (origem e direção no mundo).</summary>
         public static event Action<Vector3, Vector3> Disparou;
 
+        private const string ChaveSinal = "sinal_luminoso";
         private static GameObject prefabSinal;
+        private static PoolObjetos poolSinal;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Limpar()
         {
             Disparou = null;
             prefabSinal = null;
+            poolSinal = null;
         }
 
         /// <summary>Gasta um cartucho e dispara. False se não há cartucho.</summary>
@@ -46,9 +49,24 @@ namespace Jogo.Eventos
             if (prefabSinal == null) prefabSinal = Resources.Load<GameObject>("Modelos/Ceu/SinalLuminoso");
             if (prefabSinal != null)
             {
-                GameObject sinal = UnityEngine.Object.Instantiate(prefabSinal, origem, Quaternion.LookRotation(direcao));
+                if (poolSinal == null) poolSinal = new PoolObjetos("Pool sinalizador", 6, 6);
+                GameObject sinal = poolSinal.TentarPegar(ChaveSinal);
+                if (sinal == null)
+                {
+                    sinal = UnityEngine.Object.Instantiate(prefabSinal, origem, Quaternion.LookRotation(direcao));
+                    poolSinal.Registrar(ChaveSinal, sinal);
+                }
+                else
+                {
+                    sinal.transform.SetPositionAndRotation(origem, Quaternion.LookRotation(direcao));
+                }
+
                 var voo = sinal.GetComponent<SinalLuminoso>();
-                if (voo != null) voo.Lancar(direcao);
+                if (voo != null)
+                {
+                    voo.VincularPool(poolSinal, ChaveSinal);
+                    voo.Lancar(direcao);
+                }
             }
             SistemaAudio.Tocar("sinalizador_tiro", origem);
             Disparou?.Invoke(origem, direcao);

@@ -925,6 +925,27 @@
     {"chave":"colecionavel.vulcao/pista_valvulas","texto":"Pista: feche as 3 válvulas para cortar o vapor da trilha"},
     {"chave":"colecionavel.vulcao/pista_selos","texto":"Pista: os 3 selos pedem as relíquias da Savana, Caverna e Pirata"},
     {"chave":"colecionavel.vulcao/artefato_obsidiana","texto":"Coração de obsidiana da cratera"},
-    {"chave":"colecionavel.vulcao/pista_farol","texto":"Nota: monte o Farol na jangada, ligue à noite e dispare 3 sinalizadores"}
+    {"chave":"colecionavel.vulcao/pista_farol","texto":"Nota: monte o Farol na jangada, ligue à noite e dispare 3 sinalizadores"},
+    {"chave":"aviso.farol_so_noite","texto":"Farol só chama à noite"},
+    {"chave":"estacao.purificar_curto","texto":"Purificar água"},
+    {"chave":"estacao.assar_curto","texto":"Assar {0}"},
+    {"chave":"estacao.usar_grelha","texto":"Assar comida"},
+    {"chave":"pirata.abrir_saque","texto":"Abrir saque"},
+    {"chave":"pirata.subir_navio","texto":"Subir no navio"},
+    {"chave":"pirata.voltar_jangada","texto":"Voltar à jangada"},
+    {"chave":"pirata.ler_diario_curto","texto":"Ler diário"},
+    {"chave":"puzzle.tocha_na_mao","texto":"Segure a tocha"},
+    {"chave":"puzzle.falta_item","texto":"Falta: {0}"},
+    {"chave":"puzzle.destrancado","texto":"Destrancado"},
+    {"chave":"puzzle.encaixado","texto":"Encaixado"},
+    {"chave":"puzzle.pegar_pista","texto":"Ler pista"},
+    {"chave":"puzzle.pegar_chave","texto":"Pegar chave"},
+    {"chave":"puzzle.pegar_projeto","texto":"Pegar projeto"},
+    {"chave":"puzzle.pegar_recurso","texto":"Pegar item"},
+    {"chave":"puzzle.pegar_reliquia","texto":"Pegar relíquia"},
+    {"chave":"vulcao.fechar_valvula_curto","texto":"Fechar válvula"},
+    {"chave":"vulcao.valvula_fechada_rotulo","texto":"Válvula fechada"},
+    {"chave":"vulcao.ativar_selo","texto":"Ativar selo"},
+    {"chave":"vulcao.selo_ativo","texto":"Selo ativado"}
   ]
 }

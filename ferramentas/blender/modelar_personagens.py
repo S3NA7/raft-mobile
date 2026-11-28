@@ -301,9 +301,9 @@ def _antebraco_e_palma(m):
     secoes = [
         (0.004, -0.165, -0.540, 0.047, 0.052, 0.00, 0.00, 0.00, 0.00, 0.45, 0.0),
         (0.008, -0.132, -0.440, 0.047, 0.052, 0.00, 0.00, 0.00, 0.00, 0.40, 0.0),
-        (0.013, -0.100, -0.350, 0.045, 0.050, 0.00, 0.00, 0.00, 0.00, 0.35, 0.0),
-        (0.017, -0.078, -0.290, 0.043, 0.048, 0.00, 0.00, 0.00, 0.00, 0.08, 0.0),
-        (0.021, -0.057, -0.230, 0.038, 0.044, 0.00, 0.00, 0.00, 0.00, 0.00, 0.0),
+        (0.013, -0.100, -0.350, 0.048, 0.053, 0.00, 0.00, 0.00, 0.00, 0.35, 0.0),
+        (0.017, -0.078, -0.290, 0.047, 0.051, 0.00, 0.00, 0.00, 0.00, 0.08, 0.0),
+        (0.021, -0.057, -0.230, 0.041, 0.046, 0.00, 0.00, 0.00, 0.00, 0.00, 0.0),
         (0.025, -0.039, -0.175, 0.033, 0.040, 0.00, 0.02, 0.00, 0.00, 0.00, 0.3),
         (0.028, -0.023, -0.125, 0.028, 0.036, 0.00, 0.06, 0.05, 0.00, 0.04, 1.0),
         (0.031, -0.013, -0.088, 0.026, 0.040, 0.08, 0.10, 0.35, 0.00, 0.05, 0.3),
@@ -350,6 +350,14 @@ def _antebraco_e_palma(m):
                 sal = ca * (-sa)
                 x += 0.0028 * ulna * sal
                 y -= 0.0018 * ulna * sal
+
+            # Dois tendões largos no dorso ligam o punho à palma sem virar um tubo reto.
+            # Só esculpe atrás do encaixe: o cabo continua centrado em XZ=(0,0).
+            tendao = max(0.0, 1.0 - abs(cz + 0.090) / 0.085)
+            if ca > 0.0:
+                relevo = math.exp(-((sa - 0.42) / 0.24) ** 2)
+                relevo += 0.7 * math.exp(-((sa + 0.38) / 0.22) ** 2)
+                x += 0.0025 * tendao * ca * relevo
 
             # Nós dos dedos (MCP) e arco natural (indicador/médio mais à frente, mínimo recuado).
             luz_no = 0.0
@@ -417,7 +425,9 @@ def _dedo_mao(m, y_base, escala_r, y_desvio, dz_mcp, alcance_graus):
         u = cima.cross(tangente).normalized()
         v = tangente.cross(u).normalized()
         rx_s = rx * escala_r
-        ry_s = ry * escala_r
+        # As larguras antigas se sobrepunham entre MCP/PIP: quatro dedos viravam
+        # uma luva na silhueta. Mantém o raio de pega e abre vãos reais de 3–5 mm.
+        ry_s = ry * escala_r * 0.79
         pts, cores = [], []
         for j in range(lados):
             a = math.tau * j / lados
@@ -473,8 +483,8 @@ def _polegar_mao(m):
         (( 0.015, 0.012, -0.072), (-0.70, 0.55, -0.20), 0.0220, 0.0250, 0.0, 0.0),  # raiz na palma
         ((-0.008, 0.028, -0.052), (-0.75, 0.60, -0.10), 0.0250, 0.0270, 0.0, 0.0),  # eminência tenar
         ((-0.029, 0.044, -0.030), (-0.78, 0.62,  0.00), 0.0205, 0.0215, 0.2, 0.0),  # metacarpo
-        ((-0.042, 0.056, -0.008), (-0.76, 0.64,  0.10), 0.0172, 0.0186, 0.9, 0.0),  # junta MCP
-        ((-0.041, 0.062,  0.012), (-0.68, 0.72,  0.18), 0.0154, 0.0172, 0.0, 0.0),  # falange proximal
+        ((-0.047, 0.060, -0.008), (-0.76, 0.64,  0.10), 0.0172, 0.0186, 0.9, 0.0),  # junta MCP
+        ((-0.045, 0.067,  0.012), (-0.68, 0.72,  0.18), 0.0154, 0.0172, 0.0, 0.0),  # falange proximal
         ((-0.032, 0.065,  0.030), (-0.52, 0.80,  0.28), 0.0156, 0.0172, 0.7, 0.0),  # junta IP
         ((-0.019, 0.065,  0.043), (-0.36, 0.86,  0.36), 0.0140, 0.0164, 0.0, 0.25), # cutícula
         ((-0.005, 0.062,  0.051), (-0.25, 0.88,  0.40), 0.0124, 0.0154, 0.0, 1.00), # meio da unha
@@ -567,7 +577,9 @@ def _manga_mao(m):
         for j in range(lados):
             a = math.tau * j / lados
             ca, sa = math.cos(a), math.sin(a)
-            dobra = prega * (0.65 * math.sin(3.0 * a + 0.4) + 0.35 * math.cos(5.0 * a - 0.7))
+            # Pregas longitudinais variam ao longo do braço; a bainha continua arredondada.
+            dobra = prega * (0.65 * math.sin(3.0 * a + z * 9.0)
+                             + 0.35 * math.cos(5.0 * a - z * 6.0))
             pts.append(tuple(centro + u * ((rx + dobra) * ca) + v * ((ry + dobra) * sa)))
             if sa >= 0.0:
                 cor = _misturar_mao(c_base, c_topo, 0.55 * sa)

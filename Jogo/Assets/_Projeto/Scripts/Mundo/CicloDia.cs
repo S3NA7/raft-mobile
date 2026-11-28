@@ -151,8 +151,12 @@ namespace Jogo.Mundo
             if (cameraPrincipal != null && !EmbaixoDagua.Submerso &&
                 SistemaIlhas.MisturaAmbiente(cameraPrincipal.transform.position, out Color corDoBioma, out float fatorDoBioma))
                 horizonteBioma = Color.Lerp(m.ceuHorizonte, corDoBioma * Mathf.Lerp(0.35f, 1f, claridade), fatorDoBioma);
-            Shader.SetGlobalColor(IdCeuHorizonte, Cor(horizonteBioma));
-            Shader.SetGlobalColor(IdHorizonte, Cor(horizonteBioma));
+            // M1-11: o clarão também entra no horizonte do céu e da água, não só na neblina.
+            // Uma única cor sRGB de origem evita a emenda durante o relâmpago e perto dos biomas.
+            Color horizonte = Color.Lerp(horizonteBioma, Color.white, Relampago * 0.35f);
+            Color horizonteShader = Cor(horizonte);
+            Shader.SetGlobalColor(IdCeuHorizonte, horizonteShader);
+            Shader.SetGlobalColor(IdHorizonte, horizonteShader);
             Shader.SetGlobalVector(IdSolDirecao, paraOSol);
             Shader.SetGlobalColor(IdSolCor, Cor(m.solDisco) * 2.2f); // passa do limiar do bloom: só o disco brilha
             Shader.SetGlobalColor(IdSolBrilhoCor, Cor(m.solBrilhoCor));
@@ -178,8 +182,6 @@ namespace Jogo.Mundo
             Shader.SetGlobalColor(IdAguaSubmersa, Cor(submersa));
 
             // Neblina: a cor do horizonte, para o mar sumir no céu sem linha.
-            Color horizonte = horizonteBioma; // já com a mistura do bioma (E4)
-            if (Relampago > 0f) horizonte = Color.Lerp(horizonte, Color.white, Relampago * 0.35f);
             if (EmbaixoDagua.Submerso)
             {
                 // Embaixo d'água: neblina turquesa curta, mais escura quanto mais fundo.

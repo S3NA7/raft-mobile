@@ -38,20 +38,21 @@ namespace Jogo.Ferramentas
         private const uint SementeCor = 9623u;
         private const uint SementeJitter = 4219u;
 
-        // Paleta Savana (sRGB, alinhada ao modelar_savana.py: terra dourada/ocre + arenito terracota).
-        private static readonly Color CorAreiaFunda = CorHex(0xA8, 0x84, 0x4A);
-        private static readonly Color CorAreiaMolhada = CorHex(0xC4, 0x9B, 0x5D);
-        private static readonly Color CorAreiaSeca = CorHex(0xDB, 0xBA, 0x7E);
-        private static readonly Color CorAreiaClara = CorHex(0xE6, 0xC9, 0x90);
+        // Paleta Savana (sRGB, alinhada ao modelar_savana.py + areia molhada M1-05 + variação de chão M1-06).
+        private static readonly Color CorAreiaFunda = CorHex(0x7C, 0x5E, 0x35);
+        private static readonly Color CorAreiaMolhada = CorHex(0x88, 0x63, 0x34);
+        private static readonly Color CorCascalhoUmido = CorHex(0xA6, 0x8A, 0x5E);
+        private static readonly Color CorAreiaSeca = CorHex(0xDB, 0xB8, 0x7A);
+        private static readonly Color CorAreiaClara = CorHex(0xE6, 0xC8, 0x8C);
 
-        private static readonly Color CorTerraDourada = CorHex(0xC4, 0x92, 0x4A);
-        private static readonly Color CorTerraSol = CorHex(0xD3, 0xA6, 0x62);
-        private static readonly Color CorTerraSecaEscura = CorHex(0x9E, 0x6C, 0x36);
-        private static readonly Color CorPalhaOliva = CorHex(0x9C, 0x92, 0x48);
-        // Polimento (E5): manchas de terra ocre-avermelhada e trilhas de terra batida, para o chão não ser
-        // um amarelo liso (o primeiro print da ilha ficou chapado).
-        private static readonly Color CorTerraOcre = CorHex(0xA6, 0x5C, 0x30);
-        private static readonly Color CorTrilha = CorHex(0x8E, 0x63, 0x3A);
+        private static readonly Color CorTerraDourada = CorHex(0xC2, 0x8E, 0x46);
+        private static readonly Color CorTerraSol = CorHex(0xD4, 0xA4, 0x5E);
+        private static readonly Color CorTerraSecaEscura = CorHex(0x94, 0x62, 0x30);
+        private static readonly Color CorPalhaOliva = CorHex(0x94, 0x8C, 0x42);
+        private static readonly Color CorGramaSavana = CorHex(0x6C, 0x7C, 0x38);
+        // M1-06: manchas marcantes de terra ocre-terracota e trilhas de terra batida (fim do chão amarelo liso).
+        private static readonly Color CorTerraOcre = CorHex(0xA2, 0x54, 0x2B);
+        private static readonly Color CorTrilha = CorHex(0x7C, 0x50, 0x2E);
 
         private static readonly Color CorArenitoBase = CorHex(0xB4, 0x62, 0x41);
         private static readonly Color CorArenitoLuz = CorHex(0xD1, 0x7F, 0x58);
@@ -91,29 +92,31 @@ namespace Jogo.Ferramentas
             new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.280f, 0.85f),
             new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.345f, 0.90f),
 
-            // Platô, colinas, degrau, praia e linha d'água (64 setores)
+            // Platô, colinas e degrau (64 setores)
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.405f, 0.95f),
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.465f, 0.95f),
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.525f, 0.95f),
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.585f, 0.90f),
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.640f, 0.85f),
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.695f, 0.80f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.745f, 0.72f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.795f, 0.65f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.840f, 0.55f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.882f, 0.45f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.920f, 0.32f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.955f, 0.18f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.980f, 0.08f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 1.000f, 0.00f), // linha d'água (y = 0)
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.745f, 0.70f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.795f, 0.58f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.840f, 0.35f),
 
-            // Água rasa arenosa (64 setores)
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 0.85f, 0.20f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 1.90f, 0.30f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 3.20f, 0.40f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 4.80f, 0.42f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 6.60f, 0.35f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 8.50f, 0.25f),
+            // Transição 64 -> 128: faixa da praia molhada, linha d'água e raso imediato (128 setores, sem bicos)
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.885f, 0.08f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.925f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.962f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.985f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 1.000f, 0.00f), // linha d'água (y = 0)
+
+            // Água rasa arenosa (128 -> 64 setores)
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 0.75f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 1.75f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 3.10f, 0.08f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 4.80f, 0.25f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 6.60f, 0.28f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 8.50f, 0.22f),
 
             // Fundo externo até 38 m (32 setores)
             new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.28f, 0.20f),
@@ -158,6 +161,10 @@ namespace Jogo.Ferramentas
             else AssetDatabase.CreateAsset(malha, CaminhoAssetMalha);
 
             AssetDatabase.SaveAssets();
+
+            // M1-05: assa a máscara da costa ("savana") com a mesma função de altura da malha.
+            GerarTerrenoIlha.AssarMascaraCosta("savana", RaioBordaExterna, Altura);
+
             Debug.Log($"[GerarTerrenoSavana] Malha {(existente ? "atualizada" : "gerada")} em {CaminhoAssetMalha}: " +
                       $"{triangulosFinais.Length / 3} triângulos, {verticesFinais.Length} vértices.");
             return malha;
@@ -175,18 +182,20 @@ namespace Jogo.Ferramentas
 
             if (distCosta >= 0f)
             {
+                // Rampa submersa inicial firme (M1-05): impede "dedos" quando o vale da onda cruza a costa.
                 float tFundo = Mathf.Clamp01(distCosta / 16f);
-                float hAgua = -3.40f * (0.74f * tFundo + 0.26f * SuavizarQuintica(tFundo));
-                float pesoBanco = SuavizarQuintica(Mathf.Clamp01((distCosta - 1.0f) / 5.0f));
-                float bancoAreia = (Perlin2D(x * 0.08f + 5.1f, z * 0.08f + 9.7f, SementeRelevo + 31u) - 0.5f) * 0.24f;
+                float quedaInicial = -0.50f * (1f - Mathf.Exp(-distCosta / 2.4f));
+                float hAgua = quedaInicial - 3.10f * (0.70f * tFundo + 0.30f * SuavizarQuintica(tFundo));
+                float pesoBanco = SuavizarQuintica(Mathf.Clamp01((distCosta - 2.5f) / 5.0f));
+                float bancoAreia = (Perlin2D(x * 0.08f + 5.1f, z * 0.08f + 9.7f, SementeRelevo + 31u) - 0.5f) * 0.22f;
                 return hAgua + bancoAreia * pesoBanco;
             }
 
             float dentro = -distCosta;
 
-            // 1. Praia larga e suave (0 até ~0,58 m).
-            float tPraia = Mathf.Clamp01(dentro / 5.2f);
-            float hPraia = 0.58f * Mathf.Sin(tPraia * (Mathf.PI * 0.5f));
+            // 1. Praia larga e suave (0 até ~0,62 m).
+            float tPraia = Mathf.Clamp01(dentro / 4.8f);
+            float hPraia = 0.62f * Mathf.Sin(tPraia * (Mathf.PI * 0.5f));
 
             // 2. Degrau suave para o platô dourado da savana (~1,55 m).
             float ruidoDegrau = (Perlin2D(x * 0.09f + 13.4f, z * 0.09f + 7.2f, SementeDegrau) - 0.5f) * 1.8f;
@@ -194,25 +203,40 @@ namespace Jogo.Ferramentas
             float fatorPlato = SuavizarQuintica(Mathf.Clamp01((dentro - inicioDegrau) / 3.8f));
             float hPlato = 0.98f * fatorPlato;
 
-            // 3. Ondulação suave de dunas/savana no interior.
-            float ondulacao = (Perlin2D(x * 0.065f + 3.8f, z * 0.065f + 11.2f, SementeRelevo) - 0.5f) * 0.55f
-                            + (Perlin2D(x * 0.14f + 21.5f, z * 0.14f + 6.4f, SementeRelevo + 97u) - 0.5f) * 0.18f;
-            float pesoOndulacao = SuavizarQuintica(Mathf.Clamp01(dentro / 3.2f)) * (0.20f + 0.80f * fatorPlato);
+            // 3. Dunas arenosas e ondulação marcante de savana no interior (M1-06: fim do visual "panqueca").
+            float ruidoDuna = Perlin2D(x * 0.06f + 9.4f, z * 0.06f + 15.1f, SementeRelevo + 53u);
+            float faseDuna = x * 0.21f + z * 0.15f + (ruidoDuna - 0.5f) * 2.4f;
+            float cristaDuna = 0.5f + 0.5f * Mathf.Sin(faseDuna);
+            float hDunas = (cristaDuna * cristaDuna * 0.72f - 0.18f);
+            float ondulacao = (Perlin2D(x * 0.068f + 3.8f, z * 0.068f + 11.2f, SementeRelevo) - 0.5f) * 0.88f
+                            + (Perlin2D(x * 0.15f + 21.5f, z * 0.15f + 6.4f, SementeRelevo + 97u) - 0.5f) * 0.26f
+                            + hDunas;
+            float pesoOndulacao = SuavizarQuintica(Mathf.Clamp01(dentro / 3.2f)) * (0.25f + 0.75f * fatorPlato);
             float hOndulacao = ondulacao * pesoOndulacao;
 
-            // 4. Relevos de arenito da savana (colina Leste + afloramento Noroeste + lombinho Sudoeste).
-            float mascaraInterior = SuavizarQuintica(Mathf.Clamp01((dentro - 2.4f) / 4.2f));
+            // 4. Relevos de arenito e dunas altas da savana (Leste, Noroeste, Norte-Nordeste, Sudoeste e Sudeste).
+            float mascaraInterior = SuavizarQuintica(Mathf.Clamp01((dentro - 2.2f) / 4.0f));
             float hMorros = AvaliarMorros(x, z) * mascaraInterior;
 
-            // 5. Clareira dos totens levemente nivelada em torno de (0, 2) para o puzzle ficar limpo.
+            // 5. Clareira dos totens levemente nivelada em torno de (0, 2.5) e faixa da câmera (4, -6) suave.
             float dClareira = Mathf.Sqrt(x * x + (z - 2.5f) * (z - 2.5f));
-            float pesoClareira = 1f - SuavizarCubica(Mathf.Clamp01((dClareira - 4.5f) / 4.5f));
+            float pesoClareira = 1f - SuavizarCubica(Mathf.Clamp01((dClareira - 4.4f) / 4.4f));
             float alturaBruta = hPraia + hPlato + hOndulacao + hMorros;
-            return Mathf.Lerp(alturaBruta, 1.72f, pesoClareira * 0.72f);
+            float hFinal = Mathf.Lerp(alturaBruta, 1.72f, pesoClareira * 0.74f);
+
+            // Garante que o platô da câmera 20_ilha_de_dentro em (4, -6) fique confortável abaixo de y = 2.0 m.
+            float dCam = Mathf.Sqrt((x - 4.0f) * (x - 4.0f) + (z + 6.0f) * (z + 6.0f));
+            float pesoCam = 1f - SuavizarCubica(Mathf.Clamp01((dCam - 2.2f) / 3.4f));
+            return Mathf.Lerp(hFinal, Mathf.Min(hFinal, 1.62f), pesoCam * 0.78f);
         }
 
-        /// <summary>Raio da linha d'água (y = 0): média ~22 m, enseada ao Sul (-Z) para desembarque.</summary>
+        /// <summary>Raio da linha d'água (y = 0): média ~22 m, enseada ao Sul (-Z) para desembarque (suavizado M1-05).</summary>
         public static float RaioCosta(float dirX, float dirZ)
+        {
+            return GerarTerrenoIlha.SuavizarRaioCircular(dirX, dirZ, RaioCostaBruto);
+        }
+
+        private static float RaioCostaBruto(float dirX, float dirZ)
         {
             float raio = 21.8f + 1.4f * (dirX * dirX - dirZ * dirZ);
 
@@ -226,7 +250,7 @@ namespace Jogo.Ferramentas
             raio -= 4.2f * PesoDirecao(dirX, dirZ, -0.0872f, -0.9962f, 0.58f);
             raio -= 1.8f * PesoDirecao(dirX, dirZ, 0.6428f, 0.7660f, 0.62f);
 
-            float irreg = (Perlin2D(dirX * 1.5f + 4.3f, dirZ * 1.5f + 8.7f, SementeCosta) - 0.5f) * 1.45f;
+            float irreg = (Perlin2D(dirX * 1.00f + 4.3f, dirZ * 1.00f + 8.7f, SementeCosta) - 0.5f) * 1.05f;
             return raio + irreg;
         }
 
@@ -239,29 +263,41 @@ namespace Jogo.Ferramentas
 
         private static float AvaliarMorros(float x, float z)
         {
-            // 1. Colina Leste (11.5, 3.0): ~+3,2 m acima do platô (rampa oeste suave, face leste mais íngreme).
+            // 1. Colina Leste (11.5, 3.0): ~+4,35 m acima do platô (silhueta marcante do mar, escalável por oeste).
             float dx = x - 11.5f;
             float dz = z - 3.0f;
             float tLado = SuavizarQuintica(Mathf.Clamp01((dx + 2.0f) / 4.5f));
-            float rx = Mathf.Lerp(9.0f, 6.2f, tLado);
-            const float rz = 8.2f;
+            float rx = Mathf.Lerp(9.2f, 6.0f, tLado);
+            const float rz = 8.4f;
             float q1 = Mathf.Sqrt((dx / rx) * (dx / rx) + (dz / rz) * (dz / rz));
-            float mod1 = 1f + (Perlin2D(x * 0.14f + 19.2f, z * 0.14f + 8.6f, SementeMorro) - 0.5f) * 0.18f;
-            float hLeste = 3.15f * SuavizarCubica(Mathf.Clamp01(1f - q1 * mod1));
+            float mod1 = 1f + (Perlin2D(x * 0.14f + 19.2f, z * 0.14f + 8.6f, SementeMorro) - 0.5f) * 0.22f;
+            float hLeste = 4.35f * SuavizarCubica(Mathf.Clamp01(1f - q1 * mod1));
 
-            // 2. Afloramento Noroeste (-9.5, 9.5): ~+2,4 m, emoldura o recanto do baú enterrado.
-            float ox = (x + 9.5f) / 7.8f;
-            float oz = (z - 9.5f) / 7.2f;
+            // 2. Afloramento Noroeste (-9.5, 9.5): ~+3,45 m, emoldura o recanto do baú enterrado.
+            float ox = (x + 9.5f) / 8.0f;
+            float oz = (z - 9.5f) / 7.4f;
             float q2 = Mathf.Sqrt(ox * ox + oz * oz);
-            float hNoroeste = 2.40f * SuavizarCubica(Mathf.Clamp01(1f - q2));
+            float hNoroeste = 3.45f * SuavizarCubica(Mathf.Clamp01(1f - q2));
 
-            // 3. Lombinho suave Sudoeste (-10.5, -5.5): ~+1,05 m, equilibra a silhueta.
-            float lx = (x + 10.5f) / 6.8f;
-            float lz = (z + 5.5f) / 6.2f;
+            // 3. Duna Sudoeste (-10.5, -5.5): ~+1,85 m, quebra o horizonte oeste.
+            float lx = (x + 10.5f) / 7.2f;
+            float lz = (z + 5.5f) / 6.6f;
             float q3 = Mathf.Sqrt(lx * lx + lz * lz);
-            float hSudoeste = 1.05f * SuavizarCubica(Mathf.Clamp01(1f - q3));
+            float hSudoeste = 1.85f * SuavizarCubica(Mathf.Clamp01(1f - q3));
 
-            return hLeste + hNoroeste * (1f - 0.35f * (hLeste / 3.15f)) + hSudoeste;
+            // 4. Duna Norte-Nordeste (4.8, 14.5): ~+2,15 m, emoldura o fundo atrás da clareira dos totens.
+            float nx = (x - 4.8f) / 7.6f;
+            float nz = (z - 14.5f) / 6.2f;
+            float q4 = Mathf.Sqrt(nx * nx + nz * nz);
+            float hNorte = 2.15f * SuavizarCubica(Mathf.Clamp01(1f - q4));
+
+            // 5. Elevação Sudeste (11.8, -10.2): ~+1,05 m, destaca o acampamento de exploradores visto do mar.
+            float sx = (x - 11.8f) / 6.8f;
+            float sz = (z + 10.2f) / 6.2f;
+            float q5 = Mathf.Sqrt(sx * sx + sz * sz);
+            float hSudeste = 1.05f * SuavizarCubica(Mathf.Clamp01(1f - q5));
+
+            return hLeste + hNoroeste * (1f - 0.30f * (hLeste / 4.35f)) + hSudoeste + hNorte + hSudeste;
         }
 
         // ---------- Construção da malha ----------
@@ -522,53 +558,84 @@ namespace Jogo.Ferramentas
             float ruidoMedio = Perlin2D(x * 0.22f + 2.4f, z * 0.22f + 27.5f, SementeCor + 211u);
             float ruidoArenito = Perlin2D(x * 0.18f + 31.1f, z * 0.18f + 9.8f, SementeCor + 307u);
 
-            // 1. Areia submersa -> molhada -> seca dourada
-            float tFunda = SuavizarCubica(Mathf.Clamp01((y + 2.8f) / 2.3f));
+            // 1. Areia (M1-05 + M1-06): submersa -> areia molhada escura (-0,3 a +0,6 m) -> cascalho úmido -> areia seca
+            float tFunda = SuavizarCubica(Mathf.Clamp01((y + 2.6f) / 2.3f));
             Color corAreia = Color.Lerp(CorAreiaFunda, CorAreiaMolhada, tFunda);
 
-            float linhaSeca = 0.24f + (ruidoBorda - 0.5f) * 0.12f;
-            float tSeca = SuavizarCubica(Mathf.Clamp01((y - (linhaSeca - 0.16f)) / 0.34f));
-            Color areiaSeca = Color.Lerp(CorAreiaSeca, CorAreiaClara, ruidoGrande * 0.32f);
+            float centroUmido = SuavizarCubica(Mathf.Clamp01((y + 0.45f) / 0.30f))
+                              * (1f - SuavizarCubica(Mathf.Clamp01((y - 0.18f) / 0.35f)));
+            corAreia = Color.Lerp(corAreia, corAreia * 0.88f, centroUmido);
+            corAreia.a = 1f;
+
+            float linhaSeca = 0.58f + (ruidoBorda - 0.5f) * 0.14f;
+            float tSeca = SuavizarCubica(Mathf.Clamp01((y - (linhaSeca - 0.30f)) / 0.34f));
+            Color areiaSeca = Color.Lerp(CorAreiaSeca, CorAreiaClara, ruidoGrande * 0.36f);
             corAreia = Color.Lerp(corAreia, areiaSeca, tSeca);
 
-            // 2. Solo seco e dourado da savana com manchas ocre escuras e toques palha-oliva
-            float sinal = ruidoGrande * 0.65f + ruidoMedio * 0.35f;
+            // Faixa de cascalho úmido / areia grossa na borda entre a praia e o solo da savana (y = 0,52..1,15 m).
+            float faixaCascalho = SuavizarCubica(Mathf.Clamp01((y - 0.46f) / 0.24f))
+                                * (1f - SuavizarCubica(Mathf.Clamp01((y - 0.92f) / 0.36f)))
+                                * (0.45f + 0.55f * ruidoMedio);
+            corAreia = Color.Lerp(corAreia, CorCascalhoUmido, faixaCascalho * 0.65f);
+
+            // 2. Solo seco e variado da savana: terra dourada, manchas ocre-terracota, grama/palha oliva e trilhas
+            float sinal = ruidoGrande * 0.62f + ruidoMedio * 0.38f;
             Color corSavana;
             if (sinal < 0.42f)
             {
                 float t = sinal / 0.42f;
                 corSavana = Color.Lerp(CorTerraSecaEscura, CorTerraDourada, SuavizarCubica(t));
             }
-            else if (sinal < 0.76f)
+            else if (sinal < 0.72f)
             {
-                float t = (sinal - 0.42f) / 0.34f;
+                float t = (sinal - 0.42f) / 0.30f;
                 corSavana = Color.Lerp(CorTerraDourada, CorTerraSol, SuavizarCubica(t) * 0.85f);
             }
             else
             {
-                float t = (sinal - 0.76f) / 0.24f;
-                corSavana = Color.Lerp(CorTerraDourada, CorPalhaOliva, SuavizarCubica(t) * 0.75f);
+                float t = (sinal - 0.72f) / 0.28f;
+                corSavana = Color.Lerp(CorTerraDourada, CorPalhaOliva, SuavizarCubica(t) * 0.85f);
             }
 
-            // Manchas grandes de terra ocre.
-            float ruidoOcre = Perlin2D(x * 0.05f + 51.3f, z * 0.05f + 3.7f, SementeCor + 401u);
-            corSavana = Color.Lerp(corSavana, CorTerraOcre, SuavizarCubica(Mathf.Clamp01((ruidoOcre - 0.58f) / 0.16f)) * 0.7f);
-            // Trilhas sinuosas de terra batida (a "linha" onde o ruído passa por 0,5 tem ~2 m de largura).
-            float linhaTrilha = Mathf.Abs(Perlin2D(x * 0.035f + 7.7f, z * 0.035f + 41.2f, SementeCor + 503u) - 0.5f);
-            corSavana = Color.Lerp(corSavana, CorTrilha, (1f - SuavizarCubica(Mathf.Clamp01(linhaTrilha / 0.05f))) * 0.8f);
-            // Variação fina de tufos secos (claro/escuro).
-            corSavana *= 0.9f + Perlin2D(x * 0.35f + 13.1f, z * 0.35f + 5.3f, SementeCor + 601u) * 0.2f;
+            // Manchas expressivas de terra ocre-terracota e manchas de grama seca/oliva (quebra total do amarelo liso).
+            float ruidoOcre = Perlin2D(x * 0.075f + 51.3f, z * 0.075f + 3.7f, SementeCor + 401u);
+            corSavana = Color.Lerp(corSavana, CorTerraOcre, SuavizarCubica(Mathf.Clamp01((ruidoOcre - 0.50f) / 0.22f)) * 0.78f);
+
+            float ruidoGrama = Perlin2D(x * 0.11f + 27.6f, z * 0.11f + 19.4f, SementeCor + 457u);
+            float pesoGrama = SuavizarCubica(Mathf.Clamp01((ruidoGrama - 0.52f) / 0.20f))
+                            * SuavizarCubica(Mathf.Clamp01((y - 1.05f) / 0.45f));
+            Color tomGrama = Color.Lerp(CorPalhaOliva, CorGramaSavana, ruidoMedio);
+            corSavana = Color.Lerp(corSavana, tomGrama, pesoGrama * 0.78f);
+
+            // Trilhas de terra batida ligando chegada sul -> totens, acampamento e árvores marcadas.
+            float pesoTrilhaDireta = Mathf.Max(
+                PesoTrilhaSegmento(x, z, 0.2f, -16.5f, 1.2f, -7.0f, 1.35f, 1.4f),
+                Mathf.Max(
+                    PesoTrilhaSegmento(x, z, 1.2f, -7.0f, 0.0f, 1.8f, 1.45f, 1.5f),
+                    Mathf.Max(
+                        PesoTrilhaSegmento(x, z, 1.2f, -7.0f, 9.2f, -9.0f, 1.25f, 1.3f),
+                        Mathf.Max(
+                            PesoTrilhaSegmento(x, z, -4.5f, -11.5f, -9.5f, -5.5f, 1.15f, 1.2f),
+                            Mathf.Max(
+                                PesoTrilhaSegmento(x, z, -9.5f, -5.5f, -12.5f, 1.5f, 1.15f, 1.2f),
+                                PesoTrilhaSegmento(x, z, -12.5f, 1.5f, -7.2f, 12.2f, 1.15f, 1.2f))))));
+            float linhaTrilhaRuido = Mathf.Abs(Perlin2D(x * 0.045f + 7.7f, z * 0.045f + 41.2f, SementeCor + 503u) - 0.5f);
+            float pesoTrilha = Mathf.Max(pesoTrilhaDireta * 0.88f, (1f - SuavizarCubica(Mathf.Clamp01(linhaTrilhaRuido / 0.045f))) * 0.55f);
+            corSavana = Color.Lerp(corSavana, CorTrilha, pesoTrilha);
+
+            // Variação fina de tufos e pedrisco (claro/escuro).
+            corSavana *= 0.88f + Perlin2D(x * 0.38f + 13.1f, z * 0.38f + 5.3f, SementeCor + 601u) * 0.24f;
             corSavana.a = 1f;
 
-            float alturaSavana = 0.88f + (ruidoBorda - 0.5f) * 0.42f;
-            float pesoSavana = SuavizarCubica(Mathf.Clamp01((y - (alturaSavana - 0.28f)) / 0.56f));
+            float alturaSavana = 0.82f + (ruidoBorda - 0.5f) * 0.36f;
+            float pesoSavana = SuavizarCubica(Mathf.Clamp01((y - (alturaSavana - 0.26f)) / 0.52f));
             Color cor = Color.Lerp(corAreia, corSavana, pesoSavana);
 
             // 3. Arenito terracota nas encostas mais íngremes e topos rochosos
             float normalYRef = normalSuave.y * 0.76f + normalFinal.y * 0.24f;
-            float mascaraAltura = SuavizarCubica(Mathf.Clamp01((y - 1.3f) / 0.85f));
-            float tInclinacao = SuavizarCubica(Mathf.Clamp01((0.91f - (normalYRef + (ruidoArenito - 0.5f) * 0.045f)) / 0.14f));
-            float pesoArenito = Mathf.Clamp01(tInclinacao * mascaraAltura + SuavizarCubica(Mathf.Clamp01((y - 3.6f) / 1.4f)) * 0.35f);
+            float mascaraAltura = SuavizarCubica(Mathf.Clamp01((y - 1.25f) / 0.80f));
+            float tInclinacao = SuavizarCubica(Mathf.Clamp01((0.92f - (normalYRef + (ruidoArenito - 0.5f) * 0.045f)) / 0.13f));
+            float pesoArenito = Mathf.Clamp01(tInclinacao * mascaraAltura + SuavizarCubica(Mathf.Clamp01((y - 3.4f) / 1.4f)) * 0.42f);
 
             if (pesoArenito > 0.001f)
             {
@@ -582,6 +649,18 @@ namespace Jogo.Ferramentas
             Color corFinal = converterLinear ? cor.linear : cor;
             corFinal.a = 1f;
             return corFinal;
+        }
+
+        private static float PesoTrilhaSegmento(float x, float z, float ax, float az, float bx, float bz,
+            float meiaLargura, float margem)
+        {
+            float vx = bx - ax, vz = bz - az;
+            float len2 = vx * vx + vz * vz;
+            float t = len2 > 1e-5f ? Mathf.Clamp01(((x - ax) * vx + (z - az) * vz) / len2) : 0f;
+            float dx = x - (ax + vx * t);
+            float dz = z - (az + vz * t);
+            float d = Mathf.Sqrt(dx * dx + dz * dz);
+            return 1f - SuavizarCubica(Mathf.Clamp01((d - meiaLargura) / Mathf.Max(0.05f, margem)));
         }
 
         // ---------- Auxiliares ----------

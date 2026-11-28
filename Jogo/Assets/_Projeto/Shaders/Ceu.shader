@@ -168,15 +168,13 @@ Shader "Jogo/Ceu"
                 // Em y <= 0 ambos os fatores são 0 -> retorna _CeuHorizonte exato
                 // para emendar sem linha com a neblina do mar.
                 // ---------------------------------------------------------
-                half tHorizonteMeio = smoothstep(0.0h, 0.24h, y);
-                half tMeioTopo      = smoothstep(0.16h, 0.92h, y);
-                half3 cor = lerp(_CeuHorizonte.rgb, _CeuMeio.rgb, tHorizonteMeio);
-                cor = lerp(cor, _CeuTopo.rgb, tMeioTopo);
-
                 half cobertura = saturate((half)_NuvemCobertura);
                 half pesoTempestade = smoothstep(0.60h, 1.0h, cobertura);
-                // Em tempestade fechada o fundo do céu acima do horizonte fica carregado na cor da sombra.
-                cor = lerp(cor, _NuvemSombra.rgb * 0.85h, pesoTempestade * 0.45h * smoothstep(0.0h, 0.25h, y));
+                // M1-11: a neblina se espalha mais alto na tempestade, sem degrau escuro.
+                half tHorizonteMeio = smoothstep(0.0h, lerp(0.24h, 0.46h, pesoTempestade), y);
+                half tMeioTopo      = smoothstep(lerp(0.16h, 0.36h, pesoTempestade), 0.92h, y);
+                half3 cor = lerp(_CeuHorizonte.rgb, _CeuMeio.rgb, tHorizonteMeio);
+                cor = lerp(cor, _CeuTopo.rgb, tMeioTopo);
 
                 // Direções normalizadas de sol e lua
                 float3 dirSol = NormalizarSeguro(_SolDirecao.xyz, float3(0.0, 1.0, 0.0));
@@ -235,7 +233,7 @@ Shader "Jogo/Ceu"
                     densidade = lerp(densidade, saturate(densidade * 1.15h + 0.25h), smoothstep(0.75h, 1.0h, cobertura));
 
                     // Somem suavemente perto do horizonte (zero exato em y <= 0.015)
-                    half fimFadeHorizonte = lerp(0.20h, 0.10h, pesoTempestade);
+                    half fimFadeHorizonte = lerp(0.20h, 0.38h, pesoTempestade);
                     half fadeHorizonteNuvem = smoothstep(0.015h, fimFadeHorizonte, y);
                     opacidadeNuvem = densidade * fadeHorizonteNuvem;
 
@@ -265,6 +263,11 @@ Shader "Jogo/Ceu"
                         half cosLua12 = cosLua4 * cosLua4 * cosLua4;
                         corNuvem += _LuaCor.rgb * (bordaFina * cosLua12 * (half)_LuaVisivel * 0.45h);
                     }
+
+                    // Nuvens distantes recebem a mesma neblina do horizonte (já em espaço linear).
+                    // A transição larga preserva volume no alto sem formar uma faixa na base.
+                    half neblinaNuvem = pesoTempestade * (1.0h - smoothstep(0.0h, 0.55h, y));
+                    corNuvem = lerp(corNuvem, _CeuHorizonte.rgb, neblinaNuvem);
                 }
 
                 // ---------------------------------------------------------
@@ -354,7 +357,7 @@ Shader "Jogo/Ceu"
                 if (relampago > 0.001h)
                 {
                     const half3 corRelampago = half3(0.75h, 0.88h, 1.0h);
-                    half mascaraRelampago = smoothstep(0.0h, 0.10h, y);
+                    half mascaraRelampago = smoothstep(0.0h, lerp(0.10h, 0.38h, pesoTempestade), y);
                     // As nuvens acendem mais forte que o fundo, destacando o volume na tempestade
                     half ganhoNuvem = 0.45h + opacidadeNuvem * (0.65h + (1.0h - fatorSombraNuvem) * 0.45h);
                     cor += corRelampago * (relampago * mascaraRelampago * ganhoNuvem);

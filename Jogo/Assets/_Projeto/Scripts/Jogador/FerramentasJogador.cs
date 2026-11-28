@@ -21,6 +21,7 @@ namespace Jogo.Jogador
         [SerializeField] private Transform mao;
 
         private readonly Dictionary<string, GameObject> modelos = new Dictionary<string, GameObject>();
+        private bool guardadaParaNadar;
 
         public string Selecionada { get; private set; } = "gancho";
         public Jogo.Combate.Arma Combate { get; private set; }
@@ -86,11 +87,19 @@ namespace Jogo.Jogador
         {
             foreach (KeyValuePair<string, GameObject> par in modelos)
             {
-                bool visivel = par.Key == Selecionada && (Combate == null || Combate.Canhao == null);
+                bool visivel = !guardadaParaNadar && par.Key == Selecionada && (Combate == null || Combate.Canhao == null);
                 // Com o gancho ou a linha lançados, a mão fica vazia.
                 if (visivel && Acao == AcaoPrincipal.Gancho && gancho != null && gancho.Fora) visivel = false;
                 if (par.Value.activeSelf != visivel) par.Value.SetActive(visivel);
             }
+        }
+
+        /// <summary>Só guarda o visual durante a braçada; seleção, carga e pontos da arma permanecem intactos.</summary>
+        public void GuardarParaNadar(bool guardar)
+        {
+            if (guardadaParaNadar == guardar) return;
+            guardadaParaNadar = guardar;
+            AtualizarModelo();
         }
     }
 }

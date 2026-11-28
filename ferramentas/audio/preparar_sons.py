@@ -43,6 +43,7 @@ SONS = {
     'nivel_subiu': [INT + 'confirmation_002.ogg'],
     'desbloqueio': [INT + 'confirmation_001.ogg'],
     'puzzle_resolvido': [INT + 'confirmation_004.ogg'],
+    'puzzle_erro': [INT + 'error_006.ogg'],
     'colecionavel': [INT + 'glass_004.ogg'],
     'pirata_tiro': [SF + 'explosionCrunch_000.ogg', SF + 'explosionCrunch_001.ogg'],
     'pirata_morre': [IMP + 'impactSoft_heavy_000.ogg', IMP + 'impactSoft_heavy_001.ogg'],

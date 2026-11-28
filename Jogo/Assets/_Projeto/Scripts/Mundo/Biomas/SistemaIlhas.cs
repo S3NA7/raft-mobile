@@ -144,6 +144,16 @@ namespace Jogo.Mundo
         /// <summary>A ilha carregada terminou de ligar todos os lotes (RaizIlha.Pronta).</summary>
         public static bool IlhaPronta => Instancia != null && Instancia.raizCarregada != null && Instancia.raizCarregada.Pronta;
 
+        /// <summary>Id do bioma da ilha temática carregada agora (null se nenhuma).</summary>
+        public static string BiomaCarregadoId
+        {
+            get
+            {
+                SistemaIlhas s = Instancia;
+                return s != null && s.raizCarregada != null && s.biomaAtivo != null ? s.biomaAtivo.id : null;
+            }
+        }
+
         /// <summary>Ilha temática carregada agora (centro Unity e raio da praia), para a água rasa do mar.</summary>
         public static bool IlhaCarregada(out Vector3 centro, out float raioPraia)
         {
@@ -168,7 +178,9 @@ namespace Jogo.Mundo
             if (s == null || s.raizCarregada == null || s.biomaAtivo == null || !s.biomaAtivo.sobrescreverAmbiente) return false;
             Vector3 centro = s.raizCarregada.transform.position;
             float distancia = new Vector2(referencia.x - centro.x, referencia.z - centro.z).magnitude - s.biomaAtivo.raioPraia;
-            fator = (1f - Mathf.InverseLerp(20f, 120f, distancia)) * s.biomaAtivo.forcaAmbiente;
+            // M1-03: curva suave nas duas pontas (sem "degrau" ao entrar e ao chegar na praia).
+            float perto = 1f - Mathf.InverseLerp(20f, 140f, distancia);
+            fator = perto * perto * (3f - 2f * perto) * s.biomaAtivo.forcaAmbiente;
             neblina = s.biomaAtivo.corNeblina;
             return fator > 0.001f;
         }

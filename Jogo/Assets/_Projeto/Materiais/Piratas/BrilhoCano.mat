@@ -29,16 +29,16 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BordaForca: 0.35
+    - _BordaForca: 0.15
     - _Cull: 0
-    - _Intensidade: 1.8
-    - _PulsoAmplitude: 0.1
-    - _PulsoVelocidade: 1.5
+    - _Intensidade: 2.6
+    - _PulsoAmplitude: 0
+    - _PulsoVelocidade: 0
     - _RuidoEscala: 3.5
-    - _RuidoForca: 0.55
+    - _RuidoForca: 0.08
     m_Colors:
-    - _CorBase: {r: 1, g: 0.78, b: 0.35, a: 1}
-    - _CorBrilho: {r: 1, g: 0.97, b: 0.85, a: 1}
+    - _CorBase: {r: 1, g: 0.82, b: 0.32, a: 1}
+    - _CorBrilho: {r: 1, g: 0.99, b: 0.9, a: 1}
     - _RolagemUV: {r: 0.08, g: 0.14, b: 2, a: 2}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -86,6 +86,15 @@ namespace Jogo.Jogador
 
         private float tempoTroca;
 
+        // Só os modelos dos braços nadam: o pivô Mao e os encaixes das armas continuam os mesmos.
+        private SensacaoCamera sensacaoCamera;
+        private Transform bracoDireito;
+        private Transform bracoEsquerdo;
+        private Vector3 posicaoBracoDescanso;
+        private Quaternion rotacaoBracoDescanso;
+        private float pesoBracosNado;
+        private float reservaFerramenta;
+
         /// <summary>Intensidade do balanço ao andar (0..1), pronta para a tela de configurações (P7-01).</summary>
         public float BalancoAoAndar
         {
@@ -112,6 +121,37 @@ namespace Jogo.Jogador
             if (Partida.Instancia != null) jangada = Partida.Instancia.Jangada;
             if (ferramentas != null) ferramentaAtual = ferramentas.Selecionada;
             RegistrarPosicaoJogador();
+            PrepararBracos();
+        }
+
+        private void PrepararBracos()
+        {
+            if (jogador != null) sensacaoCamera = jogador.GetComponent<SensacaoCamera>();
+            bracoDireito = transform.Find("Braco");
+            if (bracoDireito == null || sensacaoCamera == null) return;
+            posicaoBracoDescanso = bracoDireito.localPosition;
+            rotacaoBracoDescanso = bracoDireito.localRotation;
+            // Uma única cópia na montagem, com malha/material compartilhados; sem criação durante o nado.
+            bracoEsquerdo = Instantiate(bracoDireito.gameObject, transform, false).transform;
+            bracoEsquerdo.name = "Braco esquerdo (nado)";
+            Vector3 escala = bracoDireito.localScale;
+            escala.x = -escala.x;
+            bracoEsquerdo.localScale = escala;
+            bracoEsquerdo.gameObject.SetActive(false);
+        }
+
+        private void OnDisable()
+        {
+            RestaurarBracos();
+        }
+
+        private void RestaurarBracos()
+        {
+            pesoBracosNado = 0f;
+            if (bracoDireito != null)
+                bracoDireito.SetLocalPositionAndRotation(posicaoBracoDescanso, rotacaoBracoDescanso);
+            if (bracoEsquerdo != null) bracoEsquerdo.gameObject.SetActive(false);
+            if (ferramentas != null) ferramentas.GuardarParaNadar(false);
         }
 
         private void OnDestroy()
@@ -130,6 +170,8 @@ namespace Jogo.Jogador
         /// </summary>
         public void Golpear()
         {
+            if (PausaJogo.Pausado || Time.timeScale <= 0f) return;
+            PriorizarFerramenta();
             if (ultimoQuadroGolpe == Time.frameCount || recargaGolpe > 0f) return;
             ultimoQuadroGolpe = Time.frameCount;
             tempoGolpe = DuracaoGolpe;
@@ -143,6 +185,8 @@ namespace Jogo.Jogador
         /// <summary>Recuo curto por tipo de arma, retornando pelas molas já existentes.</summary>
         public void Recuar(TipoArma tipo)
         {
+            if (PausaJogo.Pausado || Time.timeScale <= 0f) return;
+            PriorizarFerramenta();
             var config = ConfiguracaoCombate.Atual;
             if (config == null) return;
             RetornoArma retorno = config.Retorno(tipo);
@@ -155,6 +199,8 @@ namespace Jogo.Jogador
         /// </summary>
         public void Consumir(bool bebendo = false)
         {
+            if (PausaJogo.Pausado || Time.timeScale <= 0f) return;
+            PriorizarFerramenta();
             tempoConsumir = DuracaoConsumir;
             consumindoBebida = bebendo;
         }
@@ -162,6 +208,8 @@ namespace Jogo.Jogador
         /// <summary>Dispara manualmente a animação de abaixar e subir a mão ao trocar de ferramenta.</summary>
         public void TrocarFerramenta()
         {
+            if (PausaJogo.Pausado || Time.timeScale <= 0f) return;
+            PriorizarFerramenta();
             tempoTroca = DuracaoTroca;
             velocidadePosicao.y -= 1.6f;
             velocidadeRotacao.x += 90f;
@@ -170,6 +218,8 @@ namespace Jogo.Jogador
         /// <summary>Pequeno tranco elástico quando um item puxado pelo gancho chega na mão (P7-02).</summary>
         public void ReceberItem()
         {
+            if (PausaJogo.Pausado || Time.timeScale <= 0f) return;
+            PriorizarFerramenta();
             velocidadePosicao += new Vector3(-0.08f, -0.45f, -0.22f);
             velocidadeRotacao += new Vector3(22f, -10f, 8f);
         }
@@ -177,7 +227,7 @@ namespace Jogo.Jogador
         private void Update()
         {
             float dtReal = Time.deltaTime;
-            if (dtReal <= 0f) return;
+            if (dtReal <= 0f || PausaJogo.Pausado || Time.timeScale <= 0f) return;
             float dt = Mathf.Min(dtReal, 0.05f);
 
             if (jangada == null && Partida.Instancia != null) jangada = Partida.Instancia.Jangada;
@@ -201,6 +251,104 @@ namespace Jogo.Jogador
 
             transform.localPosition = posicaoDescanso + deslocamentoPosicao;
             transform.localRotation = rotacaoDescanso * Quaternion.Euler(deslocamentoRotacao);
+            AtualizarBracosNado(dt);
+        }
+
+        private void PriorizarFerramenta()
+        {
+            reservaFerramenta = 0.55f;
+            RestaurarBracos();
+        }
+
+        private void AtualizarBracosNado(float dt)
+        {
+            if (bracoDireito == null || bracoEsquerdo == null || sensacaoCamera == null) return;
+            bool acao = (!Entrada.AcaoBloqueada && (Entrada.AcaoPrincipalApertou
+                || Entrada.AcaoPrincipalSegurando || Entrada.AcaoPrincipalSoltou || Entrada.Atacar || Entrada.Interagir))
+                || tempoConsumir > 0f || tempoGolpe > 0f || tempoTroca > 0f || tempoArremesso > 0f
+                || (gancho != null && (gancho.Carregando || gancho.Fora))
+                || (pesca != null && (pesca.Carregando || pesca.Fora))
+                || (ferramentas != null && ferramentas.Combate != null
+                    && (ferramentas.Combate.Carga > 0f || ferramentas.Combate.Canhao != null))
+                || (construtor != null && construtor.Ativo);
+            if (acao)
+            {
+                // Antes de Gancho/Pesca/Arma: a ferramenta reaparece já no encaixe original neste quadro.
+                PriorizarFerramenta();
+                return;
+            }
+            reservaFerramenta = Mathf.Max(0f, reservaFerramenta - dt);
+            bool nadando = jogador != null && jogador.isActiveAndEnabled && jogador.Nadando;
+            float alvo = nadando && reservaFerramenta <= 0f ? 1f : 0f;
+            pesoBracosNado = Mathf.MoveTowards(pesoBracosNado, alvo, dt * 4f);
+            if (pesoBracosNado <= 0f)
+            {
+                RestaurarBracos();
+                return;
+            }
+            if (ferramentas != null) ferramentas.GuardarParaNadar(true);
+            if (!bracoEsquerdo.gameObject.activeSelf) bracoEsquerdo.gameObject.SetActive(true);
+            AplicarBracada(bracoDireito, 1f, sensacaoCamera.FaseBracada);
+            AplicarBracada(bracoEsquerdo, -1f, Mathf.Repeat(sensacaoCamera.FaseBracada + 0.5f, 1f));
+        }
+
+        private void AplicarBracada(Transform braco, float lado, float fase)
+        {
+            // A palma fica abaixo e ao lado da mira em toda a curva. Retorno mais aberto, sem cruzar o rosto.
+            Vector3 recolhida = new Vector3(0.40f, -0.37f, 0.43f);
+            Vector3 esticada = new Vector3(0.22f, -0.21f, 0.76f);
+            Vector3 puxada = new Vector3(0.47f, -0.46f, 0.38f);
+            Vector3 pos;
+            Vector3 giro;
+            float t;
+            if (fase < 0.28f)
+            {
+                t = CurvaBracada(fase / 0.28f);
+                pos = Vector3.LerpUnclamped(recolhida, esticada, t);
+                giro = Vector3.LerpUnclamped(new Vector3(16f, -18f, 35f), new Vector3(4f, -8f, 78f), t);
+            }
+            else if (fase < 0.72f)
+            {
+                t = CurvaBracada((fase - 0.28f) / 0.44f);
+                pos = Vector3.LerpUnclamped(esticada, puxada, t);
+                giro = Vector3.LerpUnclamped(new Vector3(4f, -8f, 78f), new Vector3(32f, -25f, 100f), t);
+            }
+            else
+            {
+                t = CurvaBracada((fase - 0.72f) / 0.28f);
+                pos = Vector3.LerpUnclamped(puxada, recolhida, t);
+                pos.x += 0.06f * Mathf.Sin(t * Mathf.PI);
+                giro = Vector3.LerpUnclamped(new Vector3(32f, -25f, 100f), new Vector3(16f, -18f, 35f), t);
+            }
+            float imersao = sensacaoCamera.ImersaoNado;
+            pos.y -= imersao * (0.035f + SensacaoCamera.PulsoPuxada(fase) * 0.045f);
+            giro.x += imersao * 12f;
+
+            float flutuar = Mathf.Sin(sensacaoCamera.FaseFlutuacao + (lado < 0f ? 0.7f : 0f));
+            Vector3 calma = new Vector3(0.33f + flutuar * 0.009f, -0.32f + flutuar * 0.012f, 0.57f);
+            pos = Vector3.Lerp(calma, pos, sensacaoCamera.IntensidadeNado);
+            giro = Vector3.Lerp(new Vector3(18f + flutuar * 3f, -12f, 62f + flutuar * 4f),
+                giro, sensacaoCamera.IntensidadeNado);
+            pos.x *= lado;
+            giro.y *= lado;
+            giro.z *= lado;
+
+            // Espaço da câmera -> espaço do pivô original. Não desloca o ponto de saída de projéteis/cordas.
+            Transform camera = transform.parent;
+            Vector3 local = transform.InverseTransformPoint(camera.TransformPoint(pos));
+            Quaternion rotacao = Quaternion.Inverse(transform.localRotation) * Quaternion.Euler(giro);
+            Vector3 origem = lado > 0f ? posicaoBracoDescanso
+                : transform.InverseTransformPoint(camera.TransformPoint(new Vector3(-0.48f, -0.70f, 0.42f)));
+            Quaternion giroOrigem = lado > 0f ? rotacaoBracoDescanso : rotacao;
+            braco.SetLocalPositionAndRotation(Vector3.Lerp(origem, local, pesoBracosNado),
+                Quaternion.Slerp(giroOrigem, rotacao, pesoBracosNado));
+        }
+
+        private static float CurvaBracada(float t)
+        {
+            // Quintica: velocidade e aceleração zeram na entrada, na pega e no fim da puxada.
+            t = Mathf.Clamp01(t);
+            return t * t * t * (t * (t * 6f - 15f) + 10f);
         }
 
         // ---------- Leitura do estado ----------
@@ -361,7 +509,7 @@ namespace Jogo.Jogador
 
             // Balanço ao andar/nadar em figura de 8 (cos em X, sin(2t) em Y).
             float balancoConfig = SensacaoCamera.BalancoAtivo ? balancoAoAndar : 0f;
-            float pesoPasso = intensidadeMovimento * balancoConfig * pesoFundo;
+            float pesoPasso = intensidadeMovimento * balancoConfig * pesoFundo * (1f - fatorNado);
             if (pesoPasso <= 0.001f) return;
 
             float ampX = Mathf.Lerp(0.022f, 0.032f, fatorNado);

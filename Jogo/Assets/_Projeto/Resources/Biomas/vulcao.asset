@@ -20,7 +20,7 @@ MonoBehaviour:
   nomeCena: Ilha_Vulcao
   raioPraia: 36
   sobrescreverAmbiente: 1
-  corNeblina: {r: 0.76, g: 0.5, b: 0.36, a: 1}
+  corNeblina: {r: 0.72, g: 0.58, b: 0.46, a: 1}
   forcaAmbiente: 0.52
   calorBase: 2
   recursos:

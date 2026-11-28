@@ -132,13 +132,13 @@ namespace Jogo.Construcao
                 case "purificador":
                     if (estacao.Pronta) return Textos.T("estacao.pegar_agua");
                     if (estacao.Ocupada) return Textos.F("estacao.purificando", Mathf.CeilToInt(estacao.tempoRestante));
-                    return Textos.T("estacao.purificar");
+                    return Textos.T("estacao.purificar_curto");
 
                 case "grelha":
                     if (estacao.Pronta) return Textos.F("interacao.pegar", BancoItens.Nome(estacao.produzindo));
                     if (estacao.Ocupada) return Textos.F("estacao.assando", Mathf.CeilToInt(estacao.tempoRestante));
                     string cru = PrimeiroCru(inventario);
-                    return cru != null ? Textos.F("estacao.assar", BancoItens.Nome(cru)) : Textos.T("estacao.grelha_vazia");
+                    return cru != null ? Textos.F("estacao.assar_curto", BancoItens.Nome(cru)) : Textos.T("estacao.usar_grelha");
 
                 case "horta":
                     if (estacao.Pronta) return Textos.T("estacao.colher");
@@ -200,6 +200,8 @@ namespace Jogo.Construcao
 
                 case "farol":
                     estacao.ativa = !estacao.ativa;
+                    if (estacao.ativa && !LogicaFinal.EhNoite(partida.HoraDoDia))
+                        partida.Avisar(Textos.T("aviso.farol_so_noite"));
                     return ResultadoInteracao.Concluida;
 
                 case "vela":

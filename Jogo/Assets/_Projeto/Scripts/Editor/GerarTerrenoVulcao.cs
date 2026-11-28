@@ -46,21 +46,23 @@ namespace Jogo.Ferramentas
         private const uint SementeCor = 9463u;
         private const uint SementeJitter = 9587u;
 
-        // Paleta vulcânica (sRGB -> Linear), coerente com modelar_vulcao.py.
+        // Paleta vulcânica (sRGB -> Linear), coerente com modelar_vulcao.py + areia molhada M1-05 + solo variado M1-06.
         private static readonly Color CorFundoProfundo = CorHex(0x1E, 0x24, 0x2C);
-        private static readonly Color CorFundoRaso = CorHex(0x2F, 0x35, 0x3E);
-        private static readonly Color CorAreiaMolhada = CorHex(0x1B, 0x1E, 0x24);
-        private static readonly Color CorAreiaVulcanica = CorHex(0x2C, 0x31, 0x3A);
-        private static readonly Color CorAreiaVulcanicaLuz = CorHex(0x3E, 0x45, 0x52);
+        private static readonly Color CorFundoRaso = CorHex(0x2B, 0x31, 0x3A);
+        private static readonly Color CorAreiaMolhada = CorHex(0x13, 0x16, 0x1C);
+        private static readonly Color CorCascalhoVulcanico = CorHex(0x4B, 0x46, 0x42);
+        private static readonly Color CorAreiaVulcanica = CorHex(0x32, 0x37, 0x42);
+        private static readonly Color CorAreiaVulcanicaLuz = CorHex(0x49, 0x50, 0x5E);
 
-        private static readonly Color CorBasaltoEscuro = CorHex(0x1E, 0x22, 0x2B);
+        private static readonly Color CorBasaltoEscuro = CorHex(0x1C, 0x20, 0x29);
         private static readonly Color CorBasaltoMedio = CorHex(0x31, 0x38, 0x46);
-        private static readonly Color CorBasaltoClaro = CorHex(0x49, 0x53, 0x64);
+        private static readonly Color CorBasaltoClaro = CorHex(0x4C, 0x56, 0x68);
+        private static readonly Color CorTerraQueimada = CorHex(0x5D, 0x3E, 0x2D);
 
-        private static readonly Color CorCinzaEscura = CorHex(0x64, 0x69, 0x71);
-        private static readonly Color CorCinzaClara = CorHex(0x8E, 0x93, 0x9B);
-        private static readonly Color CorPedraAntiga = CorHex(0x8D, 0x85, 0x76);
-        private static readonly Color CorReflexoLava = CorHex(0x6E, 0x2D, 0x1E);
+        private static readonly Color CorCinzaEscura = CorHex(0x66, 0x6B, 0x73);
+        private static readonly Color CorCinzaClara = CorHex(0x96, 0x9B, 0xA3);
+        private static readonly Color CorPedraAntiga = CorHex(0x94, 0x8B, 0x7B);
+        private static readonly Color CorReflexoLava = CorHex(0x80, 0x32, 0x1E);
 
         // Segmentos centrais dos canais de lava (para esculpir leito e pintar reflexo quente).
         private static readonly Vector2[] CanalPrincipal =
@@ -127,19 +129,21 @@ namespace Jogo.Ferramentas
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.638f, 0.70f),
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.694f, 0.64f),
             new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.748f, 0.56f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.800f, 0.48f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.848f, 0.38f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.892f, 0.28f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.932f, 0.18f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.966f, 0.10f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.986f, 0.04f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 1.000f, 0.00f), // linha d'água (y = 0)
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.800f, 0.46f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.848f, 0.36f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.892f, 0.24f),
 
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 1.20f, 0.18f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 2.80f, 0.25f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 4.80f, 0.28f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 7.40f, 0.24f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 10.50f, 0.18f),
+            // Transição 64 -> 128: faixa da praia molhada, linha d'água e raso imediato (128 setores, sem bicos)
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.932f, 0.05f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.962f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.984f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 1.000f, 0.00f), // linha d'água (y = 0)
+
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 0.90f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 2.20f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 4.00f, 0.06f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 6.50f, 0.20f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 10.50f, 0.16f),
 
             new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.24f, 0.16f),
             new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.50f, 0.12f),
@@ -179,6 +183,10 @@ namespace Jogo.Ferramentas
             else AssetDatabase.CreateAsset(malha, CaminhoAssetMalha);
 
             AssetDatabase.SaveAssets();
+
+            // M1-05: assa a máscara da costa ("vulcao") com a mesma função de altura da malha.
+            GerarTerrenoIlha.AssarMascaraCosta("vulcao", RaioBordaExterna, Altura);
+
             Debug.Log($"[GerarTerrenoVulcao] Malha {(existente ? "atualizada" : "gerada")} em {CaminhoAssetMalha}: " +
                       $"{indicesBase.Length / 3} triângulos, {posicoesBase.Length} vértices.");
             return malha;
@@ -196,10 +204,12 @@ namespace Jogo.Ferramentas
 
             if (distCosta >= 0f)
             {
+                // Rampa submersa inicial firme (M1-05): elimina "dedos" quando o vale da onda cruza a costa.
                 float tFundo = Mathf.Clamp01(distCosta / 22f);
-                float hAgua = -4.60f * (0.65f * tFundo + 0.35f * SuavizarQuintica(tFundo));
-                float ondFundo = (Perlin2D(x * 0.08f + 5.2f, z * 0.08f + 9.4f, SementeFundo) - 0.5f) * 0.38f;
-                return hAgua + ondFundo * SuavizarQuintica(Mathf.Clamp01(distCosta / 3.5f));
+                float quedaInicial = -0.62f * (1f - Mathf.Exp(-distCosta / 2.6f));
+                float hAgua = quedaInicial - 4.05f * (0.65f * tFundo + 0.35f * SuavizarQuintica(tFundo));
+                float ondFundo = (Perlin2D(x * 0.08f + 5.2f, z * 0.08f + 9.4f, SementeFundo) - 0.5f) * 0.34f;
+                return hAgua + ondFundo * SuavizarQuintica(Mathf.Clamp01((distCosta - 2.2f) / 4.5f));
             }
 
             float dentro = -distCosta;
@@ -212,19 +222,28 @@ namespace Jogo.Ferramentas
             float tPatamar = SuavizarQuintica(Mathf.Clamp01((dentro - 4.8f) / 5.2f));
             float hBase = hPraia + 0.48f * tPatamar;
 
-            // 3. Relevo vulcânico facetado suave
-            float ond = (Perlin2D(x * 0.065f + 3.1f, z * 0.065f + 11.7f, SementeRelevo) - 0.5f) * 0.62f
-                      + (Perlin2D(x * 0.145f + 17.5f, z * 0.145f + 2.8f, SementeRelevo + 37u) - 0.5f) * 0.22f;
-            float h = hBase + ond * SuavizarQuintica(Mathf.Clamp01(dentro / 4.2f));
+            // 3. Relevo vulcânico irregular (M1-06: encosta irregular, lombadas de fluxo e fim da "panqueca cinza")
+            float angCratera = Mathf.Atan2(z - CentroCratera.y, x - CentroCratera.x);
+            float nervuraFluxo = Mathf.Sin(angCratera * 7f + 0.6f) * 0.34f + Mathf.Cos(angCratera * 11f - 1.1f) * 0.18f;
+            float ond = (Perlin2D(x * 0.068f + 3.1f, z * 0.068f + 11.7f, SementeRelevo) - 0.5f) * 1.05f
+                      + (Perlin2D(x * 0.155f + 17.5f, z * 0.155f + 2.8f, SementeRelevo + 37u) - 0.5f) * 0.34f
+                      + nervuraFluxo * SuavizarCubica(Mathf.Clamp01((dentro - 5.0f) / 8.0f));
+            float h = hBase + ond * SuavizarQuintica(Mathf.Clamp01(dentro / 3.8f));
 
-            float mascaraInterior = SuavizarQuintica(Mathf.Clamp01((dentro - 2.0f) / 4.2f));
+            float mascaraInterior = SuavizarQuintica(Mathf.Clamp01((dentro - 1.8f) / 3.8f));
 
-            // 4. Lombinhos basálticos no promontório oeste (-21, -10) e flanco sudeste (+20, -17)
-            float qOeste = Mathf.Sqrt(((x + 22.0f) / 10.5f) * ((x + 22.0f) / 10.5f) + ((z + 9.5f) / 9.0f) * ((z + 9.5f) / 9.0f));
-            h += 1.85f * SuavizarCubica(Mathf.Clamp01(1f - qOeste)) * mascaraInterior;
+            // 4. Promontórios e costões basálticos irregulares nos 4 quadrantes (quebram o perfil plano do mar)
+            float qOeste = Mathf.Sqrt(((x + 22.5f) / 10.8f) * ((x + 22.5f) / 10.8f) + ((z + 9.5f) / 9.2f) * ((z + 9.5f) / 9.2f));
+            h += 3.15f * SuavizarCubica(Mathf.Clamp01((1f - qOeste) / 0.82f)) * mascaraInterior;
 
-            float qSulOeste = Mathf.Sqrt(((x + 15.0f) / 9.0f) * ((x + 15.0f) / 9.0f) + ((z + 20.5f) / 7.5f) * ((z + 20.5f) / 7.5f));
-            h += 0.95f * SuavizarCubica(Mathf.Clamp01(1f - qSulOeste)) * mascaraInterior;
+            float qSulOeste = Mathf.Sqrt(((x + 15.2f) / 9.2f) * ((x + 15.2f) / 9.2f) + ((z + 21.5f) / 7.8f) * ((z + 21.5f) / 7.8f));
+            h += 2.10f * SuavizarCubica(Mathf.Clamp01((1f - qSulOeste) / 0.85f)) * mascaraInterior;
+
+            float qSudeste = Mathf.Sqrt(((x - 21.5f) / 9.8f) * ((x - 21.5f) / 9.8f) + ((z + 17.5f) / 8.5f) * ((z + 17.5f) / 8.5f));
+            h += 2.50f * SuavizarCubica(Mathf.Clamp01((1f - qSudeste) / 0.84f)) * mascaraInterior;
+
+            float qNoroeste = Mathf.Sqrt(((x + 21.5f) / 10.2f) * ((x + 21.5f) / 10.2f) + ((z - 15.5f) / 9.5f) * ((z - 15.5f) / 9.5f));
+            h += 2.85f * SuavizarCubica(Mathf.Clamp01((1f - qNoroeste) / 0.82f)) * mascaraInterior;
 
             // 5. Colina leste da Praça dos Selos e Câmara do Núcleo (x in [18, 30], z in [1.5, 16.5])
             float pesoPraca = PesoRetanguloSuave(x, z, 18.6f, 29.4f, 2.2f, 15.8f, 4.6f);
@@ -257,8 +276,13 @@ namespace Jogo.Ferramentas
             return h;
         }
 
-        /// <summary>Contorno da linha d'água (y = 0): ilha vulcânica ampla com península norte da cratera.</summary>
+        /// <summary>Contorno da linha d'água (y = 0): ilha vulcânica ampla com península norte da cratera (suavizado M1-05).</summary>
         public static float RaioCosta(float dirX, float dirZ)
+        {
+            return GerarTerrenoIlha.SuavizarRaioCircular(dirX, dirZ, RaioCostaBruto);
+        }
+
+        private static float RaioCostaBruto(float dirX, float dirZ)
         {
             float raio = 34.2f;
 
@@ -271,7 +295,7 @@ namespace Jogo.Ferramentas
             // Enseada suave de desembarque ao Sul (-Z)
             raio -= 2.8f * PesoDirecao(dirX, dirZ, 0.05f, -0.998f, 0.45f);
 
-            float irreg = (Perlin2D(dirX * 1.65f + 4.3f, dirZ * 1.65f + 8.7f, SementeCosta) - 0.5f) * 2.20f;
+            float irreg = (Perlin2D(dirX * 1.00f + 4.3f, dirZ * 1.00f + 8.7f, SementeCosta) - 0.5f) * 1.35f;
             return Mathf.Max(26.0f, raio + irreg);
         }
 
@@ -486,46 +510,71 @@ namespace Jogo.Ferramentas
         {
             float ruidoA = Perlin2D(pos.x * 0.09f + 2.9f, pos.z * 0.09f + 6.3f, SementeCor);
             float ruidoB = Perlin2D(pos.x * 0.22f + 14.1f, pos.z * 0.22f + 4.7f, SementeCor + 79u);
+            float y = pos.y;
 
-            Color cor;
-            if (pos.y < 0f)
+            // 1. Transição contínua (M1-05): fundo submerso -> areia vulcânica molhada (y de -0,3 a +0,6 m) -> seca.
+            float tProf = SuavizarCubica(Mathf.Clamp01((-y - 0.4f) / 3.8f));
+            Color corSubmersa = Color.Lerp(CorFundoRaso, CorFundoProfundo, tProf);
+
+            float tFundoParaMolhada = SuavizarCubica(Mathf.Clamp01((y + 1.50f) / 1.20f));
+            Color cor = Color.Lerp(corSubmersa, CorAreiaMolhada, tFundoParaMolhada);
+
+            float centroUmido = SuavizarCubica(Mathf.Clamp01((y + 0.45f) / 0.30f))
+                              * (1f - SuavizarCubica(Mathf.Clamp01((y - 0.20f) / 0.35f)));
+            cor = Color.Lerp(cor, cor * 0.85f, centroUmido);
+            cor.a = 1f;
+
+            float linhaSeca = 0.58f + (ruidoA - 0.5f) * 0.14f;
+            float tSeca = SuavizarCubica(Mathf.Clamp01((y - (linhaSeca - 0.30f)) / 0.34f));
+            Color areia = Color.Lerp(CorAreiaVulcanica, CorAreiaVulcanicaLuz, ruidoA * 0.65f);
+            cor = Color.Lerp(cor, areia, tSeca);
+
+            if (y > 0.2f)
             {
-                float tProf = SuavizarCubica(Mathf.Clamp01(-pos.y / 4.2f));
-                cor = Color.Lerp(CorFundoRaso, CorFundoProfundo, tProf);
-                cor = Color.Lerp(cor, CorAreiaMolhada, (1f - Mathf.Clamp01(-pos.y / 0.85f)) * 0.70f);
-            }
-            else
-            {
-                // Praia de areia vulcânica escura -> basalto nas encostas + manchas de cinzas claras
-                float tSeca = SuavizarCubica(Mathf.Clamp01(pos.y / 0.72f));
-                Color areia = Color.Lerp(CorAreiaVulcanica, CorAreiaVulcanicaLuz, ruidoA * 0.65f);
-                cor = Color.Lerp(CorAreiaMolhada, areia, tSeca);
+                // Faixa de cascalho vulcânico úmido entre a praia molhada e o basalto (M1-06).
+                float faixaCascalho = SuavizarCubica(Mathf.Clamp01((y - 0.45f) / 0.25f))
+                                    * (1f - SuavizarCubica(Mathf.Clamp01((y - 1.00f) / 0.38f)))
+                                    * (0.45f + 0.55f * ruidoB);
+                cor = Color.Lerp(cor, CorCascalhoVulcanico, faixaCascalho * 0.68f);
 
                 // Basalto vulcânico no interior
-                float tBasalto = SuavizarCubica(Mathf.Clamp01((pos.y - 0.95f) / 0.90f));
+                float tBasalto = SuavizarCubica(Mathf.Clamp01((y - 0.92f) / 0.88f));
                 Color basalto = Color.Lerp(CorBasaltoEscuro, CorBasaltoClaro, ruidoA * 0.55f + ruidoB * 0.35f);
                 cor = Color.Lerp(cor, basalto, tBasalto * 0.86f);
 
-                // Manchas de cinzas vulcânicas claras (quebram o escuro e ajudam a ler o relevo!)
-                float tCinza = Mathf.Clamp01((ruidoA - 0.48f) / 0.42f) * SuavizarCubica(Mathf.Clamp01((pos.y - 0.70f) / 0.90f));
+                // Manchas de terra queimada ferrugem/ocre e cinzas vulcânicas claras (quebram o cinza chapado!).
+                float ruidoTerra = Perlin2D(pos.x * 0.11f + 33.4f, pos.z * 0.11f + 18.9f, SementeCor + 173u);
+                float tTerra = SuavizarCubica(Mathf.Clamp01((ruidoTerra - 0.50f) / 0.24f))
+                             * SuavizarCubica(Mathf.Clamp01((y - 0.72f) / 0.75f));
+                if (tTerra > 0.01f)
+                    cor = Color.Lerp(cor, CorTerraQueimada, tTerra * 0.62f);
+
+                float tCinza = Mathf.Clamp01((ruidoA - 0.42f) / 0.44f) * SuavizarCubica(Mathf.Clamp01((y - 0.65f) / 0.85f));
                 if (tCinza > 0.01f)
                 {
-                    Color cinza = Color.Lerp(CorCinzaEscura, CorCinzaClara, ruidoB * 0.75f);
-                    cor = Color.Lerp(cor, cinza, tCinza * 0.62f);
+                    Color cinza = Color.Lerp(CorCinzaEscura, CorCinzaClara, ruidoB * 0.78f);
+                    cor = Color.Lerp(cor, cinza, tCinza * 0.72f);
                 }
 
                 // Encostas mais íngremes revelam basalto mais escuro e cortante
                 float declive = 1f - Mathf.Clamp01(normal.y);
-                if (pos.y > 0.8f && declive > 0.08f)
+                if (y > 0.75f && declive > 0.075f)
                 {
-                    float pesoRocha = SuavizarCubica(Mathf.Clamp01((declive - 0.08f) / 0.24f));
-                    cor = Color.Lerp(cor, CorBasaltoMedio, pesoRocha * 0.75f);
+                    float pesoRocha = SuavizarCubica(Mathf.Clamp01((declive - 0.075f) / 0.22f));
+                    cor = Color.Lerp(cor, CorBasaltoEscuro, pesoRocha * 0.72f);
                 }
 
-                // Trilha de cinzas na rampa até a Praça dos Selos
+                // Trilhas claras de cinza batida: chegada sul -> Ponte 1 -> Cratera e rota das Válvulas -> Ponte 2 -> Praça dos Selos
                 float pesoRampa = PesoCorredorSegmento(pos.x, pos.z, 16.2f, -6.8f, 22.8f, 2.0f, 2.0f, 2.4f, out _);
-                if (pesoRampa > 0.01f)
-                    cor = Color.Lerp(cor, CorCinzaClara, pesoRampa * 0.52f);
+                float pesoTrilha = Mathf.Max(
+                    pesoRampa,
+                    Mathf.Max(
+                        PesoCorredorSegmento(pos.x, pos.z, 0.0f, -24.0f, 0.0f, -2.5f, 1.55f, 1.8f, out _),
+                        Mathf.Max(
+                            PesoCorredorSegmento(pos.x, pos.z, 0.5f, -16.5f, 8.6f, -8.8f, 1.35f, 1.6f, out _),
+                            PesoCorredorSegmento(pos.x, pos.z, 8.6f, -8.8f, 16.2f, -6.8f, 1.35f, 1.6f, out _))));
+                if (pesoTrilha > 0.01f)
+                    cor = Color.Lerp(cor, CorCinzaClara, pesoTrilha * 0.62f);
 
                 // Praça dos Selos e Câmara do Núcleo: lajes antigas empoeiradas de cinza
                 float pesoPraca = PesoRetanguloSuave(pos.x, pos.z, 19.2f, 29.0f, 2.4f, 15.6f, 2.6f);
@@ -538,7 +587,11 @@ namespace Jogo.Ferramentas
                 // Reflexo quente avermelhado nos canais dos rios de lava
                 float pesoLava = PesoCanalLava(pos.x, pos.z);
                 if (pesoLava > 0.01f)
-                    cor = Color.Lerp(cor, CorReflexoLava, pesoLava * 0.82f);
+                    cor = Color.Lerp(cor, CorReflexoLava, pesoLava * 0.86f);
+
+                // Micro-variação de textura no solo vulcânico
+                cor *= 0.90f + Perlin2D(pos.x * 0.36f + 7.4f, pos.z * 0.36f + 19.2f, SementeCor + 277u) * 0.20f;
+                cor.a = 1f;
             }
 
             Color finalCor = converterLinear ? cor.linear : cor;

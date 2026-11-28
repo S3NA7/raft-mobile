@@ -37,6 +37,7 @@ namespace Jogo.Ferramentas
             public bool hdr;
             public int luzesExtras;       // lanternas por objeto (0 = só brilho falso)
             public float distanciaDetalhe; // LOD bias: maior = detalhe até mais longe
+            public bool refracao;         // M1-12: textura opaca da câmera em meia resolução (refração da água)
         }
 
         private static readonly Perfil[] Perfis =
@@ -46,7 +47,7 @@ namespace Jogo.Ferramentas
             new Perfil { nome = "Medio", escala = 0.85f, sombras = true, sombrasSuaves = false, distanciaSombra = 20f,
                          resolucaoSombra = 1024, msaa = 1, hdr = false, luzesExtras = 0, distanciaDetalhe = 1f },
             new Perfil { nome = "Alto", escala = 1f, sombras = true, sombrasSuaves = true, distanciaSombra = 30f,
-                         resolucaoSombra = 2048, msaa = 2, hdr = true, luzesExtras = 4, distanciaDetalhe = 1.5f },
+                         resolucaoSombra = 2048, msaa = 2, hdr = true, luzesExtras = 4, distanciaDetalhe = 1.5f, refracao = true },
         };
 
         /// <summary>Índice do perfil Alto (o padrão no Android e no editor).</summary>
@@ -72,9 +73,32 @@ namespace Jogo.Ferramentas
             PlayerSettings.enableFrameTimingStats = true; // tempos de CPU e GPU para a qualidade automática (C0-06)
             CriarConfiguracaoSeFaltar();
             RemoverAssetsDoModelo();
+            IncluirShadersDaAgua();
 
             AssetDatabase.SaveAssets();
             Debug.Log($"{Marca} Perfis Baixo/Medio/Alto prontos; Alto é o padrão; Optimized Frame Pacing e Frame Timing Stats ligados.");
+        }
+
+        /// <summary>
+        /// M1-12: o EmbaixoDagua acha os shaders da linha d'água e do fundo submerso por Shader.Find; no celular eles só
+        /// existem no build se estiverem em "Always Included Shaders".
+        /// </summary>
+        private static void IncluirShadersDaAgua()
+        {
+            var config = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
+            SerializedProperty lista = config.FindProperty("m_AlwaysIncludedShaders");
+            foreach (string nome in new[] { "Jogo/FundoSubmerso", "Jogo/LinhaDagua" })
+            {
+                Shader shader = Shader.Find(nome);
+                if (shader == null) throw new System.InvalidOperationException("Shader não encontrado: " + nome);
+                bool tem = false;
+                for (int i = 0; i < lista.arraySize; i++)
+                    if (lista.GetArrayElementAtIndex(i).objectReferenceValue == shader) tem = true;
+                if (tem) continue;
+                lista.InsertArrayElementAtIndex(lista.arraySize);
+                lista.GetArrayElementAtIndex(lista.arraySize - 1).objectReferenceValue = shader;
+            }
+            config.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static UniversalRenderPipelineAsset CriarOuAtualizarUrp(Perfil perfil)
@@ -102,10 +126,17 @@ namespace Jogo.Ferramentas
             dados.FindProperty("m_SoftShadowsSupported").boolValue = perfil.sombrasSuaves;
             dados.FindProperty("m_SoftShadowQuality").intValue = 1; // suave barata (celular)
             dados.FindProperty("m_ShadowDistance").floatValue = perfil.distanciaSombra;
-            dados.FindProperty("m_ShadowCascadeCount").intValue = 1;
+            // M1-08: no Alto (com sombras suaves) 2 cascatas, a 1ª nos primeiros ~20 m; bias contra o serrilhado na areia.
+            bool duasCascatas = perfil.sombrasSuaves && perfil.distanciaSombra > 20f;
+            dados.FindProperty("m_ShadowCascadeCount").intValue = duasCascatas ? 2 : 1;
+            if (duasCascatas) dados.FindProperty("m_Cascade2Split").floatValue = 20f / perfil.distanciaSombra;
+            dados.FindProperty("m_ShadowDepthBias").floatValue = 1f;
+            dados.FindProperty("m_ShadowNormalBias").floatValue = perfil.sombrasSuaves ? 1.75f : 1.5f;
             dados.FindProperty("m_MainLightShadowmapResolution").intValue = perfil.resolucaoSombra;
             dados.FindProperty("m_MSAA").intValue = perfil.msaa;
             dados.FindProperty("m_SupportsHDR").boolValue = perfil.hdr;
+            dados.FindProperty("m_RequireOpaqueTexture").boolValue = perfil.refracao;
+            dados.FindProperty("m_OpaqueDownsampling").intValue = perfil.refracao ? 1 : 0; // 1 = 2x bilinear (meia resolução)
             // 0 = sem luzes extras em tempo real (só brilho falso); 1 = por pixel.
             dados.FindProperty("m_AdditionalLightsRenderingMode").intValue = perfil.luzesExtras > 0 ? 1 : 0;
             dados.FindProperty("m_AdditionalLightsPerObjectLimit").intValue = perfil.luzesExtras;

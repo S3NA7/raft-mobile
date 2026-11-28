@@ -61,7 +61,7 @@ namespace Jogo.Inimigos.Piratas
         public bool PodeInteragir(in ContextoInteracao contexto) =>
             !saqueado && navio != null && navio.PodeSaquear;
 
-        public string Rotulo(in ContextoInteracao contexto) => Textos.T("pirata.saquear");
+        public string Rotulo(in ContextoInteracao contexto) => Textos.T("pirata.abrir_saque");
 
         public ResultadoInteracao Interagir(in ContextoInteracao contexto)
         {

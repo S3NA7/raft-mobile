@@ -1,3 +1,4 @@
+using Jogo.Core;
 using Jogo.Interacao;
 using UnityEngine;
 
@@ -32,7 +33,22 @@ namespace Jogo.Puzzles
 
         public bool PodeInteragir(in ContextoInteracao contexto) => peca != null && isActiveAndEnabled;
 
-        public string Rotulo(in ContextoInteracao contexto) => peca != null ? peca.RotuloSugerido() : string.Empty;
+        public string Rotulo(in ContextoInteracao contexto)
+        {
+            if (peca == null) return string.Empty;
+            if (peca is Colecionavel colecionavel)
+            {
+                switch (colecionavel.Tipo)
+                {
+                    case TipoColecionavel.Pista: return Textos.T("puzzle.pegar_pista");
+                    case TipoColecionavel.Chave: return Textos.T("puzzle.pegar_chave");
+                    case TipoColecionavel.Blueprint: return Textos.T("puzzle.pegar_projeto");
+                    case TipoColecionavel.Recurso: return Textos.T("puzzle.pegar_recurso");
+                    default: return Textos.T("puzzle.pegar_reliquia");
+                }
+            }
+            return peca.RotuloSugerido();
+        }
 
         public ResultadoInteracao Interagir(in ContextoInteracao contexto)
         {

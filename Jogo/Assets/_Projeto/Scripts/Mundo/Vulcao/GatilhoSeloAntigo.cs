@@ -34,9 +34,6 @@ namespace Jogo.Mundo.Vulcao
         [SerializeField] private string chaveAvisoAtivado = "";
         [SerializeField] private string eventoAudio = "placa";
 
-        private string rotuloCache;
-        private int versaoTextosCache = -1;
-
         public bool Acionar(string itemNaMao = null)
         {
             if (Valor != 0) return false;
@@ -55,14 +52,14 @@ namespace Jogo.Mundo.Vulcao
 
         public string RotuloSugerido()
         {
-            if (rotuloCache == null || versaoTextosCache != Textos.Versao)
-            {
-                versaoTextosCache = Textos.Versao;
-                rotuloCache = !string.IsNullOrEmpty(chaveRotulo)
-                    ? Textos.T(chaveRotulo)
-                    : Textos.T("puzzle.encaixar");
-            }
-            return rotuloCache;
+            if (Valor != 0) return Textos.T("vulcao.selo_ativo");
+            if (!string.IsNullOrEmpty(chaveRotulo)
+                && !string.Equals(chaveRotulo, "puzzle.encaixar", StringComparison.Ordinal)
+                && !string.Equals(chaveRotulo, "vulcao.ativar_selo_savana", StringComparison.Ordinal)
+                && !string.Equals(chaveRotulo, "vulcao.ativar_selo_caverna", StringComparison.Ordinal)
+                && !string.Equals(chaveRotulo, "vulcao.ativar_selo_pirata", StringComparison.Ordinal))
+                return Textos.T(chaveRotulo);
+            return Textos.T("vulcao.ativar_selo");
         }
 
         protected override void AoMudarValor(int novoValor, bool silencioso)

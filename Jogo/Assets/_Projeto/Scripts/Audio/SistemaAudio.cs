@@ -92,14 +92,20 @@ namespace Jogo.Audio
             {
                 PlayerPrefs.SetInt(ChaveMudo, value ? 1 : 0);
                 PlayerPrefs.Save();
-                AudioListener.volume = value ? 0f : 1f;
+                AudioListener.volume = VolumeGeral;
             }
         }
+
+        /// <summary>
+        /// Mudo no menu, ou rodando pelo terminal (provas, fotos e medições automáticas no PC: sem som nas caixas
+        /// do Arthur). O som continua passando pelo pool normalmente, só com o volume geral em zero.
+        /// </summary>
+        private static float VolumeGeral => Mudo || Application.isBatchMode ? 0f : 1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Iniciar()
         {
-            AudioListener.volume = Mudo ? 0f : 1f;
+            AudioListener.volume = VolumeGeral;
             PausaJogo.Mudou -= AoPausar;
             PausaJogo.Mudou += AoPausar;
         }

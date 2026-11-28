@@ -1,4 +1,5 @@
 using Jogo.Audio;
+using Jogo.Efeitos;
 using Jogo.Mundo;
 using UnityEngine;
 
@@ -7,10 +8,15 @@ namespace Jogo.Eventos
     /// <summary>
     /// Avião da E7 (GDD 12.1 e 0.3): passa em linha reta a 60–110 m de altura cruzando perto da jangada,
     /// com as hélices girando. A janela útil para o sinalizador é de ~12 s em volta do ponto mais perto da
-    /// jangada. Ao ver o sinal, balança as asas e pede o drop ao DiretorEncontros. Sem física.
+    /// jangada. Ao ver o sinal, balança as asas + dispara clarão curto de confirmação (M2-03) e pede o drop
+    /// ao DiretorEncontros. Sem física e zero alocação por quadro.
     /// </summary>
     public class Aviao : MonoBehaviour
     {
+        private const float DuracaoBalanco = 2.4f;
+        private const float DuracaoClarao = 1.15f;
+        private static readonly Color CorClarao = new Color(1.00f, 0.94f, 0.62f, 1f);
+
         [Range(1, 3)] public int tier = 1;
         [Tooltip("Velocidade em m/s.")] public float velocidade = 42f;
         [Tooltip("Meia janela em segundos em volta do ponto mais perto da jangada (total ~12 s).")]
@@ -23,7 +29,12 @@ namespace Jogo.Eventos
         private Vector3 pontoRota;          // ponto da rota mais perto da jangada (Unity, acompanha a origem)
         private float distanciaPercorrida;
         private float balancar;
+        private float claraoRestante;
         private bool soltou;
+
+        private Transform claraoTransform;
+        private MeshRenderer claraoRenderer;
+        private MaterialPropertyBlock blocoClarao;
 
         /// <summary>Rota no plano XZ para a regra do sinalizador (dois pontos da reta).</summary>
         public Vector2 RotaA => new Vector2(pontoRota.x - direcao.x * 500f, pontoRota.z - direcao.z * 500f);
@@ -59,6 +70,7 @@ namespace Jogo.Eventos
             pontoRota = centroCirculo;
             soltou = false;
             balancar = 0f;
+            DesligarClarao();
             PosicionarNoCirculo(0f);
             SistemaAudio.Tocar("aviao_motor_longe", transform.position);
         }
@@ -75,10 +87,10 @@ namespace Jogo.Eventos
             distanciaPercorrida = percurso * 0.5f; // sai pela metade que falta da rota
         }
 
-        /// <summary>Balança as asas (viu o sinal) sem pedir drop.</summary>
+        /// <summary>Balança as asas e dispara clarão curto de confirmação (viu o sinal) sem pedir drop.</summary>
         public void BalancarAsas()
         {
-            balancar = 2.2f;
+            DispararConfirmacao();
             SistemaAudio.Tocar("aviao_drop", transform.position);
         }
 
@@ -103,17 +115,36 @@ namespace Jogo.Eventos
             distanciaPercorrida = 0f;
             soltou = false;
             balancar = 0f;
+            DesligarClarao();
             SistemaAudio.Tocar("aviao_motor_longe", transform.position);
         }
 
-        /// <summary>O avião viu o sinal: balança as asas (o drop é pedido pelo diretor).</summary>
+        /// <summary>O avião viu o sinal: balança as asas + clarão de confirmação (o drop é pedido pelo diretor).</summary>
         public bool VerSinal()
         {
             if (soltou) return false;
             soltou = true;
-            balancar = 2.2f;
+            DispararConfirmacao();
             SistemaAudio.Tocar("aviao_drop", transform.position);
             return true;
+        }
+
+        private void DispararConfirmacao()
+        {
+            balancar = DuracaoBalanco;
+            claraoRestante = DuracaoClarao;
+            if (claraoTransform != null)
+            {
+                claraoTransform.gameObject.SetActive(true);
+                AtualizarClarao(0f);
+            }
+        }
+
+        private void DesligarClarao()
+        {
+            claraoRestante = 0f;
+            if (claraoTransform != null && claraoTransform.gameObject.activeSelf)
+                claraoTransform.gameObject.SetActive(false);
         }
 
         private void Awake()
@@ -122,10 +153,29 @@ namespace Jogo.Eventos
             foreach (Transform filho in GetComponentsInChildren<Transform>(true))
                 if (filho.name.StartsWith("Helice")) lista.Add(filho);
             helices = lista.ToArray();
+
+            CriarClaraoConfirmacao();
+        }
+
+        private void CriarClaraoConfirmacao()
+        {
+            blocoClarao = new MaterialPropertyBlock();
+            var obj = new GameObject("ClaraoConfirmacao");
+            obj.transform.SetParent(transform, false);
+            obj.transform.localPosition = new Vector3(0f, -0.6f, 0.8f);
+            obj.AddComponent<MeshFilter>().sharedMesh = RecursosEfeitos.MalhaQuadBillboard();
+            claraoRenderer = obj.AddComponent<MeshRenderer>();
+            RecursosEfeitos.ConfigurarRendererBarato(claraoRenderer, RecursosEfeitos.ObterMaterialParticulaAditiva());
+            claraoTransform = obj.transform;
+            obj.SetActive(false);
         }
 
         private void OnEnable() => OrigemFlutuante.Recentrou += AoRecentrar;
-        private void OnDisable() => OrigemFlutuante.Recentrou -= AoRecentrar;
+        private void OnDisable()
+        {
+            OrigemFlutuante.Recentrou -= AoRecentrar;
+            DesligarClarao();
+        }
         private void AoRecentrar(Vector3 deslocamento)
         {
             pontoRota += deslocamento;
@@ -148,13 +198,60 @@ namespace Jogo.Eventos
             }
             for (int i = 0; i < helices.Length; i++) helices[i].Rotate(0f, 0f, 1800f * dt, Space.Self);
 
-            float rolagem = 0f;
+            float rolagem = circulando ? 10f : 0f;
             if (balancar > 0f)
             {
-                balancar -= dt;
-                rolagem = Mathf.Sin(balancar * 7f) * 22f * Mathf.Clamp01(balancar);
+                balancar = Mathf.Max(0f, balancar - dt);
+                float progresso = 1f - balancar / DuracaoBalanco; // 0..1
+                float envelope = Mathf.Sin(progresso * Mathf.PI);
+                rolagem += Mathf.Sin(progresso * Mathf.PI * 4f) * 34f * envelope;
             }
             transform.rotation = Quaternion.LookRotation(direcao, Vector3.up) * Quaternion.Euler(0f, 0f, rolagem);
+
+            if (claraoRestante > 0f)
+                AtualizarClarao(dt);
+        }
+
+        private void AtualizarClarao(float dt)
+        {
+            claraoRestante = Mathf.Max(0f, claraoRestante - dt);
+            if (claraoRestante <= 0f)
+            {
+                DesligarClarao();
+                return;
+            }
+
+            float decorrido = DuracaoClarao - claraoRestante;
+            // Dois piscos fortes de confirmação (0,00..0,44 s e 0,56..1,10 s), legíveis a 105 m no celular.
+            float pulso1 = AvaliarPulso(decorrido, 0.00f, 0.44f);
+            float pulso2 = AvaliarPulso(decorrido, 0.56f, 0.54f);
+            float forca = Mathf.Max(pulso1, pulso2);
+
+            if (claraoTransform != null)
+            {
+                Camera cam = RecursosEfeitos.ObterCameraPrincipal();
+                if (cam != null) claraoTransform.rotation = cam.transform.rotation;
+                float escala = Mathf.Lerp(2.4f, 11.5f, forca);
+                claraoTransform.localScale = new Vector3(escala, escala, 1f);
+            }
+
+            if (claraoRenderer != null && blocoClarao != null)
+            {
+                Color cor = CorClarao;
+                cor.a = forca;
+                blocoClarao.Clear();
+                blocoClarao.SetColor(RecursosEfeitos.IdBaseColor, cor);
+                blocoClarao.SetColor(RecursosEfeitos.IdColor, cor);
+                claraoRenderer.SetPropertyBlock(blocoClarao);
+            }
+        }
+
+        private static float AvaliarPulso(float t, float inicio, float duracao)
+        {
+            if (t < inicio || t > inicio + duracao) return 0f;
+            float u = (t - inicio) / duracao;
+            float s = Mathf.Sin(u * Mathf.PI);
+            return s * s;
         }
     }
 }

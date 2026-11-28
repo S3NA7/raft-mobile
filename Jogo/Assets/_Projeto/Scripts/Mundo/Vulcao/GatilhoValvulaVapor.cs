@@ -45,9 +45,6 @@ namespace Jogo.Mundo.Vulcao
         private float recuoOrigem;
         private float recuoDestino;
 
-        private string rotuloCache;
-        private int versaoTextosCache = -1;
-
         protected override void Awake()
         {
             CapturarPosicaoRoda();
@@ -64,12 +61,7 @@ namespace Jogo.Mundo.Vulcao
 
         public string RotuloSugerido()
         {
-            if (rotuloCache == null || versaoTextosCache != Textos.Versao)
-            {
-                versaoTextosCache = Textos.Versao;
-                rotuloCache = Textos.T("vulcao.fechar_valvula");
-            }
-            return rotuloCache;
+            return Valor == 0 ? Textos.T("vulcao.fechar_valvula_curto") : Textos.T("vulcao.valvula_fechada_rotulo");
         }
 
         protected override void AoMudarValor(int novoValor, bool silencioso)

@@ -14,6 +14,8 @@ Shader "Jogo/Toon"
         _SuavidadeFaixas ("Suavidade entre faixas", Range(0.01, 1)) = 0.45
         _BordaCor ("Cor da borda iluminada", Color) = (0.82, 0.94, 1, 1)
         _BordaForca ("Força da borda iluminada", Range(0, 1)) = 0.12
+        _RimForca ("Força do contorno no contra-luz", Range(0, 1)) = 0.36
+        _RimPotencia ("Nitidez do contorno no contra-luz", Range(1, 8)) = 3.2
         [Toggle(_ALPHATEST_ON)] _UsarRecorte ("Recortar transparência", Float) = 0
         _Recorte ("Limite do recorte", Range(0, 1)) = 0.5
         [Toggle(_ONDULAR)] _UsarOndulacao ("Ondular tubarão", Float) = 0
@@ -35,6 +37,7 @@ Shader "Jogo/Toon"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Packing.hlsl"
+        #include "OndasComum.hlsl"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -52,6 +55,8 @@ Shader "Jogo/Toon"
             half _Faixas;
             half _SuavidadeFaixas;
             half _BordaForca;
+            half _RimForca;
+            half _RimPotencia;
             half _Recorte;
             half _UsarNormal;
             half _UsarRecorte;
@@ -91,10 +96,12 @@ Shader "Jogo/Toon"
         TEXTURE2D(_TexturaCausticas);
         SAMPLER(sampler_TexturaCausticas);
         float _CausticasForca;
-        float4 _OrigemMundo;
         float4 _SolDirecao; // CicloDia: direção para o SOL, mesmo quando a luz principal é a lua.
         float4 _TochaPosicaoRaio; // LuzTocha: xyz = posição no mundo, w = raio (<= 0 desliga).
         half4 _TochaCor;          // LuzTocha: rgb = cor linear * intensidade.
+        half4 _AguaRasa;          // CicloDia: cor rasa da água (linear).
+        half4 _AguaFunda;         // CicloDia: cor funda da água (linear).
+        float _CameraProfundidadeAgua; // EmbaixoDagua: > 0 câmera abaixo da onda, < 0 acima.
 
         struct EntradaObjeto
         {
@@ -258,7 +265,8 @@ Shader "Jogo/Toon"
                     float4 coordenadaSombra = TransformWorldToShadowCoord(entrada.posicaoMundo);
                 #endif
                 Light luz = GetMainLight(coordenadaSombra, entrada.posicaoMundo, half4(1, 1, 1, 1));
-                half incidencia = saturate(dot(normal, luz.direction));
+                half ndl = dot(normal, luz.direction);
+                half incidencia = saturate(ndl);
                 half visibilidade = saturate(luz.distanceAttenuation * luz.shadowAttenuation);
                 half difusa = LuzEmFaixas(incidencia) * visibilidade;
                 half3 ambiente = max(SampleSH(normal), half3(0, 0, 0));
@@ -270,9 +278,16 @@ Shader "Jogo/Toon"
                 half suavidade = saturate(_Suavidade);
                 half brilho = pow(saturate(dot(normal, meioVetor)), lerp(8.0h, 32.0h, suavidade));
                 brilho *= lerp(0.025h, 0.12h, suavidade) * incidencia * visibilidade;
-                half borda = 1.0h - saturate(dot(normal, paraCamera));
-                borda = borda * borda * borda * _BordaForca * incidencia * visibilidade;
-                cor += luz.color * (brilho + _BordaCor.rgb * borda);
+                half fresnel = 1.0h - saturate(dot(normal, paraCamera));
+                half borda = fresnel * fresnel * fresnel * _BordaForca * incidencia * visibilidade;
+                // M1-08: contorno sutil no contra-luz com a cor da luz principal da URP (desligável por _RimForca).
+                half contraLuz = saturate(dot(-paraCamera, luz.direction) * 0.65h + 0.35h);
+                half ladoLuz = saturate(ndl * 0.6h + 0.5h);
+                half alturaNormal = saturate(normal.y * 0.35h + 0.75h);
+                half sombraRim = lerp(0.25h, 1.0h, visibilidade);
+                half rim = pow(max(fresnel, 0.0001h), _RimPotencia) * contraLuz * ladoLuz * alturaNormal * sombraRim * _RimForca;
+                half3 corRim = luz.color * lerp(corBase.rgb, half3(1.0h, 1.0h, 1.0h), 0.65h) * rim;
+                cor += luz.color * (brilho + _BordaCor.rgb * borda) + corRim;
 
                 // E1c: uma luz pontual global (tocha), igual nos perfis Baixo, Médio e Alto.
                 // Condição uniforme (global): raio <= 0 pula o bloco sem afetar fwidth nem custar GPU.
@@ -296,21 +311,66 @@ Shader "Jogo/Toon"
                 float2 derivadaX = ddx(entrada.posicaoMundo.xz);
                 float2 derivadaY = ddy(entrada.posicaoMundo.xz);
                 half dia = smoothstep(0.0h, 0.15h, (half)_SolDirecao.y);
+
+                // M1-12: faixa molhada logo acima da onda + cáusticas e absorção embaixo d'água (sem textura de profundidade).
+                // Objetos bem acima das ondas pulam tudo neste branch uniforme/coerente por altura.
+                float tetoAgua = max(_OndaAmplitudeTotal, 0.65) + 0.55;
                 UNITY_BRANCH
-                if (_CausticasForca > 0.0 && entrada.posicaoMundo.y < 0.0
-                    && entrada.posicaoMundo.y > -8.0 && dia > 0.0h)
+                if (entrada.posicaoMundo.y < tetoAgua)
                 {
-                    float2 uvA = posicaoAbsoluta * 0.18 + frac(_Time.y * float2(0.018, 0.011));
-                    float2 uvB = posicaoAbsoluta * 0.27 + frac(_Time.y * float2(-0.013, 0.016)) + float2(0.37, 0.61);
-                    half desenhoA = SAMPLE_TEXTURE2D_GRAD(_TexturaCausticas, sampler_TexturaCausticas,
-                        uvA, derivadaX * 0.18, derivadaY * 0.18).r;
-                    half desenhoB = SAMPLE_TEXTURE2D_GRAD(_TexturaCausticas, sampler_TexturaCausticas,
-                        uvB, derivadaX * 0.27, derivadaY * 0.27).r;
-                    float profundidade = -entrada.posicaoMundo.y;
-                    half alcance = (half)(saturate(1.0 - profundidade / 8.0) * smoothstep(0.0, 0.3, profundidade));
-                    half desenho = min(desenhoA, desenhoB) * alcance * (half)_CausticasForca * dia;
-                    // Luz espalhada pela água: não usar N.L nem sombra direta, inclusive sob a jangada.
-                    cor += corBase.rgb * luz.color * (desenho * luz.distanceAttenuation);
+                    float alturaAgua = AlturaOndaEm(entrada.posicaoMundo.xz);
+                    float profundidade = alturaAgua - entrada.posicaoMundo.y;
+
+                    // Faixa molhada: faces verticais/inclinadas (cascos, paredes, rochas) molham até ~44 cm;
+                    // pisos planos horizontais (convés da jangada) só molham quando a onda encosta de fato (~10 cm).
+                    if (profundidade > -0.46 && profundidade < 0.08)
+                    {
+                        float alturaFaixa = lerp(0.10, 0.44, saturate(1.0 - (float)max(normal.y, 0.0h)));
+                        half pesoMolhado = (1.0h - (half)smoothstep(-0.02, alturaFaixa, -profundidade))
+                                         * (1.0h - (half)smoothstep(0.0, 0.08, profundidade));
+                        cor *= lerp(1.0h, 0.65h, pesoMolhado);
+                        half brilhoUmido = pow(saturate(dot(normal, meioVetor)), 48.0h)
+                                         * 0.22h * incidencia * visibilidade * pesoMolhado;
+                        cor += luz.color * brilhoUmido;
+                    }
+
+                    if (profundidade > 0.0)
+                    {
+                        // Cáusticas mantidas, agora medidas a partir da superfície real da onda.
+                        UNITY_BRANCH
+                        if (_CausticasForca > 0.0 && profundidade < 10.0 && dia > 0.0h)
+                        {
+                            float2 uvA = posicaoAbsoluta * 0.18 + frac(_Time.y * float2(0.018, 0.011));
+                            float2 uvB = posicaoAbsoluta * 0.27 + frac(_Time.y * float2(-0.013, 0.016)) + float2(0.37, 0.61);
+                            half desenhoA = SAMPLE_TEXTURE2D_GRAD(_TexturaCausticas, sampler_TexturaCausticas,
+                                uvA, derivadaX * 0.18, derivadaY * 0.18).r;
+                            half desenhoB = SAMPLE_TEXTURE2D_GRAD(_TexturaCausticas, sampler_TexturaCausticas,
+                                uvB, derivadaX * 0.27, derivadaY * 0.27).r;
+                            half alcance = (half)(saturate(1.0 - profundidade / 10.0) * smoothstep(0.0, 0.22, profundidade));
+                            half desenho = min(desenhoA, desenhoB) * alcance * (half)_CausticasForca * dia;
+                            // Luz espalhada pela água: não usar N.L nem sombra direta, inclusive sob a jangada.
+                            cor += corBase.rgb * luz.color * (desenho * luz.distanceAttenuation);
+                        }
+
+                        // Absorção Beer-Lambert (vermelho some primeiro) + dispersão azul-petróleo (~15-25 m de visibilidade).
+                        float distCam = length(_WorldSpaceCameraPos.xyz - entrada.posicaoMundo);
+                        half tCamSub = (half)smoothstep(-0.12, 0.12, _CameraProfundidadeAgua);
+                        float caminhoOlhoAcima = min(profundidade / max(abs((float)paraCamera.y), 0.24), min(distCam, 14.0));
+                        float caminhoOlho = lerp(caminhoOlhoAcima, distCam, (float)tCamSub);
+
+                        float caminhoAbsorcao = profundidade * 0.85 + caminhoOlho * lerp(0.55, 0.30, (float)tCamSub);
+                        half3 transmitancia = (half3)exp(-caminhoAbsorcao * float3(0.46, 0.13, 0.075));
+                        half pesoSubmerso = (half)smoothstep(0.0, 0.08, profundidade);
+                        cor = lerp(cor, cor * transmitancia, pesoSubmerso);
+
+                        half3 corNevoaAgua = CorDispersaoSubmersa(_AguaFunda.rgb, _AguaRasa.rgb);
+                        half escuroProf = saturate((half)(profundidade * 0.045));
+                        corNevoaAgua *= lerp(1.0h, 0.45h, escuroProf);
+
+                        float densidadeNevoa = lerp(0.11, 0.085, (float)tCamSub);
+                        half fatorNevoaAgua = (1.0h - (half)exp(-caminhoOlho * densidadeNevoa)) * pesoSubmerso;
+                        cor = lerp(cor, corNevoaAgua, fatorNevoaAgua);
+                    }
                 }
 
                 return half4(MixFog(cor, entrada.neblina), 1.0h);

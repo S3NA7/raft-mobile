@@ -149,6 +149,8 @@ namespace Jogo.Construcao
         public bool PodeColocarFundacao(Vector2Int celula) => !Ocupada(celula) && TemVizinha(celula);
 
         private static GameObject[] flutuadores;
+        private readonly List<Vector2Int> candidatasFlutuador = new List<Vector2Int>();
+        private readonly HashSet<Vector2Int> celulasFlutuador = new HashSet<Vector2Int>();
         private static GameObject[] modelosFundacao;
 
         /// <summary>
@@ -178,49 +180,109 @@ namespace Jogo.Construcao
         }
 
         /// <summary>
-        /// P3-03 / B1: 1 a 2 flutuadores por célula (determinístico pela célula), proporcionais
-        /// à fundação e com folga entre si para o fundo de madeira continuar legível de baixo d'água.
+        /// M1-10: alterna as células da borda como um tabuleiro e deixa o miolo livre.
+        /// O teto também vale para jangadas irregulares, com buracos ou células isoladas.
+        /// Só roda ao carregar, construir ou destruir, nunca no Update.
         /// </summary>
+        private void AtualizarFlutuadores()
+        {
+            candidatasFlutuador.Clear();
+            celulasFlutuador.Clear();
+            foreach (Vector2Int celula in fundacoes.Keys)
+            {
+                if (((celula.x ^ celula.y) & 1) == 0 && BordaFlutuador(celula) != 0)
+                    candidatasFlutuador.Add(celula);
+            }
+
+            // Ordem explícita: a ordem de construção e a ordem das células no save não interferem.
+            candidatasFlutuador.Sort(CompararCelulasFlutuador);
+            int quantidade = Mathf.Min(candidatasFlutuador.Count, fundacoes.Count / 2);
+            for (int i = 0; i < quantidade; i++) celulasFlutuador.Add(candidatasFlutuador[i]);
+
+            foreach (var entrada in fundacoes)
+            {
+                Transform fundacao = entrada.Value.transform;
+                Transform existente = fundacao.Find("Flutuador");
+                if (!celulasFlutuador.Contains(entrada.Key))
+                {
+                    if (existente == null) continue;
+                    // Destroy é adiado: retirar da hierarquia antes de o combinador recolher as malhas.
+                    existente.gameObject.SetActive(false);
+                    existente.SetParent(null, false);
+                    Destroy(existente.gameObject);
+                }
+                else
+                {
+                    PoseFlutuador(entrada.Key, out Vector2 deslocamento, out float angulo);
+                    if (existente != null)
+                    {
+                        Vector3 posicao = existente.localPosition;
+                        Quaternion rotacao = Quaternion.Euler(0f, angulo, 0f);
+                        if (Mathf.Approximately(posicao.x, deslocamento.x) &&
+                            Mathf.Approximately(posicao.z, deslocamento.y) && existente.localRotation == rotacao)
+                            continue;
+                        existente.localPosition = new Vector3(deslocamento.x, posicao.y, deslocamento.y);
+                        existente.localRotation = rotacao;
+                    }
+                    else AdicionarFlutuador(fundacao, entrada.Key);
+                }
+
+                // Recolhe os filhos atuais e invalida os lotes antigos, inclusive ao remover um flutuador.
+                GarantirCombinador().RegistrarPeca(entrada.Value, entrada.Key);
+            }
+        }
+
+        private static int CompararCelulasFlutuador(Vector2Int a, Vector2Int b)
+        {
+            int ordem = a.x.CompareTo(b.x);
+            return ordem != 0 ? ordem : a.y.CompareTo(b.y);
+        }
+
+        private int BordaFlutuador(Vector2Int celula)
+        {
+            int borda = 0;
+            for (int lado = 0; lado < 4; lado++)
+                if (!fundacoes.ContainsKey(celula + Direcao(lado))) borda |= 1 << lado;
+            return borda;
+        }
+
+        private static uint HashFlutuador(Vector2Int celula) =>
+            unchecked((uint)(celula.x * 73856093) ^ (uint)(celula.y * 19349663) ^ 0x9E3779B9u);
+
+        private void PoseFlutuador(Vector2Int celula, out Vector2 deslocamento, out float angulo)
+        {
+            int borda = BordaFlutuador(celula);
+            Vector2 direcao = Vector2.zero;
+            int ladoPrincipal = -1;
+            int inicio = (int)(HashFlutuador(celula) % 4u);
+            for (int i = 0; i < 4; i++)
+            {
+                int lado = (inicio + i) % 4;
+                if ((borda & (1 << lado)) == 0) continue;
+                direcao += (Vector2)Direcao(lado);
+                if (ladoPrincipal < 0) ladoPrincipal = lado;
+            }
+            // Deslocamento discreto em direção à borda/quina, mantendo o barril sob as tábuas.
+            deslocamento = direcao * (tamanhoCelula * 0.12f);
+            angulo = (ladoPrincipal & 1) == 0 ? 0f : 90f;
+        }
+
         private void AdicionarFlutuador(Transform fundacao, Vector2Int celula)
         {
             if (flutuadores == null)
             {
-                flutuadores = Resources.LoadAll<GameObject>("Modelos/Flutuadores");
-                System.Array.Sort(flutuadores, (a, b) => string.CompareOrdinal(a.name, b.name)); // mesma ordem no editor e no celular
+                // Dois modelos e dois materiais compartilhados Jogo/Toon já existentes:
+                // madeira curtida e plástico azul-acinzentado fosco, sem caixotes ou ferrugem.
+                flutuadores = new[]
+                {
+                    Resources.Load<GameObject>("Modelos/Flutuadores/barril_deitado"),
+                    Resources.Load<GameObject>("Modelos/Flutuadores/barril_azul")
+                };
             }
-            if (flutuadores.Length == 0) return;
-
-            uint hash = (uint)(celula.x * 73856093) ^ (uint)(celula.y * 19349663) ^ 0x9E3779B9u;
-            int sorteio = (int)(hash % 1000003u);
-
-            // ~75% das células com 1 flutuador e ~25% com 2 menores paralelos (1 a 2 por célula).
-            int quantidade = ((sorteio / 17) % 4 == 0) ? 2 : 1;
-            bool gira90 = (sorteio / 7) % 2 != 0;
-            float giroBase = gira90 ? 90f : 0f;
-
-            if (quantidade == 1)
-            {
-                GameObject modelo = flutuadores[sorteio % flutuadores.Length];
-                float dx = ((sorteio / 3) % 5 - 2) * 0.06f;
-                float dz = ((sorteio / 11) % 5 - 2) * 0.06f;
-                float angulo = giroBase + (sorteio % 13 - 6);
-                InstanciarFlutuador(fundacao, modelo, "Flutuador", dx, dz, angulo, 1f);
-                return;
-            }
-
-            // Dois flutuadores menores separados no eixo perpendicular ao comprimento (sem sobreposição).
-            const float separacao = 0.34f;
-            for (int i = 0; i < 2; i++)
-            {
-                int passo = sorteio + i * 2971;
-                GameObject modelo = flutuadores[passo % flutuadores.Length];
-                float lado = i == 0 ? -separacao : separacao;
-                float folgaLongitudinal = ((passo / 5) % 5 - 2) * 0.04f;
-                float dx = gira90 ? lado : folgaLongitudinal;
-                float dz = gira90 ? folgaLongitudinal : lado;
-                float angulo = giroBase + (passo % 9 - 4);
-                InstanciarFlutuador(fundacao, modelo, i == 0 ? "Flutuador_A" : "Flutuador_B", dx, dz, angulo, 0.82f);
-            }
+            GameObject modelo = flutuadores[(HashFlutuador(celula) >> 8) & 1u];
+            if (modelo == null) return;
+            PoseFlutuador(celula, out Vector2 deslocamento, out float angulo);
+            InstanciarFlutuador(fundacao, modelo, "Flutuador", deslocamento.x, deslocamento.y, angulo, 1f);
         }
 
         private static void InstanciarFlutuador(Transform fundacao, GameObject modelo, string nome,
@@ -345,6 +407,7 @@ namespace Jogo.Construcao
             var nova = new CelulaJangada(celula.x, celula.y, TipoFundacao);
             dados.celulas.Add(nova);
             CriarFundacao(nova);
+            AtualizarFlutuadores();
             Partida.Instancia?.Eventos.AvisarConstruiu(TipoFundacao);
             AtualizarLimites();
             Mudou?.Invoke();
@@ -416,6 +479,7 @@ namespace Jogo.Construcao
                 }
             }
 
+            AtualizarFlutuadores();
             AtualizarLimites();
             Mudou?.Invoke();
         }
@@ -508,6 +572,7 @@ namespace Jogo.Construcao
                 if (celula.vida <= 0f) celula.vida = 100f; // save antigo sem esse campo
                 CriarFundacao(celula);
             }
+            AtualizarFlutuadores();
             foreach (DadosEstacao estacao in dados.estacoes)
             {
                 if (estacao.guardado == null) estacao.guardado = new List<PilhaItem>();
@@ -532,7 +597,6 @@ namespace Jogo.Construcao
             peca.transform.localRotation = Quaternion.identity;
             peca.AddComponent<PecaJangada>().Configurar(this, posicao, false);
             peca.AddComponent<Vida>().Configurar(VidaDaFundacao(posicao));
-            AdicionarFlutuador(peca.transform, posicao);
             fundacoes[posicao] = peca;
             GarantirCombinador().RegistrarPeca(peca, posicao);
         }

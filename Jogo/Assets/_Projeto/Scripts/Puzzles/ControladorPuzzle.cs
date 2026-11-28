@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Jogo.Audio;
 using Jogo.Core;
+using Jogo.Efeitos;
 using UnityEngine;
 
 namespace Jogo.Puzzles
@@ -142,9 +143,17 @@ namespace Jogo.Puzzles
 
                 if (resultado.sequenciaReiniciada)
                 {
+                    EfeitosPuzzle.EmitirErroSequencia(gatilho.transform.position, principal: true);
+                    SistemaAudio.Tocar("puzzle_erro", gatilho.transform.position);
                     if (reiniciarGatilhosAoErrarSequencia)
-                        ReiniciarGatilhosNaoFisicos(ilha);
+                        ReiniciarGatilhosNaoFisicos(ilha, emitirPulsoErro: true, gatilhoPrincipal: gatilho);
                     Partida.Instancia?.Avisar(Textos.T("puzzle.sequencia_reiniciada"));
+                }
+                else if (novoValor != 0 || resultado.resolvido)
+                {
+                    Vector3 origemFeixe = gatilho.transform.position + Vector3.up * 0.65f;
+                    Vector3 destinoFeixe = ObterPosicaoDestinoVisual(origemFeixe);
+                    EfeitosPuzzle.EmitirFeixeGatilho(origemFeixe, destinoFeixe, resultado.resolvido);
                 }
 
                 if (ilha != null && !string.IsNullOrEmpty(chaveSequencia))
@@ -179,7 +188,7 @@ namespace Jogo.Puzzles
             return PersistirPuzzle.ObterOuCriarIlha(estado, idIlha);
         }
 
-        private void ReiniciarGatilhosNaoFisicos(DadosIlhaTematica ilha)
+        private void ReiniciarGatilhosNaoFisicos(DadosIlhaTematica ilha, bool emitirPulsoErro = false, Gatilho gatilhoPrincipal = null)
         {
             for (int i = 0; i < gatilhosInscritos.Count; i++)
             {
@@ -189,7 +198,38 @@ namespace Jogo.Puzzles
                 logica.CarregarEstado(g.Id, 0);
                 if (ilha != null)
                     PersistirPuzzle.DefinirValorGatilho(ilha, g.Id, 0);
+                if (emitirPulsoErro && g != gatilhoPrincipal)
+                    EfeitosPuzzle.EmitirErroSequencia(g.transform.position, principal: false);
             }
+        }
+
+        private Vector3 ObterPosicaoDestinoVisual(Vector3 origem)
+        {
+            Vector3 melhor = Vector3.zero;
+            bool achou = false;
+
+            if (recompensas != null)
+            {
+                for (int i = 0; i < recompensas.Length; i++)
+                {
+                    RecompensaPuzzle r = recompensas[i];
+                    if (r == null) continue;
+                    Vector3 p = r.transform.position + Vector3.up * 1.1f;
+                    if (r is RecompensaAbrirPorta || r is RecompensaAbrirBau)
+                        return p;
+                    if (!achou && (p - origem).sqrMagnitude > 0.25f)
+                    {
+                        melhor = p;
+                        achou = true;
+                    }
+                }
+            }
+
+            if (achou) return melhor;
+
+            Vector3 proprio = transform.position + Vector3.up * 1.1f;
+            if ((proprio - origem).sqrMagnitude > 0.25f) return proprio;
+            return origem + Vector3.up * 1.6f;
         }
 
         private void ExecutarRecompensas()

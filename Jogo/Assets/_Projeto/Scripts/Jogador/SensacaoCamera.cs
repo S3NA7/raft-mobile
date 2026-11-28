@@ -26,12 +26,23 @@ namespace Jogo.Jogador
         [Tooltip("Campo de visão vertical da câmera em celular paisagem (70 a 75°).")]
         [SerializeField, Range(60f, 85f)] private float campoDeVisao = 73f;
 
+        [Header("Mergulho (M2-03)")]
+        [Tooltip("Variação suave do campo de visão ao submergir a cabeça (sensação de refração na água).")]
+        [SerializeField, Range(-15f, 0f)] private float deltaFovMergulho = -8f;
+        [SerializeField, Min(0.5f)] private float suavizacaoFovMergulho = 5.5f;
+
         [Header("Balanço ao andar (P7-01)")]
         [Tooltip("Liga/desliga o balanço suave da câmera ao andar.")]
         [SerializeField] private bool balancoAoAndar = true;
         [SerializeField, Range(0f, 0.06f)] private float amplitudeVerticalPasso = 0.026f;
         [SerializeField, Range(0f, 0.04f)] private float amplitudeHorizontalPasso = 0.013f;
         [SerializeField, Range(0f, 1.5f)] private float inclinacaoPassoGraus = 0.35f;
+
+        [Header("Braçadas (M2-05)")]
+        [SerializeField, Min(0.5f)] private float duracaoCicloNado = 1.65f;
+        [SerializeField, Min(0.5f)] private float duracaoCicloMergulho = 2.35f;
+        [SerializeField, Range(0f, 0.04f)] private float afundamentoPuxada = 0.024f;
+        [SerializeField, Range(0f, 1.5f)] private float rolagemNado = 0.8f;
 
         [Header("Inclinação com a jangada (P7-01)")]
         [Tooltip("Fração da inclinação da jangada passada para a câmera (suave, sem enjoar).")]
@@ -62,6 +73,12 @@ namespace Jogo.Jogador
         private float fatorNado;
         private float fasePasso;
 
+        // Relógio único: AnimacaoMao lê estes valores depois do Update do jogador.
+        public float FaseBracada { get; private set; }
+        public float IntensidadeNado { get; private set; }
+        public float ImersaoNado { get; private set; }
+        public float FaseFlutuacao { get; private set; }
+
         // Inclinação suavizada acompanhando a jangada (arfagem X, rolagem Z)
         private float arfagemJangada;
         private float rolagemJangada;
@@ -82,13 +99,17 @@ namespace Jogo.Jogador
         private string avisoMordidaCache;
         private int versaoAvisoMordida = -1;
 
+        // Transição suave de FOV ao mergulhar (M2-03)
+        private float fatorFovMergulho;
+        private float ultimoFovAplicado = -1f;
+
         public float CampoDeVisao
         {
             get => campoDeVisao;
             set
             {
                 campoDeVisao = Mathf.Clamp(value, 60f, 85f);
-                if (cameraPrincipal != null) cameraPrincipal.fieldOfView = campoDeVisao;
+                AplicarFovAtual(forcar: true);
             }
         }
 
@@ -110,7 +131,7 @@ namespace Jogo.Jogador
             {
                 posicaoBaseCabeca = cabeca.localPosition;
                 cameraPrincipal = cabeca.GetComponent<Camera>();
-                if (cameraPrincipal != null) cameraPrincipal.fieldOfView = campoDeVisao;
+                AplicarFovAtual(forcar: true);
             }
 
             instancia = this;
@@ -144,8 +165,12 @@ namespace Jogo.Jogador
         public void ReiniciarMovimento()
         {
             intensidadeMovimento = 0f;
+            fatorNado = 0f;
+            FaseBracada = IntensidadeNado = ImersaoNado = FaseFlutuacao = 0f;
             arfagemJangada = 0f;
             rolagemJangada = 0f;
+            fatorFovMergulho = 0f;
+            AplicarFovAtual(forcar: true);
             RegistrarPosicao();
         }
 
@@ -210,19 +235,22 @@ namespace Jogo.Jogador
         public void AtualizarCamera(float dt, float pitchBase)
         {
             if (!configurado || cabeca == null || jogador == null) return;
-            if (dt <= 0f) return;
+            if (dt <= 0f || PausaJogo.Pausado || Time.timeScale <= 0f) return;
             float dtSeguro = Mathf.Min(dt, 0.05f);
 
             if (jangada == null && Partida.Instancia != null) jangada = Partida.Instancia.Jangada;
             VerificarDano();
 
             AtualizarMovimento(dtSeguro);
+            AtualizarRitmoNado(dtSeguro);
+            AtualizarFovMergulho(dtSeguro);
             AtualizarInclinacaoJangada(dtSeguro);
 
             Vector3 deslocamentoPos = Vector3.zero;
             Vector3 deslocamentoRot = Vector3.zero;
 
             SomarBalancoPasso(ref deslocamentoPos, ref deslocamentoRot);
+            SomarBalancoNado(ref deslocamentoPos, ref deslocamentoRot);
 
             deslocamentoRot.x += arfagemJangada;
             deslocamentoRot.z += rolagemJangada;
@@ -334,7 +362,7 @@ namespace Jogo.Jogador
         {
             if (!balancoAoAndar || !BalancoAtivo || intensidadeMovimento <= 0.002f) return;
 
-            float peso = intensidadeMovimento;
+            float peso = intensidadeMovimento * (1f - fatorNado);
             float ampY = Mathf.Lerp(amplitudeVerticalPasso, amplitudeVerticalPasso * 0.75f, fatorNado);
             float ampX = Mathf.Lerp(amplitudeHorizontalPasso, amplitudeHorizontalPasso * 0.75f, fatorNado);
             float ampRoll = Mathf.Lerp(inclinacaoPassoGraus, inclinacaoPassoGraus * 1.15f, fatorNado);
@@ -345,6 +373,68 @@ namespace Jogo.Jogador
             pos.x += ondaX * ampX * peso;
             pos.y += ondaY * ampY * peso;
             rot.z -= ondaX * ampRoll * peso;
+        }
+
+        private void AtualizarRitmoNado(float dt)
+        {
+            bool nadando = jogador.Nadando;
+            bool comandando = !Entrada.Bloqueado
+                && (Entrada.Mover.sqrMagnitude > 0.0025f || Entrada.PularSegurando);
+            // Ondas, empuxo e correnteza não disparam braçadas quando o jogador está parado.
+            float alvo = nadando && comandando
+                ? Mathf.Clamp01(jogador.VelocidadeMovimento.magnitude / Mathf.Max(0.1f, jogador.VelocidadeNadoReferencia))
+                : 0f;
+            IntensidadeNado = Mathf.Lerp(IntensidadeNado, alvo, 1f - Mathf.Exp(-7f * dt));
+            ImersaoNado = Mathf.Lerp(ImersaoNado, nadando && jogador.CabecaSubmersa ? 1f : 0f,
+                1f - Mathf.Exp(-4f * dt));
+            if (!nadando) return;
+            FaseFlutuacao = Mathf.Repeat(FaseFlutuacao + dt * 1.5f, Mathf.PI * 2f);
+            float duracao = Mathf.Max(0.5f, Mathf.Lerp(duracaoCicloNado, duracaoCicloMergulho, ImersaoNado));
+            FaseBracada = Mathf.Repeat(FaseBracada + dt / duracao
+                * Mathf.Lerp(0.35f, 1f, IntensidadeNado), 1f);
+        }
+
+        /// <summary>Envelope da puxada (mesmos marcos da trajetória dos braços).</summary>
+        public static float PulsoPuxada(float fase)
+        {
+            fase = Mathf.Repeat(fase, 1f);
+            if (fase <= 0.28f || fase >= 0.72f) return 0f;
+            float onda = Mathf.Sin((fase - 0.28f) / 0.44f * Mathf.PI);
+            return onda * onda;
+        }
+
+        private void SomarBalancoNado(ref Vector3 pos, ref Vector3 rot)
+        {
+            if (!balancoAoAndar || !BalancoAtivo || !jogador.Nadando) return;
+            float direita = PulsoPuxada(FaseBracada);
+            float esquerda = PulsoPuxada(FaseBracada + 0.5f);
+            float peso = fatorNado * IntensidadeNado;
+            float alternancia = direita - esquerda;
+            pos.x += alternancia * 0.009f * peso;
+            pos.y -= (direita + esquerda) * afundamentoPuxada * peso;
+            pos.y += Mathf.Sin(FaseFlutuacao) * 0.004f * fatorNado * (1f - IntensidadeNado);
+            rot.x += (direita + esquerda) * 0.35f * peso;
+            rot.z += alternancia * rolagemNado * peso;
+        }
+
+        private void AtualizarFovMergulho(float dt)
+        {
+            bool submerso = jogador.CabecaSubmersa || EmbaixoDagua.Submerso;
+            float alvo = submerso ? 1f : 0f;
+            fatorFovMergulho = Mathf.Lerp(fatorFovMergulho, alvo, 1f - Mathf.Exp(-suavizacaoFovMergulho * dt));
+            if (Mathf.Abs(fatorFovMergulho - alvo) < 0.001f) fatorFovMergulho = alvo;
+            AplicarFovAtual(forcar: false);
+        }
+
+        private void AplicarFovAtual(bool forcar)
+        {
+            if (cameraPrincipal == null) return;
+            float fov = campoDeVisao + deltaFovMergulho * fatorFovMergulho;
+            if (forcar || Mathf.Abs(fov - ultimoFovAplicado) > 0.01f)
+            {
+                ultimoFovAplicado = fov;
+                cameraPrincipal.fieldOfView = fov;
+            }
         }
 
         private void AtualizarInclinacaoJangada(float dt)

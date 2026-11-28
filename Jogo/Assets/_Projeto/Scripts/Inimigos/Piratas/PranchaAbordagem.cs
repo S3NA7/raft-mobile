@@ -69,6 +69,13 @@ namespace Jogo.Inimigos.Piratas
         internal bool PodeAtravessar() =>
             isActiveAndEnabled && navio != null && navio.PodeSaquear && plataformaNavio != null;
 
+        internal bool JogadorNoNavio()
+        {
+            Partida partida = Partida.Instancia;
+            JogadorControle jogador = partida != null ? partida.Jogador : null;
+            return jogador != null && jogador.NaPlataforma && ReferenceEquals(jogador.Plataforma, plataformaNavio);
+        }
+
         internal ResultadoInteracao Atravessar()
         {
             if (!PodeAtravessar()) return ResultadoInteracao.Indisponivel;
@@ -157,7 +164,8 @@ namespace Jogo.Inimigos.Piratas
         private void OnDisable() => RegistroInteracao.RemoverCone(this);
 
         public bool PodeInteragir(in ContextoInteracao contexto) => dona != null && dona.PodeAtravessar();
-        public string Rotulo(in ContextoInteracao contexto) => Textos.T("pirata.atravessar");
+        public string Rotulo(in ContextoInteracao contexto) =>
+            dona != null && dona.JogadorNoNavio() ? Textos.T("pirata.voltar_jangada") : Textos.T("pirata.subir_navio");
         public ResultadoInteracao Interagir(in ContextoInteracao contexto) =>
             dona != null ? dona.Atravessar() : ResultadoInteracao.Indisponivel;
     }
