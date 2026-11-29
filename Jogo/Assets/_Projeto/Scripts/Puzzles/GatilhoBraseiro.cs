@@ -22,6 +22,10 @@ namespace Jogo.Puzzles
 
         [SerializeField] private string eventoAudio = "braseiro_acende";
 
+        [Tooltip("Chaves da tabela de textos do botão Usar (a tocha de parede apagada usa as de tocha).")]
+        [SerializeField] private string chaveRotuloApagado = "puzzle.acender_braseiro";
+        [SerializeField] private string chaveRotuloAceso = "puzzle.braseiro_aceso";
+
         // Usar (E1b): o InteragivelPuzzle chama Acionar(itemNaMao).
         public bool Acionar(string itemNaMao)
         {
@@ -54,7 +58,7 @@ namespace Jogo.Puzzles
         /// <summary>Texto pronto da tabela de localização para o botão Usar (E1b).</summary>
         public string RotuloSugerido()
         {
-            return Valor == 0 ? Textos.T("puzzle.acender_braseiro") : Textos.T("puzzle.braseiro_aceso");
+            return Valor == 0 ? Textos.T(chaveRotuloApagado) : Textos.T(chaveRotuloAceso);
         }
 
         protected override void AoMudarValor(int novoValor, bool silencioso)

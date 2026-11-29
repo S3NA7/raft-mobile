@@ -34,6 +34,19 @@ namespace Jogo.Mundo.Caverna
         private void Awake()
         {
             CapturarEscalaBase();
+            if (fase == 0f)
+            {
+                Vector3 p = transform.position;
+                fase = p.x * 1.73f + p.y * 2.19f + p.z * 1.37f;
+            }
+        }
+
+        /// <summary>Ajusta os parâmetros do pulso por código sem alocar memória.</summary>
+        public void Configurar(float novaAmplitude, float novaVelocidade, float novaFase)
+        {
+            amplitudeEscala = Mathf.Clamp(novaAmplitude, 0f, 0.3f);
+            velocidadePulso = Mathf.Max(0.1f, novaVelocidade);
+            fase = novaFase;
         }
 
         private void OnEnable()

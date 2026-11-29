@@ -1,5 +1,6 @@
 using System.IO;
 using Jogo.Mundo;
+using Jogo.Qualidade;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -31,6 +32,13 @@ namespace Jogo.Ferramentas
         public const string CaminhoVaporPurificador = PastaPrefabsEfeitos + "/VaporPurificador.prefab";
         public const string CaminhoFolhasColeta = PastaPrefabsEfeitos + "/FolhasColeta.prefab";
         public const string CaminhoCatalogo = PastaResources + "/CatalogoEfeitos.asset";
+
+        // A2: recursos de partículas (chama e faíscas) das tochas, velas e lanternas.
+        public const string PastaMateriaisTochas = Raiz + "/Materiais/Tochas";
+        public const string CaminhoTexChamaTocha = PastaMateriaisTochas + "/TexChamaTocha.png";
+        public const string CaminhoTexFaiscaTocha = PastaMateriaisTochas + "/TexFaiscaTocha.png";
+        public const string CaminhoMatChamaTocha = PastaMateriaisTochas + "/MatChamaTocha.mat";
+        public const string CaminhoMatFaiscaTocha = PastaMateriaisTochas + "/MatFaiscaTocha.mat";
 
         [MenuItem("Jogo/Montar efeitos e partículas (P7)", priority = 45)]
         public static void Montar()
@@ -84,8 +92,221 @@ namespace Jogo.Ferramentas
             catalogo.folhasColeta = folhas;
             EditorUtility.SetDirty(catalogo);
 
+            // A2: mantém atualizados texturas e materiais leves de chama/faísca das tochas.
+            GarantirMateriaisChamaTocha(out _, out _);
+
             AssetDatabase.SaveAssets();
             Debug.Log("[MontarEfeitos] Vinheta, 4 prefabs de partículas e CatalogoEfeitos montados com sucesso.");
+        }
+
+        // ---------- A2: Chama e faíscas leves de tocha / vela / lanterna ----------
+
+        /// <summary>
+        /// Garante as texturas pequenas (64×64 chama, 32×32 faísca) e os materiais leves
+        /// <c>URP/Particles/Unlit</c> em <c>Materiais/Tochas/</c> usados por <see cref="MontarTochas"/>.
+        /// </summary>
+        public static void GarantirMateriaisChamaTocha(out Material matChama, out Material matFaisca)
+        {
+            MontarEstacoes.GarantirPasta(PastaMateriaisTochas);
+
+            bool gerouChama = GerarPngSeAlterado(CaminhoTexChamaTocha, 64, 64, PixelsParticulaChamaTocha(64, 64));
+            bool gerouFaisca = GerarPngSeAlterado(CaminhoTexFaiscaTocha, 32, 32, PixelsParticulaFaiscaTocha(32, 32));
+
+            if (gerouChama || gerouFaisca)
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            if (gerouChama || AssetDatabase.LoadAssetAtPath<Texture2D>(CaminhoTexChamaTocha) == null)
+                ConfigurarTexturaParticulaTamanho(CaminhoTexChamaTocha, 64);
+            if (gerouFaisca || AssetDatabase.LoadAssetAtPath<Texture2D>(CaminhoTexFaiscaTocha) == null)
+                ConfigurarTexturaParticulaTamanho(CaminhoTexFaiscaTocha, 32);
+
+            Texture2D texChama = AssetDatabase.LoadAssetAtPath<Texture2D>(CaminhoTexChamaTocha);
+            Texture2D texFaisca = AssetDatabase.LoadAssetAtPath<Texture2D>(CaminhoTexFaiscaTocha);
+
+            // Chama em Alpha Blend para ler bem tanto ao meio-dia (boca da Caverna/Pirata) quanto no escuro e no perfil Baixo.
+            matChama = ObterMaterialParticula(CaminhoMatChamaTocha, texChama);
+            // Faíscas em Additive para brilhar como brasas sobre a chama e sobre a rocha escura.
+            matFaisca = ObterMaterialParticulaAditivo(CaminhoMatFaiscaTocha, texFaisca);
+        }
+
+        /// <summary>
+        /// Configura a chama principal de partículas (8–10 partículas por tocha; 4–5 em velas/lanternas),
+        /// já com <see cref="ParticulasPorPerfil"/> (reduz 50% no Médio/Baixo) e <c>prewarm</c> ligado.
+        /// </summary>
+        public static ParticleSystem ConfigurarSistemaChamaTocha(GameObject objeto, Material matChama, bool pequena, bool naMao)
+        {
+            if (!objeto.TryGetComponent(out ParticleSystem ps)) ps = objeto.AddComponent<ParticleSystem>(); // sem "??": o nulo falso do Unity enganava o operador
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            ParticleSystem.MainModule principal = ps.main;
+            principal.loop = true;
+            principal.prewarm = true;
+            principal.playOnAwake = true;
+            principal.duration = 1.0f;
+            principal.simulationSpace = ParticleSystemSimulationSpace.Local;
+            principal.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            principal.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1.00f, 0.98f, 0.90f, 0.94f),
+                new Color(1.00f, 0.94f, 0.80f, 0.98f));
+
+            if (pequena)
+            {
+                principal.startLifetime = new ParticleSystem.MinMaxCurve(0.28f, 0.40f);
+                principal.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.26f);
+                principal.startSize = new ParticleSystem.MinMaxCurve(0.075f, 0.12f);
+                principal.startRotation = new ParticleSystem.MinMaxCurve(-0.14f, 0.14f);
+                principal.gravityModifier = -0.14f;
+                principal.maxParticles = 5;
+            }
+            else if (naMao)
+            {
+                principal.startLifetime = new ParticleSystem.MinMaxCurve(0.34f, 0.48f);
+                principal.startSpeed = new ParticleSystem.MinMaxCurve(0.38f, 0.60f);
+                principal.startSize = new ParticleSystem.MinMaxCurve(0.17f, 0.25f);
+                principal.startRotation = new ParticleSystem.MinMaxCurve(-0.20f, 0.20f);
+                principal.gravityModifier = -0.22f;
+                principal.maxParticles = 9;
+            }
+            else
+            {
+                // 18 * ~0.48 s ≈ 8,6 partículas simultâneas (faixa alvo: 8–10 por tocha no Alto).
+                principal.startLifetime = new ParticleSystem.MinMaxCurve(0.40f, 0.56f);
+                principal.startSpeed = new ParticleSystem.MinMaxCurve(0.46f, 0.72f);
+                principal.startSize = new ParticleSystem.MinMaxCurve(0.21f, 0.30f);
+                principal.startRotation = new ParticleSystem.MinMaxCurve(-0.22f, 0.22f);
+                principal.gravityModifier = -0.24f;
+                principal.maxParticles = 10;
+            }
+
+            ParticleSystem.EmissionModule emissao = ps.emission;
+            emissao.enabled = true;
+            emissao.rateOverTime = pequena ? 12f : (naMao ? 20f : 18f);
+
+            ParticleSystem.ShapeModule forma = ps.shape;
+            forma.enabled = true;
+            forma.shapeType = ParticleSystemShapeType.Cone;
+            forma.angle = pequena ? 6f : 9f;
+            forma.radius = pequena ? 0.012f : (naMao ? 0.032f : 0.042f);
+            forma.rotation = new Vector3(-90f, 0f, 0f);
+
+            ParticleSystem.ColorOverLifetimeModule cor = ps.colorOverLifetime;
+            cor.enabled = true;
+            var gradiente = new Gradient();
+            gradiente.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(1.00f, 0.98f, 0.80f), 0.00f), // núcleo amarelo-branco
+                    new GradientColorKey(new Color(1.00f, 0.74f, 0.18f), 0.26f), // amarelo-ouro
+                    new GradientColorKey(new Color(0.98f, 0.36f, 0.07f), 0.62f), // laranja vivo
+                    new GradientColorKey(new Color(0.70f, 0.09f, 0.02f), 1.00f), // vermelho sumindo
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.00f, 0.00f),
+                    new GradientAlphaKey(0.96f, 0.12f),
+                    new GradientAlphaKey(0.78f, 0.64f),
+                    new GradientAlphaKey(0.00f, 1.00f),
+                });
+            cor.color = gradiente;
+
+            ParticleSystem.SizeOverLifetimeModule tamanho = ps.sizeOverLifetime;
+            tamanho.enabled = true;
+            var curva = new AnimationCurve(
+                new Keyframe(0.00f, 0.58f),
+                new Keyframe(0.22f, 1.00f),
+                new Keyframe(0.68f, 0.62f),
+                new Keyframe(1.00f, 0.10f));
+            tamanho.size = new ParticleSystem.MinMaxCurve(1f, curva);
+
+            ParticleSystem.NoiseModule ruido = ps.noise;
+            ruido.enabled = true;
+            ruido.separateAxes = false;
+            ruido.strength = pequena ? 0.04f : (naMao ? 0.09f : 0.12f);
+            ruido.frequency = pequena ? 2.6f : 2.3f;
+            ruido.scrollSpeed = 0.95f;
+            ruido.quality = ParticleSystemNoiseQuality.Low;
+
+            ConfigurarDesenhoParticula(objeto, matChama);
+            if (!objeto.TryGetComponent(out ParticulasPorPerfil _))
+                objeto.AddComponent<ParticulasPorPerfil>();
+            return ps;
+        }
+
+        /// <summary>
+        /// Configura 2–3 faíscas leves por tocha (com <see cref="ParticulasPorPerfil"/> e <c>prewarm</c>).
+        /// </summary>
+        public static ParticleSystem ConfigurarSistemaFaiscasTocha(GameObject objeto, Material matFaisca, bool naMao)
+        {
+            if (!objeto.TryGetComponent(out ParticleSystem ps)) ps = objeto.AddComponent<ParticleSystem>(); // sem "??": o nulo falso do Unity enganava o operador
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            ParticleSystem.MainModule principal = ps.main;
+            principal.loop = true;
+            principal.prewarm = true;
+            principal.playOnAwake = true;
+            principal.duration = 1.2f;
+            principal.simulationSpace = ParticleSystemSimulationSpace.Local;
+            principal.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            // 3.5 * ~0.72 s ≈ 2,5 faíscas simultâneas (faixa alvo: 2–3 por tocha no Alto).
+            principal.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.90f);
+            principal.startSpeed = naMao
+                ? new ParticleSystem.MinMaxCurve(0.48f, 0.82f)
+                : new ParticleSystem.MinMaxCurve(0.62f, 1.08f);
+            principal.startSize = naMao
+                ? new ParticleSystem.MinMaxCurve(0.026f, 0.045f)
+                : new ParticleSystem.MinMaxCurve(0.034f, 0.058f);
+            principal.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1.00f, 0.96f, 0.65f, 1.0f),
+                new Color(1.00f, 0.72f, 0.24f, 1.0f));
+            principal.gravityModifier = -0.08f;
+            principal.maxParticles = 3;
+
+            ParticleSystem.EmissionModule emissao = ps.emission;
+            emissao.enabled = true;
+            emissao.rateOverTime = 3.5f;
+
+            ParticleSystem.ShapeModule forma = ps.shape;
+            forma.enabled = true;
+            forma.shapeType = ParticleSystemShapeType.Cone;
+            forma.angle = 24f;
+            forma.radius = naMao ? 0.035f : 0.05f;
+            forma.rotation = new Vector3(-90f, 0f, 0f);
+
+            ParticleSystem.ColorOverLifetimeModule cor = ps.colorOverLifetime;
+            cor.enabled = true;
+            var gradiente = new Gradient();
+            gradiente.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(1.00f, 0.95f, 0.56f), 0.00f),
+                    new GradientColorKey(new Color(1.00f, 0.50f, 0.10f), 0.55f),
+                    new GradientColorKey(new Color(0.78f, 0.14f, 0.02f), 1.00f),
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.00f, 0.00f),
+                    new GradientAlphaKey(1.00f, 0.12f),
+                    new GradientAlphaKey(0.85f, 0.68f),
+                    new GradientAlphaKey(0.00f, 1.00f),
+                });
+            cor.color = gradiente;
+
+            ParticleSystem.SizeOverLifetimeModule tamanho = ps.sizeOverLifetime;
+            tamanho.enabled = true;
+            tamanho.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1.0f, 1f, 0.22f));
+
+            ParticleSystem.NoiseModule ruido = ps.noise;
+            ruido.enabled = true;
+            ruido.separateAxes = false;
+            ruido.strength = naMao ? 0.14f : 0.22f;
+            ruido.frequency = 1.9f;
+            ruido.scrollSpeed = 0.9f;
+            ruido.quality = ParticleSystemNoiseQuality.Low;
+
+            ConfigurarDesenhoParticula(objeto, matFaisca);
+            if (!objeto.TryGetComponent(out ParticulasPorPerfil _))
+                objeto.AddComponent<ParticulasPorPerfil>();
+            return ps;
         }
 
         // ---------- Prefabs de partículas (P7-03) ----------
@@ -385,6 +606,39 @@ namespace Jogo.Ferramentas
             return material;
         }
 
+        private static Material ObterMaterialParticulaAditivo(string caminho, Texture2D textura)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            var material = AssetDatabase.LoadAssetAtPath<Material>(caminho);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, caminho);
+            }
+            else if (shader != null && material.shader != shader)
+            {
+                material.shader = shader;
+            }
+
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 2f); // Additive
+            material.SetFloat("_ColorMode", 0f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.One);
+            material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)BlendMode.One);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            material.DisableKeyword("_ALPHAMODULATE_ON");
+            material.renderQueue = (int)RenderQueue.Transparent;
+            material.SetColor("_BaseColor", Color.white);
+            material.SetTexture("_BaseMap", textura);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
         // ---------- Geradores de PNG (determinísticos) ----------
 
         /// <summary>
@@ -485,6 +739,139 @@ namespace Jogo.Ferramentas
                 }
             }
             return pixels;
+        }
+
+        /// <summary>Gota/língua de fogo macia e estilizada para a chama da tocha (64×64, branco no RGB).</summary>
+        private static Color32[] PixelsParticulaChamaTocha(int largura, int altura)
+        {
+            var pixels = new Color32[largura * altura];
+            float invMeiaL = 2f / largura;
+            float invMeiaA = 2f / altura;
+
+            for (int y = 0; y < altura; y++)
+            {
+                float ny = (y + 0.5f) * invMeiaA - 1f; // -1 base, +1 ponta
+                int linha = y * largura;
+
+                // Altura normalizada [0..1] da base (-0.82) até a ponta (+0.88).
+                float h = Mathf.Clamp01((ny + 0.82f) / 1.70f);
+                // Largura da língua: cheia perto da base, afinando em ponta macia no topo.
+                float larguraH = Mathf.Lerp(0.70f, 0.08f, Mathf.Pow(h, 0.85f)) * Mathf.Sin(Mathf.Clamp01(h) * Mathf.PI * 0.92f + 0.14f);
+                float desvio = Mathf.Sin(h * Mathf.PI * 1.6f) * 0.04f;
+
+                for (int x = 0; x < largura; x++)
+                {
+                    float nx = (x + 0.5f) * invMeiaL - 1f;
+                    float dx = (nx - desvio) / Mathf.Max(0.06f, larguraH);
+                    float dy = (ny + 0.05f) / 0.86f;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy * 0.65f);
+
+                    float corteBase = SmoothStep(-0.88f, -0.52f, ny);
+                    float corteTopo = 1f - SmoothStep(0.58f, 0.92f, ny);
+                    float corpo = (1f - SmoothStep(0.16f, 1.02f, dist)) * corteBase * corteTopo;
+
+                    // Núcleo um pouco mais denso perto da base da chama.
+                    float rNucleo = Mathf.Sqrt(nx * nx * 2.2f + (ny + 0.24f) * (ny + 0.24f) * 1.8f);
+                    float nucleo = (1f - SmoothStep(0.0f, 0.68f, rNucleo)) * 0.35f;
+
+                    float alfa = Mathf.Clamp01(corpo * corpo * 0.92f + nucleo * corpo);
+                    pixels[linha + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alfa * 255f));
+                }
+            }
+            return pixels;
+        }
+
+        /// <summary>Faísca/brasa pequena e brilhante com queda radial macia (32×32).</summary>
+        private static Color32[] PixelsParticulaFaiscaTocha(int largura, int altura)
+        {
+            var pixels = new Color32[largura * altura];
+            float invMeiaL = 2f / largura;
+            float invMeiaA = 2f / altura;
+
+            for (int y = 0; y < altura; y++)
+            {
+                float ny = (y + 0.5f) * invMeiaA - 1f;
+                int linha = y * largura;
+
+                for (int x = 0; x < largura; x++)
+                {
+                    float nx = (x + 0.5f) * invMeiaL - 1f;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float borda = Mathf.Clamp01(1f - r);
+                    float nucleo = Mathf.Exp(-r * r * 7.5f) * borda;
+                    float halo = borda * borda;
+                    float alfa = Mathf.Clamp01(nucleo * 0.72f + halo * 0.28f);
+                    pixels[linha + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alfa * 255f));
+                }
+            }
+            return pixels;
+        }
+
+        private static bool GerarPngSeAlterado(string caminhoAsset, int largura, int altura, Color32[] pixels)
+        {
+            string caminhoRelativo = caminhoAsset.Substring("Assets/".Length);
+            string caminhoDisco = Path.Combine(Application.dataPath, caminhoRelativo);
+            string dir = Path.GetDirectoryName(caminhoDisco);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+            var textura = new Texture2D(largura, altura, TextureFormat.RGBA32, mipChain: false, linear: false);
+            byte[] novosBytes;
+            try
+            {
+                textura.SetPixels32(pixels);
+                textura.Apply(updateMipmaps: false, makeNoLongerReadable: false);
+                novosBytes = textura.EncodeToPNG();
+            }
+            finally
+            {
+                Object.DestroyImmediate(textura);
+            }
+
+            if (File.Exists(caminhoDisco))
+            {
+                byte[] antigos = File.ReadAllBytes(caminhoDisco);
+                if (antigos.Length == novosBytes.Length)
+                {
+                    bool igual = true;
+                    for (int i = 0; i < antigos.Length; i++)
+                    {
+                        if (antigos[i] != novosBytes[i]) { igual = false; break; }
+                    }
+                    if (igual) return false;
+                }
+            }
+
+            File.WriteAllBytes(caminhoDisco, novosBytes);
+            return true;
+        }
+
+        private static void ConfigurarTexturaParticulaTamanho(string caminhoAsset, int maxTamanho)
+        {
+            var importador = AssetImporter.GetAtPath(caminhoAsset) as TextureImporter;
+            if (importador == null)
+            {
+                AssetDatabase.ImportAsset(caminhoAsset, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+                importador = AssetImporter.GetAtPath(caminhoAsset) as TextureImporter;
+            }
+            if (importador == null) return;
+
+            importador.textureType = TextureImporterType.Default;
+            importador.sRGBTexture = true;
+            importador.alphaSource = TextureImporterAlphaSource.FromInput;
+            importador.alphaIsTransparency = true;
+            importador.mipmapEnabled = true;
+            importador.filterMode = FilterMode.Bilinear;
+            importador.wrapMode = TextureWrapMode.Clamp;
+            importador.maxTextureSize = maxTamanho;
+            importador.textureCompression = TextureImporterCompression.Compressed;
+
+            TextureImporterPlatformSettings android = importador.GetPlatformTextureSettings("Android");
+            android.overridden = true;
+            android.maxTextureSize = maxTamanho;
+            android.format = TextureImporterFormat.ASTC_6x6;
+            importador.SetPlatformTextureSettings(android);
+
+            importador.SaveAndReimport();
         }
 
         private static void GerarPng(string caminhoAsset, int largura, int altura, Color32[] pixels)

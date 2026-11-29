@@ -629,6 +629,14 @@
                        "texto":  "Braseiro aceso"
                    },
                    {
+                       "chave":  "puzzle.acender_tocha",
+                       "texto":  "Acender tocha"
+                   },
+                   {
+                       "chave":  "puzzle.tocha_acesa",
+                       "texto":  "Tocha acesa"
+                   },
+                   {
                        "chave":  "puzzle.colecionavel_achado",
                        "texto":  "Encontrou: {0}"
                    },
