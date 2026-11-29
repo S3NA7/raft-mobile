@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &8084496872098554413
+--- !u!1 &4146667712769270557
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,47 +8,46 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 6800596779623710067}
-  - component: {fileID: 1248780032766846815}
-  - component: {fileID: 1550559255247200203}
-  - component: {fileID: 6459057423501261621}
+  - component: {fileID: 4094539271742363860}
+  - component: {fileID: 9014128973569450879}
+  - component: {fileID: 5231048159331486442}
   m_Layer: 0
-  m_Name: RochedoSavana_2
+  m_Name: Malha_KayKit
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &6800596779623710067
+--- !u!4 &4094539271742363860
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8084496872098554413}
+  m_GameObject: {fileID: 4146667712769270557}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalPosition: {x: -0.16004755, y: 2.0900273, z: -0.11722178}
+  m_LocalScale: {x: 4.0304728, y: 4.0304728, z: 4.0304728}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 6800596779623710067}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &1248780032766846815
+--- !u!33 &9014128973569450879
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8084496872098554413}
-  m_Mesh: {fileID: 4300000, guid: 6cd33fdabb7fdab42b1c81a9c6f5e8df, type: 2}
---- !u!23 &1550559255247200203
+  m_GameObject: {fileID: 4146667712769270557}
+  m_Mesh: {fileID: -4177579115528617764, guid: 1b6be1b8a14c1bf498254359bccdc9d8, type: 3}
+--- !u!23 &5231048159331486442
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8084496872098554413}
+  m_GameObject: {fileID: 4146667712769270557}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -67,7 +66,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: dd83cd08511cdc4408e6fa3fcde5d9e4, type: 2}
+  - {fileID: 2100000, guid: 9961f16953ebdc74db44cc006457a888, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -91,6 +90,39 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &8084496872098554413
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6800596779623710067}
+  - component: {fileID: 6459057423501261621}
+  m_Layer: 0
+  m_Name: RochedoSavana_2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6800596779623710067
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8084496872098554413}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 4094539271742363860}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &6459057423501261621
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -110,5 +142,5 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.990643, y: 3.0523214, z: 3.192}
-  m_Center: {x: 0, y: 1.816858, z: 0}
+  m_Size: {x: 2.7255511, y: 3.2760003, z: 2.9106436}
+  m_Center: {x: 0.000000005256922, y: 1.9500002, z: -0.0000000030184708}

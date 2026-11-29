@@ -14,8 +14,8 @@ namespace Jogo.Ferramentas
     ///   estendendo-se sob a água até 38 m (descendo suavemente até ~-3,4 m para o raso turquesa);
     /// - Enseada larga ao Sul (-Z) para desembarque, amplo platô dourado central (~1,4 a 2,1 m),
     ///   colina arenosa/terracota a Leste (~4,8 m, escalável) e afloramento a Noroeste (~4,1 m);
-    /// - Grade radial adaptativa (~3.400 triângulos), normais suaves na praia/platô e levemente
-    ///   facetadas nas encostas de arenito;
+    /// - Grade radial adaptativa (~4.900 triângulos) com silhueta reforçada nas colinas e na linha d'água,
+    ///   e normais suavizadas por ângulo (52°) via <see cref="GerarTerrenoIlha.ConstruirNormaisSuavizadas"/>;
     /// - Paleta seca e dourada de savana com cor de vértice em espaço Linear (compatível com Jogo/Toon).
     /// </summary>
     public static class GerarTerrenoSavana
@@ -83,45 +83,44 @@ namespace Jogo.Ferramentas
 
         private static readonly DefinicaoAnel[] Aneis =
         {
-            // Miolo do platô central (16 setores)
-            new DefinicaoAnel(16, ModoRaioAnel.FracaoCosta, 0.070f, 0.40f),
-            new DefinicaoAnel(16, ModoRaioAnel.FracaoCosta, 0.140f, 0.65f),
+            // Miolo do platô central (16 -> 32 setores)
+            new DefinicaoAnel(16, ModoRaioAnel.FracaoCosta, 0.070f, 0.25f),
+            new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.140f, 0.30f),
+            new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.210f, 0.34f),
 
-            // Transição 16 -> 32 (32 setores)
-            new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.210f, 0.80f),
-            new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.280f, 0.85f),
-            new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.345f, 0.90f),
+            // Platô central (64 setores)
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.280f, 0.36f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.345f, 0.38f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.405f, 0.38f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.465f, 0.38f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.525f, 0.36f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.585f, 0.34f),
 
-            // Platô, colinas e degrau (64 setores)
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.405f, 0.95f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.465f, 0.95f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.525f, 0.95f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.585f, 0.90f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.640f, 0.85f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.695f, 0.80f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.745f, 0.70f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.795f, 0.58f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.840f, 0.35f),
-
-            // Transição 64 -> 128: faixa da praia molhada, linha d'água e raso imediato (128 setores, sem bicos)
-            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.885f, 0.08f),
+            // Transição 64 -> 128 já nas colinas, dunas de silhueta e faixa costeira (silhueta redonda contra o céu e o mar)
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.640f, 0.28f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.695f, 0.26f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.745f, 0.24f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.795f, 0.20f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.840f, 0.14f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.885f, 0.04f),
             new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.925f, 0.00f),
             new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.962f, 0.00f),
             new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.985f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.993f, 0.00f),
             new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 1.000f, 0.00f), // linha d'água (y = 0)
 
             // Água rasa arenosa (128 -> 64 setores)
             new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 0.75f, 0.00f),
             new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 1.75f, 0.00f),
-            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 3.10f, 0.08f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 4.80f, 0.25f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 6.60f, 0.28f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 8.50f, 0.22f),
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 3.10f, 0.06f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 4.80f, 0.20f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 6.60f, 0.22f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 8.50f, 0.18f),
 
             // Fundo externo até 38 m (32 setores)
-            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.28f, 0.20f),
-            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.56f, 0.15f),
-            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.80f, 0.08f),
+            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.28f, 0.16f),
+            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.56f, 0.12f),
+            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.80f, 0.06f),
             new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 1.00f, 0.00f)
         };
 
@@ -474,77 +473,24 @@ namespace Jogo.Ferramentas
             out int[] triangulosFinais)
         {
             bool converterLinear = PlayerSettings.colorSpace == ColorSpace.Linear;
-            int qtdBase = posicoesBase.Length;
-            var mapaCompartilhado = new int[qtdBase];
-            for (int i = 0; i < qtdBase; i++) mapaCompartilhado[i] = -1;
 
-            var listaVertices = new List<Vector3>(qtdBase + 1600);
-            var listaNormais = new List<Vector3>(qtdBase + 1600);
-            var listaCores = new List<Color>(qtdBase + 1600);
-            triangulosFinais = new int[indicesBase.Length];
+            // Bloco A1: normais suavizadas por ângulo (52°) via GerarTerrenoIlha, eliminando o aspecto
+            // facetado de papel amassado nas colinas de arenito sem alterar altura nem colisores.
+            GerarTerrenoIlha.ConstruirNormaisSuavizadas(
+                posicoesBase,
+                indicesBase,
+                GerarTerrenoIlha.AnguloSuavizacaoTerrenoPadrao,
+                out verticesFinais,
+                out normaisFinais,
+                out triangulosFinais,
+                out int[] indiceOrigem);
 
-            for (int i = 0; i < indicesBase.Length; i += 3)
+            coresFinais = new Color[verticesFinais.Length];
+            for (int i = 0; i < verticesFinais.Length; i++)
             {
-                int a = indicesBase[i];
-                int b = indicesBase[i + 1];
-                int c = indicesBase[i + 2];
-
-                Vector3 pa = posicoesBase[a];
-                Vector3 pb = posicoesBase[b];
-                Vector3 pc = posicoesBase[c];
-
-                Vector3 nFace = Vector3.Cross(pb - pa, pc - pa);
-                nFace = nFace.sqrMagnitude > 1e-8f ? nFace.normalized : Vector3.up;
-                float alturaMedia = (pa.y + pb.y + pc.y) * (1f / 3f);
-
-                float facetaAltura = SuavizarCubica(Mathf.Clamp01((alturaMedia - 2.2f) / 1.4f));
-                float facetaInclinacao = SuavizarCubica(Mathf.Clamp01((0.88f - nFace.y) / 0.14f))
-                                       * SuavizarCubica(Mathf.Clamp01((alturaMedia - 1.1f) / 0.6f));
-                float pesoFaceta = Mathf.Max(facetaAltura * 0.55f, facetaInclinacao * 0.68f);
-
-                if (pesoFaceta > 0.05f)
-                {
-                    triangulosFinais[i] = AdicionarVerticeFacetado(listaVertices, listaNormais, listaCores, pa, normaisSuaves[a], nFace, pesoFaceta, converterLinear);
-                    triangulosFinais[i + 1] = AdicionarVerticeFacetado(listaVertices, listaNormais, listaCores, pb, normaisSuaves[b], nFace, pesoFaceta, converterLinear);
-                    triangulosFinais[i + 2] = AdicionarVerticeFacetado(listaVertices, listaNormais, listaCores, pc, normaisSuaves[c], nFace, pesoFaceta, converterLinear);
-                }
-                else
-                {
-                    triangulosFinais[i] = ObterOuCriarVerticeSuave(a, mapaCompartilhado, listaVertices, listaNormais, listaCores, pa, normaisSuaves[a], converterLinear);
-                    triangulosFinais[i + 1] = ObterOuCriarVerticeSuave(b, mapaCompartilhado, listaVertices, listaNormais, listaCores, pb, normaisSuaves[b], converterLinear);
-                    triangulosFinais[i + 2] = ObterOuCriarVerticeSuave(c, mapaCompartilhado, listaVertices, listaNormais, listaCores, pc, normaisSuaves[c], converterLinear);
-                }
+                Vector3 nSuaveRef = normaisSuaves[indiceOrigem[i]];
+                coresFinais[i] = CalcularCorVertice(verticesFinais[i], nSuaveRef, normaisFinais[i], converterLinear);
             }
-
-            verticesFinais = listaVertices.ToArray();
-            normaisFinais = listaNormais.ToArray();
-            coresFinais = listaCores.ToArray();
-        }
-
-        private static int ObterOuCriarVerticeSuave(int indiceBase, int[] mapa,
-            List<Vector3> vertices, List<Vector3> normais, List<Color> cores,
-            Vector3 posicao, Vector3 normalSuave, bool converterLinear)
-        {
-            int existente = mapa[indiceBase];
-            if (existente >= 0) return existente;
-            int novo = vertices.Count;
-            mapa[indiceBase] = novo;
-            vertices.Add(posicao);
-            normais.Add(normalSuave);
-            cores.Add(CalcularCorVertice(posicao, normalSuave, normalSuave, converterLinear));
-            return novo;
-        }
-
-        private static int AdicionarVerticeFacetado(
-            List<Vector3> vertices, List<Vector3> normais, List<Color> cores,
-            Vector3 posicao, Vector3 normalSuave, Vector3 normalFace, float pesoFaceta, bool converterLinear)
-        {
-            int novo = vertices.Count;
-            Vector3 normalFinal = Vector3.Lerp(normalSuave, normalFace, pesoFaceta).normalized;
-            vertices.Add(posicao);
-            normais.Add(normalFinal);
-            cores.Add(CalcularCorVertice(posicao, normalSuave, normalFinal, converterLinear));
-            return novo;
         }
 
         private static float NormalizarRuido(float n) => Mathf.Clamp01((n - 0.30f) / 0.40f);

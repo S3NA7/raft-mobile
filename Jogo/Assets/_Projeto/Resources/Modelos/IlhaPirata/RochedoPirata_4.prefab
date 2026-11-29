@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &8786244476389400512
+--- !u!1 &1345925066980983981
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,47 +8,46 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 8242858393469040637}
-  - component: {fileID: 5614059921842286627}
-  - component: {fileID: 5456176107681698710}
-  - component: {fileID: 1014638335701265017}
+  - component: {fileID: 7958469217213944858}
+  - component: {fileID: 2901682959434393486}
+  - component: {fileID: 6928088178689642663}
   m_Layer: 0
-  m_Name: RochedoPirata_4
+  m_Name: Malha_KayKit
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &8242858393469040637
+--- !u!4 &7958469217213944858
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8786244476389400512}
+  m_GameObject: {fileID: 1345925066980983981}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalPosition: {x: 0.000045734963, y: -0.000023007393, z: -0}
+  m_LocalScale: {x: 1.7242817, y: 1.7242817, z: 1.7242817}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 8242858393469040637}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &5614059921842286627
+--- !u!33 &2901682959434393486
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8786244476389400512}
-  m_Mesh: {fileID: 4300000, guid: bb663e0fd4ff97a4ebee0d581f7d6e9f, type: 2}
---- !u!23 &5456176107681698710
+  m_GameObject: {fileID: 1345925066980983981}
+  m_Mesh: {fileID: -1220729284135037323, guid: 42902a743cbdd1c4587f9f2ab1253fce, type: 3}
+--- !u!23 &6928088178689642663
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8786244476389400512}
+  m_GameObject: {fileID: 1345925066980983981}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -67,7 +66,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: dd83cd08511cdc4408e6fa3fcde5d9e4, type: 2}
+  - {fileID: 2100000, guid: cd00481b8c4c4bb4c928a8ac1cb7f2d2, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -91,6 +90,39 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &8786244476389400512
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8242858393469040637}
+  - component: {fileID: 1014638335701265017}
+  m_Layer: 0
+  m_Name: RochedoPirata_4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8242858393469040637
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8786244476389400512}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 7958469217213944858}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &1014638335701265017
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -110,5 +142,5 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.0536133, y: 0.99621326, z: 2.6399999}
-  m_Center: {x: 0, y: 0.6226333, z: 0.000000059604645}
+  m_Size: {x: 2.4751868, y: 2.52, z: 2.4751868}
+  m_Center: {x: 9.734435e-13, y: 1.5, z: 0}

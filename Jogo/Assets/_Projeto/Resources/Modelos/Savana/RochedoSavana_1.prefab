@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &6403188794961287058
+--- !u!1 &445873406719156787
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,47 +8,46 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 8723330135970402380}
-  - component: {fileID: 7028543871795920269}
-  - component: {fileID: 2043855763955573642}
-  - component: {fileID: 4339073219350144644}
+  - component: {fileID: 1367675731929634579}
+  - component: {fileID: 9213462890014438940}
+  - component: {fileID: 3719103909206154787}
   m_Layer: 0
-  m_Name: RochedoSavana_1
+  m_Name: Malha_KayKit
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &8723330135970402380
+--- !u!4 &1367675731929634579
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6403188794961287058}
+  m_GameObject: {fileID: 445873406719156787}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalPosition: {x: -0.22024933, y: 1.994932, z: 0.047848698}
+  m_LocalScale: {x: 4.287248, y: 4.287248, z: 4.287248}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 8723330135970402380}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &7028543871795920269
+--- !u!33 &9213462890014438940
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6403188794961287058}
-  m_Mesh: {fileID: 4300000, guid: dd52547e3f6d70244a8b515ddfc42242, type: 2}
---- !u!23 &2043855763955573642
+  m_GameObject: {fileID: 445873406719156787}
+  m_Mesh: {fileID: 7935441844259841402, guid: a8367a5cfd3cf1046abbcb70e6dfd117, type: 3}
+--- !u!23 &3719103909206154787
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6403188794961287058}
+  m_GameObject: {fileID: 445873406719156787}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -67,7 +66,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: dd83cd08511cdc4408e6fa3fcde5d9e4, type: 2}
+  - {fileID: 2100000, guid: 9961f16953ebdc74db44cc006457a888, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -91,6 +90,39 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &6403188794961287058
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8723330135970402380}
+  - component: {fileID: 4339073219350144644}
+  m_Layer: 0
+  m_Name: RochedoSavana_1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8723330135970402380
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6403188794961287058}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1367675731929634579}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &4339073219350144644
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -110,5 +142,5 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.095669, y: 2.6167102, z: 3.1920002}
-  m_Center: {x: 0, y: 1.5575657, z: -0.00000011920929}
+  m_Size: {x: 3.4439998, y: 3.0931437, z: 2.9080732}
+  m_Center: {x: 0.0000000055269425, y: 1.841157, z: 0.0000000010079333}

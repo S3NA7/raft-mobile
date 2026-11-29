@@ -117,8 +117,9 @@ namespace Jogo.Ferramentas
         /// <summary>Monta prefabs, itens, receita, terreno, cena Ilha_Savana.unity, bioma e Build Settings.</summary>
         public static void Montar()
         {
-            // M1-06: garante que os modelos CC0 (KayKit, Quaternius e Kenney) e o material do bioma estejam importados.
+            // Bloco A (A1 + A7): garante que os modelos CC0 (Kenney/Quaternius/KayKit) e os materiais do bioma estejam importados.
             ImportarPacotesCC0.GarantirImportados();
+            ImportarPacotesKayKit.GarantirImportados();
 
             Shader shaderToon = Shader.Find("Jogo/Toon")
                 ?? AssetDatabase.LoadAssetAtPath<Shader>(Raiz + "/Shaders/Toon.shader");
@@ -138,20 +139,24 @@ namespace Jogo.Ferramentas
             GarantirPasta(PastaReceitas);
             GarantirPasta(PastaBiomas);
 
-            // 1. Materiais compartilhados (exatamente 4 materiais Jogo/Toon na ilha: Terreno, CorDeVertice, KayKit_Savana, Kenney_survival-kit)
+            // 1. Materiais compartilhados (exatamente 4 materiais Jogo/Toon na cena: CorDeVertice [terreno + baobás + puzzles],
+            //    KayKit_Savana [props KayKit + vegetação + árvores secas + cova + pá], Rocha_Savana [pedras avermelhadas], Kenney_survival-kit).
             Material matCorVertice = ObterMaterialCorDeVertice(shaderToon);
-            Material matTerreno = ObterMaterialTerreno(shaderToon);
+            ObterMaterialTerreno(shaderToon);
             Material matBrilho = ObterMaterialBrilho(shaderEmissivo);
             Material matKayKit = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesCC0.CaminhoMatKayKitSavana);
             if (matKayKit == null)
                 throw new InvalidOperationException($"{Marca} Material ausente: {ImportarPacotesCC0.CaminhoMatKayKitSavana}");
+            Material matRocha = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesCC0.CaminhoMatRochaSavana);
+            if (matRocha == null)
+                throw new InvalidOperationException($"{Marca} Material ausente: {ImportarPacotesCC0.CaminhoMatRochaSavana}");
             Material matSurvival = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesCC0.CaminhoMatKenneySurvival);
             if (matSurvival == null)
                 throw new InvalidOperationException($"{Marca} Material ausente: {ImportarPacotesCC0.CaminhoMatKenneySurvival}");
 
-            // 2. Prefabs da Savana (M1-01: árvores, capins, rochas, pá, tocha e totem todos em CC0) + prefabs CC0 + auxiliares
-            int prefabsFeitos = MontarPrefabsSavana(matCorVertice, matKayKit, matSurvival);
-            int prefabsCC0 = CriarPrefabsCC0Savana(matCorVertice, matKayKit, matSurvival);
+            // 2. Prefabs da Savana (Bloco A: árvores secas Forest/Halloween, pedras avermelhadas Rocha_Savana, arbustos/grama ForestNature, pá RPGTools)
+            int prefabsFeitos = MontarPrefabsSavana(matCorVertice, matKayKit, matRocha);
+            int prefabsCC0 = CriarPrefabsCC0Savana(matKayKit, matRocha, matSurvival);
             CriarPrefabsAuxiliares(matCorVertice);
             MontarPrefabOpcionalCeu("PistolaSinalizadora", matCorVertice);
             MontarPrefabOpcionalCeu("Cartucho", matCorVertice);
@@ -159,7 +164,7 @@ namespace Jogo.Ferramentas
             // 3. Itens (ItemDefinicao v2) e Receita da Tocha
             CriarItensEReceitaSavana();
 
-            // 4. Malha do terreno da Savana
+            // 4. Malha do terreno da Savana (normais suavizadas + silhueta reforçada)
             GerarTerrenoSavana.Gerar();
 
             // 5. BiomaDefinicao "savana"
@@ -167,8 +172,8 @@ namespace Jogo.Ferramentas
 
             AssetDatabase.SaveAssets();
 
-            // 6. Cena aditiva Ilha_Savana.unity
-            MontarCenaAditiva(matTerreno, matBrilho);
+            // 6. Cena aditiva Ilha_Savana.unity (terreno usa CorDeVertice para manter 4/4 materiais Jogo/Toon)
+            MontarCenaAditiva(matCorVertice, matBrilho);
 
             // 7. Build Settings (preservando as cenas já existentes)
             AdicionarCenaNaBuild(CaminhoCena);
@@ -177,13 +182,13 @@ namespace Jogo.Ferramentas
             Debug.Log($"{Marca} Concluído: {prefabsFeitos} prefabs base + {prefabsCC0} prefabs CC0 em {PastaPrefabs}, itens/receita, bioma {CaminhoBioma} e cena {CaminhoCena}.");
         }
 
-        // ==================== 1. Prefabs dos FBX + CC0 (M1-06) ====================
+        // ==================== 1. Prefabs dos FBX + CC0 (M1-06 + Bloco A) ====================
 
-        private static int MontarPrefabsSavana(Material matCorVertice, Material matKayKit, Material matSurvival)
+        private static int MontarPrefabsSavana(Material matCorVertice, Material matKayKit, Material matRocha)
         {
             int feitos = 0;
 
-            // Paletas CC0 assadas em CorDeVertice.mat (0 material extra!)
+            // Paletas dos baobás assadas em CorDeVertice.mat (0 material extra!)
             Color copaSombraA = CorLinear(0x3F, 0x52, 0x22);
             Color copaBaseA = CorLinear(0x6E, 0x82, 0x34);
             Color copaLuzA = CorLinear(0xA6, 0xB2, 0x4C);
@@ -194,19 +199,11 @@ namespace Jogo.Ferramentas
             Color troncoBase = CorLinear(0x7C, 0x64, 0x4E);
             Color troncoLuz = CorLinear(0xA2, 0x8A, 0x70);
 
-            Color secaSombra = CorLinear(0x48, 0x3E, 0x34);
-            Color secaBase = CorLinear(0x76, 0x67, 0x56);
-            Color secaLuz = CorLinear(0x9E, 0x8E, 0x7A);
-
-            Color arenitoSombra = CorLinear(0x6D, 0x36, 0x24);
-            Color arenitoBase = CorLinear(0xB4, 0x61, 0x40);
-            Color arenitoLuz = CorLinear(0xD8, 0x89, 0x5E);
-
             for (int i = 0; i < ModelosSavana.Length; i++)
             {
                 SpecFbx spec = ModelosSavana[i];
 
-                // M1-06 + M1-01: peças substituídas por modelos CC0 mantendo o nome exato do prefab e colisores.
+                // M1-06 + Bloco A: peças substituídas por modelos KayKit/CC0 mantendo o nome exato do prefab e colisores.
                 switch (spec.Nome)
                 {
                     case "Totem":
@@ -235,79 +232,65 @@ namespace Jogo.Ferramentas
                         continue;
 
                     case "ArvoreSeca_A":
-                        CriarPrefabMalhaAssadaComTipoColisor(
-                            ImportarPacotesCC0.CaminhoFbxQuaternius("DeadTree_5"),
-                            "ArvoreSeca_A", tamanhoAlvo: 4.9f,
-                            secaSombra, secaBase, secaLuz,
-                            semente: 719, matCorVertice, spec.Colisor, sombra: true);
+                        CriarPrefabKayKitComTipoColisor(
+                            CarregarFbxKayKit(PacoteKayKit.ForestNature, "Tree_Bare_1_A_Color1", "Tree_Bare_1_B_Color1", "Tree_Bare_1_C_Color1"),
+                            "ArvoreSeca_A", matKayKit, maiorDimensaoAlvo: 4.9f, spec.Colisor, sombra: true);
                         feitos++;
                         continue;
 
                     case "ArvoreSeca_B":
-                        CriarPrefabMalhaAssadaComTipoColisor(
-                            ImportarPacotesCC0.CaminhoFbxQuaternius("DeadTree_5"),
-                            "ArvoreSeca_B", tamanhoAlvo: 4.35f,
-                            CorLinear(0x52, 0x42, 0x34), CorLinear(0x82, 0x6E, 0x5A), CorLinear(0xA8, 0x94, 0x7E),
-                            semente: 727, matCorVertice, spec.Colisor, sombra: true);
+                        CriarPrefabKayKitComTipoColisor(
+                            CarregarFbxKayKit(PacoteKayKit.ForestNature, "Tree_Bare_2_A_Color1", "Tree_Bare_2_B_Color1", "Tree_Bare_1_B_Color1"),
+                            "ArvoreSeca_B", matKayKit, maiorDimensaoAlvo: 4.4f, spec.Colisor, sombra: true);
                         feitos++;
                         continue;
 
                     case "CapimSeco_A":
-                        CriarPrefabMalhaAssadaComTipoColisor(
-                            ImportarPacotesCC0.CaminhoFbxKenneyNature("grass_leafsLarge"),
-                            "CapimSeco_A", tamanhoAlvo: 1.05f,
-                            CorLinear(0x80, 0x66, 0x2C), CorLinear(0xBC, 0x9C, 0x4A), CorLinear(0xE2, 0xC6, 0x72),
-                            semente: 733, matCorVertice, TipoColisorPrefab.Nenhum, sombra: false);
+                        CriarPrefabKayKitComTipoColisor(
+                            CarregarFbxKayKit(PacoteKayKit.ForestNature, "Grass_1_A_Color1", "Grass_1_B_Color1", "Grass_1_C_Color1"),
+                            "CapimSeco_A", matKayKit, maiorDimensaoAlvo: 1.00f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
                         feitos++;
                         continue;
 
                     case "CapimSeco_B":
-                        CriarPrefabMalhaAssadaComTipoColisor(
-                            ImportarPacotesCC0.CaminhoFbxKenneyNature("grass_large"),
-                            "CapimSeco_B", tamanhoAlvo: 0.92f,
-                            CorLinear(0x56, 0x64, 0x2B), CorLinear(0x8A, 0x94, 0x42), CorLinear(0xBE, 0xBC, 0x62),
-                            semente: 739, matCorVertice, TipoColisorPrefab.Nenhum, sombra: false);
+                        CriarPrefabKayKitComTipoColisor(
+                            CarregarFbxKayKit(PacoteKayKit.ForestNature, "Grass_2_A_Color1", "Grass_2_B_Color1", "Grass_1_D_Color1"),
+                            "CapimSeco_B", matKayKit, maiorDimensaoAlvo: 0.90f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
                         feitos++;
                         continue;
 
                     case "Rocha_A":
-                        CriarPrefabMalhaAssadaComTipoColisor(
-                            ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_1"),
-                            "Rocha_A", tamanhoAlvo: 2.6f,
-                            arenitoSombra, arenitoBase, arenitoLuz,
-                            semente: 743, matCorVertice, spec.Colisor, sombra: true);
+                        CriarPrefabKayKitComTipoColisor(
+                            CarregarFbxKayKit(PacoteKayKit.ForestNature, "Rock_1_A_Color1", "Rock_1_B_Color1"),
+                            "Rocha_A", matRocha, maiorDimensaoAlvo: 2.6f, spec.Colisor, sombra: true);
                         feitos++;
                         continue;
 
                     case "Rocha_B":
-                        CriarPrefabMalhaAssadaComTipoColisor(
-                            ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_2"),
-                            "Rocha_B", tamanhoAlvo: 2.4f,
-                            arenitoSombra, arenitoBase, arenitoLuz,
-                            semente: 751, matCorVertice, spec.Colisor, sombra: true);
+                        CriarPrefabKayKitComTipoColisor(
+                            CarregarFbxKayKit(PacoteKayKit.ForestNature, "Rock_2_A_Color1", "Rock_2_B_Color1"),
+                            "Rocha_B", matRocha, maiorDimensaoAlvo: 2.4f, spec.Colisor, sombra: true);
                         feitos++;
                         continue;
 
                     case "Rocha_C":
-                        CriarPrefabMalhaAssadaComTipoColisor(
-                            ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_3"),
-                            "Rocha_C", tamanhoAlvo: 2.1f,
-                            arenitoSombra, arenitoBase, arenitoLuz,
-                            semente: 757, matCorVertice, spec.Colisor, sombra: true);
+                        CriarPrefabKayKitComTipoColisor(
+                            CarregarFbxKayKit(PacoteKayKit.ForestNature, "Rock_3_A_Color1", "Rock_3_B_Color1"),
+                            "Rocha_C", matRocha, maiorDimensaoAlvo: 2.2f, spec.Colisor, sombra: true);
                         feitos++;
                         continue;
 
                     case "Pa":
-                        CriarPrefabCC0ComMaterial(
-                            ImportarPacotesCC0.CaminhoFbxKenneySurvival("tool-shovel"),
-                            "Pa", matSurvival, maiorDimensaoAlvo: 1.15f, comColisor: false, sombra: false);
+                        CriarPrefabKayKitComTipoColisor(
+                            CarregarFbxKayKit(PacoteKayKit.RPGTools, "shovel"),
+                            "Pa", matKayKit, maiorDimensaoAlvo: 1.15f, TipoColisorPrefab.Nenhum, sombra: false);
                         feitos++;
                         continue;
 
                     case "Tocha":
-                        CriarPrefabCC0ComMaterial(
-                            ImportarPacotesCC0.CaminhoFbxDungeon("torch"),
-                            "Tocha", matKayKit, maiorDimensaoAlvo: 0.72f, comColisor: false, sombra: false);
+                        CriarPrefabKayKitComTipoColisor(
+                            CarregarFbxKayKit(PacoteKayKit.RPGTools, "torch"),
+                            "Tocha", matKayKit, maiorDimensaoAlvo: 0.72f, TipoColisorPrefab.Nenhum, sombra: false);
                         feitos++;
                         continue;
                 }
@@ -404,50 +387,75 @@ namespace Jogo.Ferramentas
             }
         }
 
-        private static int CriarPrefabsCC0Savana(Material matCorVertice, Material matKayKit, Material matSurvival)
+        private static int CriarPrefabsCC0Savana(Material matKayKit, Material matRocha, Material matSurvival)
         {
             int feitos = 0;
 
-            // 1. 5 Rochedos Quaternius normalizados (3,8 m) com cor de vértice arenito-terracota -> CorDeVertice.mat (0 mat extra!)
-            Color arenitoSombra = CorLinear(0x6D, 0x36, 0x24);
-            Color arenitoBase = CorLinear(0xB4, 0x61, 0x40);
-            Color arenitoLuz = CorLinear(0xD8, 0x89, 0x5E);
-            for (int i = 1; i <= 5; i++)
+            // 1. 5 Rochedos avermelhados (ForestNature Rock_* + Rocha_Savana.mat) + 2 pedrinhas de camada 8 (Bloco A1 + A7)
+            (string nome, string fbx, string alt, float tam)[] rochedos =
             {
-                CriarPrefabMalhaAssada(
-                    ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_" + i),
-                    "RochedoSavana_" + i,
-                    tamanhoAlvo: 3.8f,
-                    arenitoSombra, arenitoBase, arenitoLuz,
-                    semente: 510 + i * 73,
-                    matCorVertice, comColisor: true, sombra: true);
+                ("RochedoSavana_1", "Rock_3_A_Color1", "Rock_3_B_Color1", 4.1f),
+                ("RochedoSavana_2", "Rock_3_C_Color1", "Rock_3_D_Color1", 3.9f),
+                ("RochedoSavana_3", "Rock_3_E_Color1", "Rock_3_F_Color1", 3.7f),
+                ("RochedoSavana_4", "Rock_2_B_Color1", "Rock_2_A_Color1", 3.6f),
+                ("RochedoSavana_5", "Rock_1_C_Color1", "Rock_1_A_Color1", 3.4f),
+            };
+            for (int i = 0; i < rochedos.Length; i++)
+            {
+                var r = rochedos[i];
+                CriarPrefabKayKitComTipoColisor(
+                    CarregarFbxKayKit(PacoteKayKit.ForestNature, r.fbx, r.alt),
+                    r.nome, matRocha, r.tam, TipoColisorPrefab.CaixaAjustada, sombra: true);
                 feitos++;
             }
-
-            // 2. Vegetação sólida Kenney Nature assada em paleta oliva/palha da Savana -> CorDeVertice.mat (folhas sólidas, 0 mat extra!)
-            Color vegBase = CorLinear(0x4A, 0x54, 0x28);
-            Color vegMeio = CorLinear(0x78, 0x82, 0x3C);
-            Color vegLuz = CorLinear(0xBA, 0xA9, 0x52);
-            CriarPrefabMalhaAssada(ImportarPacotesCC0.CaminhoFbxKenneyNature("plant_bush"),
-                "ArbustoSavana_P", 1.35f, vegBase, vegMeio, vegLuz, 611, matCorVertice, comColisor: false, sombra: false);
-            CriarPrefabMalhaAssada(ImportarPacotesCC0.CaminhoFbxKenneyNature("plant_bushLarge"),
-                "ArbustoSavana_G", 2.10f, vegBase, vegMeio, vegLuz, 617, matCorVertice, comColisor: false, sombra: true);
-            CriarPrefabMalhaAssada(ImportarPacotesCC0.CaminhoFbxKenneyNature("grass_large"),
-                "CapimSavana_CC0", 0.95f, CorLinear(0x88, 0x67, 0x2E), CorLinear(0xC6, 0x9F, 0x4E), CorLinear(0xE8, 0xCC, 0x7A),
-                629, matCorVertice, comColisor: false, sombra: false);
-            feitos += 3;
-
-            // 3. Toras caídas (KayKit Resource Bits) assadas em madeira seca da Savana -> CorDeVertice.mat
-            Color toraSombra = CorLinear(0x4E, 0x42, 0x36);
-            Color toraBase = CorLinear(0x7E, 0x6D, 0x5B);
-            Color toraLuz = CorLinear(0xA4, 0x93, 0x7F);
-            CriarPrefabMalhaAssada(ImportarPacotesCC0.CaminhoFbxResourceBits("Wood_Log_A"),
-                "ToraSavana_A", 2.4f, toraSombra, toraBase, toraLuz, 641, matCorVertice, comColisor: true, sombra: true);
-            CriarPrefabMalhaAssada(ImportarPacotesCC0.CaminhoFbxResourceBits("Wood_Log_B"),
-                "ToraSavana_B", 2.1f, toraSombra, toraBase, toraLuz, 647, matCorVertice, comColisor: false, sombra: false);
+            CriarPrefabKayKitComTipoColisor(
+                CarregarFbxKayKit(PacoteKayKit.ForestNature, "Rock_1_B_Color1", "Rock_1_A_Color1"),
+                "PedrinhaSavana_1", matRocha, 1.15f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
+            CriarPrefabKayKitComTipoColisor(
+                CarregarFbxKayKit(PacoteKayKit.ForestNature, "Rock_2_C_Color1", "Rock_2_A_Color1"),
+                "PedrinhaSavana_2", matRocha, 0.95f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
             feitos += 2;
 
-            // 4. Ruínas/marcos de pedra e props KayKit Dungeon (material único KayKit_Savana)
+            // 2. Árvores secas extras do HalloweenBits (junto com as Tree_Bare_* do ForestNature)
+            CriarPrefabKayKitComTipoColisor(
+                CarregarFbxKayKit(PacoteKayKit.HalloweenBits, "tree_dead_medium", "tree_dead_small"),
+                "ArvoreSeca_C", matKayKit, 4.6f, TipoColisorPrefab.CapsulaArvoreSeca, sombra: true);
+            CriarPrefabKayKitComTipoColisor(
+                CarregarFbxKayKit(PacoteKayKit.HalloweenBits, "tree_dead_large", "tree_dead_medium"),
+                "ArvoreSeca_D", matKayKit, 5.2f, TipoColisorPrefab.CapsulaArvoreSeca, sombra: true);
+            feitos += 2;
+
+            // 3. Arbustos e grama do ForestNature (camada 8 "Detalhe", sem sombra, KayKit_Savana.mat)
+            CriarPrefabKayKitComTipoColisor(
+                CarregarFbxKayKit(PacoteKayKit.ForestNature, "Bush_2_C_Color1", "Bush_2_A_Color1", "Bush_1_A_Color1"),
+                "ArbustoSavana_P", matKayKit, 1.35f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
+            CriarPrefabKayKitComTipoColisor(
+                CarregarFbxKayKit(PacoteKayKit.ForestNature, "Bush_1_A_Color1", "Bush_2_A_Color1", "Bush_3_A_Color1"),
+                "ArbustoSavana_M", matKayKit, 1.70f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
+            CriarPrefabKayKitComTipoColisor(
+                CarregarFbxKayKit(PacoteKayKit.ForestNature, "Bush_4_A_Color1", "Bush_1_B_Color1", "Bush_2_B_Color1"),
+                "ArbustoSavana_G", matKayKit, 2.10f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
+            CriarPrefabKayKitComTipoColisor(
+                CarregarFbxKayKit(PacoteKayKit.ForestNature, "Grass_1_B_Color1", "Grass_1_A_Color1", "Grass_2_A_Color1"),
+                "CapimSavana_CC0", matKayKit, 0.95f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
+            feitos += 4;
+
+            // 4. Cova aberta do puzzle "Baú enterrado" (HalloweenBits floor_dirt_grave)
+            CriarPrefabKayKitComTipoColisor(
+                CarregarFbxKayKit(PacoteKayKit.HalloweenBits, "floor_dirt_grave"),
+                "CovaAbertaSavana", matKayKit, 2.35f, TipoColisorPrefab.Nenhum, sombra: false);
+            feitos++;
+
+            // 5. Toras caídas (KayKit Resource Bits com textura original preservada em KayKit_Savana.mat)
+            CriarPrefabKayKitComTipoColisor(
+                CarregarFbxKayKit(PacoteKayKit.ResourceBits, "Wood_Log_A"),
+                "ToraSavana_A", matKayKit, 2.4f, TipoColisorPrefab.CaixaAjustada, sombra: true);
+            CriarPrefabKayKitComTipoColisor(
+                CarregarFbxKayKit(PacoteKayKit.ResourceBits, "Wood_Log_B"),
+                "ToraSavana_B", matKayKit, 2.1f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
+            feitos += 2;
+
+            // 6. Ruínas/marcos de pedra e props KayKit Dungeon (material único KayKit_Savana)
             CriarPrefabCC0ComMaterial(ImportarPacotesCC0.CaminhoFbxDungeon("rubble_large"), "EntulhoSavana_G", matKayKit, 2.2f, comColisor: true, sombra: true);
             CriarPrefabCC0ComMaterial(ImportarPacotesCC0.CaminhoFbxDungeon("rubble_half"), "EntulhoSavana_M", matKayKit, 1.35f, comColisor: false, sombra: false);
             CriarPrefabCC0ComMaterial(ImportarPacotesCC0.CaminhoFbxDungeon("wall_broken"), "RuinaSavana_Muro", matKayKit, 3.6f, comColisor: true, sombra: true);
@@ -456,7 +464,7 @@ namespace Jogo.Ferramentas
             CriarPrefabCC0ComMaterial(ImportarPacotesCC0.CaminhoFbxDungeon("crates_stacked"), "CaixotesSavana", matKayKit, 1.55f, comColisor: true, sombra: true);
             feitos += 6;
 
-            // 5. Acampamento de exploradores (Kenney Survival Kit, material único Kenney_survival-kit, escala humana real)
+            // 7. Acampamento de exploradores (Kenney Survival Kit, material único Kenney_survival-kit, escala humana real)
             CriarPrefabCC0ComMaterial(ImportarPacotesCC0.CaminhoFbxKenneySurvival("tent-canvas"), "TendaGrandeSavana", matSurvival, 3.2f, comColisor: true, sombra: true);
             CriarPrefabCC0ComMaterial(ImportarPacotesCC0.CaminhoFbxKenneySurvival("tent-canvas-half"), "TendaAbertaSavana", matSurvival, 2.6f, comColisor: true, sombra: true);
             CriarPrefabCC0ComMaterial(ImportarPacotesCC0.CaminhoFbxKenneySurvival("structure-roof"), "AbrigoSavana", matSurvival, 3.8f, comColisor: true, sombra: true);
@@ -469,6 +477,80 @@ namespace Jogo.Ferramentas
             feitos += 9;
 
             return feitos;
+        }
+
+        private static GameObject CarregarFbxKayKit(PacoteKayKit pacote, string nomePreferido, params string[] alternativas)
+        {
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(ImportarPacotesKayKit.CaminhoFbx(pacote, nomePreferido));
+            if (fbx != null) return fbx;
+            if (alternativas != null)
+            {
+                for (int i = 0; i < alternativas.Length; i++)
+                {
+                    fbx = AssetDatabase.LoadAssetAtPath<GameObject>(ImportarPacotesKayKit.CaminhoFbx(pacote, alternativas[i]));
+                    if (fbx != null)
+                    {
+                        Debug.LogWarning($"{Marca} Modelo '{nomePreferido}' ausente em {pacote}; usando alternativa '{alternativas[i]}'.");
+                        return fbx;
+                    }
+                }
+            }
+            return ImportarPacotesKayKit.CarregarFbx(pacote, nomePreferido);
+        }
+
+        private static void CriarPrefabKayKitComTipoColisor(GameObject fbx, string nomePrefab, Material mat,
+            float maiorDimensaoAlvo, TipoColisorPrefab tipoColisor, bool sombra, bool camadaDetalhe = false)
+        {
+            var raiz = new GameObject(nomePrefab);
+            try
+            {
+                GameObject corpo = Object.Instantiate(fbx, raiz.transform, false);
+                corpo.name = "Malha_KayKit";
+                corpo.transform.localPosition = Vector3.zero;
+                corpo.transform.localRotation = Quaternion.identity;
+                corpo.transform.localScale = Vector3.one;
+
+                foreach (Collider c in corpo.GetComponentsInChildren<Collider>(true))
+                    Object.DestroyImmediate(c);
+                foreach (MeshRenderer r in corpo.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    var f = r.GetComponent<MeshFilter>();
+                    int slots = f != null && f.sharedMesh != null && f.sharedMesh.subMeshCount > 0
+                        ? f.sharedMesh.subMeshCount : Math.Max(1, r.sharedMaterials.Length);
+                    var mats = new Material[slots];
+                    for (int m = 0; m < slots; m++) mats[m] = mat;
+                    r.sharedMaterials = mats;
+                    r.shadowCastingMode = sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                    r.receiveShadows = true;
+                }
+
+                Bounds b = LimitesLocais(raiz);
+                float maior = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+                if (maior > 1e-4f)
+                    corpo.transform.localScale = Vector3.one * (maiorDimensaoAlvo / maior);
+
+                Bounds b2 = LimitesLocais(raiz);
+                corpo.transform.localPosition = new Vector3(-b2.center.x, -b2.min.y, -b2.center.z);
+
+                AplicarColisorSimples(raiz, tipoColisor);
+                if (camadaDetalhe)
+                    MarcarCamadaDetalhe(raiz);
+                LimparFlagsStatic(raiz);
+
+                string destino = PastaPrefabs + "/" + nomePrefab + ".prefab";
+                PrefabUtility.SaveAsPrefabAsset(raiz, destino, out bool ok);
+                if (!ok) throw new InvalidOperationException($"{Marca} Falha ao salvar {destino}");
+            }
+            finally
+            {
+                Object.DestroyImmediate(raiz);
+            }
+        }
+
+        private static void MarcarCamadaDetalhe(GameObject raiz)
+        {
+            foreach (Transform t in raiz.GetComponentsInChildren<Transform>(true))
+                t.gameObject.layer = RaizIlha.CamadaDetalhe;
         }
 
         private static GameObject CarregarFbxObrigatorio(string caminhoFbx)
@@ -559,44 +641,6 @@ namespace Jogo.Ferramentas
                         box.size = bCol.size * 0.84f;
                     }
                 }
-
-                LimparFlagsStatic(raiz);
-                string destino = PastaPrefabs + "/" + nomePrefab + ".prefab";
-                PrefabUtility.SaveAsPrefabAsset(raiz, destino, out bool ok);
-                if (!ok) throw new InvalidOperationException($"{Marca} Falha ao salvar {destino}");
-            }
-            finally
-            {
-                Object.DestroyImmediate(raiz);
-            }
-        }
-
-        private static void CriarPrefabMalhaAssada(string caminhoFbx, string nomePrefab, float tamanhoAlvo,
-            Color corSombra, Color corBase, Color corLuz, int semente, Material matCorVertice,
-            bool comColisor, bool sombra)
-        {
-            CriarPrefabMalhaAssadaComTipoColisor(caminhoFbx, nomePrefab, tamanhoAlvo,
-                corSombra, corBase, corLuz, semente, matCorVertice,
-                comColisor ? TipoColisorPrefab.CaixaAjustada : TipoColisorPrefab.Nenhum, sombra);
-        }
-
-        private static void CriarPrefabMalhaAssadaComTipoColisor(string caminhoFbx, string nomePrefab, float tamanhoAlvo,
-            Color corSombra, Color corBase, Color corLuz, int semente, Material matCorVertice,
-            TipoColisorPrefab tipoColisor, bool sombra)
-        {
-            Mesh malha = ExtrairMalhaNormalizadaComCor(caminhoFbx, nomePrefab, tamanhoAlvo, corSombra, corBase, corLuz, semente);
-            Mesh malhaAsset = SalvarMalhaAsset(PastaModelosAssados + "/" + nomePrefab + ".asset", malha);
-
-            var raiz = new GameObject(nomePrefab);
-            try
-            {
-                raiz.AddComponent<MeshFilter>().sharedMesh = malhaAsset;
-                var r = raiz.AddComponent<MeshRenderer>();
-                r.sharedMaterial = matCorVertice;
-                r.shadowCastingMode = sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
-                r.receiveShadows = true;
-
-                AplicarColisorSimples(raiz, tipoColisor);
 
                 LimparFlagsStatic(raiz);
                 string destino = PastaPrefabs + "/" + nomePrefab + ".prefab";
@@ -1073,9 +1117,10 @@ namespace Jogo.Ferramentas
                 prefab: pPa, icone: null);
             GarantirEfeito<EfeitoEquipar>(itemPa, "Efeito pa", null);
 
+            GameObject pTochaEquipada = AssetDatabase.LoadAssetAtPath<GameObject>(MontarTochas.CaminhoPrefabTochaEquipada);
             ItemDefinicao itemTocha = SalvarItem("tocha", "Tocha", new Color(0.90f, 0.56f, 0.22f),
                 CategoriaItem.Ferramenta, pilha: 1, equipavel: true, ordemBarra: 30, acao: AcaoPrincipal.Nenhuma,
-                prefab: pTocha, icone: null);
+                prefab: pTochaEquipada != null ? pTochaEquipada : pTocha, icone: null);
             GarantirEfeito<EfeitoEquipar>(itemTocha, "Efeito tocha", null);
 
             ItemDefinicao itemBlueprint = SalvarItem("blueprint_tocha", "Projeto da tocha", new Color(0.86f, 0.76f, 0.50f),
@@ -1232,9 +1277,9 @@ namespace Jogo.Ferramentas
             RenderSettings.sun = null;
             RenderSettings.fog = false;
 
-            // Recarrega assets do disco após abrir a cena nova.
+            // Recarrega assets do disco após abrir a cena nova (terreno usa CorDeVertice para manter 4/4 materiais Jogo/Toon).
             Mesh malhaTerreno = AssetDatabase.LoadAssetAtPath<Mesh>(GerarTerrenoSavana.CaminhoAssetMalha);
-            matTerreno = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatTerreno);
+            matTerreno = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatCorVertice);
             matBrilho = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatBrilho);
 
             var raizObj = new GameObject("Raiz IlhaSavana");
@@ -1243,6 +1288,15 @@ namespace Jogo.Ferramentas
             raizIlha.filhosPorQuadro = 3;
 
             Transform raiz = raizObj.transform;
+
+            // Bloco A: ponto da câmera de dentro (altura de jogador) enquadrando o recanto do baú enterrado,
+            // as árvores secas verticais (ForestNature/HalloweenBits), o baobá e as rochas avermelhadas enterradas.
+            var pontoFotoDentro = new GameObject("PontoFotoDentro");
+            pontoFotoDentro.transform.SetParent(raiz, false);
+            Vector3 posFoto = new Vector3(-8.4f, GerarTerrenoSavana.Altura(-8.4f, 3.6f) + 1.75f, 3.6f);
+            Vector3 alvoFoto = new Vector3(-6.8f, GerarTerrenoSavana.Altura(-7.2f, 12.2f) + 1.15f, 12.2f);
+            pontoFotoDentro.transform.localPosition = posFoto;
+            pontoFotoDentro.transform.localRotation = Quaternion.LookRotation((alvoFoto - posFoto).normalized, Vector3.up);
 
             // 12 lotes filhos (ativados em lotes pelo RaizIlha sem travar no S24 FE).
             Transform loteTerreno = CriarLote(raiz, "Lote_01_Terreno_Calor");
@@ -1271,7 +1325,7 @@ namespace Jogo.Ferramentas
             MontarRecursos(loteRecursos, posBaobas, posArvoresSecas);
 
             // M5-01: combina malhas estáticas não-interativas por setor 40×40 m e material (detalhes na camada 8 sem sombra).
-            CombinadorIlha.CombinarIlha(raizObj, PastaModelosCombinados, "Savana", tamanhoSetor: 40f);
+            CombinadorIlha.CombinarIlha(raizObj, PastaModelosCombinados, "Savana", tamanhoSetor: 40f, usarLodNosDetalhes: true, distanciaLodDetalhes: 60f);
             CombinadorIlha.DesligarSombraEmPropsPequenosFora(raizObj, limiteTamanho: 1.6f);
 
             // Validação: zero Static, apenas 1 MeshCollider (no terreno) e orçamento ≤ 60.000 triângulos.
@@ -1345,20 +1399,20 @@ namespace Jogo.Ferramentas
                 zonaSombra.esquentaAoMeioDia = false;
                 zonaSombra.sombra = true;
 
-                // M1-06: grupo orgânico na base do baobá (1 principal + 2 pedregulhos + 2 arbustos + tora/capim).
+                // M1-06 + Bloco A: grupo orgânico na base do baobá (pedras avermelhadas enterradas + arbustos ForestNature na camada 8 + tora).
                 float aBase = i * 1.25f + 0.35f;
                 Vector2 pPedra1 = b.pos + new Vector2(Mathf.Cos(aBase), Mathf.Sin(aBase)) * 2.55f;
                 Vector2 pPedra2 = b.pos + new Vector2(Mathf.Cos(aBase + 2.3f), Mathf.Sin(aBase + 2.3f)) * 2.85f;
                 Vector2 pArb1 = b.pos + new Vector2(Mathf.Cos(aBase + 1.15f), Mathf.Sin(aBase + 1.15f)) * 2.30f;
                 Vector2 pArb2 = b.pos + new Vector2(Mathf.Cos(aBase + 3.55f), Mathf.Sin(aBase + 3.55f)) * 2.45f;
-                ColocarNoChao(pai, $"RochedoSavana_{(i % 5) + 1}", $"PedraBaoba_{i + 1}_A", pPedra1, b.giro + 40f, 0.38f, afundar: 0.12f);
-                ColocarNoChao(pai, $"RochedoSavana_{((i + 2) % 5) + 1}", $"PedraBaoba_{i + 1}_B", pPedra2, b.giro + 165f, 0.28f, afundar: 0.10f);
-                ColocarNoChao(pai, "ArbustoSavana_G", $"ArbustoBaoba_{i + 1}_A", pArb1, b.giro + 90f, 0.92f, afundar: 0.06f);
-                ColocarNoChao(pai, "ArbustoSavana_P", $"ArbustoBaoba_{i + 1}_B", pArb2, b.giro + 225f, 1.05f, afundar: 0.05f);
+                ColocarRochaEnterrada(pai, $"RochedoSavana_{(i % 5) + 1}", $"PedraBaoba_{i + 1}_A", pPedra1, b.giro + 40f, 0.42f, fracaoEnterrada: 0.40f);
+                ColocarRochaEnterrada(pai, $"PedrinhaSavana_{(i % 2) + 1}", $"PedraBaoba_{i + 1}_B", pPedra2, b.giro + 165f, 0.95f, fracaoEnterrada: 0.40f, camadaDetalhe: true);
+                MarcarCamadaDetalhe(ColocarNoChao(pai, "ArbustoSavana_G", $"ArbustoBaoba_{i + 1}_A", pArb1, b.giro + 90f, 0.92f, afundar: 0.08f));
+                MarcarCamadaDetalhe(ColocarNoChao(pai, "ArbustoSavana_P", $"ArbustoBaoba_{i + 1}_B", pArb2, b.giro + 225f, 1.05f, afundar: 0.06f));
                 if ((i & 1) == 0)
                 {
                     Vector2 pTora = b.pos + new Vector2(Mathf.Cos(aBase + 4.8f), Mathf.Sin(aBase + 4.8f)) * 3.15f;
-                    ColocarNoChao(pai, "ToraSavana_A", $"ToraBaoba_{i + 1}", pTora, b.giro + 55f, 0.95f, afundar: 0.06f);
+                    ColocarNoChao(pai, "ToraSavana_A", $"ToraBaoba_{i + 1}", pTora, b.giro + 55f, 0.95f, afundar: 0.08f);
                 }
             }
             return posicoes;
@@ -1366,7 +1420,7 @@ namespace Jogo.Ferramentas
 
         private static Vector2[] MontarArvoresSecasEMarcas(Transform pai)
         {
-            // 4 primeiras árvores formam a trilha marcada apontando até o MonteDeTerra em (-7.2, 12.2).
+            // 4 primeiras árvores (ForestNature Tree_Bare_*) formam a trilha marcada apontando até o MonteDeTerra em (-7.2, 12.2).
             Vector2 alvoTesouro = new Vector2(-7.2f, 12.2f);
             (string modelo, Vector2 pos, float giro, float escala, bool marcada)[] arvores =
             {
@@ -1375,11 +1429,12 @@ namespace Jogo.Ferramentas
                 ("ArvoreSeca_A", new Vector2(-12.5f, 1.5f), 205f, 1.02f, true),
                 ("ArvoreSeca_B", new Vector2(-10.5f, 8.2f), 290f, 0.96f, true),
 
-                // 5 árvores secas de ambientação distribuídas pela savana
-                ("ArvoreSeca_A", new Vector2(11.0f, -11.0f), 45f, 0.95f, false),
+                // 6 árvores secas de ambientação misturando ForestNature Tree_Bare_* e HalloweenBits tree_dead_*
+                ("ArvoreSeca_C", new Vector2(-4.4f, 12.4f),  35f, 0.96f, false), // emoldura o recanto do baú enterrado
+                ("ArvoreSeca_D", new Vector2(11.0f, -11.0f), 45f, 0.95f, false),
                 ("ArvoreSeca_B", new Vector2(15.2f, 5.4f), 170f, 1.05f, false),
-                ("ArvoreSeca_A", new Vector2(-15.5f, 3.8f), 255f, 1.00f, false),
-                ("ArvoreSeca_B", new Vector2(2.2f, 14.5f), 320f, 0.92f, false),
+                ("ArvoreSeca_C", new Vector2(-15.5f, 3.8f), 255f, 1.00f, false),
+                ("ArvoreSeca_D", new Vector2(2.2f, 14.5f), 320f, 0.92f, false),
                 ("ArvoreSeca_A", new Vector2(7.5f, 1.2f), 88f, 0.90f, false),
             };
 
@@ -1390,7 +1445,7 @@ namespace Jogo.Ferramentas
             {
                 var a = arvores[i];
                 posicoes[i] = a.pos;
-                ColocarNoChao(pai, a.modelo, $"ArvoreSeca_{i + 1}", a.pos, a.giro, a.escala, afundar: 0.08f);
+                ColocarNoChao(pai, a.modelo, $"ArvoreSeca_{i + 1}", a.pos, a.giro, a.escala, afundar: 0.24f);
 
                 if (a.marcada)
                 {
@@ -1409,71 +1464,71 @@ namespace Jogo.Ferramentas
 
         private static void MontarRochasEGrupos(Transform paiNorte, Transform paiSul)
         {
-            // M1-06: afloramentos em grupos (1 rochedo principal Quaternius + 1-2 médios + arbustos/capim no pé).
-            // Evita bloquear a linha da câmera 20_ilha_de_dentro em (4, 3.2, -6) -> (0, 2, 4).
+            // Bloco A1: afloramentos avermelhados (ForestNature + Rocha_Savana.mat) com bases enterradas 38–42% no terreno.
             (int rockIdx, Vector2 pos, float giro, float escala, bool norte, bool comArbusto)[] grupos =
             {
                 // Norte: emolduram o recanto do baú enterrado e a duna norte atrás dos totens
-                (2, new Vector2(-9.8f, 13.8f),  25f, 1.18f, true,  true),
-                (1, new Vector2(-4.4f, 14.5f), 115f, 1.05f, true,  true),
-                (4, new Vector2(-6.4f, 16.0f), 200f, 0.95f, true,  false),
-                (3, new Vector2( 3.2f, 17.2f),  40f, 1.15f, true,  true),
-                (5, new Vector2( 7.2f, 16.0f), 155f, 1.10f, true,  true),
-                (2, new Vector2(11.0f, 12.6f), 280f, 1.12f, true,  true),
-                (1, new Vector2(-14.8f, 9.6f),  70f, 1.08f, true,  true),
-                (4, new Vector2( 0.8f, 10.6f),  15f, 0.82f, true,  true),
+                (2, new Vector2(-9.8f, 13.8f),  25f, 1.22f, true,  true),
+                (1, new Vector2(-4.4f, 14.5f), 115f, 1.08f, true,  true),
+                (4, new Vector2(-6.4f, 16.0f), 200f, 1.00f, true,  false),
+                (3, new Vector2( 3.2f, 17.2f),  40f, 1.18f, true,  true),
+                (5, new Vector2( 7.2f, 16.0f), 155f, 1.14f, true,  true),
+                (2, new Vector2(11.0f, 12.6f), 280f, 1.16f, true,  true),
+                (1, new Vector2(-14.8f, 9.6f),  70f, 1.12f, true,  true),
+                (4, new Vector2( 0.8f, 10.6f),  15f, 0.86f, true,  true),
 
                 // Sul, Colina Leste e promontórios costeiros (silhueta marcante do mar)
-                (5, new Vector2(15.0f,  2.0f),  60f, 1.32f, false, true),
-                (1, new Vector2(13.2f,  6.4f), 190f, 1.18f, false, true),
-                (3, new Vector2( 9.4f,  4.4f), 310f, 0.88f, false, true),
-                (2, new Vector2(16.2f, -6.2f),  85f, 1.12f, false, true),
-                (4, new Vector2(-15.8f, -9.0f), 230f, 1.15f, false, true),
-                (5, new Vector2(-17.2f, -1.6f), 125f, 1.18f, false, true),
-                (3, new Vector2( 5.0f, -15.6f), 340f, 0.82f, false, true),
-                (1, new Vector2(-8.2f, -14.8f),  50f, 0.92f, false, true),
+                (5, new Vector2(15.0f,  2.0f),  60f, 1.36f, false, true),
+                (1, new Vector2(13.2f,  6.4f), 190f, 1.22f, false, true),
+                (3, new Vector2( 9.4f,  4.4f), 310f, 0.92f, false, true),
+                (2, new Vector2(16.2f, -6.2f),  85f, 1.16f, false, true),
+                (4, new Vector2(-15.8f, -9.0f), 230f, 1.18f, false, true),
+                (5, new Vector2(-17.2f, -1.6f), 125f, 1.22f, false, true),
+                (3, new Vector2( 5.0f, -15.6f), 340f, 0.88f, false, true),
+                (1, new Vector2(-8.2f, -14.8f),  50f, 0.96f, false, true),
             };
 
             for (int i = 0; i < grupos.Length; i++)
             {
                 var g = grupos[i];
                 Transform destino = g.norte ? paiNorte : paiSul;
-                ColocarNoChao(destino, $"RochedoSavana_{g.rockIdx}", $"Rochedo_{i + 1:00}", g.pos, g.giro, g.escala, afundar: 0.22f);
+                float fracao = 0.38f + (i % 3) * 0.03f; // 38% a 44% enterrado
+                ColocarRochaEnterrada(destino, $"RochedoSavana_{g.rockIdx}", $"Rochedo_{i + 1:00}", g.pos, g.giro, g.escala, fracao);
 
-                // 2 pedregulhos satélites em volta do rochedo principal (composição natural em grupo)
+                // 2 pedregulhos satélites em volta do rochedo principal (também enterrados 38–42%)
                 float rad = g.giro * Mathf.Deg2Rad;
                 Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
                 Vector2 perp = new Vector2(-dir.y, dir.x);
 
                 int subA = (g.rockIdx % 5) + 1;
-                int subB = ((g.rockIdx + 2) % 5) + 1;
-                ColocarNoChao(destino, $"RochedoSavana_{subA}", $"Pedregulho_{i + 1:00}_A",
-                    g.pos + dir * (1.85f * g.escala), g.giro + 75f, g.escala * 0.44f, afundar: 0.14f);
+                ColocarRochaEnterrada(destino, $"RochedoSavana_{subA}", $"Pedregulho_{i + 1:00}_A",
+                    g.pos + dir * (1.85f * g.escala), g.giro + 75f, g.escala * 0.48f, fracaoEnterrada: 0.40f);
                 if ((i & 1) == 0)
                 {
-                    ColocarNoChao(destino, $"RochedoSavana_{subB}", $"Pedregulho_{i + 1:00}_B",
-                        g.pos - perp * (1.65f * g.escala), g.giro + 195f, g.escala * 0.34f, afundar: 0.12f);
+                    ColocarRochaEnterrada(destino, $"PedrinhaSavana_{(i % 2) + 1}", $"Pedregulho_{i + 1:00}_B",
+                        g.pos - perp * (1.65f * g.escala), g.giro + 195f, g.escala * 0.95f, fracaoEnterrada: 0.40f, camadaDetalhe: true);
                 }
                 if (g.comArbusto)
                 {
-                    ColocarNoChao(destino, (i & 1) == 0 ? "ArbustoSavana_G" : "ArbustoSavana_P",
-                        $"ArbustoRocha_{i + 1:00}", g.pos + perp * (1.60f * g.escala), g.giro + 130f, 0.92f, afundar: 0.05f);
+                    string modeloArb = (i % 3) == 0 ? "ArbustoSavana_G" : ((i % 3) == 1 ? "ArbustoSavana_M" : "ArbustoSavana_P");
+                    MarcarCamadaDetalhe(ColocarNoChao(destino, modeloArb,
+                        $"ArbustoRocha_{i + 1:00}", g.pos + perp * (1.60f * g.escala), g.giro + 130f, 0.92f, afundar: 0.07f));
                 }
             }
 
-            // Emoldura o santuário dos totens ao fundo (sem bloquear a câmera 20_ilha_de_dentro!) com ruínas KayKit.
-            ColocarNoChao(paiNorte, "RuinaSavana_Muro", "Santuario_MuroOeste", new Vector2(-4.4f, 6.4f), 24f, 0.86f, afundar: 0.10f);
-            ColocarNoChao(paiNorte, "RuinaSavana_Muro", "Santuario_MuroLeste", new Vector2( 4.4f, 6.4f), -24f, 0.86f, afundar: 0.10f);
-            ColocarNoChao(paiNorte, "PilarSavana",      "Santuario_PilarEsq",  new Vector2(-2.2f, 6.9f), 12f, 0.95f, afundar: 0.08f);
-            ColocarNoChao(paiNorte, "PilarSavana",      "Santuario_PilarDir",  new Vector2( 2.2f, 6.9f), -12f, 0.95f, afundar: 0.08f);
-            ColocarNoChao(paiNorte, "EntulhoSavana_M",  "Santuario_Entulho1",  new Vector2(-4.8f, 3.6f), 45f, 0.90f, afundar: 0.05f);
-            ColocarNoChao(paiNorte, "EntulhoSavana_M",  "Santuario_Entulho2",  new Vector2( 4.8f, 3.6f), 215f, 0.90f, afundar: 0.05f);
+            // Emoldura o santuário dos totens ao fundo com ruínas KayKit.
+            ColocarNoChao(paiNorte, "RuinaSavana_Muro", "Santuario_MuroOeste", new Vector2(-4.4f, 6.4f), 24f, 0.86f, afundar: 0.14f);
+            ColocarNoChao(paiNorte, "RuinaSavana_Muro", "Santuario_MuroLeste", new Vector2( 4.4f, 6.4f), -24f, 0.86f, afundar: 0.14f);
+            ColocarNoChao(paiNorte, "PilarSavana",      "Santuario_PilarEsq",  new Vector2(-2.2f, 6.9f), 12f, 0.95f, afundar: 0.12f);
+            ColocarNoChao(paiNorte, "PilarSavana",      "Santuario_PilarDir",  new Vector2( 2.2f, 6.9f), -12f, 0.95f, afundar: 0.12f);
+            MarcarCamadaDetalhe(ColocarNoChao(paiNorte, "EntulhoSavana_M", "Santuario_Entulho1", new Vector2(-4.8f, 3.6f), 45f, 0.90f, afundar: 0.08f));
+            MarcarCamadaDetalhe(ColocarNoChao(paiNorte, "EntulhoSavana_M", "Santuario_Entulho2", new Vector2( 4.8f, 3.6f), 215f, 0.90f, afundar: 0.08f));
 
-            // Primeiro plano lateral para enriquecer a vista de dentro (fora da linha central da câmera)
-            ColocarNoChao(paiSul, "RochedoSavana_3", "PrimeiroPlano_PedraOeste", new Vector2(-1.8f, -3.2f), 32f, 0.42f, afundar: 0.12f);
-            ColocarNoChao(paiSul, "ArbustoSavana_P", "PrimeiroPlano_ArbustoOeste", new Vector2(-2.6f, -2.6f), 110f, 1.05f, afundar: 0.05f);
-            ColocarNoChao(paiSul, "ToraSavana_B",    "PrimeiroPlano_ToraLeste", new Vector2(4.5f, -0.8f), 64f, 0.95f, afundar: 0.06f);
-            ColocarNoChao(paiSul, "ArbustoSavana_P", "PrimeiroPlano_ArbustoLeste", new Vector2(4.9f, -1.6f), 25f, 0.98f, afundar: 0.05f);
+            // Primeiro plano lateral (pedra enterrada + arbustos ForestNature na camada 8)
+            ColocarRochaEnterrada(paiSul, "RochedoSavana_3", "PrimeiroPlano_PedraOeste", new Vector2(-1.8f, -3.2f), 32f, 0.46f, fracaoEnterrada: 0.40f);
+            MarcarCamadaDetalhe(ColocarNoChao(paiSul, "ArbustoSavana_P", "PrimeiroPlano_ArbustoOeste", new Vector2(-2.6f, -2.6f), 110f, 1.05f, afundar: 0.06f));
+            MarcarCamadaDetalhe(ColocarNoChao(paiSul, "ToraSavana_B",    "PrimeiroPlano_ToraLeste", new Vector2(4.5f, -0.8f), 64f, 0.95f, afundar: 0.08f));
+            MarcarCamadaDetalhe(ColocarNoChao(paiSul, "ArbustoSavana_M", "PrimeiroPlano_ArbustoLeste", new Vector2(4.9f, -1.6f), 25f, 0.94f, afundar: 0.06f));
         }
 
         /// <summary>
@@ -1532,10 +1587,11 @@ namespace Jogo.Ferramentas
                 float y = GerarTerrenoSavana.Altura(x, z);
                 if (y < 0.72f) continue; // permite vegetação costeira logo acima da faixa úmida
 
-                // Mantém a clareira dos totens, o recanto do baú e o miolo do acampamento limpos.
+                // Mantém a clareira dos totens, o recanto do baú, o acampamento e o entorno da câmera de dentro limpos.
                 if (new Vector2(x, z - 3.0f).sqrMagnitude < 22f) continue;
                 if (new Vector2(x + 7.2f, z - 12.2f).sqrMagnitude < 6.25f) continue;
                 if (new Vector2(x - 10.6f, z + 9.8f).sqrMagnitude < 20f) continue;
+                if (new Vector2(x + 8.4f, z - 3.6f).sqrMagnitude < 5.0f) continue;
 
                 bool muitoPertoBaoba = false;
                 for (int b = 0; b < posBaobas.Length; b++)
@@ -1548,22 +1604,23 @@ namespace Jogo.Ferramentas
                 }
                 if (muitoPertoBaoba) continue;
 
-                int tipo = colocados % 5;
+                int tipo = colocados % 6;
                 string modelo = tipo == 0 ? "CapimSeco_A"
                     : tipo == 1 ? "CapimSeco_B"
                     : tipo == 2 ? "CapimSavana_CC0"
                     : tipo == 3 ? "CapimSavana_CC0"
-                    : "ArbustoSavana_P";
+                    : tipo == 4 ? "ArbustoSavana_P"
+                    : "ArbustoSavana_M";
                 float giro = (float)(sorteio.NextDouble() * 360.0);
-                float escala = modelo == "ArbustoSavana_P"
-                    ? 0.65f + (float)(sorteio.NextDouble() * 0.42)
-                    : 0.85f + (float)(sorteio.NextDouble() * 0.50);
+                float escala = modelo.StartsWith("Arbusto", StringComparison.Ordinal)
+                    ? 0.65f + (float)(sorteio.NextDouble() * 0.40)
+                    : 0.85f + (float)(sorteio.NextDouble() * 0.45);
                 Transform pai = colocados < Alvo / 2 ? paiA : paiB;
-                ColocarNoChao(pai, modelo, $"VegSavana_{colocados + 1:00}", new Vector2(x, z), giro, escala, afundar: 0.04f);
+                MarcarCamadaDetalhe(ColocarNoChao(pai, modelo, $"VegSavana_{colocados + 1:00}", new Vector2(x, z), giro, escala, afundar: 0.05f));
                 colocados++;
             }
 
-            // Grupos costeiros na borda da praia (pedregulhos + arbustos + troncos trazidos pela maré)
+            // Grupos costeiros na borda da praia (pedras avermelhadas enterradas + arbustos/grama ForestNature na camada 8)
             Vector2[] pontosCosta =
             {
                 new Vector2( 2.8f, -15.4f),
@@ -1579,11 +1636,11 @@ namespace Jogo.Ferramentas
             {
                 Vector2 p = pontosCosta[i];
                 float giro = i * 47f + 15f;
-                ColocarNoChao(paiB, $"RochedoSavana_{(i % 5) + 1}", $"CostaPedra_{i + 1}", p, giro, 0.36f, afundar: 0.10f);
-                ColocarNoChao(paiB, "ArbustoSavana_P", $"CostaArbusto_{i + 1}", p + new Vector2(0.85f, 0.45f), giro + 80f, 0.85f, afundar: 0.04f);
-                ColocarNoChao(paiB, "CapimSavana_CC0", $"CostaCapim_{i + 1}", p + new Vector2(-0.75f, 0.55f), giro + 140f, 1.05f, afundar: 0.04f);
+                ColocarRochaEnterrada(paiB, $"RochedoSavana_{(i % 5) + 1}", $"CostaPedra_{i + 1}", p, giro, 0.42f, fracaoEnterrada: 0.40f);
+                MarcarCamadaDetalhe(ColocarNoChao(paiB, "ArbustoSavana_P", $"CostaArbusto_{i + 1}", p + new Vector2(0.85f, 0.45f), giro + 80f, 0.85f, afundar: 0.05f));
+                MarcarCamadaDetalhe(ColocarNoChao(paiB, "CapimSavana_CC0", $"CostaCapim_{i + 1}", p + new Vector2(-0.75f, 0.55f), giro + 140f, 1.05f, afundar: 0.04f));
                 if ((i % 3) == 0)
-                    ColocarNoChao(paiB, "ToraSavana_B", $"CostaTora_{i + 1}", p + new Vector2(0.4f, -0.9f), giro + 30f, 0.85f, afundar: 0.05f);
+                    MarcarCamadaDetalhe(ColocarNoChao(paiB, "ToraSavana_B", $"CostaTora_{i + 1}", p + new Vector2(0.4f, -0.9f), giro + 30f, 0.85f, afundar: 0.07f));
             }
         }
 
@@ -1684,12 +1741,26 @@ namespace Jogo.Ferramentas
             if (brilhoInterno != null) brilhoInterno.SetActive(false);
             bau.SetActive(false);
 
-            // Recompensas em ordem: esconde o monte -> mostra o baú -> anima tampa e dá pistola + 2 cartuchos -> 150 XP.
+            // Bloco A7: depois de cavar, revela a cova aberta (HalloweenBits floor_dirt_grave) sob o baú
+            // e a pá (RPGTools shovel) cravada na terra ao lado, reaproveitando o gancho RecompensaAtivarObjeto.
+            GameObject covaAberta = ColocarNoChao(setor.transform, "CovaAbertaSavana", "CovaAberta_Tesouro",
+                posTesouro, giroTesouro, 1.0f, afundar: 0.04f);
+            covaAberta.SetActive(false);
+
+            Vector2 posPaCova = posTesouro + new Vector2(1.02f, -0.38f);
+            GameObject paCova = ColocarNoChao(setor.transform, "Pa", "Pa_AoLadoDaCova",
+                posPaCova, giroTesouro + 52f, 1.05f, afundar: 0.14f);
+            paCova.transform.localRotation = Quaternion.Euler(20f, giroTesouro + 52f, -16f);
+            foreach (Collider colPa in paCova.GetComponentsInChildren<Collider>(true))
+                Object.DestroyImmediate(colPa);
+            paCova.SetActive(false);
+
+            // Recompensas em ordem: esconde o monte -> mostra baú, cova aberta e pá ao lado -> anima tampa e dá pistola + 2 cartuchos -> 150 XP.
             var recEsconderMonte = setor.AddComponent<RecompensaAtivarObjeto>();
             ConfigurarAtivarObjetos(recEsconderMonte, new[] { monte }, estadoAtivo: false);
 
             var recMostrarBau = setor.AddComponent<RecompensaAtivarObjeto>();
-            ConfigurarAtivarObjetos(recMostrarBau, new[] { bau }, estadoAtivo: true);
+            ConfigurarAtivarObjetos(recMostrarBau, new[] { bau, covaAberta, paCova }, estadoAtivo: true);
 
             var recAbrirBau = setor.AddComponent<RecompensaAbrirBau>();
             ConfigurarAbrirBau(recAbrirBau, tampa.transform, new Vector3(-85f, 0f, 0f), brilhoInterno,
@@ -1868,6 +1939,23 @@ namespace Jogo.Ferramentas
             obj.transform.localPosition = new Vector3(pos.x, GerarTerrenoSavana.Altura(pos.x, pos.y) - afundar, pos.y);
             obj.transform.localRotation = Quaternion.Euler(0f, giroY, 0f);
             obj.transform.localScale = Vector3.one * escala;
+            return obj;
+        }
+
+        /// <summary>
+        /// Bloco A1: posiciona uma pedra/rochedo enterrando exatamente <paramref name="fracaoEnterrada"/> (35–45%)
+        /// da sua altura real no terreno para eliminar qualquer aspecto de pedra equilibrada na ponta sobre a areia.
+        /// </summary>
+        private static GameObject ColocarRochaEnterrada(Transform pai, string nomePrefab, string nomeObjeto,
+            Vector2 pos, float giroY, float escala, float fracaoEnterrada = 0.40f, bool camadaDetalhe = false)
+        {
+            GameObject prefab = CarregarPrefabSavana(nomePrefab);
+            Bounds b = LimitesLocais(prefab);
+            float alturaReal = Mathf.Max(0.4f, b.size.y * escala);
+            float afundar = alturaReal * Mathf.Clamp(fracaoEnterrada, 0.35f, 0.45f);
+            GameObject obj = ColocarNoChao(pai, nomePrefab, nomeObjeto, pos, giroY, escala, afundar);
+            if (camadaDetalhe)
+                MarcarCamadaDetalhe(obj);
             return obj;
         }
 

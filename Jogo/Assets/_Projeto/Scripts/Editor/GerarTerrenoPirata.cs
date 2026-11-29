@@ -82,41 +82,42 @@ namespace Jogo.Ferramentas
         private static readonly DefinicaoAnel[] Aneis =
         {
             // Miolo central (16 -> 32 setores)
-            new DefinicaoAnel(16, ModoRaioAnel.FracaoCosta, 0.065f, 0.35f),
-            new DefinicaoAnel(16, ModoRaioAnel.FracaoCosta, 0.135f, 0.55f),
-            new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.210f, 0.72f),
-            new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.290f, 0.80f),
-            new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.365f, 0.85f),
+            new DefinicaoAnel(16, ModoRaioAnel.FracaoCosta, 0.065f, 0.25f),
+            new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.135f, 0.30f),
+            new DefinicaoAnel(32, ModoRaioAnel.FracaoCosta, 0.210f, 0.34f),
 
-            // Praia, naufrágio, rampa e colina do forte (64 setores)
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.435f, 0.85f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.505f, 0.82f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.575f, 0.78f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.640f, 0.72f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.705f, 0.65f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.765f, 0.56f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.820f, 0.44f),
-            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.870f, 0.28f),
+            // Praia central, naufrágio e base da rampa (64 setores)
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.290f, 0.36f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.365f, 0.38f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.435f, 0.38f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.505f, 0.36f),
+            new DefinicaoAnel(64, ModoRaioAnel.FracaoCosta, 0.575f, 0.34f),
 
-            // Transição 64 -> 128: faixa da praia molhada, linha d'água e raso imediato (128 setores, sem bicos)
-            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.915f, 0.06f),
+            // Transição 64 -> 128: falésias, colina do forte e faixa da praia/linha d'água (silhueta limpa contra céu e mar)
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.640f, 0.26f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.705f, 0.24f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.765f, 0.22f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.820f, 0.18f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.870f, 0.12f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.915f, 0.04f),
             new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.952f, 0.00f),
             new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.978f, 0.00f),
+            new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 0.990f, 0.00f),
             new DefinicaoAnel(128, ModoRaioAnel.FracaoCosta, 1.000f, 0.00f), // linha d'água (y = 0)
 
             // Baía rasa detalhada (128 -> 64 setores)
             new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 0.85f, 0.00f),
             new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 2.00f, 0.00f),
-            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 3.60f, 0.06f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 5.60f, 0.22f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 7.80f, 0.26f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 10.00f, 0.22f),
-            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 12.00f, 0.18f),
+            new DefinicaoAnel(128, ModoRaioAnel.MargemExterna, 3.60f, 0.05f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 5.60f, 0.18f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 7.80f, 0.20f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 10.00f, 0.18f),
+            new DefinicaoAnel(64, ModoRaioAnel.MargemExterna, 12.00f, 0.14f),
 
             // Borda externa da baía e declive marinho até 46 m (32 setores)
-            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.25f, 0.18f),
-            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.52f, 0.14f),
-            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.78f, 0.08f),
+            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.25f, 0.14f),
+            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.52f, 0.10f),
+            new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 0.78f, 0.06f),
             new DefinicaoAnel(32, ModoRaioAnel.InterpolacaoBorda, 1.00f, 0.00f),
         };
 
@@ -127,12 +128,19 @@ namespace Jogo.Ferramentas
             GarantirPasta(PastaModelos, "IlhaPirata");
 
             ConstruirGeometriaBase(out Vector3[] posicoesBase, out int[] indicesBase);
-            Vector3[] normaisSuaves = CalcularNormaisSuaves(posicoesBase, indicesBase);
+            GerarTerrenoIlha.ConstruirNormaisSuavizadas(
+                posicoesBase,
+                indicesBase,
+                GerarTerrenoIlha.AnguloSuavizacaoTerrenoPadrao,
+                out Vector3[] verticesFinais,
+                out Vector3[] normaisFinais,
+                out int[] triangulosFinais,
+                out _);
 
             bool converterLinear = PlayerSettings.colorSpace == ColorSpace.Linear;
-            var cores = new Color[posicoesBase.Length];
-            for (int i = 0; i < posicoesBase.Length; i++)
-                cores[i] = CalcularCorVertice(posicoesBase[i], normaisSuaves[i], converterLinear);
+            var cores = new Color[verticesFinais.Length];
+            for (int i = 0; i < verticesFinais.Length; i++)
+                cores[i] = CalcularCorVertice(verticesFinais[i], normaisFinais[i], converterLinear);
 
             Mesh malha = AssetDatabase.LoadAssetAtPath<Mesh>(CaminhoAssetMalha);
             bool existente = malha != null;
@@ -140,11 +148,11 @@ namespace Jogo.Ferramentas
             else malha = new Mesh();
 
             malha.name = "TerrenoPirata";
-            malha.indexFormat = posicoesBase.Length > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-            malha.vertices = posicoesBase;
-            malha.normals = normaisSuaves;
+            malha.indexFormat = verticesFinais.Length > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            malha.vertices = verticesFinais;
+            malha.normals = normaisFinais;
             malha.colors = cores;
-            malha.triangles = indicesBase;
+            malha.triangles = triangulosFinais;
             malha.RecalculateBounds();
             malha.Optimize();
 
@@ -157,7 +165,7 @@ namespace Jogo.Ferramentas
             GerarTerrenoIlha.AssarMascaraCosta("pirata", RaioBordaExterna, Altura);
 
             Debug.Log($"[GerarTerrenoPirata] Malha {(existente ? "atualizada" : "gerada")} em {CaminhoAssetMalha}: " +
-                      $"{indicesBase.Length / 3} triângulos, {posicoesBase.Length} vértices.");
+                      $"{triangulosFinais.Length / 3} triângulos, {verticesFinais.Length} vértices.");
             return malha;
         }
 
@@ -445,24 +453,6 @@ namespace Jogo.Ferramentas
             Vector3 normal = Vector3.Cross(posicoes[b] - posicoes[a], posicoes[c] - posicoes[a]);
             if (normal.y < 0f) { indices.Add(a); indices.Add(c); indices.Add(b); }
             else { indices.Add(a); indices.Add(b); indices.Add(c); }
-        }
-
-        private static Vector3[] CalcularNormaisSuaves(Vector3[] posicoes, int[] indices)
-        {
-            var normais = new Vector3[posicoes.Length];
-            for (int i = 0; i < indices.Length; i += 3)
-            {
-                int a = indices[i];
-                int b = indices[i + 1];
-                int c = indices[i + 2];
-                Vector3 nFace = Vector3.Cross(posicoes[b] - posicoes[a], posicoes[c] - posicoes[a]);
-                normais[a] += nFace;
-                normais[b] += nFace;
-                normais[c] += nFace;
-            }
-            for (int i = 0; i < normais.Length; i++)
-                normais[i] = normais[i].sqrMagnitude > 1e-8f ? normais[i].normalized : Vector3.up;
-            return normais;
         }
 
         private static Color CalcularCorVertice(Vector3 pos, Vector3 normal, bool converterLinear)
