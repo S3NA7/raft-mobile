@@ -214,7 +214,7 @@
   - **Risco para os 60 fps:** Médio nas colunas de fumaça e feixe do farol (limitar partículas simultâneas ≤ 12 por emissor e usar malha simples no feixe).
   - **Quem faz e arquivos:** Antigravity — Scripts/Eventos/Aviao.cs, SinalLuminoso.cs, SupplyDrop.cs, DiretorFinal.cs, Scripts/Puzzles/ControladorPuzzle.cs, Scripts/Construcao/EstacaoVisual.cs.
 
-- [ ] **M2-04 — Preenchimento dos ganchos do SistemaAudio com SFX essenciais (CC0)**
+- [x] **M2-04 — Preenchimento dos ganchos do SistemaAudio com SFX essenciais (CC0)**
   - **Problema provável / o que olhar:** SistemaAudio.Tocar está ligado no código mas sem clipes em Resources/Audio, deixando avisos críticos (avião se aproximando, canhão disparando, tubarão mordendo, acerto, puzzle resolvido, falta de ar) totalmente mudos.
   - **Melhoria técnica:** Implementar pool fixo de AudioSource (ex.: 8 canais 2D/3D, variação leve de pitch ±8% para não soar robótico, zero alocação no Update) e popular os 15–20 EventoAudio mais críticos com clipes curtos CC0 (Kenney Audio / Freesound CC0 em Vorbis mono, comprimidos para manter APK leve); adicionar controle simples de volume/mudo no menu de pausa (já existente) e registrar no CREDITOS.md.
   - **Critério de pronto (medível):** Teste EditMode em testar.ps1 verificando que todo EventoAudio crítico aponta para um AudioClip válido; medir-lixo.ps1 mantendo 0 B/quadro no áudio; aumento de APK ≤ 3 MB no gerar-apk.ps1.
