@@ -50,6 +50,9 @@ namespace Jogo.Ferramentas
         public static void ProvarNavio()
         {
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();
+            // Bloco A: a 1ª foto do T1 ("1-chegada") saía preta e verde-neon com os shaders provisórios da
+            // compilação em segundo plano, o mesmo defeito que as vistas já corrigiam abaixo.
+            ShadersSincronosAteOFim();
             ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(ProvaNavio), true, 360f);
         }
 
@@ -65,6 +68,13 @@ namespace Jogo.Ferramentas
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();
             // Shaders compilados na hora (sem a versão provisória da compilação em segundo plano):
             // o primeiro print saía com cores erradas.
+            ShadersSincronosAteOFim();
+            ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(FotografoVistas), sairNoFim, 300f);
+        }
+
+        /// <summary>Compila os shaders na hora até o fim da execução no Play e depois devolve a configuração do projeto.</summary>
+        private static void ShadersSincronosAteOFim()
+        {
             bool antes = EditorSettings.asyncShaderCompilation;
             EditorSettings.asyncShaderCompilation = false;
             System.Action<bool> devolver = null;
@@ -74,7 +84,6 @@ namespace Jogo.Ferramentas
                 ExecutorNoPlay.AntesDeFinalizar -= devolver;
             };
             ExecutorNoPlay.AntesDeFinalizar += devolver;
-            ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(FotografoVistas), sairNoFim, 300f);
         }
     }
 }

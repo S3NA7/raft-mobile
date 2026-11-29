@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Jogo.Mundo;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -9,13 +10,18 @@ using Object = UnityEngine.Object;
 namespace Jogo.Ferramentas
 {
     /// <summary>
-    /// M1-02 — Peças do Kenney Pirate Kit (CC0) integradas aos Navios Piratas Tier 1 e Tier 2:
-    /// copia somente os FBX necessários de <c>Arte/Fontes/Pacotes/kenney_pirate-kit/Models/FBX format/</c>
-    /// para <c>Assets/_Projeto/Modelos/Navio/Kenney/</c>, unifica tudo no shader <c>Jogo/Toon</c>
-    /// (2 materiais por navio: casco em cor de vértice + peças Kenney com colormap), e assa as malhas
-    /// normalizadas de velas (clara/remendada no T1; escuras com caveira 3D no T2; rasgadas sólidas sem
-    /// transparência), baú articulado (base + tampa na dobradiça) e enxárcias em
-    /// <c>Assets/_Projeto/Modelos/Navio/KenneyAssados/</c>.
+    /// M1-02 + A4 + A7 — Peças do Kenney Pirate Kit (CC0) e props KayKit (HalloweenBits + MedievalHexagon)
+    /// integrados aos Navios Piratas Tier 1 e Tier 2:
+    /// - Copia somente os FBX necessários de <c>Arte/Fontes/Pacotes/kenney_pirate-kit/Models/FBX format/</c>
+    ///   para <c>Assets/_Projeto/Modelos/Navio/Kenney/</c>;
+    /// - Assa os cascos curvos reais do Kenney (<c>ship-small</c> no T1 e <c>ship-pirate-medium</c> no T2),
+    ///   removendo mastros/gáveas embutidos por componentes conectados, adicionando sobre-amurada com
+    ///   portinholas reais de canhão e separando o convés + tombadilho para receber a madeira pintada da
+    ///   jangada (<c>Assets/_Projeto/Materiais/MadeiraJangada.mat</c>) com tábuas longitudinais e tangentes;
+    /// - Assa velas (clara/remendada no T1; escuras com caveira 3D no T2; rasgadas sólidas), baú articulado
+    ///   e enxárcias em <c>Assets/_Projeto/Modelos/Navio/KenneyAssados/</c>;
+    /// - Decora o convés (A7) com caveiras, ossos, lanternas sem luz real, barris, caixotes e (no T2)
+    ///   1 caixão decorado via <see cref="ImportarPacotesKayKit"/> usando <c>KayKit_Pirata.mat</c>.
     /// </summary>
     public static partial class MontarNavio
     {
@@ -23,6 +29,7 @@ namespace Jogo.Ferramentas
         private const string PastaKenneyAssados = PastaModelos + "KenneyAssados/";
         private const string CaminhoTexturaKenneyExistente = Raiz + "/Modelos/Kenney/pirate-kit/Textures/colormap.png";
         private const string CaminhoTexturaKenneyLocal = PastaKenneyNavio + "Textures/colormap.png";
+        private const string CaminhoMatMadeiraJangada = Raiz + "/Materiais/MadeiraJangada.mat";
 
         // Lista fechada de FBX do Kenney Pirate Kit 2.1 (CC0) usados nos navios T1 e T2.
         private static readonly string[] ModelosKenneyNavio =
@@ -42,6 +49,7 @@ namespace Jogo.Ferramentas
             "flag-pennant",
             "boat-row-small",
             "ship-small",
+            "ship-pirate-medium",
             "ship-pirate-large",
         };
 
@@ -52,11 +60,41 @@ namespace Jogo.Ferramentas
         private static readonly Vector2 UvLonaRemendoVerm = new Vector2(0.5625f, 0.35f);   // vermelho pirata desbotado
         private static readonly Vector2 UvLonaEscura = new Vector2(0.3125f, 0.125f);       // cinza-chumbo pirata
         private static readonly Vector2 UvLonaChamusco = new Vector2(0.0625f, 0.125f);     // preto/chumbo escuro
-        private static readonly Vector2 UvMadeiraVerga = new Vector2(0.8125f, 0.125f);     // madeira marrom quente
-        private static readonly Vector2 UvCorda = new Vector2(0.9375f, 0.175f);            // corda bege
+        private static readonly Vector2 UvMadeiraVerga = new Vector2(0.8125f, 0.125f);     // madeira marrom quente (mogno)
+        private static readonly Vector2 UvMadeiraClara = new Vector2(0.6875f, 0.125f);     // madeira caramelo clara (T1)
+        private static readonly Vector2 UvMadeiraEscura = new Vector2(0.84375f, 0.08f);    // madeira mogno escura (T2)
+        private static readonly Vector2 UvCorda = new Vector2(0.9375f, 0.175f);            // corda/corrimão bege
+        private static readonly Vector2 UvFerro = new Vector2(0.09375f, 0.125f);           // ferro/grafite escuro
+        private static readonly Vector2 UvLatao = new Vector2(0.3125f, 0.35f);             // latão/dourado quente
+
+        // 4 faixas horizontais de tábuas de MadeiraCor.png (wrapU = Repeat, wrapV = Clamp).
+        private static readonly (float v0, float v1)[] FaixasMadeiraJangada =
+        {
+            (0.015f, 0.235f),
+            (0.265f, 0.485f),
+            (0.515f, 0.735f),
+            (0.765f, 0.985f),
+        };
+
+        // Medidas geométricas dos cascos Kenney assados (em metros no espaço do prefab do navio).
+        private const float EscalaXT1 = 1.25f;
+        private const float EscalaZT1 = 1.45f;
+        private const float EscalaXT2 = 1.38f;
+        private const float EscalaZT2 = 1.58f;
+        private const float EscalaYAbaixoConves = 1.25f;
+        private const float EscalaYAcimaConves = 1.00f;
+        private const float YConvesKenneyOrig = 2.10f;
+        private const float YTombKenneyOrig = 3.50f;
+        private const float ZEmbarqueKenneyOrig = -0.55f;
+        private const float YConvesNavio = 1.60f;
+        private const float YTombadilhoNavio = 3.00f;
 
         private struct MalhasKenneyNavio
         {
+            public Mesh CascoT1;
+            public Mesh ConvesMadeiraT1;
+            public Mesh CascoT2;
+            public Mesh ConvesMadeiraT2;
             public Mesh VelaT1ClaraRemendada;
             public Mesh VelaT1Rasgada;
             public Mesh VelaT2PrincipalCaveira;
@@ -253,6 +291,23 @@ namespace Jogo.Ferramentas
                 rimForca: 0.34f);
         }
 
+        private static Material ObterMaterialMadeiraConves(Material fallback)
+        {
+            // A4: o convés usa EXATAMENTE o mesmo material de madeira pintada das fundações da jangada.
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatMadeiraJangada);
+            if (mat != null) return mat;
+            Debug.LogWarning($"{Marca} Material de madeira da jangada não encontrado em {CaminhoMatMadeiraJangada}; usando material Kenney de reserva.");
+            return fallback;
+        }
+
+        private static Material ObterMaterialKayKitPirata(Material fallback)
+        {
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesCC0.CaminhoMatKayKitPirata);
+            if (mat != null) return mat;
+            Debug.LogWarning($"{Marca} Material KayKit_Pirata não encontrado em {ImportarPacotesCC0.CaminhoMatKayKitPirata}; usando material Kenney de reserva.");
+            return fallback;
+        }
+
         private static Material ObterOuAtualizarMaterialToon(
             string caminho, string nome, Texture2D textura, Color corBase, Color corSombra,
             float suavidade, float bordaForca, float rimForca)
@@ -286,13 +341,41 @@ namespace Jogo.Ferramentas
             return mat;
         }
 
-        // ---------- Assamento das malhas Kenney (velas, baú articulado e enxárcias) ----------
+        // ---------- Assamento das malhas Kenney (cascos curvos, conveses de madeira, velas, baú e enxárcias) ----------
 
         private static MalhasKenneyNavio PrepararMalhasKenneyNavio()
         {
             GarantirPastaAsset(Raiz + "/Modelos/Navio/KenneyAssados");
 
             var m = new MalhasKenneyNavio();
+            AssarCascoEConvesKenney(
+                nomeFbx: "ship-small",
+                prefixoAsset: "NavioT1",
+                sx: EscalaXT1,
+                sz: EscalaZT1,
+                zPopaConvesOrig: -2.30f,
+                zQuebraProaOrig: 0.50f,
+                zBicoProaOrig: 3.20f,
+                zPopaTombOrig: -4.00f,
+                zTopoEscadaTombOrig: -3.353f,
+                ehTier2: false,
+                out m.CascoT1,
+                out m.ConvesMadeiraT1);
+
+            AssarCascoEConvesKenney(
+                nomeFbx: "ship-pirate-medium",
+                prefixoAsset: "NavioT2",
+                sx: EscalaXT2,
+                sz: EscalaZT2,
+                zPopaConvesOrig: -2.30f,
+                zQuebraProaOrig: 1.20f,
+                zBicoProaOrig: 3.90f,
+                zPopaTombOrig: -5.10f,
+                zTopoEscadaTombOrig: -3.353f,
+                ehTier2: true,
+                out m.CascoT2,
+                out m.ConvesMadeiraT2);
+
             m.VelaT1ClaraRemendada = AssarVelaT1ClaraRemendada();
             m.VelaT1Rasgada = AssarVelaRasgada("VelaT1_Rasgada", largura: 5.55f, altura: 3.15f, escuraComCaveira: false);
             m.VelaT2PrincipalCaveira = AssarVelaKenneyExtraida("ship-pirate-large", "sail-a", "VelaT2_PrincipalCaveira", larguraAlvo: 6.15f, alturaAlvo: 4.50f, adicionarFaixaVermelha: false);
@@ -301,19 +384,684 @@ namespace Jogo.Ferramentas
             m.VelaT2RasgadaProa = AssarVelaRasgada("VelaT2_RasgadaProa", largura: 5.85f, altura: 3.15f, escuraComCaveira: true);
             AssarBauKenney(out m.BauBase, out m.BauTampa, out m.DobradicaBau);
 
-            // Enxárcias saindo do corrimão da amurada (acima da cabeça do jogador) até o cesto da gávea.
+            // Enxárcias saindo do corrimão da sobre-amurada (acima da cabeça do jogador) até o cesto da gávea.
             m.EnxarciaT1 = AssarEnxarcia("EnxarciaT1",
-                xBase: 2.24f, yBase: 0.92f, zBaseCentro: 0f, aberturaZBase: 1.05f,
+                xBase: 2.52f, yBase: 0.88f, zBaseCentro: 0f, aberturaZBase: 0.96f,
                 xTopo: 0.56f, yTopo: 6.48f, zTopoCentro: 0f, aberturaZTopo: 0.28f);
             m.EnxarciaT2Principal = AssarEnxarcia("EnxarciaT2_Principal",
-                xBase: 2.74f, yBase: 1.08f, zBaseCentro: -0.60f, aberturaZBase: 1.22f,
-                xTopo: 0.62f, yTopo: 7.50f, zTopoCentro: -0.60f, aberturaZTopo: 0.30f);
+                xBase: 2.86f, yBase: 0.98f, zBaseCentro: -0.80f, aberturaZBase: 1.12f,
+                xTopo: 0.62f, yTopo: 7.50f, zTopoCentro: -0.80f, aberturaZTopo: 0.30f);
             m.EnxarciaT2Proa = AssarEnxarcia("EnxarciaT2_Proa",
-                xBase: 2.34f, yBase: 1.12f, zBaseCentro: 4.40f, aberturaZBase: 0.92f,
-                xTopo: 0.50f, yTopo: 6.05f, zTopoCentro: 4.40f, aberturaZTopo: 0.24f);
+                xBase: 2.02f, yBase: 1.00f, zBaseCentro: 4.20f, aberturaZBase: 0.80f,
+                xTopo: 0.50f, yTopo: 6.05f, zTopoCentro: 4.20f, aberturaZTopo: 0.24f);
             m.InverterZCanhao = DetectarInversaoZCanhao(PastaKenneyNavio + "cannon-mobile.fbx");
 
             return m;
+        }
+
+        // ---------- Assamento dos cascos curvos Kenney (A4) + convés em MadeiraJangada ----------
+
+        private struct VerticeRawCasco
+        {
+            public Vector3 Pos;
+            public Vector3 Norm;
+            public Vector2 Uv;
+        }
+
+        private static void AssarCascoEConvesKenney(
+            string nomeFbx, string prefixoAsset,
+            float sx, float sz,
+            float zPopaConvesOrig, float zQuebraProaOrig, float zBicoProaOrig,
+            float zPopaTombOrig, float zTopoEscadaTombOrig,
+            bool ehTier2,
+            out Mesh malhaCasco, out Mesh malhaConves)
+        {
+            string caminhoFbx = PastaKenneyNavio + nomeFbx + ".fbx";
+            var imp = AssetImporter.GetAtPath(caminhoFbx) as ModelImporter;
+            bool eraLegivel = imp != null && imp.isReadable;
+            if (imp != null && !eraLegivel)
+            {
+                imp.isReadable = true;
+                imp.SaveAndReimport();
+            }
+
+            var cascoVerts = new List<Vector3>(1536);
+            var cascoNorms = new List<Vector3>(1536);
+            var cascoUvs = new List<Vector2>(1536);
+            var cascoCores = new List<Color32>(1536);
+            var cascoTris = new List<int>(3072);
+            bool extraiu = false;
+
+            try
+            {
+                GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(caminhoFbx);
+                if (fbx != null)
+                {
+                    extraiu = ExtrairCascoKenneySemMastros(
+                        fbx, sx, sz, ehTier2,
+                        cascoVerts, cascoNorms, cascoUvs, cascoCores, cascoTris);
+                }
+                else
+                {
+                    Debug.LogWarning($"{Marca} FBX de casco Kenney ausente: {caminhoFbx}");
+                }
+            }
+            finally
+            {
+                if (imp != null && !eraLegivel)
+                {
+                    imp.isReadable = false;
+                    imp.SaveAndReimport();
+                }
+            }
+
+            if (extraiu)
+            {
+                // Acrescenta sobre-amurada detalhada com portinholas reais de canhão, tampas abertas,
+                // corrimãos e escotilha de carga (no mesmo material NavioKenney, 0 draw calls extras).
+                AdicionarDetalhesCombateCasco(
+                    cascoVerts, cascoNorms, cascoUvs, cascoCores, cascoTris,
+                    sx, sz, zPopaConvesOrig, zQuebraProaOrig, ehTier2);
+
+                malhaCasco = SalvarOuAtualizarMalhaAsset(
+                    PastaKenneyAssados + prefixoAsset + "_CascoKenney.asset",
+                    prefixoAsset + "_CascoKenney",
+                    mesh =>
+                    {
+                        mesh.SetVertices(cascoVerts);
+                        mesh.SetNormals(cascoNorms);
+                        mesh.SetUVs(0, cascoUvs);
+                        mesh.SetColors(cascoCores);
+                        mesh.SetTriangles(cascoTris, 0);
+                        mesh.RecalculateBounds();
+                    });
+            }
+            else
+            {
+                malhaCasco = null;
+            }
+
+            // Convés principal + tombadilho em tábuas longitudinais usando MadeiraJangada.mat (wrapU Repeat, wrapV Clamp).
+            malhaConves = SalvarOuAtualizarMalhaAsset(
+                PastaKenneyAssados + prefixoAsset + "_ConvesMadeira.asset",
+                prefixoAsset + "_ConvesMadeira",
+                mesh =>
+                {
+                    ConstruirMalhaConvesMadeira(
+                        mesh, sx, sz,
+                        zPopaConvesOrig, zQuebraProaOrig, zBicoProaOrig,
+                        zPopaTombOrig, zTopoEscadaTombOrig,
+                        ehTier2);
+                });
+        }
+
+        private static bool ExtrairCascoKenneySemMastros(
+            GameObject fbx, float sx, float sz, bool ehTier2,
+            List<Vector3> outVerts, List<Vector3> outNorms, List<Vector2> outUvs, List<Color32> outCores, List<int> outTris)
+        {
+            MeshFilter[] filtros = fbx.GetComponentsInChildren<MeshFilter>(true);
+            Matrix4x4 invRaiz = fbx.transform.worldToLocalMatrix;
+
+            var rawVerts = new List<VerticeRawCasco>(2048);
+            var rawTris = new List<int>(4096);
+
+            for (int f = 0; f < filtros.Length; f++)
+            {
+                Mesh sm = filtros[f].sharedMesh;
+                if (sm == null) continue;
+                string nome = filtros[f].name;
+                if (nome.IndexOf("sail", StringComparison.OrdinalIgnoreCase) >= 0
+                    || nome.IndexOf("flag", StringComparison.OrdinalIgnoreCase) >= 0
+                    || nome.IndexOf("pennant", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    continue;
+                }
+
+                Vector3[] sv = sm.vertices;
+                Vector3[] sn = sm.normals;
+                Vector2[] suv = sm.uv;
+                int[] st = sm.triangles;
+                if (sv == null || sv.Length == 0 || st == null || st.Length < 3) continue;
+
+                Matrix4x4 m = invRaiz * filtros[f].transform.localToWorldMatrix;
+                bool inverterWinding = m.determinant < 0f;
+                Matrix4x4 mn = Mathf.Abs(m.determinant) > 1e-10f ? m.inverse.transpose : Matrix4x4.identity;
+                bool temN = sn != null && sn.Length == sv.Length;
+                bool temUv = suv != null && suv.Length == sv.Length;
+
+                int baseIdx = rawVerts.Count;
+                for (int i = 0; i < sv.Length; i++)
+                {
+                    Vector3 p = m.MultiplyPoint3x4(sv[i]);
+                    Vector3 n = temN ? mn.MultiplyVector(sn[i]) : Vector3.up;
+                    rawVerts.Add(new VerticeRawCasco
+                    {
+                        Pos = p,
+                        Norm = n.sqrMagnitude > 1e-8f ? n.normalized : Vector3.up,
+                        Uv = temUv ? suv[i] : (ehTier2 ? UvMadeiraEscura : UvMadeiraClara),
+                    });
+                }
+
+                for (int i = 0; i < st.Length; i += 3)
+                {
+                    if (inverterWinding)
+                    {
+                        rawTris.Add(baseIdx + st[i]);
+                        rawTris.Add(baseIdx + st[i + 2]);
+                        rawTris.Add(baseIdx + st[i + 1]);
+                    }
+                    else
+                    {
+                        rawTris.Add(baseIdx + st[i]);
+                        rawTris.Add(baseIdx + st[i + 1]);
+                        rawTris.Add(baseIdx + st[i + 2]);
+                    }
+                }
+            }
+
+            if (rawVerts.Count == 0 || rawTris.Count < 3) return false;
+
+            // 1. Auto-detecta orientação do FBX: o castelo de popa (y ∈ [3.35, 4.30]) deve ficar em -Z (proa em +Z).
+            float somaZPopa = 0f;
+            int cntPopa = 0;
+            for (int i = 0; i < rawVerts.Count; i++)
+            {
+                Vector3 p = rawVerts[i].Pos;
+                if (p.y >= 3.35f && p.y <= 4.32f)
+                {
+                    somaZPopa += p.z;
+                    cntPopa++;
+                }
+            }
+            if (cntPopa > 0 && (somaZPopa / cntPopa) > 0f)
+            {
+                for (int i = 0; i < rawVerts.Count; i++)
+                {
+                    VerticeRawCasco v = rawVerts[i];
+                    v.Pos = new Vector3(-v.Pos.x, v.Pos.y, -v.Pos.z);
+                    v.Norm = new Vector3(-v.Norm.x, v.Norm.y, -v.Norm.z);
+                    rawVerts[i] = v;
+                }
+            }
+
+            // 2. Componentes conectados por posição quantizada (1 mm) para remover mastros, cestos de gávea e
+            //    velas triangulares de proa embutidas sem deixar nenhum polígono rasgado.
+            int nVerts = rawVerts.Count;
+            var mapaPos = new Dictionary<(int, int, int), int>(nVerts);
+            var idPosPorVert = new int[nVerts];
+            int qtdPosUnicas = 0;
+            for (int i = 0; i < nVerts; i++)
+            {
+                Vector3 p = rawVerts[i].Pos;
+                var chave = (Mathf.RoundToInt(p.x * 1000f), Mathf.RoundToInt(p.y * 1000f), Mathf.RoundToInt(p.z * 1000f));
+                if (!mapaPos.TryGetValue(chave, out int id))
+                {
+                    id = qtdPosUnicas++;
+                    mapaPos[chave] = id;
+                }
+                idPosPorVert[i] = id;
+            }
+
+            var paiUf = new int[qtdPosUnicas];
+            for (int i = 0; i < qtdPosUnicas; i++) paiUf[i] = i;
+
+            for (int t = 0; t < rawTris.Count; t += 3)
+            {
+                int a = idPosPorVert[rawTris[t]];
+                int b = idPosPorVert[rawTris[t + 1]];
+                int c = idPosPorVert[rawTris[t + 2]];
+                UnirUf(paiUf, a, b);
+                UnirUf(paiUf, b, c);
+            }
+
+            var boundsPorComp = new Dictionary<int, Bounds>(32);
+            for (int i = 0; i < nVerts; i++)
+            {
+                int r = RaizUf(paiUf, idPosPorVert[i]);
+                Vector3 p = rawVerts[i].Pos;
+                if (!boundsPorComp.TryGetValue(r, out Bounds b))
+                    boundsPorComp[r] = new Bounds(p, Vector3.zero);
+                else
+                {
+                    b.Encapsulate(p);
+                    boundsPorComp[r] = b;
+                }
+            }
+
+            var compDescartado = new HashSet<int>();
+            foreach (KeyValuePair<int, Bounds> kv in boundsPorComp)
+            {
+                Bounds b = kv.Value;
+                bool ehMastroOuGavea = b.max.y > 4.35f;
+                bool ehBaseMastroConves = b.min.y >= 2.02f && b.max.y <= 3.05f
+                    && b.size.x < 0.85f && b.size.z > 0.45f && b.size.z < 0.95f
+                    && Mathf.Abs(b.center.x) < 0.12f;
+                bool ehBaseMastroPopa = b.min.y >= 3.42f && b.max.y <= 4.35f
+                    && b.size.x < 0.85f && b.size.z > 0.45f && b.size.z < 0.95f
+                    && Mathf.Abs(b.center.x) < 0.12f && b.center.z < -3.20f;
+
+                if (ehMastroOuGavea || ehBaseMastroConves || ehBaseMastroPopa)
+                    compDescartado.Add(kv.Key);
+            }
+
+            // 3. Emite somente os triângulos do casco curvo (excluindo mastros embutidos e os pisos horizontais
+            //    internos do convés/tombadilho, que passam a usar MadeiraJangada.mat sem Z-fighting).
+            var remap = new Dictionary<int, int>(nVerts);
+            var branco = new Color32(255, 255, 255, 255);
+            int trisEmitidos = 0;
+
+            for (int t = 0; t < rawTris.Count; t += 3)
+            {
+                int i0 = rawTris[t];
+                int i1 = rawTris[t + 1];
+                int i2 = rawTris[t + 2];
+
+                int comp = RaizUf(paiUf, idPosPorVert[i0]);
+                if (compDescartado.Contains(comp)) continue;
+
+                Vector3 p0 = rawVerts[i0].Pos;
+                Vector3 p1 = rawVerts[i1].Pos;
+                Vector3 p2 = rawVerts[i2].Pos;
+
+                Vector3 faceNorm = Vector3.Cross(p1 - p0, p2 - p0);
+                if (faceNorm.sqrMagnitude > 1e-10f)
+                {
+                    faceNorm.Normalize();
+                    if (faceNorm.y > 0.88f)
+                    {
+                        float cx = (p0.x + p1.x + p2.x) / 3f;
+                        float cz = (p0.z + p1.z + p2.z) / 3f;
+                        bool pisoConves = Mathf.Abs(p0.y - YConvesKenneyOrig) < 0.04f
+                            && Mathf.Abs(p1.y - YConvesKenneyOrig) < 0.04f
+                            && Mathf.Abs(p2.y - YConvesKenneyOrig) < 0.04f
+                            && Mathf.Abs(cx) < 1.88f;
+                        bool pisoTomb = Mathf.Abs(p0.y - YTombKenneyOrig) < 0.04f
+                            && Mathf.Abs(p1.y - YTombKenneyOrig) < 0.04f
+                            && Mathf.Abs(p2.y - YTombKenneyOrig) < 0.04f
+                            && Mathf.Abs(cx) < 1.88f
+                            && cz < -2.20f;
+                        if (pisoConves || pisoTomb) continue;
+                    }
+                }
+
+                outTris.Add(EmitirVerticeCasco(i0, rawVerts, remap, sx, sz, branco, outVerts, outNorms, outUvs, outCores));
+                outTris.Add(EmitirVerticeCasco(i1, rawVerts, remap, sx, sz, branco, outVerts, outNorms, outUvs, outCores));
+                outTris.Add(EmitirVerticeCasco(i2, rawVerts, remap, sx, sz, branco, outVerts, outNorms, outUvs, outCores));
+                trisEmitidos++;
+            }
+
+            return trisEmitidos > 0;
+        }
+
+        private static int EmitirVerticeCasco(
+            int origIdx, List<VerticeRawCasco> rawVerts, Dictionary<int, int> remap,
+            float sx, float sz, Color32 branco,
+            List<Vector3> outVerts, List<Vector3> outNorms, List<Vector2> outUvs, List<Color32> outCores)
+        {
+            if (remap.TryGetValue(origIdx, out int novo)) return novo;
+
+            VerticeRawCasco rv = rawVerts[origIdx];
+            float x = rv.Pos.x * sx;
+            float z = (rv.Pos.z - ZEmbarqueKenneyOrig) * sz;
+            float syLocal = rv.Pos.y <= YConvesKenneyOrig ? EscalaYAbaixoConves : EscalaYAcimaConves;
+            float y = rv.Pos.y <= YConvesKenneyOrig
+                ? YConvesNavio - (YConvesKenneyOrig - rv.Pos.y) * EscalaYAbaixoConves
+                : YConvesNavio + (rv.Pos.y - YConvesKenneyOrig) * EscalaYAcimaConves;
+
+            Vector3 n = new Vector3(rv.Norm.x / sx, rv.Norm.y / syLocal, rv.Norm.z / sz);
+            n = n.sqrMagnitude > 1e-8f ? n.normalized : Vector3.up;
+
+            novo = outVerts.Count;
+            remap[origIdx] = novo;
+            outVerts.Add(new Vector3(x, y, z));
+            outNorms.Add(n);
+            outUvs.Add(rv.Uv);
+            outCores.Add(branco);
+            return novo;
+        }
+
+        private static int RaizUf(int[] pai, int x)
+        {
+            while (pai[x] != x)
+            {
+                pai[x] = pai[pai[x]];
+                x = pai[x];
+            }
+            return x;
+        }
+
+        private static void UnirUf(int[] pai, int a, int b)
+        {
+            int ra = RaizUf(pai, a);
+            int rb = RaizUf(pai, b);
+            if (ra != rb) pai[ra] = rb;
+        }
+
+        /// <summary>
+        /// Acrescenta detalhes de combate naval ao casco curvo Kenney (mesmo material NavioKenney):
+        /// sobre-amurada com corrimão de madeira, portinholas reais abertas com moldura vermelha e tampa
+        /// basculada nos Z exatos dos canhões, cabeços de embarque e escotilha rasa de carga no convés.
+        /// </summary>
+        private static void AdicionarDetalhesCombateCasco(
+            List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<Color32> cores, List<int> tris,
+            float sx, float sz, float zPopaConvesOrig, float zQuebraProaOrig, bool ehTier2)
+        {
+            Vector2 uvMadeira = ehTier2 ? UvMadeiraEscura : UvMadeiraClara;
+            Vector2 uvCorrimao = ehTier2 ? UvMadeiraVerga : UvCorda;
+
+            float xCentroAmurada = 2.00f * sx;
+            float espAmurada = 0.24f * sx;
+            float yBaseSobre = 2.06f; // assenta dentro da amurada baixa Kenney (y = 2.10)
+            float yTopoSobre = ehTier2 ? 2.58f : 2.48f;
+            float zInicioReto = (zPopaConvesOrig - ZEmbarqueKenneyOrig) * sz + 0.12f;
+            float zFimReto = (zQuebraProaOrig - ZEmbarqueKenneyOrig) * sz + (ehTier2 ? 0f : 0.06f);
+
+            // Faixas abertas por bordo: embarque (z = 0) + portinholas reais dos canhões (+ posto de tiro no T2).
+            var aberturasBom = new List<(float z0, float z1, bool ehPortinhola, bool ehPosto)>(4);
+            var aberturasEst = new List<(float z0, float z1, bool ehPortinhola, bool ehPosto)>(5);
+
+            // Abertura de embarque centrada em z = 0 (alinhada à abertura lateral do Kenney e à Prancha).
+            aberturasBom.Add((-0.62f, 0.62f, false, false));
+            aberturasEst.Add((-0.62f, 0.62f, false, false));
+
+            if (!ehTier2)
+            {
+                // T1: 2 portinholas simétricas centradas em z = +1.16 (0,80 m de vão total).
+                aberturasBom.Add((0.76f, 1.56f, true, false));
+                aberturasEst.Add((0.76f, 1.56f, true, false));
+            }
+            else
+            {
+                // T2: 2 portinholas a estibordo (z = -1.45 e z = +2.32), 1 posto de tiro a estibordo (z = +1.20),
+                //     1 portinhola a bombordo (z = +1.65).
+                aberturasEst.Add((-1.90f, -1.00f, true, false));
+                aberturasEst.Add((0.78f, 1.62f, false, true));
+                aberturasEst.Add((1.90f, 2.75f, true, false));
+                aberturasBom.Add((1.20f, 2.10f, true, false));
+            }
+
+            ConstruirSobreAmuradaBordo(verts, norms, uvs, cores, tris, -1f, xCentroAmurada, espAmurada,
+                yBaseSobre, yTopoSobre, zInicioReto, zFimReto, aberturasBom, uvMadeira, uvCorrimao);
+            ConstruirSobreAmuradaBordo(verts, norms, uvs, cores, tris, +1f, xCentroAmurada, espAmurada,
+                yBaseSobre, yTopoSobre, zInicioReto, zFimReto, aberturasEst, uvMadeira, uvCorrimao);
+
+            // Cabeços de amarração ladeando a abertura de embarque (z = ±0.68).
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                float xPoste = lado * xCentroAmurada;
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    float zp = s * 0.68f;
+                    AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                        new Vector3(xPoste, (yBaseSobre + yTopoSobre) * 0.5f + 0.05f, zp),
+                        new Vector3(espAmurada * 1.12f, (yTopoSobre - yBaseSobre) + 0.14f, 0.14f),
+                        Quaternion.identity, uvCorrimao);
+                    AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                        new Vector3(xPoste, yTopoSobre + 0.11f, zp),
+                        new Vector3(espAmurada * 1.24f, 0.07f, 0.18f),
+                        Quaternion.identity, UvFerro);
+                }
+            }
+
+            // Escotilha de carga rasa no centro do convés (altura 0,05 m — não atrapalha a caminhada nem a prancha).
+            float zEscotilha = ehTier2 ? 1.80f : 2.35f;
+            float largEsc = ehTier2 ? 1.38f : 1.18f;
+            float compEsc = ehTier2 ? 1.26f : 1.06f;
+            AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                new Vector3(0f, YConvesNavio + 0.025f, zEscotilha),
+                new Vector3(largEsc, 0.05f, compEsc), Quaternion.identity, UvMadeiraEscura);
+            AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                new Vector3(0f, YConvesNavio + 0.036f, zEscotilha),
+                new Vector3(largEsc - 0.20f, 0.04f, compEsc - 0.20f), Quaternion.identity, UvFerro);
+            for (int r = -1; r <= 1; r++)
+            {
+                AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                    new Vector3(0f, YConvesNavio + 0.052f, zEscotilha + r * (compEsc * 0.24f)),
+                    new Vector3(largEsc - 0.18f, 0.024f, 0.075f), Quaternion.identity, uvCorrimao);
+            }
+
+            // Friso pirata vermelho-escuro + coroamento discreto na borda superior da popa do tombadilho.
+            float zPopa = ((ehTier2 ? -5.15f : -4.05f) - ZEmbarqueKenneyOrig) * sz;
+            float largPopa = (ehTier2 ? 3.20f : 3.00f) * sx;
+            AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                new Vector3(0f, 3.74f, zPopa),
+                new Vector3(largPopa, 0.10f, 0.20f), Quaternion.identity, UvLonaRemendoVerm);
+            AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                new Vector3(0f, 3.81f, zPopa),
+                new Vector3(largPopa * 0.65f, 0.06f, 0.22f), Quaternion.identity, UvLatao);
+        }
+
+        private static void ConstruirSobreAmuradaBordo(
+            List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<Color32> cores, List<int> tris,
+            float lado, float xCentro, float esp, float yBase, float yTopo, float zMin, float zMax,
+            List<(float z0, float z1, bool ehPortinhola, bool ehPosto)> aberturas,
+            Vector2 uvMadeira, Vector2 uvCorrimao)
+        {
+            aberturas.Sort((a, b) => a.z0.CompareTo(b.z0));
+            float x = lado * xCentro;
+            float cursor = zMin;
+
+            for (int i = 0; i < aberturas.Count; i++)
+            {
+                float a0 = Mathf.Clamp(aberturas[i].z0, zMin, zMax);
+                float a1 = Mathf.Clamp(aberturas[i].z1, zMin, zMax);
+
+                if (a0 - cursor > 0.08f)
+                    AdicionarTrechoSobreAmurada(verts, norms, uvs, cores, tris, x, esp, yBase, yTopo, cursor, a0, uvMadeira, uvCorrimao);
+
+                if (aberturas[i].ehPortinhola && a1 - a0 > 0.20f)
+                {
+                    // Portinhola de canhão: ombreiras vermelhas, verga superior e tampa aberta basculada para cima.
+                    float zMid = (a0 + a1) * 0.5f;
+                    float largAbertura = a1 - a0;
+                    float hAbertura = yTopo - yBase;
+
+                    // 2 ombreiras verticais em vermelho pirata (0,07 m para manter o vão do cano amplo).
+                    AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                        new Vector3(x, (yBase + yTopo) * 0.5f, a0 + 0.035f),
+                        new Vector3(esp * 1.08f, hAbertura + 0.06f, 0.07f), Quaternion.identity, UvLonaRemendoVerm);
+                    AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                        new Vector3(x, (yBase + yTopo) * 0.5f, a1 - 0.035f),
+                        new Vector3(esp * 1.08f, hAbertura + 0.06f, 0.07f), Quaternion.identity, UvLonaRemendoVerm);
+
+                    // Verga superior + corrimão contínuo acima da portinhola.
+                    AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                        new Vector3(x, yTopo + 0.02f, zMid),
+                        new Vector3(esp * 1.12f, 0.11f, largAbertura + 0.06f), Quaternion.identity, uvCorrimao);
+
+                    // Tampa da portinhola aberta para fora/cima (~70°) com 2 dobradiças de ferro.
+                    Quaternion rotTampa = Quaternion.Euler(0f, 0f, -lado * 68f);
+                    Vector3 centroTampa = new Vector3(x + lado * (esp * 0.5f + 0.24f), yTopo + 0.14f, zMid);
+                    AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                        centroTampa, new Vector3(0.06f, 0.52f, largAbertura - 0.12f), rotTampa, uvMadeira);
+                    for (int d = -1; d <= 1; d += 2)
+                    {
+                        AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                            centroTampa + new Vector3(lado * 0.015f, 0.02f, d * (largAbertura * 0.24f)),
+                            new Vector3(0.08f, 0.48f, 0.055f), rotTampa, UvFerro);
+                    }
+                }
+                else if (aberturas[i].ehPosto && a1 - a0 > 0.20f)
+                {
+                    // Posto de tiro do atirador (T2): parapeito levemente rebaixado com ombreiras vermelhas.
+                    float yPosto = yBase + (yTopo - yBase) * 0.62f;
+                    AdicionarTrechoSobreAmurada(verts, norms, uvs, cores, tris, x, esp, yBase, yPosto, a0, a1, uvMadeira, uvCorrimao);
+                    AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                        new Vector3(x, yPosto + 0.10f, a0 + 0.05f),
+                        new Vector3(esp * 1.06f, 0.20f, 0.10f), Quaternion.identity, UvLonaRemendoVerm);
+                    AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                        new Vector3(x, yPosto + 0.10f, a1 - 0.05f),
+                        new Vector3(esp * 1.06f, 0.20f, 0.10f), Quaternion.identity, UvLonaRemendoVerm);
+                }
+
+                cursor = Mathf.Max(cursor, a1);
+            }
+
+            if (zMax - cursor > 0.08f)
+                AdicionarTrechoSobreAmurada(verts, norms, uvs, cores, tris, x, esp, yBase, yTopo, cursor, zMax, uvMadeira, uvCorrimao);
+        }
+
+        private static void AdicionarTrechoSobreAmurada(
+            List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<Color32> cores, List<int> tris,
+            float x, float esp, float yBase, float yTopo, float z0, float z1,
+            Vector2 uvMadeira, Vector2 uvCorrimao)
+        {
+            float comp = z1 - z0;
+            float zMid = (z0 + z1) * 0.5f;
+            float alt = yTopo - yBase;
+
+            // Prancha da sobre-amurada.
+            AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                new Vector3(x, (yBase + yTopo) * 0.5f, zMid),
+                new Vector3(esp, alt, comp), Quaternion.identity, uvMadeira);
+
+            // Corrimão superior mais largo e claro.
+            AdicionarCaixaSolida(verts, norms, uvs, cores, tris,
+                new Vector3(x, yTopo + 0.03f, zMid),
+                new Vector3(esp * 1.18f, 0.09f, comp + 0.02f), Quaternion.identity, uvCorrimao);
+        }
+
+        /// <summary>
+        /// Constrói o convés principal (y = 1,60) e o tombadilho (y = 3,00) em tábuas longitudinais recortadas
+        /// exatamente no contorno interno do casco Kenney, com UVs compatíveis com <c>MadeiraJangada.mat</c>
+        /// (<c>wrapU = Repeat</c>, <c>wrapV = Clamp</c>) e tangentes calculadas para o normal map da madeira.
+        /// </summary>
+        private static void ConstruirMalhaConvesMadeira(
+            Mesh mesh, float sx, float sz,
+            float zPopaConvesOrig, float zQuebraProaOrig, float zBicoProaOrig,
+            float zPopaTombOrig, float zTopoEscadaTombOrig,
+            bool ehTier2)
+        {
+            var verts = new List<Vector3>(256);
+            var norms = new List<Vector3>(256);
+            var uvs = new List<Vector2>(256);
+            var cores = new List<Color32>(256);
+            var tris = new List<int>(384);
+
+            const float larguraTabua = 0.34f;
+            const float escalaU = 2.85f; // mesma escala de tábua da jangada (modelar_jangada.py)
+
+            float xMeioLarg = 1.98f * sx;
+            float xBicoLarg = 0.27f * sx;
+            float zPopaConves = (zPopaConvesOrig - ZEmbarqueKenneyOrig) * sz;
+            float zQuebraProa = (zQuebraProaOrig - ZEmbarqueKenneyOrig) * sz;
+            float zBicoProa = (zBicoProaOrig - ZEmbarqueKenneyOrig) * sz;
+
+            // 1. Convés principal (y = 1,60 m) — tábuas correndo ao longo de Z, recortadas na diagonal da proa.
+            int numTabuas = Mathf.Max(4, Mathf.CeilToInt((xMeioLarg * 2f) / larguraTabua));
+            float passoX = (xMeioLarg * 2f) / numTabuas;
+            for (int k = 0; k < numTabuas; k++)
+            {
+                float x0 = -xMeioLarg + k * passoX;
+                float x1 = x0 + passoX;
+                float zMax0 = ZLimiteProa(Mathf.Abs(x0), xMeioLarg, xBicoLarg, zQuebraProa, zBicoProa);
+                float zMax1 = ZLimiteProa(Mathf.Abs(x1), xMeioLarg, xBicoLarg, zQuebraProa, zBicoProa);
+
+                // Parte reta (da cabine de popa até o início do afilamento da proa).
+                float zRetoMax = Mathf.Min(zQuebraProa, Mathf.Min(zMax0, zMax1));
+                if (zRetoMax > zPopaConves + 0.01f)
+                {
+                    AdicionarQuadTabuaConves(verts, norms, uvs, cores, tris,
+                        x0, x1, zPopaConves, zRetoMax, zPopaConves, zRetoMax,
+                        YConvesNavio, k, xMeioLarg, escalaU, ehTier2 ? 17 : 7);
+                }
+
+                // Parte afilada na proa (trapézio acompanhando a curva exata da proa).
+                if (zMax0 > zRetoMax + 0.01f || zMax1 > zRetoMax + 0.01f)
+                {
+                    float za0 = Mathf.Max(zRetoMax, zPopaConves);
+                    float zb0 = Mathf.Max(za0 + 0.01f, zMax0);
+                    float zb1 = Mathf.Max(za0 + 0.01f, zMax1);
+                    AdicionarQuadTabuaConves(verts, norms, uvs, cores, tris,
+                        x0, x1, za0, zb0, za0, zb1,
+                        YConvesNavio, k, xMeioLarg, escalaU, ehTier2 ? 17 : 7);
+                }
+            }
+
+            // 2. Tombadilho na popa (y = 3,00 m) — faixa traseira cheia + faixa central entre as duas escadas.
+            float zPopaTomb = (zPopaTombOrig - ZEmbarqueKenneyOrig) * sz;
+            float zTopoEscada = (zTopoEscadaTombOrig - ZEmbarqueKenneyOrig) * sz;
+            float zFrenteTomb = (zPopaConvesOrig - ZEmbarqueKenneyOrig) * sz;
+            float xMeioCentro = 0.84f * sx;
+
+            for (int k = 0; k < numTabuas; k++)
+            {
+                float x0 = -xMeioLarg + k * passoX;
+                float x1 = x0 + passoX;
+                // Faixa traseira inteira atrás do topo das escadas.
+                AdicionarQuadTabuaConves(verts, norms, uvs, cores, tris,
+                    x0, x1, zPopaTomb, zTopoEscada, zPopaTomb, zTopoEscada,
+                    YTombadilhoNavio, k + 3, xMeioLarg, escalaU, ehTier2 ? 29 : 13);
+
+                // Faixa central entre as duas escadas (|x| <= 0.84 * sx).
+                float cx0 = Mathf.Max(x0, -xMeioCentro);
+                float cx1 = Mathf.Min(x1, xMeioCentro);
+                if (cx1 - cx0 > 0.02f)
+                {
+                    AdicionarQuadTabuaConves(verts, norms, uvs, cores, tris,
+                        cx0, cx1, zTopoEscada, zFrenteTomb, zTopoEscada, zFrenteTomb,
+                        YTombadilhoNavio, k + 3, xMeioLarg, escalaU, ehTier2 ? 29 : 13);
+                }
+            }
+
+            mesh.SetVertices(verts);
+            mesh.SetNormals(norms);
+            mesh.SetUVs(0, uvs);
+            mesh.SetColors(cores);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+        }
+
+        private static float ZLimiteProa(float absX, float xMeioLarg, float xBicoLarg, float zQuebra, float zBico)
+        {
+            if (absX <= xBicoLarg) return zBico;
+            if (absX >= xMeioLarg) return zQuebra;
+            float t = (xMeioLarg - absX) / Mathf.Max(0.01f, xMeioLarg - xBicoLarg);
+            return Mathf.Lerp(zQuebra, zBico, t);
+        }
+
+        private static void AdicionarQuadTabuaConves(
+            List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<Color32> cores, List<int> tris,
+            float x0, float x1, float z00, float z01, float z10, float z11,
+            float y, int indiceTabua, float xMaxBorda, float escalaU, int semente)
+        {
+            int b = verts.Count;
+            var faixa = FaixasMadeiraJangada[(indiceTabua + semente) & 3];
+            float uOff = ((indiceTabua * 0.37f + semente * 0.13f) % 1f);
+            float dirU = (indiceTabua & 1) == 0 ? 1f : -1f;
+
+            // AO suave nas bordas encostadas na amurada, mantendo o centro 100% fiel à madeira pintada da jangada.
+            byte tom0 = TomAoBordaConves(x0, xMaxBorda);
+            byte tom1 = TomAoBordaConves(x1, xMaxBorda);
+            var cor0 = new Color32(tom0, (byte)(tom0 - 2), (byte)(tom0 - 4), 255);
+            var cor1 = new Color32(tom1, (byte)(tom1 - 2), (byte)(tom1 - 4), 255);
+
+            verts.Add(new Vector3(x0, y, z00));
+            verts.Add(new Vector3(x0, y, z01));
+            verts.Add(new Vector3(x1, y, z11));
+            verts.Add(new Vector3(x1, y, z10));
+
+            for (int i = 0; i < 4; i++) norms.Add(Vector3.up);
+
+            uvs.Add(new Vector2(uOff + dirU * (z00 / escalaU), faixa.v0));
+            uvs.Add(new Vector2(uOff + dirU * (z01 / escalaU), faixa.v0));
+            uvs.Add(new Vector2(uOff + dirU * (z11 / escalaU), faixa.v1));
+            uvs.Add(new Vector2(uOff + dirU * (z10 / escalaU), faixa.v1));
+
+            cores.Add(cor0);
+            cores.Add(cor0);
+            cores.Add(cor1);
+            cores.Add(cor1);
+
+            tris.Add(b); tris.Add(b + 1); tris.Add(b + 2);
+            tris.Add(b); tris.Add(b + 2); tris.Add(b + 3);
+        }
+
+        private static byte TomAoBordaConves(float x, float xMax)
+        {
+            float frac = Mathf.Clamp01((Mathf.Abs(x) - xMax * 0.72f) / Mathf.Max(0.1f, xMax * 0.28f));
+            return (byte)Mathf.RoundToInt(Mathf.Lerp(255f, 212f, frac));
         }
 
         /// <summary>
@@ -1238,7 +1986,85 @@ namespace Jogo.Ferramentas
             return total;
         }
 
-        // ---------- Acabamentos decorativos Kenney por Tier (0 colisores, 0 luzes) ----------
+        // ---------- Helpers de instanciação KayKit (A7: HalloweenBits + MedievalHexagon, KayKit_Pirata.mat) ----------
+
+        private static GameObject InstanciarKayKitNormalizadoUniforme(
+            PacoteKayKit pacote, string nomeFbx, Transform pai, string nomeObj, Material matKayKit,
+            float alvo, bool usarAlturaY, Vector3 posLocal, Vector3 rotEuler,
+            bool sombra = false, bool camadaDetalhe = false)
+        {
+            GameObject fbx = ImportarPacotesKayKit.CarregarFbx(pacote, nomeFbx);
+            if (fbx == null) return null;
+
+            var container = new GameObject(nomeObj);
+            container.transform.SetParent(pai, false);
+            container.transform.localPosition = posLocal;
+            container.transform.localRotation = Quaternion.Euler(rotEuler);
+
+            var corpo = (GameObject)Object.Instantiate(fbx);
+            corpo.name = "Malha";
+            corpo.transform.SetParent(container.transform, false);
+            corpo.transform.localPosition = Vector3.zero;
+            corpo.transform.localRotation = Quaternion.identity;
+            corpo.transform.localScale = Vector3.one;
+            PrepararRenderizadoresSemColisor(corpo, matKayKit, sombra);
+
+            Bounds b = LimitesLocaisNavio(container);
+            float referencia = usarAlturaY ? b.size.y : Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            if (referencia > 1e-4f)
+                corpo.transform.localScale = Vector3.one * (alvo / referencia);
+
+            Bounds b2 = LimitesLocaisNavio(container);
+            corpo.transform.localPosition = new Vector3(-b2.center.x, -b2.min.y, -b2.center.z);
+
+            if (camadaDetalhe) DefinirCamadaRecursiva(container, RaizIlha.CamadaDetalhe);
+            return container;
+        }
+
+        /// <summary>
+        /// Instancia prop KayKit pendurado (ex.: lantern_hanging) ancorando o topo (max.y) no ponto local.
+        /// </summary>
+        private static GameObject InstanciarKayKitPendurado(
+            PacoteKayKit pacote, string nomeFbx, Transform pai, string nomeObj, Material matKayKit,
+            float alturaAlvo, Vector3 posTopoLocal, Vector3 rotEuler,
+            bool sombra = false, bool camadaDetalhe = true)
+        {
+            GameObject fbx = ImportarPacotesKayKit.CarregarFbx(pacote, nomeFbx);
+            if (fbx == null) return null;
+
+            var container = new GameObject(nomeObj);
+            container.transform.SetParent(pai, false);
+            container.transform.localPosition = posTopoLocal;
+            container.transform.localRotation = Quaternion.Euler(rotEuler);
+
+            var corpo = (GameObject)Object.Instantiate(fbx);
+            corpo.name = "Malha";
+            corpo.transform.SetParent(container.transform, false);
+            corpo.transform.localPosition = Vector3.zero;
+            corpo.transform.localRotation = Quaternion.identity;
+            corpo.transform.localScale = Vector3.one;
+            PrepararRenderizadoresSemColisor(corpo, matKayKit, sombra);
+
+            Bounds b = LimitesLocaisNavio(container);
+            if (b.size.y > 1e-4f)
+                corpo.transform.localScale = Vector3.one * (alturaAlvo / b.size.y);
+
+            Bounds b2 = LimitesLocaisNavio(container);
+            corpo.transform.localPosition = new Vector3(-b2.center.x, -b2.max.y, -b2.center.z);
+
+            if (camadaDetalhe) DefinirCamadaRecursiva(container, RaizIlha.CamadaDetalhe);
+            return container;
+        }
+
+        private static void DefinirCamadaRecursiva(GameObject obj, int camada)
+        {
+            obj.layer = camada;
+            Transform t = obj.transform;
+            for (int i = 0; i < t.childCount; i++)
+                DefinirCamadaRecursiva(t.GetChild(i).gameObject, camada);
+        }
+
+        // ---------- Acabamentos decorativos Kenney + A7 KayKit + Tochas por Tier (0 colisores, 0 luzes reais) ----------
 
         private static void AdicionarPilhaBalasCanhao(Transform pai, string nome, Material matKenney, Vector3 posLocal)
         {
@@ -1260,65 +2086,173 @@ namespace Jogo.Ferramentas
                     alvo: 0.22f, usarAlturaY: false, pos[i], Vector3.zero, sombra: false);
         }
 
-        private static void MontarDecoracaoTier1(Transform raiz, Material matKenney)
+        private static void MontarDecoracaoTier1(
+            Transform raiz, Material matKenney, Material matKayKit, List<Transform> excluirCombinacao)
         {
-            var deco = new GameObject("DecoracaoKenney_T1");
+            var deco = new GameObject("Decoracao_T1");
             deco.transform.SetParent(raiz, false);
 
-            // Pilhas de balas perto dos 2 canhões (encostadas na amurada, fora da caminhada).
-            AdicionarPilhaBalasCanhao(deco.transform, "Balas_Bombordo", matKenney, new Vector3(-1.88f, 1.60f, 1.05f));
-            AdicionarPilhaBalasCanhao(deco.transform, "Balas_Estibordo", matKenney, new Vector3(1.88f, 1.60f, 1.05f));
-
-            // Props leves na proa (longe dos 3 containers de saque na popa e fora do corredor central).
-            InstanciarKenneyNormalizadoUniforme("barrel", deco.transform, "BarrilProa_Deco", matKenney,
-                alvo: 0.72f, usarAlturaY: true, new Vector3(-1.42f, 1.60f, 3.65f), new Vector3(0f, 18f, 0f), sombra: false);
-            InstanciarKenneyNormalizadoUniforme("crate", deco.transform, "CaixoteProa_Deco", matKenney,
-                alvo: 0.64f, usarAlturaY: true, new Vector3(1.40f, 1.60f, 3.55f), new Vector3(0f, -24f, 0f), sombra: false);
-
-            // Flâmula clara cravada na cruz do gurupés da proa (pano voa em -Z; reforça leitura de Tier 1 à distância).
+            // 1. Acabamentos Kenney: pilhas de balas perto dos 2 canhões + flâmula clara no gurupés.
+            AdicionarPilhaBalasCanhao(deco.transform, "Balas_Bombordo", matKenney, new Vector3(-1.38f, YConvesNavio, 1.66f));
+            AdicionarPilhaBalasCanhao(deco.transform, "Balas_Estibordo", matKenney, new Vector3(1.38f, YConvesNavio, 1.66f));
             InstanciarKenneyBandeira("flag-pennant", deco.transform, "FlamulaProa_T1", matKenney,
-                alturaAlvo: 1.55f, new Vector3(0f, 3.16f, 7.04f), new Vector3(0f, 90f, 0f), sombra: false);
+                alturaAlvo: 1.55f, new Vector3(0f, 2.58f, 6.75f), new Vector3(0f, 90f, 0f), sombra: false);
+
+            // 2. A7 no convés (KayKit_Pirata.mat, sombra=false -> tudo combina em 1 único lote no CombinadorIlha!).
+            // Barris, caixotes e sacos do MedievalHexagon na proa (encostados nas bordas, corredor livre).
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.MedievalHexagon, "barrel", deco.transform, "BarrilProa_A7",
+                matKayKit, alvo: 0.72f, usarAlturaY: true, new Vector3(-1.05f, YConvesNavio, 2.85f), new Vector3(0f, 20f, 0f));
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.MedievalHexagon, "sack", deco.transform, "SacoProa_A7",
+                matKayKit, alvo: 0.48f, usarAlturaY: true, new Vector3(-0.82f, YConvesNavio, 3.35f), new Vector3(0f, -35f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.MedievalHexagon, "crate_A_big", deco.transform, "CaixoteProaGrande_A7",
+                matKayKit, alvo: 0.64f, usarAlturaY: true, new Vector3(1.02f, YConvesNavio, 2.75f), new Vector3(0f, -18f, 0f));
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.MedievalHexagon, "crate_A_small", deco.transform, "CaixoteProaPequeno_A7",
+                matKayKit, alvo: 0.42f, usarAlturaY: true, new Vector3(1.00f, YConvesNavio + 0.63f, 2.75f), new Vector3(0f, 14f, 0f),
+                camadaDetalhe: true);
+
+            // Caveiras, ossos e lanternas sem luz real (HalloweenBits, camada 8 Detalhe).
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "skull", deco.transform, "CaveiraProa_A7",
+                matKayKit, alvo: 0.28f, usarAlturaY: true, new Vector3(-1.05f, YConvesNavio + 0.71f, 2.85f), new Vector3(0f, 145f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "bone_A", deco.transform, "OssoProaA_A7",
+                matKayKit, alvo: 0.44f, usarAlturaY: false, new Vector3(-0.55f, YConvesNavio, 3.65f), new Vector3(0f, 38f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "bone_B", deco.transform, "OssoProaB_A7",
+                matKayKit, alvo: 0.40f, usarAlturaY: false, new Vector3(-0.28f, YConvesNavio, 3.92f), new Vector3(0f, -52f, 0f),
+                camadaDetalhe: true);
+
+            // Tombadilho T1: 2 lanternas apoiadas (sem luz real), caveira e osso.
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "lantern_standing", deco.transform, "LanternaPopaBom_A7",
+                matKayKit, alvo: 0.44f, usarAlturaY: true, new Vector3(-1.68f, YTombadilhoNavio, -4.45f), new Vector3(0f, 25f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "lantern_standing", deco.transform, "LanternaPopaEst_A7",
+                matKayKit, alvo: 0.44f, usarAlturaY: true, new Vector3(1.68f, YTombadilhoNavio, -4.45f), new Vector3(0f, -25f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "skull", deco.transform, "CaveiraPopa_A7",
+                matKayKit, alvo: 0.26f, usarAlturaY: true, new Vector3(1.52f, YTombadilhoNavio, -4.08f), new Vector3(0f, -40f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "bone_C", deco.transform, "OssoPopaC_A7",
+                matKayKit, alvo: 0.44f, usarAlturaY: false, new Vector3(-1.42f, YTombadilhoNavio, -4.22f), new Vector3(0f, 64f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitPendurado(PacoteKayKit.HalloweenBits, "lantern_hanging", deco.transform, "LanternaCabine_A7",
+                matKayKit, alturaAlvo: 0.48f, new Vector3(0f, YTombadilhoNavio - 0.02f, -2.36f), Vector3.zero,
+                camadaDetalhe: true);
+
+            // 3. Tochas de parede acesas flanqueando a porta da cabine (FORA da combinação — chama/halo animados).
+            AdicionarTochaParedeNavio(raiz, new Vector3(-0.78f, 2.38f, -2.50f), Quaternion.identity, "TochaParede_PopaBom", matKayKit, excluirCombinacao);
+            AdicionarTochaParedeNavio(raiz, new Vector3(0.78f, 2.38f, -2.50f), Quaternion.identity, "TochaParede_PopaEst", matKayKit, excluirCombinacao);
         }
 
-        private static void MontarDecoracaoTier2(Transform raiz, Material matKenney)
+        private static void MontarDecoracaoTier2(
+            Transform raiz, Material matKenney, Material matKayKit, List<Transform> excluirCombinacao)
         {
-            var deco = new GameObject("DecoracaoKenney_T2");
+            var deco = new GameObject("Decoracao_T2");
             deco.transform.SetParent(raiz, false);
 
-            // 1. Tombadilho destacado: 2 bandeiras piratas inclinadas para trás nos cantos de popa + coroamento de pranchas.
+            // 1. Acabamentos Kenney T2: 2 bandeiras piratas inclinadas na popa, bote no costado, balas e flâmula de proa.
             InstanciarKenneyBandeira("flag-pirate", deco.transform, "BandeiraPopa_Bombordo", matKenney,
-                alturaAlvo: 2.35f, new Vector3(-2.02f, 3.52f, -7.48f), new Vector3(0f, 90f, -16f), sombra: false);
+                alturaAlvo: 2.35f, new Vector3(-2.18f, 3.68f, -7.25f), new Vector3(0f, 90f, -16f), sombra: false);
             InstanciarKenneyBandeira("flag-pirate", deco.transform, "BandeiraPopa_Estibordo", matKenney,
-                alturaAlvo: 2.35f, new Vector3(2.02f, 3.52f, -7.48f), new Vector3(0f, 90f, -16f), sombra: false);
-
-            // Coroamento de madeira clara no parapeito da popa e na borda frontal do tombadilho (sem bloquear rampa x=-1.85).
-            InstanciarKenneyNormalizadoBox("platform-planks", deco.transform, "CoroamentoTomb_Popa", matKenney,
-                new Vector3(4.10f, 0.12f, 0.28f), new Vector3(0f, 3.52f, -7.52f), Vector3.zero, sombra: false);
-            InstanciarKenneyNormalizadoBox("platform-planks", deco.transform, "BordaTomb_Frente", matKenney,
-                new Vector3(3.45f, 0.14f, 0.26f), new Vector3(0.62f, YTombadilho - 0.04f, -3.92f), Vector3.zero, sombra: false);
+                alturaAlvo: 2.35f, new Vector3(2.18f, 3.68f, -7.25f), new Vector3(0f, 90f, -16f), sombra: false);
 
             // Bote a remo pendurado no costado externo estibordo do tombadilho (área sem canhão, escada ou atirador).
             InstanciarKenneyNormalizadoUniforme("boat-row-small", deco.transform, "BoteSalvaVidas", matKenney,
-                alvo: 2.35f, usarAlturaY: false, new Vector3(3.02f, 2.15f, -5.80f), new Vector3(0f, 0f, -14f), sombra: true);
+                alvo: 2.35f, usarAlturaY: false, new Vector3(3.20f, 2.25f, -5.25f), new Vector3(0f, 0f, -14f), sombra: true);
 
-            // 2. Enfeites de convés e tombadilho (fora da rampa x=-1.85, dos atiradores e dos containers de saque).
-            AdicionarPilhaBalasCanhao(deco.transform, "Balas_EstProa", matKenney, new Vector3(2.15f, YConves, 1.92f));
-            AdicionarPilhaBalasCanhao(deco.transform, "Balas_EstPopa", matKenney, new Vector3(2.22f, YConves, -3.02f));
-            AdicionarPilhaBalasCanhao(deco.transform, "Balas_BomCentro", matKenney, new Vector3(-2.22f, YConves, 0.14f));
+            // Pilhas de balas perto dos 3 canhões.
+            AdicionarPilhaBalasCanhao(deco.transform, "Balas_EstProa", matKenney, new Vector3(2.08f, YConvesNavio, 3.02f));
+            AdicionarPilhaBalasCanhao(deco.transform, "Balas_EstPopa", matKenney, new Vector3(2.08f, YConvesNavio, -0.82f));
+            AdicionarPilhaBalasCanhao(deco.transform, "Balas_BomCentro", matKenney, new Vector3(-2.08f, YConvesNavio, 0.92f));
 
-            // Caixote de garrafas no canto estibordo do tombadilho (ao lado do Baú do Capitão, longe do Atirador em x=-1.72).
+            // Caixote de garrafas e garrafa solta no canto estibordo do tombadilho (longe do Atirador em x=-1.95).
             InstanciarKenneyNormalizadoUniforme("crate-bottles", deco.transform, "CaixoteGarrafas_Tomb", matKenney,
-                alvo: 0.72f, usarAlturaY: true, new Vector3(1.56f, YTombadilho, -6.65f), new Vector3(0f, -28f, 0f), sombra: false);
+                alvo: 0.72f, usarAlturaY: true, new Vector3(1.82f, YTombadilhoNavio, -6.55f), new Vector3(0f, -28f, 0f), sombra: false);
             InstanciarKenneyNormalizadoUniforme("bottle-large", deco.transform, "Garrafa_Tomb", matKenney,
-                alvo: 0.34f, usarAlturaY: true, new Vector3(1.46f, YTombadilho, -5.92f), new Vector3(0f, 15f, 0f), sombra: false);
+                alvo: 0.34f, usarAlturaY: true, new Vector3(1.72f, YTombadilhoNavio, -5.82f), new Vector3(0f, 15f, 0f), sombra: false);
 
-            // Barril de suprimento encostado na proa a estibordo.
-            InstanciarKenneyNormalizadoUniforme("barrel", deco.transform, "BarrilProa_Deco", matKenney,
-                alvo: 0.76f, usarAlturaY: true, new Vector3(1.38f, YConves, 4.35f), new Vector3(0f, -15f, 0f), sombra: false);
-
-            // Flâmula pirata preta cravada na cruz do gurupés da proa.
+            // Flâmula pirata preta cravada na ponta do gurupés da proa.
             InstanciarKenneyBandeira("flag-pirate-pennant", deco.transform, "FlamulaProa_T2", matKenney,
-                alturaAlvo: 1.75f, new Vector3(0f, 3.36f, 8.40f), new Vector3(0f, 90f, 0f), sombra: false);
+                alturaAlvo: 1.75f, new Vector3(0f, 2.58f, 8.60f), new Vector3(0f, 90f, 0f), sombra: false);
+
+            // 2. A7 no convés do T2 (KayKit_Pirata.mat, sombra=false -> tudo combina em 1 único lote!).
+            // Peça de destaque única do T2 (no máximo 1): caixão decorado com esqueleto atrás do baú no tombadilho.
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "coffin_decorated", deco.transform, "CaixaoPirata_Destaque",
+                matKayKit, alvo: 1.85f, usarAlturaY: false, new Vector3(-0.25f, YTombadilhoNavio, -6.48f), new Vector3(0f, 86f, 0f));
+
+            // Poste de caveira ameaçador na proa + caveiras e ossos (HalloweenBits).
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "post_skull", deco.transform, "PosteCaveiraProa_A7",
+                matKayKit, alvo: 1.38f, usarAlturaY: true, new Vector3(-1.05f, YConvesNavio, 4.95f), new Vector3(0f, 22f, 0f));
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "skull", deco.transform, "CaveiraProa_A7",
+                matKayKit, alvo: 0.30f, usarAlturaY: true, new Vector3(1.15f, YConvesNavio + 0.77f, 4.35f), new Vector3(0f, -145f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "skull", deco.transform, "CaveiraPopa_A7",
+                matKayKit, alvo: 0.28f, usarAlturaY: true, new Vector3(0.70f, YTombadilhoNavio, -6.42f), new Vector3(0f, -25f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "bone_A", deco.transform, "OssoProaA_A7",
+                matKayKit, alvo: 0.46f, usarAlturaY: false, new Vector3(-0.62f, YConvesNavio, 5.25f), new Vector3(0f, 40f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "bone_B", deco.transform, "OssoProaB_A7",
+                matKayKit, alvo: 0.42f, usarAlturaY: false, new Vector3(-0.28f, YConvesNavio, 5.55f), new Vector3(0f, -48f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "bone_C", deco.transform, "OssoPopaC_A7",
+                matKayKit, alvo: 0.46f, usarAlturaY: false, new Vector3(0.22f, YTombadilhoNavio, -5.92f), new Vector3(0f, 72f, 0f),
+                camadaDetalhe: true);
+
+            // Lanternas sem luz real no tombadilho e sob a borda da cabine (HalloweenBits, camada 8).
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "lantern_standing", deco.transform, "LanternaPopaBom_A7",
+                matKayKit, alvo: 0.46f, usarAlturaY: true, new Vector3(-2.05f, YTombadilhoNavio, -6.70f), new Vector3(0f, 20f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.HalloweenBits, "lantern_standing", deco.transform, "LanternaPopaEst_A7",
+                matKayKit, alvo: 0.46f, usarAlturaY: true, new Vector3(2.05f, YTombadilhoNavio, -6.70f), new Vector3(0f, -20f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitPendurado(PacoteKayKit.HalloweenBits, "lantern_hanging", deco.transform, "LanternaCabineBom_A7",
+                matKayKit, alturaAlvo: 0.50f, new Vector3(-0.65f, YTombadilhoNavio - 0.02f, -2.58f), Vector3.zero,
+                camadaDetalhe: true);
+            InstanciarKayKitPendurado(PacoteKayKit.HalloweenBits, "lantern_hanging", deco.transform, "LanternaCabineEst_A7",
+                matKayKit, alturaAlvo: 0.50f, new Vector3(0.65f, YTombadilhoNavio - 0.02f, -2.58f), Vector3.zero,
+                camadaDetalhe: true);
+
+            // Barris, caixotes e sacos do MedievalHexagon na proa (encostados nas amuradas, corredor livre).
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.MedievalHexagon, "barrel", deco.transform, "BarrilProa1_A7",
+                matKayKit, alvo: 0.78f, usarAlturaY: true, new Vector3(1.15f, YConvesNavio, 4.35f), new Vector3(0f, -15f, 0f));
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.MedievalHexagon, "barrel", deco.transform, "BarrilProa2_A7",
+                matKayKit, alvo: 0.72f, usarAlturaY: true, new Vector3(1.42f, YConvesNavio, 3.65f), new Vector3(0f, 34f, 0f));
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.MedievalHexagon, "crate_A_big", deco.transform, "CaixoteProaA_A7",
+                matKayKit, alvo: 0.68f, usarAlturaY: true, new Vector3(-1.18f, YConvesNavio, 4.15f), new Vector3(0f, 16f, 0f));
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.MedievalHexagon, "crate_A_small", deco.transform, "CaixoteProaPeq_A7",
+                matKayKit, alvo: 0.44f, usarAlturaY: true, new Vector3(-1.16f, YConvesNavio + 0.67f, 4.15f), new Vector3(0f, -12f, 0f),
+                camadaDetalhe: true);
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.MedievalHexagon, "crate_B_big", deco.transform, "CaixoteProaB_A7",
+                matKayKit, alvo: 0.62f, usarAlturaY: true, new Vector3(0.92f, YConvesNavio, 5.05f), new Vector3(0f, -28f, 0f));
+            InstanciarKayKitNormalizadoUniforme(PacoteKayKit.MedievalHexagon, "sack", deco.transform, "SacoProa_A7",
+                matKayKit, alvo: 0.50f, usarAlturaY: true, new Vector3(0.78f, YConvesNavio, 4.45f), new Vector3(0f, 42f, 0f),
+                camadaDetalhe: true);
+
+            // 3. Tochas de parede acesas flanqueando a porta da cabine (FORA da combinação — chama/halo animados).
+            AdicionarTochaParedeNavio(raiz, new Vector3(-0.88f, 2.42f, -2.72f), Quaternion.identity, "TochaParede_PopaBom", matKayKit, excluirCombinacao);
+            AdicionarTochaParedeNavio(raiz, new Vector3(0.88f, 2.42f, -2.72f), Quaternion.identity, "TochaParede_PopaEst", matKayKit, excluirCombinacao);
+        }
+
+        private static void AdicionarTochaParedeNavio(
+            Transform raiz, Vector3 posLocal, Quaternion rotLocal, string nome, Material matKayKit, List<Transform> excluirCombinacao)
+        {
+            GameObject tocha = MontarTochas.InstanciarTochaParede(raiz, posLocal, rotLocal, acesa: true, nome);
+            if (tocha == null) return;
+
+            // Unifica o suporte da tocha no mesmo KayKit_Pirata.mat do navio (sem alterar halo nem partículas).
+            if (matKayKit != null)
+            {
+                foreach (MeshRenderer mr in tocha.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    Material atual = mr.sharedMaterial;
+                    if (atual != null && atual.shader != null && atual.shader.name == "Jogo/Toon")
+                        mr.sharedMaterial = matKayKit;
+                }
+            }
+
+            if (excluirCombinacao != null)
+                excluirCombinacao.Add(tocha.transform);
         }
     }
 }

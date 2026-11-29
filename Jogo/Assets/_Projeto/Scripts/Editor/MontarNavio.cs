@@ -87,11 +87,16 @@ namespace Jogo.Ferramentas
             AssetDatabase.Refresh();
 
             ConfigurarImportadoresFbx();
+            ImportarPacotesCC0.GarantirImportados();
+            ImportarPacotesKayKit.GarantirImportados();
+            MontarTochas.GarantirPrefabs();
             GarantirAtivosKenneyNavio();
 
             Material matCascoT1 = ObterMaterialCascoTier1();
             Material matCascoT2 = ObterMaterialCascoTier2();
             Material matKenney = ObterMaterialNavioKenney();
+            Material matMadeiraConves = ObterMaterialMadeiraConves(matKenney);
+            Material matKayKit = ObterMaterialKayKitPirata(matKenney);
             Material matAnel = ObterMaterialAnelImpacto();
             Material matAnelBorda = ObterMaterialAnelBorda();
             Material matAnelPreenchimento = ObterMaterialAnelPreenchimento();
@@ -108,11 +113,11 @@ namespace Jogo.Ferramentas
             MontarPrefabParticula("FumacaCanhao", new Color(0.86f, 0.84f, 0.80f, 0.75f), 0.35f, 1.8f, 0.65f, 8);
             MontarPrefabParticula("BolhasNavio", new Color(0.84f, 0.96f, 1.0f, 0.80f), 0.22f, 2.2f, 0.90f, 10);
             MontarPrefabFumacaDano();
-            MontarPrefabNavioTier1(matCascoT1, matKenney, matDestaqueAbordagem, malhasKenney);
-            MontarPrefabNavioTier2(matCascoT2, matKenney, matDestaqueAbordagem, malhasKenney); // E11 + M1-02: navio médio com peças Kenney
+            MontarPrefabNavioTier1(matCascoT1, matKenney, matMadeiraConves, matKayKit, matDestaqueAbordagem, malhasKenney);
+            MontarPrefabNavioTier2(matCascoT2, matKenney, matMadeiraConves, matKayKit, matDestaqueAbordagem, malhasKenney); // E11 + A4 + A7
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"{Marca} Navios piratas T1/T2 (Kenney Pirate Kit + Jogo/Toon), definições, prefabs de pool e receita do canhão montados em {PastaPiratas}.");
+            Debug.Log($"{Marca} Navios piratas T1/T2 (cascos Kenney Pirate Kit + convés MadeiraJangada + A7 KayKit + tochas), definições, prefabs de pool e receita do canhão montados em {PastaPiratas}.");
         }
 
         // ---------- Assets de dados ----------
@@ -328,7 +333,8 @@ namespace Jogo.Ferramentas
         // ---------- Prefab principal do Navio Tier 1 ----------
 
         private static void MontarPrefabNavioTier1(
-            Material matCasco, Material matKenney, Material matDestaqueAbordagem, MalhasKenneyNavio malhasKenney)
+            Material matCasco, Material matKenney, Material matMadeiraConves, Material matKayKit,
+            Material matDestaqueAbordagem, MalhasKenneyNavio malhasKenney)
         {
             var raiz = new GameObject("NavioPirata_T1");
             try
@@ -342,70 +348,111 @@ namespace Jogo.Ferramentas
                 var plataforma = raiz.AddComponent<PlataformaNavio>();
                 var navio = raiz.AddComponent<NavioPirata>();
 
-                // 1. Casco visual + colisor sólido simples (camada Default)
-                GameObject casco = InstanciarFbxOuPlaceholder("NavioPequeno_Casco", matCasco, new Vector3(5.0f, 3.0f, 12.5f));
-                casco.name = "Casco";
-                casco.transform.SetParent(raiz.transform, false);
+                // 1. Casco curvo Kenney Pirate Kit (ship-small sem mastros + portinholas reais) + convés em MadeiraJangada.
+                if (malhasKenney.CascoT1 != null)
+                {
+                    InstanciarMalhaKenneyAsset(malhasKenney.CascoT1, raiz.transform, "Casco", matKenney,
+                        Vector3.zero, Vector3.zero, Vector3.one, sombra: true);
+                }
+                else
+                {
+                    GameObject cascoFallback = InstanciarFbxOuPlaceholder("NavioPequeno_Casco", matCasco, new Vector3(5.0f, 3.0f, 12.5f));
+                    cascoFallback.name = "Casco";
+                    cascoFallback.transform.SetParent(raiz.transform, false);
+                }
+
+                if (malhasKenney.ConvesMadeiraT1 != null)
+                {
+                    InstanciarMalhaKenneyAsset(malhasKenney.ConvesMadeiraT1, raiz.transform, "ConvesMadeira", matMadeiraConves,
+                        Vector3.zero, Vector3.zero, Vector3.one, sombra: false);
+                }
 
                 var colisorCascoObj = new GameObject("ColisorCasco");
                 colisorCascoObj.transform.SetParent(raiz.transform, false);
                 var caixaCasco = colisorCascoObj.AddComponent<BoxCollider>();
                 // Abaixo do convés (y <= 1,50) e dentro do costado: bloqueia nadador e tiros baixos sem tampar pontos fracos.
-                caixaCasco.center = new Vector3(0f, 0.25f, 0f);
-                caixaCasco.size = new Vector3(4.50f, 2.50f, 11.20f);
+                caixaCasco.center = new Vector3(0f, 0.25f, 0.10f);
+                caixaCasco.size = new Vector3(4.80f, 2.50f, 10.60f);
 
-                // 2. PlataformaNavio: pisos (topo y = 1,60), amuradas nos 4 lados (altura ~0,95 m) e 2 pontos de subida.
+                // 2. PlataformaNavio: convés (topo y = 1,60), proa, tombadilho (topo y = 3,00), 2 rampas nas escadas Kenney,
+                //    paredes fechando 100% do contorno sem frestas nas diagonais e 2 pontos de subida nas escadas de corda.
                 var platObj = new GameObject("Plataforma");
                 platObj.transform.SetParent(raiz.transform, false);
+                Transform p = platObj.transform;
 
-                BoxCollider pisoConves = CriarCaixaDesligada(platObj.transform, "PisoConves", new Vector3(0f, 1.50f, -0.60f), new Vector3(4.40f, 0.20f, 9.60f));
-                BoxCollider pisoProa = CriarCaixaDesligada(platObj.transform, "PisoProa", new Vector3(0f, 1.50f, 4.90f), new Vector3(2.20f, 0.20f, 1.80f));
+                BoxCollider pisoConves = CriarCaixaDesligada(p, "PisoConves", new Vector3(0f, YConvesNavio - 0.10f, -0.35f), new Vector3(4.30f, 0.20f, 4.40f));
+                BoxCollider pisoProa = CriarCaixaDesligada(p, "PisoProa", new Vector3(0f, YConvesNavio - 0.10f, 2.85f), new Vector3(2.50f, 0.20f, 2.20f));
+                BoxCollider pisoTombTras = CriarCaixaDesligada(p, "PisoTombadilhoTras", new Vector3(0f, YTombadilhoNavio - 0.10f, -4.50f), new Vector3(4.10f, 0.20f, 1.15f));
+                BoxCollider pisoTombCentro = CriarCaixaDesligada(p, "PisoTombadilhoCentro", new Vector3(0f, YTombadilhoNavio - 0.10f, -3.28f), new Vector3(2.10f, 0.20f, 1.50f));
+                BoxCollider rampaBom = CriarRampaDesligada(p, "RampaTombadilhoBombordo", new Vector3(-1.58f, 2.20f, -2.97f), 32.7f, new Vector3(1.06f, 0.20f, 2.66f));
+                BoxCollider rampaEst = CriarRampaDesligada(p, "RampaTombadilhoEstibordo", new Vector3(1.58f, 2.20f, -2.97f), 32.7f, new Vector3(1.06f, 0.20f, 2.66f));
 
-                BoxCollider amuradaEstibordo = CriarCaixaDesligada(platObj.transform, "AmuradaEstibordo", new Vector3(2.30f, 2.05f, -0.60f), new Vector3(0.28f, 0.95f, 10.20f));
-                BoxCollider amuradaBombordo = CriarCaixaDesligada(platObj.transform, "AmuradaBombordo", new Vector3(-2.30f, 2.05f, -0.60f), new Vector3(0.28f, 0.95f, 10.20f));
-                BoxCollider amuradaPopa = CriarCaixaDesligada(platObj.transform, "AmuradaPopa", new Vector3(0f, 2.15f, -5.65f), new Vector3(4.60f, 1.15f, 0.36f));
-                BoxCollider amuradaProa = CriarCaixaDesligada(platObj.transform, "AmuradaProa", new Vector3(0f, 2.15f, 5.65f), new Vector3(2.80f, 1.15f, 0.36f));
-                BoxCollider bloqueioMastro = CriarCaixaDesligada(platObj.transform, "BloqueioMastro", new Vector3(0f, 2.20f, 0f), new Vector3(0.52f, 1.20f, 0.52f));
+                BoxCollider[] paredes =
+                {
+                    CriarCaixaDesligada(p, "AmuradaEstibordo", new Vector3(2.30f, 2.35f, -0.35f), new Vector3(0.34f, 1.70f, 4.70f)),
+                    CriarCaixaDesligada(p, "AmuradaBombordo", new Vector3(-2.30f, 2.35f, -0.35f), new Vector3(0.34f, 1.70f, 4.70f)),
+                    CriarCaixaDesligada(p, "OmbroProaEstibordo", new Vector3(1.78f, 2.20f, 1.82f), new Vector3(1.18f, 1.40f, 0.30f)),
+                    CriarCaixaDesligada(p, "OmbroProaBombordo", new Vector3(-1.78f, 2.20f, 1.82f), new Vector3(1.18f, 1.40f, 0.30f)),
+                    CriarCaixaDesligada(p, "AmuradaProaEstibordo", new Vector3(1.38f, 2.25f, 2.85f), new Vector3(0.30f, 1.50f, 2.40f)),
+                    CriarCaixaDesligada(p, "AmuradaProaBombordo", new Vector3(-1.38f, 2.25f, 2.85f), new Vector3(0.30f, 1.50f, 2.40f)),
+                    CriarCaixaDesligada(p, "AmuradaBico", new Vector3(0f, 2.35f, 4.00f), new Vector3(2.90f, 1.60f, 0.30f)),
+                    CriarCaixaDesligada(p, "ParedeCabineFrente", new Vector3(0f, 2.30f, -2.55f), new Vector3(2.10f, 1.40f, 0.26f)),
+                    CriarCaixaDesligada(p, "ParapeitoTombEstibordo", new Vector3(2.22f, 2.95f, -3.45f), new Vector3(0.34f, 2.80f, 3.40f)),
+                    CriarCaixaDesligada(p, "ParapeitoTombBombordo", new Vector3(-2.22f, 2.95f, -3.45f), new Vector3(0.34f, 2.80f, 3.40f)),
+                    CriarCaixaDesligada(p, "ParapeitoPopa", new Vector3(0f, 3.55f, -5.12f), new Vector3(4.70f, 1.50f, 0.32f)),
+                    CriarCaixaDesligada(p, "BalaustradaTombFrente", new Vector3(0f, 3.45f, -2.55f), new Vector3(2.10f, 0.90f, 0.24f)),
+                    CriarCaixaDesligada(p, "BloqueioMastro", new Vector3(0f, 2.20f, 0f), new Vector3(0.52f, 1.20f, 0.52f)),
+                    CriarCaixaDesligada(p, "BloqueioTimao", new Vector3(0f, 3.45f, -2.85f), new Vector3(0.50f, 0.90f, 0.45f)),
+                };
 
-                // Pontos de subida no topo das escadas: +Z aponta para DENTRO do convés (0,6 m para dentro cai em x = ±1,94).
-                Transform subidaEstibordo = CriarPonto(platObj.transform, "SubidaEstibordo", new Vector3(2.54f, 1.65f, 0f), Quaternion.Euler(0f, -90f, 0f));
-                Transform subidaBombordo = CriarPonto(platObj.transform, "SubidaBombordo", new Vector3(-2.54f, 1.65f, 0f), Quaternion.Euler(0f, 90f, 0f));
+                // Pontos de subida no topo das escadas: +Z aponta para DENTRO do convés (0,6 m para dentro cai em x = ±2,05).
+                Transform subidaEstibordo = CriarPonto(p, "SubidaEstibordo", new Vector3(2.65f, YConvesNavio + 0.05f, 0f), Quaternion.Euler(0f, -90f, 0f));
+                Transform subidaBombordo = CriarPonto(p, "SubidaBombordo", new Vector3(-2.65f, YConvesNavio + 0.05f, 0f), Quaternion.Euler(0f, 90f, 0f));
 
                 plataforma.Configurar(
-                    new[] { pisoConves, pisoProa },
-                    new[] { amuradaEstibordo, amuradaBombordo, amuradaPopa, amuradaProa, bloqueioMastro },
+                    new[] { pisoConves, pisoProa, pisoTombTras, pisoTombCentro, rampaBom, rampaEst },
+                    paredes,
                     new[] { subidaEstibordo, subidaBombordo });
 
-                // 3. Escadas de corda (laterais em ±2,54, y = 2,48, z = 0)
+                // 3. Escadas de corda (encostadas na abertura lateral de embarque em ±2,78, y = 2,48, z = 0)
                 var renderersAbordagem = new List<Renderer>(10);
                 var marcadoresAbordagem = new List<GameObject>(3);
-                MontarEscada(raiz.transform, "EscadaEstibordo", matCasco, matDestaqueAbordagem, new Vector3(2.54f, 2.48f, 0f), 90f, renderersAbordagem, marcadoresAbordagem);
-                MontarEscada(raiz.transform, "EscadaBombordo", matCasco, matDestaqueAbordagem, new Vector3(-2.54f, 2.48f, 0f), -90f, renderersAbordagem, marcadoresAbordagem);
+                MontarEscada(raiz.transform, "EscadaEstibordo", matCasco, matDestaqueAbordagem, new Vector3(2.78f, 2.48f, 0f), 90f, renderersAbordagem, marcadoresAbordagem);
+                MontarEscada(raiz.transform, "EscadaBombordo", matCasco, matDestaqueAbordagem, new Vector3(-2.78f, 2.48f, 0f), -90f, renderersAbordagem, marcadoresAbordagem);
 
                 // 4. Pontos fracos na ordem canônica: [0] Canhão Bombordo, [1] Canhão Estibordo, [2] Mastro, [3] Leme.
-                PontoFracoNavio pfCanhaoBombordo = MontarCanhao(raiz.transform, "Canhao_Bombordo", 0, -1, matKenney, malhasKenney.InverterZCanhao, new Vector3(-1.68f, 1.60f, 2.00f), -90f, out CanhaoPirata canhaoBombordo);
-                PontoFracoNavio pfCanhaoEstibordo = MontarCanhao(raiz.transform, "Canhao_Estibordo", 1, 1, matKenney, malhasKenney.InverterZCanhao, new Vector3(1.68f, 1.60f, 2.00f), 90f, out CanhaoPirata canhaoEstibordo);
+                PontoFracoNavio pfCanhaoBombordo = MontarCanhao(raiz.transform, "Canhao_Bombordo", 0, -1, matKenney, malhasKenney.InverterZCanhao, new Vector3(-1.66f, YConvesNavio, 1.16f), -90f, out CanhaoPirata canhaoBombordo);
+                PontoFracoNavio pfCanhaoEstibordo = MontarCanhao(raiz.transform, "Canhao_Estibordo", 1, 1, matKenney, malhasKenney.InverterZCanhao, new Vector3(1.66f, YConvesNavio, 1.16f), 90f, out CanhaoPirata canhaoEstibordo);
                 PontoFracoNavio pfMastro = MontarMastro(raiz.transform, 2, matCasco, matKenney, malhasKenney, out GameObject bandeiraPirata, out GameObject bandeiraBranca, out Transform velaInteira, out Transform velaRasgada);
                 PontoFracoNavio pfLeme = MontarLeme(raiz.transform, 3, matCasco);
 
                 // 5. Prancha de abordagem (desligada até ficar Abordável)
                 PranchaAbordagem prancha = MontarPrancha(raiz.transform, matKenney, matDestaqueAbordagem, renderersAbordagem, marcadoresAbordagem);
 
-                // 6. Saque no convés (baú principal, barril e caixote — peças Kenney com colisores e IDs preservados)
+                // 6. Saque no convés (baú principal no tombadilho + barril e caixote no convés — IDs preservados)
                 ContainerSaqueNavio bau = MontarBau(raiz.transform, matKenney, malhasKenney);
-                ContainerSaqueNavio barril = MontarPropSaque(raiz.transform, "BarrilNavio", "barril", matKenney, new Vector3(-1.35f, 1.60f, -4.25f), 0f, new Vector3(0.72f, 0.84f, 0.72f), "barrel");
-                ContainerSaqueNavio caixote = MontarPropSaque(raiz.transform, "CaixoteNavio", "caixote", matKenney, new Vector3(1.25f, 1.60f, -4.15f), 16f, new Vector3(0.80f, 0.78f, 0.80f), "crate");
+                bau.transform.localPosition = new Vector3(0f, YTombadilhoNavio, -4.30f);
+                ContainerSaqueNavio barril = MontarPropSaque(raiz.transform, "BarrilNavio", "barril", matKenney, new Vector3(-1.50f, YConvesNavio, -1.25f), 0f, new Vector3(0.72f, 0.84f, 0.72f), "barrel");
+                ContainerSaqueNavio caixote = MontarPropSaque(raiz.transform, "CaixoteNavio", "caixote", matKenney, new Vector3(1.50f, YConvesNavio, -1.25f), 16f, new Vector3(0.80f, 0.78f, 0.80f), "crate");
 
-                // 7. Acabamentos decorativos Kenney Tier 1 (sem colisores, sem luzes)
-                MontarDecoracaoTier1(raiz.transform, matKenney);
+                // 7. Acabamentos decorativos Kenney + A7 KayKit (HalloweenBits + MedievalHexagon) + tochas de parede.
+                var excluirSubarvores = new List<Transform>(8)
+                {
+                    prancha.transform,
+                    bandeiraPirata.transform,
+                    bandeiraBranca.transform,
+                    velaInteira,
+                    velaRasgada,
+                };
+                MontarDecoracaoTier1(raiz.transform, matKenney, matKayKit, excluirSubarvores);
 
                 // M5-01: combina casco e peças decorativas fixas por material (mantendo pontos fracos, canhões,
-                // prancha, escadas de abordagem, containers, velas e bandeiras de rendição separados).
+                // prancha, escadas de abordagem, containers, velas, bandeiras de rendição e tochas separados).
                 CombinadorIlha.CombinarNavio(
                     raiz,
                     PastaModelosCombinados,
                     "NavioT1",
-                    excluirSubarvores: new[] { prancha.transform, bandeiraPirata.transform, bandeiraBranca.transform, velaInteira, velaRasgada },
+                    excluirSubarvores: excluirSubarvores,
                     excluirRenderers: renderersAbordagem);
 
                 navio.ConfigurarPrefab(
@@ -596,7 +643,7 @@ namespace Jogo.Ferramentas
         {
             var obj = new GameObject("Leme");
             obj.transform.SetParent(pai, false);
-            obj.transform.localPosition = new Vector3(0f, 0f, -6.22f);
+            obj.transform.localPosition = new Vector3(0f, 0f, -4.85f);
 
             GameObject inteiro = InstanciarFbxOuPlaceholder("NavioPequeno_Leme", mat, new Vector3(0.35f, 2.20f, 1.00f));
             inteiro.name = "Inteiro";
@@ -752,6 +799,19 @@ namespace Jogo.Ferramentas
             obj.transform.SetParent(pai, false);
             var caixa = obj.AddComponent<BoxCollider>();
             caixa.center = centro;
+            caixa.size = tamanho;
+            caixa.enabled = false; // PlataformaNavio lê só a geometria (sem física)
+            return caixa;
+        }
+
+        private static BoxCollider CriarRampaDesligada(Transform pai, string nome, Vector3 posLocal, float inclinacaoXGraus, Vector3 tamanho)
+        {
+            var obj = new GameObject(nome);
+            obj.transform.SetParent(pai, false);
+            obj.transform.localPosition = posLocal;
+            obj.transform.localRotation = Quaternion.Euler(inclinacaoXGraus, 0f, 0f); // +X inclina a frente (+Z) para baixo
+            var caixa = obj.AddComponent<BoxCollider>();
+            caixa.center = Vector3.zero;
             caixa.size = tamanho;
             caixa.enabled = false; // PlataformaNavio lê só a geometria (sem física)
             return caixa;
