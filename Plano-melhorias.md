@@ -310,7 +310,7 @@
 
 ### M6 — Balanceamento e Polimento de Ritmo de Campanha
 
-- [ ] **M6-01 — Auditoria matemática da curva de XP, economia e combate**
+- [x] **M6-01 — Auditoria matemática da curva de XP, economia e combate**
   - **Problema provável / o que olhar:** O teto de XP por janela de 10 minutos (ConfigProgressao) pode frear demais um jogador ativo ou deixar níveis 12–20 arrastados; custo de pólvora/cartuchos de sinalizador pode travar o evento dos aviões e o Final (que exige 3 sinalizadores); dano dos canhões Tier 2 pode destruir a jangada mais rápido do que o jogador consegue reagir.
   - **Melhoria técnica:** Criar um teste de simulação determinística em Jogo.Testes (sem cena) que projeta ganho de XP, consumo de fome/sede/calor, tempo até nível 20, economia de cartuchos de sinalizador (produção na Caverna + saque de navios vs. gasto em aviões + Final) e TTK (tempo para matar) de cada arma contra tubarão, navio Tier 1 e Tier 2; calibrar Balanceamento e ConfigProgressao com base nos gargalos encontrados.
   - **Critério de pronto (medível):** Teste de simulação em testar.ps1 validando: progressão coerente do nível 1 ao 20 sem parede de grind, saldo positivo de munição de sinalizador antes do Final, e provar-combate.ps1 / provar-navio.ps1 -Tier 1|2 dentro das faixas-alvo de tempo.

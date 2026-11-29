@@ -253,8 +253,8 @@ Cada atividade pede o que a outra dá. É isso que faz o jogador querer "só mai
 ## 5. Progressão: níveis e XP
 
 **Curva (inicial, ajustável no ScriptableObject):**
-- Para passar do nível *n* ao *n+1*: **80 + 40·n XP**.
-- Nível máximo: 20. Total até o 20: cerca de 9.100 XP.
+- Para passar do nível *n* ao *n+1*: **60 + 100·n XP** (calibrado no M6-01, 29/11/2026; antes 80 + 40·n, que dava o nível 20 em 3–5 h na simulação).
+- Nível máximo: 20. Total até o 20: 20.140 XP.
 - Alvo: chegar ao 20 entre 12 e 18 horas de jogo.
 
 **Fontes de XP:**
@@ -265,7 +265,7 @@ Cada atividade pede o que a outra dá. É isso que faz o jogador querer "só mai
 | Peixe pescado | 3 | no máx. 45 XP a cada 10 min |
 | Fabricar uma receita **pela primeira vez** | 20 | uma vez por receita |
 | Construir uma peça | 2 | no máx. 40 XP a cada 10 min |
-| Espantar o tubarão / matar o tubarão | 25 / 60 | — |
+| Espantar o tubarão / matar o tubarão | 25 / 60 | espantar: no máx. 50 XP a cada 10 min (M6-01) |
 | Descobrir uma ilha (pisar nela) | 100 | uma vez por ilha |
 | Resolver um puzzle | 75 a 200 (definido no puzzle) | uma vez por puzzle |
 | Achar um colecionável | 30 | uma vez por item |

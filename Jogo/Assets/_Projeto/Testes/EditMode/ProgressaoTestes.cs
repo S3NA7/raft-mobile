@@ -24,18 +24,18 @@ namespace Jogo.Testes
         }
 
         [Test]
-        public void CurvaDeXP_Segue80Mais40N_ETotalAte20BateComGDD()
+        public void CurvaDeXP_Segue60Mais100N_ETotalAte20()
         {
             var logica = new LogicaProgressao(config, new DadosProgressao());
 
-            Assert.AreEqual(120, logica.XPParaProximoNivel(1), "nível 1 -> 2: 80 + 40*1");
-            Assert.AreEqual(160, logica.XPParaProximoNivel(2), "nível 2 -> 3: 80 + 40*2");
-            Assert.AreEqual(400, logica.XPParaProximoNivel(8), "nível 8 -> 9: 80 + 40*8");
-            Assert.AreEqual(840, logica.XPParaProximoNivel(19), "nível 19 -> 20: 80 + 40*19");
+            Assert.AreEqual(160, logica.XPParaProximoNivel(1), "nível 1 -> 2: 60 + 100*1");
+            Assert.AreEqual(260, logica.XPParaProximoNivel(2), "nível 2 -> 3: 60 + 100*2");
+            Assert.AreEqual(860, logica.XPParaProximoNivel(8), "nível 8 -> 9: 60 + 100*8");
+            Assert.AreEqual(1960, logica.XPParaProximoNivel(19), "nível 19 -> 20: 60 + 100*19");
             Assert.AreEqual(0, logica.XPParaProximoNivel(20), "nível máximo não pede mais XP");
 
-            // Soma de n=1..19 de (80 + 40n) = 19 * (120 + 840) / 2 = 9.120 XP (GDD: "cerca de 9.100 XP").
-            Assert.AreEqual(9120, logica.XPTotalAteMaximo());
+            // M6-01: soma de n=1..19 de (60 + 100n) = 19 * (160 + 1960) / 2 = 20.140 XP.
+            Assert.AreEqual(20140, logica.XPTotalAteMaximo());
         }
 
         [Test]
@@ -119,17 +119,17 @@ namespace Jogo.Testes
             var logica = new LogicaProgressao(config, dados);
             var liberados = new List<DesbloqueioNivel>();
 
-            // Nível 1->2 = 120, 2->3 = 160, 3->4 = 200, 4->5 = 240. Total até nível 5 = 720 XP.
-            // Dando 800 XP no nível 1: chega ao nível 5 com 80 XP de resto e libera Savana (3) e Avião T1 (5).
-            ResultadoGanhoXP r = logica.GanharXP(FontesXP.NavioTier3, 800, 100d, novosDesbloqueios: liberados);
+            // Nível 1->2 = 160, 2->3 = 260, 3->4 = 360, 4->5 = 460. Total até nível 5 = 1.240 XP.
+            // Dando 1.300 XP no nível 1: chega ao nível 5 com 60 XP de resto e libera Savana (3) e Avião T1 (5).
+            ResultadoGanhoXP r = logica.GanharXP(FontesXP.NavioTier3, 1300, 100d, novosDesbloqueios: liberados);
 
-            Assert.AreEqual(800, r.xpConcedido);
+            Assert.AreEqual(1300, r.xpConcedido);
             Assert.AreEqual(1, r.nivelAnterior);
             Assert.AreEqual(5, r.nivelAtual);
             Assert.IsTrue(r.SubiuDeNivel);
             Assert.AreEqual(5, logica.Nivel);
-            Assert.AreEqual(80, logica.XP);
-            Assert.AreEqual(80f / 280f, logica.FracaoNivel, 1e-5f);
+            Assert.AreEqual(60, logica.XP);
+            Assert.AreEqual(60f / 560f, logica.FracaoNivel, 1e-5f);
 
             Assert.AreEqual(2, liberados.Count);
             Assert.AreEqual(DesbloqueiosProgressao.IlhaSavana, liberados[0].id);
@@ -176,9 +176,9 @@ namespace Jogo.Testes
             EstadoJogo carregado = JsonUtility.FromJson<EstadoJogo>(json);
             var logicaDepois = new LogicaProgressao(config, carregado.progressao);
 
-            // 60 + 20 + 100 = 180 XP -> nível 2 com 60 XP de resto.
+            // 60 + 20 + 100 = 180 XP -> nível 2 (custa 160) com 20 XP de resto.
             Assert.AreEqual(2, logicaDepois.Nivel);
-            Assert.AreEqual(60, logicaDepois.XP);
+            Assert.AreEqual(20, logicaDepois.XP);
             Assert.AreEqual(0, logicaDepois.GanharXP(FontesXP.Gancho, 5, 100d).xpConcedido, "teto do gancho continua valendo");
             Assert.AreEqual(0, logicaDepois.GanharXP(FontesXP.Fabricar, 20, 100d, idUnico: "vara").xpConcedido, "receita já premiada não repete");
             Assert.AreEqual(5, logicaDepois.GanharXP(FontesXP.Gancho, 5, 650d).xpConcedido, "janela vira depois de 600 s");
@@ -187,8 +187,8 @@ namespace Jogo.Testes
         [Test]
         public void ConfigPadrao_TemTodasFontesEDesbloqueiosComTextosNaTabela()
         {
-            Assert.AreEqual(80, config.xpBase);
-            Assert.AreEqual(40, config.xpPorNivel);
+            Assert.AreEqual(60, config.xpBase);
+            Assert.AreEqual(100, config.xpPorNivel);
             Assert.AreEqual(20, config.nivelMaximo);
             Assert.AreEqual(600d, config.duracaoJanelaSegundos, 1e-9);
 
@@ -200,6 +200,7 @@ namespace Jogo.Testes
             Assert.AreEqual(2, config.XPPadrao(FontesXP.Construir));
             Assert.AreEqual(40, config.TetoPorJanela(FontesXP.Construir));
             Assert.AreEqual(25, config.XPPadrao(FontesXP.TubaraoEspantar));
+            Assert.AreEqual(50, config.TetoPorJanela(FontesXP.TubaraoEspantar));
             Assert.AreEqual(60, config.XPPadrao(FontesXP.TubaraoMatar));
             Assert.AreEqual(100, config.XPPadrao(FontesXP.Ilha));
             Assert.AreEqual(30, config.XPPadrao(FontesXP.Colecionavel));

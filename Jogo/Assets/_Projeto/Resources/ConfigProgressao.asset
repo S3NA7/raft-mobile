@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a9ac7578a54a3b44089e0b3cf4864658, type: 3}
   m_Name: ConfigProgressao
   m_EditorClassIdentifier: Jogo.Core::Jogo.Progressao.ConfigProgressao
-  xpBase: 80
-  xpPorNivel: 40
+  xpBase: 60
+  xpPorNivel: 100
   nivelMaximo: 20
   duracaoJanelaSegundos: 600
   fontes:
@@ -31,7 +31,7 @@ MonoBehaviour:
     tetoPorJanela: 40
   - id: tubarao_espantar
     xpPadrao: 25
-    tetoPorJanela: 0
+    tetoPorJanela: 50
   - id: tubarao_matar
     xpPadrao: 60
     tetoPorJanela: 0

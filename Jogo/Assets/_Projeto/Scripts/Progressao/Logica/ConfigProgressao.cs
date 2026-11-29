@@ -83,8 +83,9 @@ namespace Jogo.Progressao
     public class ConfigProgressao : ScriptableObject
     {
         [Header("Curva de nível (xpBase + xpPorNivel * nivel)")]
-        [Min(1)] public int xpBase = 80;
-        [Min(0)] public int xpPorNivel = 40;
+        [Tooltip("M6-01: 60 + 100·n (total até o 20: 20.140 XP) — jogador médio chega ao 20 em ~12 h (GDD: 12–18 h).")]
+        [Min(1)] public int xpBase = 60;
+        [Min(0)] public int xpPorNivel = 100;
         [Min(1)] public int nivelMaximo = 20;
 
         [Header("Janela anti-grind")]
@@ -137,8 +138,8 @@ namespace Jogo.Progressao
         /// <summary>Preenche todos os campos com a tabela da seção 5 do GDD v1.1.</summary>
         public void AplicarPadroes()
         {
-            xpBase = 80;
-            xpPorNivel = 40;
+            xpBase = 60;     // M6-01 (antes 80 + 40·n: nível 20 em 3–5 h na simulação)
+            xpPorNivel = 100;
             nivelMaximo = 20;
             duracaoJanelaSegundos = 600d;
 
@@ -148,7 +149,7 @@ namespace Jogo.Progressao
                 new FonteXP(FontesXP.Pesca, 3, 45),
                 new FonteXP(FontesXP.Fabricar, 20, 0),
                 new FonteXP(FontesXP.Construir, 2, 40),
-                new FonteXP(FontesXP.TubaraoEspantar, 25, 0),
+                new FonteXP(FontesXP.TubaraoEspantar, 25, 50), // M6-01: o tubarão volta a cada ~2 min; sem teto virava a maior fonte de XP
                 new FonteXP(FontesXP.TubaraoMatar, 60, 0),
                 new FonteXP(FontesXP.Ilha, 100, 0),
                 new FonteXP(FontesXP.Puzzle, 100, 0),
