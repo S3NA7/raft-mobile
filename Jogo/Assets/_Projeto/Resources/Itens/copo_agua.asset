@@ -39,8 +39,8 @@ MonoBehaviour:
   acaoPrincipal: 0
   efeitos:
   - {fileID: -2487187625047262281}
-  prefabVisual: {fileID: 0}
-  icone: {fileID: 0}
+  prefabVisual: {fileID: 327032491196337078, guid: 696855ccec6a49340ab7d224bb79067a, type: 3}
+  icone: {fileID: 21300000, guid: c067f2527b06fec458ee90f4b50b4b29, type: 3}
   fome: 0
   sede: 40
   sobraAoUsar: copo

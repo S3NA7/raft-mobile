@@ -24,8 +24,8 @@ MonoBehaviour:
   ordemBarra: 40
   acaoPrincipal: 4
   efeitos: []
-  prefabVisual: {fileID: 6395168517399624826, guid: f4462ad5998ffed429be43f9017612f5, type: 3}
-  icone: {fileID: 21300000, guid: c22a3a8a28df6124481b87bdf31ab3ed, type: 3}
+  prefabVisual: {fileID: 3241025174801820731, guid: fed3e2c9643951d408b2a18f43e1d18c, type: 3}
+  icone: {fileID: 21300000, guid: f4b425a17bca29c42be8bc3a8b82726d, type: 3}
   fome: 0
   sede: 0
   sobraAoUsar: 

@@ -643,7 +643,9 @@ namespace Jogo.UI
             }
             else if (id == "pa")
             {
-                return EstiloUI.Icone("martelo");
+                // A7d: ícone próprio da pá (RenderizarIcones); o martelo fica só como reserva.
+                Sprite pa = tema != null ? tema.Icone("ic_pa") : null;
+                return pa != null ? pa : EstiloUI.Icone("martelo");
             }
             else if (id == "gancho" || id == "vara" || id == "lanca")
             {

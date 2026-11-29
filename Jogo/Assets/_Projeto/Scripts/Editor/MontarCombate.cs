@@ -18,13 +18,17 @@ namespace Jogo.Ferramentas
         private const string Recursos = "Assets/_Projeto/Resources/";
         private const string Pasta = Recursos + "Combate/";
         private const string Modelos = "Assets/_Projeto/Modelos/Combate/";
+        /// <summary>Armas e munições cujo visual (mão, chão e voo) vem do MontarItensMao (A7d).</summary>
+        private static readonly string[] IdsKayKit = { "espada_sucata", "arco", "besta", "flecha", "virote" };
         private static Material material;
 
         [MenuItem("Jogo/Combate E6/Montar armas, canhão e alvo", priority = 54)]
         public static void Montar()
         {
             if (Application.isPlaying) throw new InvalidOperationException("Saia do Play antes de montar o combate.");
-            string[] modelos = { "EspadaSucata", "Arco", "Besta", "Flecha", "Virote", "BalaCanhao", "CanhaoBase", "CanhaoTubo", "AlvoTreino" };
+            // A7d: espada, arco, besta, flecha e virote vêm dos pacotes KayKit (MontarItensMao); do Blender ficam
+            // só a bala, o canhão e o alvo de treino.
+            string[] modelos = { "BalaCanhao", "CanhaoBase", "CanhaoTubo", "AlvoTreino" };
             foreach (string nome in modelos)
                 if (!File.Exists(Modelos + nome + ".fbx")) throw new FileNotFoundException("Execute modelar_armas.py primeiro: " + nome);
             foreach (string p in new[] { Pasta, Pasta + "Armas", Pasta + "Projeteis", Pasta + "Visuais", Recursos + "Itens", Recursos + "Receitas", Recursos + "Audio", Recursos + "Modelos/Estacoes" }) Directory.CreateDirectory(p);
@@ -38,9 +42,10 @@ namespace Jogo.Ferramentas
                 importador.materialImportMode = ModelImporterMaterialImportMode.None;
                 importador.SaveAndReimport();
             }
-            var espada = Visual("EspadaSucata", "espada_sucata");
-            var arco = Visual("Arco", "arco"); var besta = Visual("Besta", "besta");
-            var flecha = Visual("Flecha", "flecha"); var virote = Visual("Virote", "virote"); var bala = Visual("BalaCanhao", "bala_canhao");
+            var kaykit = MontarItensMao.GarantirPrefabs(IdsKayKit);
+            var espada = kaykit["espada_sucata"];
+            var arco = kaykit["arco"]; var besta = kaykit["besta"];
+            var flecha = kaykit["flecha"]; var virote = kaykit["virote"]; var bala = Visual("BalaCanhao", "bala_canhao");
             var canhao = Canhao();
             var config = Asset<ConfiguracaoCombate>(Pasta + "Configuracao.asset", out _);
             config.prefabImpacto = Impacto(); config.prefabAlvoTeste = Alvo();
@@ -184,12 +189,19 @@ namespace Jogo.Ferramentas
             var lista = new List<Sprite>(tema.icones ?? Array.Empty<Sprite>());
             foreach (string id in new[] { "espada_sucata", "arco", "besta", "flecha", "virote", "bala_canhao", "canhao" })
             {
-                string caminho = Pasta + "Icones/ic_" + id + ".png";
+                // A7d: o ícone em silhueta do RenderizarIcones (UI/Icones/Itens) vale mais que o render colorido do Blender.
+                string caminho = RenderizarIcones.CaminhoIcone(id);
+                if (AssetImporter.GetAtPath(caminho) == null) caminho = Pasta + "Icones/ic_" + id + ".png";
                 var importador = AssetImporter.GetAtPath(caminho) as TextureImporter;
                 if (importador == null) throw new FileNotFoundException("Falta ícone gerado no Blender: " + caminho);
-                importador.textureType = TextureImporterType.Sprite; importador.spriteImportMode = SpriteImportMode.Single;
-                importador.alphaIsTransparency = true; importador.mipmapEnabled = false; importador.SaveAndReimport();
-                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(caminho);
+                // Também quando o PNG novo existe mas ainda não foi importado como sprite (geração interrompida).
+                if (caminho.StartsWith(Pasta, StringComparison.Ordinal) || importador.textureType != TextureImporterType.Sprite)
+                {
+                    importador.textureType = TextureImporterType.Sprite; importador.spriteImportMode = SpriteImportMode.Single;
+                    importador.alphaIsTransparency = true; importador.mipmapEnabled = false; importador.SaveAndReimport();
+                }
+                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(caminho)
+                    ?? throw new InvalidOperationException("Ícone sem sprite depois da importação: " + caminho);
                 lista.RemoveAll(s => s != null && s.name == sprite.name); lista.Add(sprite);
                 var item = AssetDatabase.LoadAssetAtPath<ItemDefinicao>(Recursos + "Itens/" + id + ".asset");
                 item.icone = sprite; EditorUtility.SetDirty(item);

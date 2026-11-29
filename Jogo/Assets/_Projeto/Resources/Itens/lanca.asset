@@ -25,7 +25,7 @@ MonoBehaviour:
   acaoPrincipal: 3
   efeitos:
   - {fileID: 6523870173972353837}
-  prefabVisual: {fileID: 0}
+  prefabVisual: {fileID: 9143809130119180380, guid: ecd1fe8b3e4ed334d978c6c5ddea1ce6, type: 3}
   icone: {fileID: 21300000, guid: a490eb5168c403b448404186259fe534, type: 3}
   fome: 0
   sede: 0

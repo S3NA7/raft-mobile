@@ -16,6 +16,9 @@ namespace Jogo.Jogador
         /// <summary>Ordem na barra. O id é o mesmo do item (o gancho não precisa de item).</summary>
         public static string[] Todas => BancoItens.Equipaveis;
 
+        /// <summary>Filho vazio dos prefabs de item (A7d, MontarItensMao) que marca onde a mão segura.</summary>
+        public const string NomePega = "Pega";
+
         [SerializeField] private GanchoJogador gancho;
         [SerializeField] private PescaJogador pesca;
         [SerializeField] private Transform mao;
@@ -40,7 +43,12 @@ namespace Jogo.Jogador
             }
             if (mao != null)
             {
-                foreach (string id in Todas) modelos[id] = FabricaVisual.CriarFerramenta(id, mao);
+                foreach (string id in Todas)
+                {
+                    GameObject modelo = FabricaVisual.CriarFerramenta(id, mao);
+                    EncaixarNaMao(modelo);
+                    modelos[id] = modelo;
+                }
             }
             AtualizarModelo();
             Combate = GetComponent<Jogo.Combate.Arma>() ?? gameObject.AddComponent<Jogo.Combate.Arma>();
@@ -92,6 +100,36 @@ namespace Jogo.Jogador
                 if (visivel && Acao == AcaoPrincipal.Gancho && gancho != null && gancho.Fora) visivel = false;
                 if (par.Value.activeSelf != visivel) par.Value.SetActive(visivel);
             }
+        }
+
+        /// <summary>
+        /// A7d: os prefabs de item ficam na pose do chão e trazem o filho "Pega" (origem = onde a mão segura,
+        /// +Y = cabeça da ferramenta, escala = multiplicador da escala da mão). A raiz é reposicionada uma vez,
+        /// no Awake, para a Pega cair na origem de Mao com o giro e a escala que a FabricaVisual já deu, o mesmo
+        /// encaixe que os braços usam. Sem Pega (gancho, vara, pistola, tocha), nada muda.
+        /// </summary>
+        private static void EncaixarNaMao(GameObject modelo)
+        {
+            if (modelo == null) return;
+            Transform raiz = modelo.transform;
+            Transform pega = raiz.Find(NomePega);
+            if (pega == null) return;
+            CalcularEncaixe(raiz.localRotation, raiz.localScale.x, pega.localPosition, pega.localRotation, pega.localScale.x,
+                out Vector3 posicao, out Quaternion giro, out float escala);
+            raiz.localScale = Vector3.one * escala;
+            raiz.SetLocalPositionAndRotation(posicao, giro);
+        }
+
+        /// <summary>
+        /// Conta pura do encaixe (testada em ItensMaoTestes): pose local da raiz para que a Pega (pose dada no
+        /// espaço da raiz) fique na origem do encaixe com o giro <paramref name="giroMao"/>.
+        /// </summary>
+        public static void CalcularEncaixe(Quaternion giroMao, float escalaMao, Vector3 posicaoPega, Quaternion giroPega,
+            float escalaPega, out Vector3 posicao, out Quaternion giro, out float escala)
+        {
+            escala = escalaMao * escalaPega;
+            giro = giroMao * Quaternion.Inverse(giroPega);
+            posicao = -(giro * (posicaoPega * escala));
         }
 
         /// <summary>Só guarda o visual durante a braçada; seleção, carga e pontos da arma permanecem intactos.</summary>

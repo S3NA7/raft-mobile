@@ -27,6 +27,39 @@ MonoBehaviour:
   duracaoReviver: 1.5
   duracaoPiscada: 0.16
   corPiscada: {r: 1, g: 0.55, b: 0.4, a: 1}
+  fatorDuracaoPiscada: 1.125
+  clareamentoPiscada: 0.7
+  intensidadePiscada: 1.4
+  fracaoPicoPiscada: 0.45
+  particulasImpacto: 6
+  particulasImpactoForte: 10
+  vidaParticulaImpacto: 0.24
+  tamanhoParticulaImpacto: 0.055
+  vibracaoAcertoMs: 15
+  vibracaoForteMs: 30
+  intervaloVibracao: 0.12
+  fracaoConeCentral: 0.5
+  velocidadeOlharReduzAssistencia: 180
+  assistenciaMinimaArrasto: 0.35
+  suavizacaoAssistencia: 16
+  retornoCorpoACorpo:
+    impulsoMao: {x: 0.08, y: 0.04, z: -1.2}
+    giroMao: {x: -20, y: 12, z: -8}
+    intensidadeCamera: 0.34
+    duracaoCamera: 0.13
+    frequenciaCamera: 32
+  retornoDistancia:
+    impulsoMao: {x: 0, y: 0.06, z: -1.1}
+    giroMao: {x: -28, y: 5, z: -4}
+    intensidadeCamera: 0.16
+    duracaoCamera: 0.1
+    frequenciaCamera: 38
+  retornoCanhao:
+    impulsoMao: {x: 0, y: 0.1, z: -2}
+    giroMao: {x: -45, y: 8, z: -10}
+    intensidadeCamera: 0.52
+    duracaoCamera: 0.21
+    frequenciaCamera: 24
   distanciaOperarCanhao: 3
   distanciaAlvoTeste: 40
   vidaAlvoTeste: 300
