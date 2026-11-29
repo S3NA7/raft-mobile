@@ -214,7 +214,9 @@ namespace Jogo.Qualidade
         }
 
         // E13: distância (m) a partir da qual as peças pequenas das ilhas somem, por perfil (0 = o mais alto).
-        private static readonly float[] DistanciaDetalhe = { 90f, 75f, 60f, 45f };
+        // Por perfil (0 Baixo, 1 Médio, 2 Alto). Estava invertido (o Baixo via detalhe até 90 m e o Alto só até 60 m;
+        // achado no M5-01).
+        private static readonly float[] DistanciaDetalhe = { 45f, 60f, 90f };
         private readonly float[] distanciasCamadas = new float[32];
 
         private void AjustarCamera()

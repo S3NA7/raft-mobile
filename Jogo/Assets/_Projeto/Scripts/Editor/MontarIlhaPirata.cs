@@ -45,6 +45,7 @@ namespace Jogo.Ferramentas
         public const string CaminhoCena = Raiz + "/Cenas/Ilha_Pirata.unity";
         private const string PastaModelosFbx = Raiz + "/Modelos/IlhaPirata";
         private const string PastaModelosAssados = PastaModelosFbx + "/Assados";
+        private const string PastaModelosCombinados = PastaModelosFbx + "/Combinados";
         private const string PastaPrefabs = Raiz + "/Resources/Modelos/IlhaPirata";
         private const string PastaMateriais = Raiz + "/Materiais/IlhaPirata";
         private const string PastaItens = Raiz + "/Resources/Itens";
@@ -176,9 +177,9 @@ namespace Jogo.Ferramentas
             GarantirPasta(PastaReceitas);
             GarantirPasta(PastaBiomas);
 
-            // 1. Materiais compartilhados (4 materiais Jogo/Toon de superfície: Terreno, CorDeVertice, KayKit_Pirata, Kenney_pirate-kit + AlgaPirata submersa)
+            // 1. Materiais compartilhados (exatamente 4 materiais Jogo/Toon na ilha: CorDeVertice [terreno + rochas/corais], KayKit_Pirata, Kenney_pirate-kit, AlgaPirata)
             Material matCorVertice = ObterMaterialCorDeVertice(shaderToon);
-            Material matTerreno = ObterMaterialTerreno(shaderToon);
+            ObterMaterialTerreno(shaderToon);
             Material matAlga = ObterMaterialAlga(shaderToon);
             Material matKayKit = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesCC0.CaminhoMatKayKitPirata);
             if (matKayKit == null)
@@ -214,8 +215,8 @@ namespace Jogo.Ferramentas
 
             AssetDatabase.SaveAssets();
 
-            // 6. Cena aditiva Ilha_Pirata.unity
-            MontarCenaAditiva(matTerreno, matAlga, matBrilho);
+            // 6. Cena aditiva Ilha_Pirata.unity (usa CorDeVertice no terreno para manter ≤ 4 materiais Jogo/Toon na ilha)
+            MontarCenaAditiva(matCorVertice, matAlga, matBrilho);
 
             // 7. Build Settings (preservando as cenas já existentes)
             AdicionarCenaNaBuild(CaminhoCena);
@@ -1301,7 +1302,7 @@ namespace Jogo.Ferramentas
             RenderSettings.fog = false;
 
             Mesh malhaTerreno = AssetDatabase.LoadAssetAtPath<Mesh>(GerarTerrenoPirata.CaminhoAssetMalha);
-            matTerreno = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatTerreno);
+            matTerreno = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatCorVertice);
             matAlga = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatAlga);
             matBrilho = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatBrilho);
 
@@ -1343,6 +1344,11 @@ namespace Jogo.Ferramentas
 
             MontarColecionaveis(loteColecionaveis, matBrilho);
             MontarRecursos(loteRecursos);
+
+            // M5-01: combina malhas estáticas não-interativas por setor 40×40 m e material (detalhes na camada 8 sem sombra;
+            // algas com _ONDULAR, puzzles, diário, baú submerso, colecionáveis e recursos permanecem separados).
+            CombinadorIlha.CombinarIlha(raizObj, PastaModelosCombinados, "Pirata", tamanhoSetor: 40f);
+            CombinadorIlha.DesligarSombraEmPropsPequenosFora(raizObj, limiteTamanho: 1.6f);
 
             // Validação: zero Static, exatamente 1 MeshCollider (só Terreno_Pirata) e ≤ 60.000 triângulos.
             ValidarELimparCena(raizObj, out int triangulosTotais, out int meshColliders);
@@ -2243,17 +2249,24 @@ namespace Jogo.Ferramentas
                 go.isStatic = false;
                 GameObjectUtility.SetStaticEditorFlags(go, 0);
 
-                var filtro = go.GetComponent<MeshFilter>();
-                if (filtro != null && filtro.sharedMesh != null)
-                    triangulos += filtro.sharedMesh.triangles.Length / 3;
-
                 var renderer = go.GetComponent<MeshRenderer>();
-                if (renderer != null && renderer.sharedMaterials != null)
+                var filtro = go.GetComponent<MeshFilter>();
+                if (renderer != null && renderer.enabled)
                 {
-                    foreach (Material m in renderer.sharedMaterials)
+                    if (filtro != null && filtro.sharedMesh != null)
                     {
-                        if (m != null && m.shader != null && m.shader.name == "Jogo/Toon")
-                            materiaisToon.Add(m);
+                        Mesh m = filtro.sharedMesh;
+                        for (int s = 0; s < m.subMeshCount; s++)
+                            triangulos += (int)(m.GetIndexCount(s) / 3);
+                    }
+
+                    if (renderer.sharedMaterials != null)
+                    {
+                        foreach (Material m in renderer.sharedMaterials)
+                        {
+                            if (m != null && m.shader != null && m.shader.name == "Jogo/Toon")
+                                materiaisToon.Add(m);
+                        }
                     }
                 }
 
@@ -2272,7 +2285,10 @@ namespace Jogo.Ferramentas
                 }
             }
 
-            Debug.Log($"{Marca} Materiais Jogo/Toon na cena: {materiaisToon.Count} (4 superfície + AlgaPirata submersa).");
+            if (materiaisToon.Count > 4)
+                Debug.LogWarning($"{Marca} Atenção: cena usa {materiaisToon.Count} materiais Jogo/Toon (limite 4).");
+            else
+                Debug.Log($"{Marca} Materiais Jogo/Toon na cena: {materiaisToon.Count}/4.");
 
             if (triangulos > LimiteTriangulos)
                 Debug.LogWarning($"{Marca} Atenção: cena passou do orçamento de {LimiteTriangulos} triângulos ({triangulos}).");
@@ -2434,6 +2450,7 @@ namespace Jogo.Ferramentas
             mat.SetTexture("_BaseMap", null);
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Suavidade", 0.12f);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -2450,6 +2467,7 @@ namespace Jogo.Ferramentas
             mat.SetTexture("_BaseMap", null);
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Suavidade", 0.08f);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -2473,6 +2491,7 @@ namespace Jogo.Ferramentas
             mat.SetFloat("_OndulacaoFrequencia", 2.4f);
             mat.SetFloat("_OndulacaoIntensidade", 1.15f);
             mat.SetFloat("_OndulacaoFase", 0f);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }

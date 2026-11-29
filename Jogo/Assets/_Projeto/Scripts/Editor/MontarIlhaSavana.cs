@@ -37,6 +37,7 @@ namespace Jogo.Ferramentas
         public const string CaminhoCena = Raiz + "/Cenas/Ilha_Savana.unity";
         private const string PastaModelosFbx = Raiz + "/Modelos/Savana";
         private const string PastaModelosAssados = PastaModelosFbx + "/Assados";
+        private const string PastaModelosCombinados = PastaModelosFbx + "/Combinados";
         private const string PastaModelosCeuFbx = Raiz + "/Modelos/Ceu";
         private const string PastaPrefabs = Raiz + "/Resources/Modelos/Savana";
         private const string PastaMateriais = Raiz + "/Materiais/Savana";
@@ -94,16 +95,16 @@ namespace Jogo.Ferramentas
             new SpecFbx("Rocha_B", TipoColisorPrefab.CaixaAjustada),
             new SpecFbx("Rocha_C", TipoColisorPrefab.CaixaAjustada),
             new SpecFbx("Totem", TipoColisorPrefab.CaixaTotem),
-            new SpecFbx("PedraSimbolo_Sol", TipoColisorPrefab.Nenhum),
-            new SpecFbx("PedraSimbolo_Lua", TipoColisorPrefab.Nenhum),
-            new SpecFbx("PedraSimbolo_Onda", TipoColisorPrefab.Nenhum),
+            new SpecFbx("PedraSimbolo_Sol", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("PedraSimbolo_Lua", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("PedraSimbolo_Onda", TipoColisorPrefab.Nenhum, sombra: false),
             new SpecFbx("PinturaRupestre", TipoColisorPrefab.CaixaPintura),
             new SpecFbx("MonteDeTerra", TipoColisorPrefab.CaixaMonte),
             new SpecFbx("Bau_Base", TipoColisorPrefab.CaixaBau),
-            new SpecFbx("Bau_Tampa", TipoColisorPrefab.Nenhum),
-            new SpecFbx("Pa", TipoColisorPrefab.Nenhum),
-            new SpecFbx("Tocha", TipoColisorPrefab.Nenhum),
-            new SpecFbx("FrutaSeca", TipoColisorPrefab.Nenhum),
+            new SpecFbx("Bau_Tampa", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("Pa", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("Tocha", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("FrutaSeca", TipoColisorPrefab.Nenhum, sombra: false),
         };
 
         [MenuItem("Jogo/Montar Ilha Savana (E5)", priority = 53)]
@@ -299,14 +300,14 @@ namespace Jogo.Ferramentas
                     case "Pa":
                         CriarPrefabCC0ComMaterial(
                             ImportarPacotesCC0.CaminhoFbxKenneySurvival("tool-shovel"),
-                            "Pa", matSurvival, maiorDimensaoAlvo: 1.15f, comColisor: false, sombra: true);
+                            "Pa", matSurvival, maiorDimensaoAlvo: 1.15f, comColisor: false, sombra: false);
                         feitos++;
                         continue;
 
                     case "Tocha":
                         CriarPrefabCC0ComMaterial(
                             ImportarPacotesCC0.CaminhoFbxDungeon("torch"),
-                            "Tocha", matKayKit, maiorDimensaoAlvo: 0.72f, comColisor: false, sombra: true);
+                            "Tocha", matKayKit, maiorDimensaoAlvo: 0.72f, comColisor: false, sombra: false);
                         feitos++;
                         continue;
                 }
@@ -1269,6 +1270,10 @@ namespace Jogo.Ferramentas
             MontarColecionaveis(loteColecionaveis, matBrilho);
             MontarRecursos(loteRecursos, posBaobas, posArvoresSecas);
 
+            // M5-01: combina malhas estáticas não-interativas por setor 40×40 m e material (detalhes na camada 8 sem sombra).
+            CombinadorIlha.CombinarIlha(raizObj, PastaModelosCombinados, "Savana", tamanhoSetor: 40f);
+            CombinadorIlha.DesligarSombraEmPropsPequenosFora(raizObj, limiteTamanho: 1.6f);
+
             // Validação: zero Static, apenas 1 MeshCollider (no terreno) e orçamento ≤ 60.000 triângulos.
             ValidarELimparCena(raizObj, out int triangulosTotais, out int meshColliders);
 
@@ -1907,17 +1912,24 @@ namespace Jogo.Ferramentas
                 go.isStatic = false;
                 GameObjectUtility.SetStaticEditorFlags(go, 0);
 
-                var filtro = go.GetComponent<MeshFilter>();
-                if (filtro != null && filtro.sharedMesh != null)
-                    triangulos += filtro.sharedMesh.triangles.Length / 3;
-
                 var renderer = go.GetComponent<MeshRenderer>();
-                if (renderer != null && renderer.sharedMaterials != null)
+                var filtro = go.GetComponent<MeshFilter>();
+                if (renderer != null && renderer.enabled)
                 {
-                    foreach (Material m in renderer.sharedMaterials)
+                    if (filtro != null && filtro.sharedMesh != null)
                     {
-                        if (m != null && m.shader != null && m.shader.name == "Jogo/Toon")
-                            materiaisToon.Add(m);
+                        Mesh m = filtro.sharedMesh;
+                        for (int s = 0; s < m.subMeshCount; s++)
+                            triangulos += (int)(m.GetIndexCount(s) / 3);
+                    }
+
+                    if (renderer.sharedMaterials != null)
+                    {
+                        foreach (Material m in renderer.sharedMaterials)
+                        {
+                            if (m != null && m.shader != null && m.shader.name == "Jogo/Toon")
+                                materiaisToon.Add(m);
+                        }
                     }
                 }
 
@@ -2085,6 +2097,7 @@ namespace Jogo.Ferramentas
             mat.SetTexture("_BaseMap", null);
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Suavidade", 0.12f);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -2101,6 +2114,7 @@ namespace Jogo.Ferramentas
             mat.SetTexture("_BaseMap", null);
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Suavidade", 0.08f);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }

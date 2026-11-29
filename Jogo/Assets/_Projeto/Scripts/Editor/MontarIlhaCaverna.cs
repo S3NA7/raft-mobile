@@ -44,6 +44,7 @@ namespace Jogo.Ferramentas
         public const string CaminhoCena = Raiz + "/Cenas/Ilha_Caverna.unity";
         private const string PastaModelosFbx = Raiz + "/Modelos/Caverna";
         private const string PastaModelosAssados = PastaModelosFbx + "/Assados";
+        private const string PastaModelosCombinados = PastaModelosFbx + "/Combinados";
         private const string PastaTexturas = Raiz + "/Texturas/Caverna";
         private const string PastaModelosSavanaFbx = Raiz + "/Modelos/Savana";
         private const string PastaPrefabs = Raiz + "/Resources/Modelos/Caverna";
@@ -131,12 +132,12 @@ namespace Jogo.Ferramentas
             new SpecFbx("Cristal_B", TipoColisorPrefab.Nenhum, TipoEmissivoPrefab.Cristal, sombra: false),
             new SpecFbx("Cogumelo_A", TipoColisorPrefab.Nenhum, TipoEmissivoPrefab.Cogumelo, sombra: false),
             new SpecFbx("Cogumelo_B", TipoColisorPrefab.Nenhum, TipoEmissivoPrefab.Cogumelo, sombra: false),
-            new SpecFbx("MinerioFerro", TipoColisorPrefab.Nenhum),
-            new SpecFbx("MinerioCobre", TipoColisorPrefab.Nenhum),
-            new SpecFbx("PedraSalitre", TipoColisorPrefab.Nenhum),
+            new SpecFbx("MinerioFerro", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("MinerioCobre", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("PedraSalitre", TipoColisorPrefab.Nenhum, sombra: false),
             new SpecFbx("Braseiro", TipoColisorPrefab.CaixaBraseiro),
-            new SpecFbx("Engrenagem_Grande", TipoColisorPrefab.Nenhum),
-            new SpecFbx("Engrenagem_Pequena", TipoColisorPrefab.Nenhum),
+            new SpecFbx("Engrenagem_Grande", TipoColisorPrefab.Nenhum, sombra: false),
+            new SpecFbx("Engrenagem_Pequena", TipoColisorPrefab.Nenhum, sombra: false),
             new SpecFbx("Mecanismo", TipoColisorPrefab.CaixaMecanismo),
             new SpecFbx("Portao", TipoColisorPrefab.FolhaPortao),
             new SpecFbx("Portao_Moldura", TipoColisorPrefab.MolduraPortao),
@@ -327,7 +328,7 @@ namespace Jogo.Ferramentas
                         CriarPrefabMalhaAssadaCaverna(ImportarPacotesCC0.CaminhoFbxResourceBits("Iron_Nugget_Large"),
                             "MinerioFerro", tamanhoAlvo: 0.92f,
                             CorLinear(0x46, 0x4E, 0x58), CorLinear(0x7A, 0x84, 0x90), CorLinear(0xB4, 0xBE, 0xCA),
-                            semente: 877, matCorVertice, TipoColisorPrefab.Nenhum, sombra: true);
+                            semente: 877, matCorVertice, TipoColisorPrefab.Nenhum, sombra: false);
                         feitos++;
                         continue;
 
@@ -335,7 +336,7 @@ namespace Jogo.Ferramentas
                         CriarPrefabMalhaAssadaCaverna(ImportarPacotesCC0.CaminhoFbxResourceBits("Copper_Nugget_Large"),
                             "MinerioCobre", tamanhoAlvo: 0.92f,
                             CorLinear(0x6C, 0x3A, 0x20), CorLinear(0xBE, 0x6A, 0x36), CorLinear(0xEC, 0x9C, 0x5C),
-                            semente: 881, matCorVertice, TipoColisorPrefab.Nenhum, sombra: true);
+                            semente: 881, matCorVertice, TipoColisorPrefab.Nenhum, sombra: false);
                         feitos++;
                         continue;
 
@@ -343,7 +344,7 @@ namespace Jogo.Ferramentas
                         CriarPrefabMalhaAssadaCaverna(ImportarPacotesCC0.CaminhoFbxResourceBits("Stone_Chunks_Small"),
                             "PedraSalitre", tamanhoAlvo: 0.85f,
                             CorLinear(0x9C, 0x95, 0x7A), CorLinear(0xD8, 0xD2, 0xB4), CorLinear(0xF5, 0xF2, 0xDC),
-                            semente: 883, matCorVertice, TipoColisorPrefab.Nenhum, sombra: true);
+                            semente: 883, matCorVertice, TipoColisorPrefab.Nenhum, sombra: false);
                         feitos++;
                         continue;
 
@@ -1666,6 +1667,11 @@ namespace Jogo.Ferramentas
             // M1-07: assa luz quente âmbar com queda suave (4,3 m) na cor de vértice das rochas, pórtico e chão perto de cada tocha.
             int malhasIluminadas = AssarLuzQuenteTochasNaCena(raiz, pontosLuzTochas);
 
+            // M5-01: combina malhas estáticas não-interativas (já com luz quente assada) por setor 40×40 m e material
+            // (detalhes na camada 8 sem sombra; tochas, halos, puzzles e coletáveis permanecem separados).
+            CombinadorIlha.CombinarIlha(raizObj, PastaModelosCombinados, "Caverna", tamanhoSetor: 40f);
+            CombinadorIlha.DesligarSombraEmPropsPequenosFora(raizObj, limiteTamanho: 1.6f);
+
             // Validação: zero Static, zero Light, 1 MeshCollider de terreno (+ MeshCollider próprio do morro) e orçamento ≤ 60.000 triângulos.
             ValidarELimparCena(raizObj, out int triangulosTotais, out int meshCollidersTerreno, out int meshCollidersMorro,
                 out int materiaisToon, out int materiaisTotais);
@@ -2519,13 +2525,17 @@ namespace Jogo.Ferramentas
                     luzesRemovidas++;
                 }
 
-                var filtro = go.GetComponent<MeshFilter>();
-                if (filtro != null && filtro.sharedMesh != null)
-                    triangulos += filtro.sharedMesh.triangles.Length / 3;
-
                 var renderer = go.GetComponent<MeshRenderer>();
-                if (renderer != null)
+                var filtro = go.GetComponent<MeshFilter>();
+                if (renderer != null && renderer.enabled)
                 {
+                    if (filtro != null && filtro.sharedMesh != null)
+                    {
+                        Mesh m = filtro.sharedMesh;
+                        for (int s = 0; s < m.subMeshCount; s++)
+                            triangulos += (int)(m.GetIndexCount(s) / 3);
+                    }
+
                     Material[] mats = renderer.sharedMaterials;
                     for (int m = 0; m < mats.Length; m++)
                     {
@@ -2701,6 +2711,7 @@ namespace Jogo.Ferramentas
             mat.SetTexture("_BaseMap", null);
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Suavidade", 0.12f);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -2717,6 +2728,7 @@ namespace Jogo.Ferramentas
             mat.SetTexture("_BaseMap", null);
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Suavidade", 0.08f);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -2734,6 +2746,7 @@ namespace Jogo.Ferramentas
             mat.SetColor("_BaseColor", new Color(0.10f, 0.22f, 0.30f, 1f));
             mat.SetFloat("_Suavidade", 0.80f);
             mat.SetFloat("_BordaForca", 0.32f);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }

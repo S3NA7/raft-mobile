@@ -46,6 +46,7 @@ namespace Jogo.Ferramentas
         public const string CaminhoCena = Raiz + "/Cenas/Ilha_Vulcao.unity";
         private const string PastaModelosFbx = Raiz + "/Modelos/Vulcao";
         private const string PastaModelosAssados = PastaModelosFbx + "/Assados";
+        private const string PastaModelosCombinados = PastaModelosFbx + "/Combinados";
         private const string PastaPrefabs = Raiz + "/Resources/Modelos/Vulcao";
         private const string PastaMateriais = Raiz + "/Materiais/Vulcao";
         private const string PastaItens = Raiz + "/Resources/Itens";
@@ -120,9 +121,9 @@ namespace Jogo.Ferramentas
             new SpecFbx("RochaVulcanica_A",     TipoMaterialPrefab.MistoLavaVeio,     TipoColisorPrefab.CaixaAjustada,    sombra: true),
             new SpecFbx("RochaVulcanica_B",     TipoMaterialPrefab.MistoLavaVeio,     TipoColisorPrefab.CaixaAjustada,    sombra: true),
             new SpecFbx("RochaVulcanica_C",     TipoMaterialPrefab.MistoLavaVeio,     TipoColisorPrefab.CaixaAjustada,    sombra: true),
-            new SpecFbx("Obsidiana_A",          TipoMaterialPrefab.CorVertice,        TipoColisorPrefab.Nenhum,           sombra: true),
-            new SpecFbx("Obsidiana_B",          TipoMaterialPrefab.CorVertice,        TipoColisorPrefab.Nenhum,           sombra: true),
-            new SpecFbx("MinerioTitanio",       TipoMaterialPrefab.CorVertice,        TipoColisorPrefab.Nenhum,           sombra: true),
+            new SpecFbx("Obsidiana_A",          TipoMaterialPrefab.CorVertice,        TipoColisorPrefab.Nenhum,           sombra: false),
+            new SpecFbx("Obsidiana_B",          TipoMaterialPrefab.CorVertice,        TipoColisorPrefab.Nenhum,           sombra: false),
+            new SpecFbx("MinerioTitanio",       TipoMaterialPrefab.CorVertice,        TipoColisorPrefab.Nenhum,           sombra: false),
             new SpecFbx("Valvula",              TipoMaterialPrefab.CorVertice,        TipoColisorPrefab.CaixaValvula,     sombra: true),
             new SpecFbx("Valvula_Rosca",        TipoMaterialPrefab.CorVertice,        TipoColisorPrefab.Nenhum,           sombra: false),
             new SpecFbx("CanoVapor_Reto",       TipoMaterialPrefab.CorVertice,        TipoColisorPrefab.Nenhum,           sombra: true),
@@ -288,7 +289,7 @@ namespace Jogo.Ferramentas
                         CriarPrefabRecursoCC0Vulcao(ImportarPacotesCC0.CaminhoFbxResourceBits("Stone_Chunks_Large"),
                             "Obsidiana_A", tamanhoAlvo: 1.15f,
                             CorLinear(0x28, 0x24, 0x3A), CorLinear(0x46, 0x3E, 0x62), CorLinear(0x7E, 0x72, 0xA8),
-                            semente: 1103, matCorVertice, sombra: true);
+                            semente: 1103, matCorVertice, sombra: false);
                         feitos++;
                         continue;
 
@@ -296,7 +297,7 @@ namespace Jogo.Ferramentas
                         CriarPrefabRecursoCC0Vulcao(ImportarPacotesCC0.CaminhoFbxResourceBits("Stone_Chunks_Small"),
                             "Obsidiana_B", tamanhoAlvo: 0.92f,
                             CorLinear(0x26, 0x22, 0x38), CorLinear(0x44, 0x3C, 0x5E), CorLinear(0x7A, 0x6E, 0xA4),
-                            semente: 1109, matCorVertice, sombra: true);
+                            semente: 1109, matCorVertice, sombra: false);
                         feitos++;
                         continue;
 
@@ -304,7 +305,7 @@ namespace Jogo.Ferramentas
                         CriarPrefabRecursoCC0Vulcao(ImportarPacotesCC0.CaminhoFbxResourceBits("Silver_Nugget_Large"),
                             "MinerioTitanio", tamanhoAlvo: 0.98f,
                             CorLinear(0x5E, 0x6A, 0x78), CorLinear(0x9E, 0xAE, 0xC0), CorLinear(0xD8, 0xE6, 0xF4),
-                            semente: 1117, matCorVertice, sombra: true);
+                            semente: 1117, matCorVertice, sombra: false);
                         feitos++;
                         continue;
 
@@ -1604,6 +1605,11 @@ namespace Jogo.Ferramentas
             MontarColecionaveis(loteColecionaveis, matBrilho);
             MontarRecursos(loteRecursos);
 
+            // M5-01: combina malhas estáticas não-interativas por setor 40×40 m e material (detalhes na camada 8 sem sombra;
+            // lava, fumaça, brasas animadas, tochas, válvulas, selos, colecionáveis e recursos permanecem separados).
+            CombinadorIlha.CombinarIlha(raizObj, PastaModelosCombinados, "Vulcao", tamanhoSetor: 40f);
+            CombinadorIlha.DesligarSombraEmPropsPequenosFora(raizObj, limiteTamanho: 1.6f);
+
             // Validação: 0 Static, exatamente 2 MeshColliders (Terreno_Vulcao + Cratera) e ≤ 60.000 triângulos.
             ValidarELimparCena(raizObj, out int triangulosTotais, out int meshCollidersTerreno, out int meshCollidersCratera);
 
@@ -2494,17 +2500,24 @@ namespace Jogo.Ferramentas
                 go.isStatic = false;
                 GameObjectUtility.SetStaticEditorFlags(go, 0);
 
-                var filtro = go.GetComponent<MeshFilter>();
-                if (filtro != null && filtro.sharedMesh != null)
-                    triangulos += filtro.sharedMesh.triangles.Length / 3;
-
                 var renderer = go.GetComponent<MeshRenderer>();
-                if (renderer != null && renderer.sharedMaterials != null)
+                var filtro = go.GetComponent<MeshFilter>();
+                if (renderer != null && renderer.enabled)
                 {
-                    foreach (Material m in renderer.sharedMaterials)
+                    if (filtro != null && filtro.sharedMesh != null)
                     {
-                        if (m != null && m.shader != null && m.shader.name == "Jogo/Toon")
-                            materiaisToon.Add(m);
+                        Mesh m = filtro.sharedMesh;
+                        for (int s = 0; s < m.subMeshCount; s++)
+                            triangulos += (int)(m.GetIndexCount(s) / 3);
+                    }
+
+                    if (renderer.sharedMaterials != null)
+                    {
+                        foreach (Material m in renderer.sharedMaterials)
+                        {
+                            if (m != null && m.shader != null && m.shader.name == "Jogo/Toon")
+                                materiaisToon.Add(m);
+                        }
                     }
                 }
 
@@ -2665,6 +2678,7 @@ namespace Jogo.Ferramentas
             mat.SetTexture("_BaseMap", null);
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Suavidade", 0.12f);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -2681,6 +2695,7 @@ namespace Jogo.Ferramentas
             mat.SetTexture("_BaseMap", null);
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Suavidade", 0.06f);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }

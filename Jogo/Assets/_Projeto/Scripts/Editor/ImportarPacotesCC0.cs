@@ -454,8 +454,16 @@ namespace Jogo.Ferramentas
         private static void GarantirMaterialKenneyPadrao(string caminhoMaterial, string nomeMaterial,
             Shader shaderToon, string caminhoTextura)
         {
-            if (AssetDatabase.LoadAssetAtPath<Material>(caminhoMaterial) != null)
+            Material existente = AssetDatabase.LoadAssetAtPath<Material>(caminhoMaterial);
+            if (existente != null)
+            {
+                if (!existente.enableInstancing)
+                {
+                    existente.enableInstancing = true;
+                    EditorUtility.SetDirty(existente);
+                }
                 return;
+            }
             Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(caminhoTextura);
             if (tex == null)
                 throw new InvalidOperationException($"{Marca} Textura Kenney ausente: {caminhoTextura}");

@@ -33,6 +33,7 @@ namespace Jogo.Ferramentas
         private const string Marca = "[MontarNavio]";
         private const string Raiz = "Assets/_Projeto";
         private const string PastaModelos = Raiz + "/Modelos/Navio/";
+        private const string PastaModelosCombinados = Raiz + "/Modelos/Navio/Combinados";
         private const string PastaRecursos = Raiz + "/Resources/";
         private const string PastaPiratas = PastaRecursos + "Piratas/";
         private const string PastaMateriais = Raiz + "/Materiais/Piratas/";
@@ -397,6 +398,15 @@ namespace Jogo.Ferramentas
 
                 // 7. Acabamentos decorativos Kenney Tier 1 (sem colisores, sem luzes)
                 MontarDecoracaoTier1(raiz.transform, matKenney);
+
+                // M5-01: combina casco e peças decorativas fixas por material (mantendo pontos fracos, canhões,
+                // prancha, escadas de abordagem, containers, velas e bandeiras de rendição separados).
+                CombinadorIlha.CombinarNavio(
+                    raiz,
+                    PastaModelosCombinados,
+                    "NavioT1",
+                    excluirSubarvores: new[] { prancha.transform, bandeiraPirata.transform, bandeiraBranca.transform, velaInteira, velaRasgada },
+                    excluirRenderers: renderersAbordagem);
 
                 navio.ConfigurarPrefab(
                     corpo,

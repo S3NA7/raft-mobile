@@ -139,6 +139,15 @@ namespace Jogo.Ferramentas
                 // 6. Acabamentos decorativos Kenney Tier 2 (tombadilho destacado, bandeiras de popa, bote e pilhas de balas).
                 MontarDecoracaoTier2(raiz.transform, matKenney);
 
+                // M5-01: combina casco e peças decorativas fixas por material (mantendo pontos fracos, atiradores,
+                // canhões, prancha, escadas de abordagem, containers, velas e bandeiras de rendição separados).
+                CombinadorIlha.CombinarNavio(
+                    raiz,
+                    PastaModelosCombinados,
+                    "NavioT2",
+                    excluirSubarvores: new[] { prancha.transform, bandeiraPirata.transform, bandeiraBranca.transform, velaInteira, velaRasgada },
+                    excluirRenderers: renderersAbordagem);
+
                 navio.ConfigurarPrefab(corpo, plataforma,
                     new[] { pfC0, pfC1, pfC2, pfMastro, pfLeme },
                     new[] { c0, c1, c2 },
