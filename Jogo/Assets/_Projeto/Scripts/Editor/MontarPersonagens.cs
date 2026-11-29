@@ -14,6 +14,64 @@ namespace Jogo.Ferramentas
         private const string PastaModelos = "Assets/_Projeto/Modelos/Personagens";
         private const string Resources = "Assets/_Projeto/Resources/Modelos";
 
+        /// <summary>Entrada isolada da A6: não altera ferramentas, itens, tubarão nem seus materiais.</summary>
+        [MenuItem("Jogo/Montar somente braços articulados", priority = 47)]
+        public static void MontarBracos()
+        {
+            const string caminho = PastaModelos + "/Bracos.fbx";
+            AssetDatabase.ImportAsset(caminho, ImportAssetOptions.ForceSynchronousImport);
+            var importador = AssetImporter.GetAtPath(caminho) as ModelImporter;
+            if (importador == null)
+                throw new System.InvalidOperationException("[Braços] Falta Bracos.fbx. Rode ferramentas/blender/modelar_bracos.py.");
+            importador.globalScale = 1f;
+            importador.useFileScale = true;
+            importador.importCameras = false;
+            importador.importLights = false;
+            importador.importAnimation = false;
+            importador.animationType = ModelImporterAnimationType.Generic;
+            importador.optimizeGameObjects = false; // Os 26 ossos são animados diretamente pelo código.
+            importador.importNormals = ModelImporterNormals.Import;
+            importador.importTangents = ModelImporterTangents.None;
+            importador.materialImportMode = ModelImporterMaterialImportMode.None;
+            importador.SaveAndReimport();
+
+            var material = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Projeto/Materiais/CorDeVertice.mat");
+            if (material == null || material.shader == null || material.shader.name != "Jogo/Toon")
+                throw new System.InvalidOperationException("[Braços] É necessário o material existente CorDeVertice.mat com Jogo/Toon.");
+            MontarEstacoes.GarantirPasta(Resources + "/Personagens");
+            var modelo = AssetDatabase.LoadAssetAtPath<GameObject>(caminho);
+            var raiz = new GameObject("Bracos");
+            try
+            {
+                var corpo = (GameObject)PrefabUtility.InstantiatePrefab(modelo, raiz.transform);
+                foreach (Animator animador in corpo.GetComponentsInChildren<Animator>(true))
+                    Object.DestroyImmediate(animador);
+                var desenhos = corpo.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                if (desenhos.Length != 2)
+                    throw new System.InvalidOperationException("[Braços] O FBX deve conter exatamente duas malhas com ossos.");
+                int triangulos = 0;
+                foreach (SkinnedMeshRenderer desenho in desenhos)
+                {
+                    if (desenho.bones.Length != 13)
+                        throw new System.InvalidOperationException("[Braços] Cada braço deve conter 13 ossos.");
+                    triangulos += (int)desenho.sharedMesh.GetIndexCount(0) / 3;
+                    desenho.sharedMaterial = material;
+                    desenho.quality = SkinQuality.Bone2;
+                    desenho.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    // Sem clips, o importador não conhece os limites das braçadas.
+                    desenho.localBounds = new Bounds(Vector3.zero, Vector3.one * 4f);
+                    desenho.updateWhenOffscreen = true;
+                    desenho.enabled = desenho.name == "D_Malha";
+                }
+                if (triangulos > 3000)
+                    throw new System.InvalidOperationException("[Braços] Limite de 3 mil triângulos ultrapassado.");
+                raiz.AddComponent<Jogo.Jogador.BracosPrimeiraPessoa>();
+                PrefabUtility.SaveAsPrefabAsset(raiz, Resources + "/Personagens/Bracos.prefab");
+                Debug.Log("[Braços] " + triangulos + " triângulos, 2 malhas, 26 ossos, 1 material, sem Animator.");
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
         [MenuItem("Jogo/Montar mão, ferramentas e tubarão (Blender)", priority = 48)]
         public static void Montar()
         {

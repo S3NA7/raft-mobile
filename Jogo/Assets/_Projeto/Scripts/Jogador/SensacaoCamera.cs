@@ -55,6 +55,14 @@ namespace Jogo.Jogador
         /// <summary>Configuração global do balanço ao andar (ligado por padrão; pronta para tela de opções).</summary>
         public static bool BalancoAtivo { get; set; } = true;
 
+        private static float multiplicadorBalanco = 1f;
+        /// <summary>Único ganho do balanço da câmera: 0 desliga sem parar as braçadas.</summary>
+        public static float MultiplicadorBalanco
+        {
+            get => multiplicadorBalanco;
+            set => multiplicadorBalanco = Mathf.Clamp01(value);
+        }
+
         private JogadorControle jogador;
         private CharacterController controlador;
         private Transform cabeca;
@@ -118,6 +126,7 @@ namespace Jogo.Jogador
         {
             instancia = null;
             BalancoAtivo = true;
+            MultiplicadorBalanco = 1f;
         }
 
         public void Configurar(JogadorControle controle, Transform alvoCabeca, Jangada alvoJangada)
@@ -254,6 +263,10 @@ namespace Jogo.Jogador
 
             deslocamentoRot.x += arfagemJangada;
             deslocamentoRot.z += rolagemJangada;
+
+            float ganhoBalanco = BalancoAtivo ? MultiplicadorBalanco : 0f;
+            deslocamentoPos *= ganhoBalanco;
+            deslocamentoRot *= ganhoBalanco;
 
             SomarTremida(dtSeguro, ref deslocamentoPos, ref deslocamentoRot);
 
