@@ -845,24 +845,24 @@ def _cor_lava_veio(p, t=0.5, ang=0.0):
 
 
 def cratera():
-    """Cone vulcânico (~29.5 m de altura) com cratera interna, abertura/rampa em +Z e veios."""
-    m = MalhaVulcao("Cratera", suavizar=False, angulo_vivo=35.0)
-    lados = 36
+    """Cone vulcânico (~29.5 m de altura) suavizado (A1/A5), borda recortada 48 lados, abertura/rampa em +Z e 5 veios."""
+    m = MalhaVulcao("Cratera", suavizar=True, angulo_vivo=52.0)
+    lados = 48
 
     # Perfis nominais (raio, altura) da base externa -> borda -> fundo interno da cratera.
     # Raio estritamente decrescente para garantir 100% manifold sem auto-interseção.
     perfis_base = [
-        (36.5, 0.00),   # 0: pé da montanha
-        (32.8, 3.80),   # 1
-        (29.2, 8.20),   # 2
-        (26.0, 12.80),  # 3
-        (23.2, 17.40),  # 4
-        (20.9, 21.80),  # 5
-        (19.2, 25.40),  # 6
-        (18.0, 27.60),  # 7: borda externa
-        (16.8, 27.10),  # 8: topo da crista
-        (15.8, 23.60),  # 9: parede interna alta
-        (15.2, 19.80),  # 10: parede interna média
+        (36.8, 0.00),   # 0: pé da montanha
+        (33.2, 3.80),   # 1
+        (29.6, 8.20),   # 2
+        (26.3, 12.80),  # 3
+        (23.4, 17.40),  # 4
+        (21.0, 21.80),  # 5
+        (19.3, 25.50),  # 6
+        (18.0, 27.80),  # 7: borda externa (borda recortada contra o céu, 48 lados)
+        (16.7, 27.15),  # 8: topo da crista
+        (15.7, 23.60),  # 9: parede interna alta
+        (15.1, 19.80),  # 10: parede interna média
         (14.6, 16.50),  # 11: nível de encaixe da LavaCratera
         (12.2, 15.10),  # 12: fundo interno
     ]
@@ -878,25 +878,30 @@ def cratera():
 
     def cor_vulcao(p, i_anel, ang, p_ab):
         y = p[1]
-        # Encosta interna baixa recebe reflexo avermelhado da lava; crista tem cinzas claras.
+        # Encosta interna recebe reflexo quente avermelhado da lava; lábio superior ganha leve calor térmico.
         if i_anel >= 9:
-            t_cal = max(0.0, min(1.0, (22.0 - y) / 7.0))
-            c = misturar_rgb("basalto_esc", "rocha_calor", t_cal * 0.72)
+            t_cal = max(0.0, min(1.0, (23.0 - y) / 7.2))
+            c = misturar_rgb("basalto_esc", "rocha_calor", t_cal * 0.78)
             delta = ruido_vertice(p, 0.05)
             return quantizar_cor((c[0] * (1.0 + delta), c[1] * (1.0 + delta), c[2] * (1.0 + delta)))
 
         c = cor_gradiente(
             p, "basalto_base", "basalto_luz", "basalto_abismo",
-            y_ao_max=6.0, y_luz_ref=28.0,
-            forca_ao=0.55, forca_luz=0.45, variacao=0.055,
+            y_ao_max=6.5, y_luz_ref=28.0,
+            forca_ao=0.58, forca_luz=0.40, variacao=0.055,
         )[:3]
         # Faixa da rampa de subida recebe tom cinza-poeira para guiar o olhar do jogador.
         if p_ab > 0.30 and i_anel <= 8:
             t_trilha = min(0.58, (p_ab - 0.30) * 0.85)
             cc = RGB["cinza_esc"]
             c = tuple(a * (1.0 - t_trilha) + b * t_trilha for a, b in zip(c, cc))
+        # Borda superior interna/crista recebe reflexo térmico sutil da cratera acesa.
+        if i_anel in (7, 8):
+            ch = RGB["rocha_calor"]
+            t_borda = 0.24 if i_anel == 8 else 0.12
+            c = tuple(a * (1.0 - t_borda) + b * t_borda for a, b in zip(c, ch))
         # Cinzas mais claras espalhadas no terço superior e na base
-        cinza = max(0.0, mancha_espacial(p, 0.14, 0.9) - 0.56) / 0.44 * (0.28 if y > 18.0 else 0.18)
+        cinza = max(0.0, mancha_espacial(p, 0.14, 0.9) - 0.54) / 0.46 * (0.30 if y > 18.0 else 0.18)
         if cinza > 0.01:
             cl = RGB["cinza_base"]
             c = tuple(a * (1.0 - cinza) + b * cinza for a, b in zip(c, cl))
@@ -910,12 +915,12 @@ def cratera():
             ang = math.tau * j / lados
             p_ab = peso_abertura(ang)
 
-            # Nervuras e picos naturais do vulcão (suavizados na área da rampa)
+            # Nervuras e esporões vulcânicos orgânicos (suavizados na área da rampa)
             nervura = (
                 1.0
-                + 0.065 * math.cos(5.0 * ang + 0.4)
-                + 0.042 * math.sin(9.0 * ang - i_anel * 0.35)
-                + 0.025 * math.cos(13.0 * ang + i_anel * 0.6)
+                + 0.072 * math.cos(5.0 * ang + 0.4)
+                + 0.045 * math.sin(8.0 * ang - i_anel * 0.32)
+                + 0.024 * math.cos(13.0 * ang + i_anel * 0.52)
             )
             f_ext = 1.0 if i_anel <= 8 else 0.35
             r = r_nom * (1.0 + (nervura - 1.0) * f_ext * (1.0 - 0.65 * p_ab))
@@ -928,7 +933,13 @@ def cratera():
             if i_anel == 0:
                 y = 0.0
             elif i_anel <= 8:
-                pico = (1.6 * math.sin(3.0 * ang + 0.6) + 1.1 * math.cos(7.0 * ang - 0.3)) * (i_anel / 8.0)
+                # Crista vulcânica recortada e assimétrica na própria malha (substitui as antigas esferas soltas no topo)
+                fator_topo = (i_anel / 8.0) ** 1.35
+                pico = (
+                    2.25 * math.sin(3.0 * ang + 0.55)
+                    + 1.35 * math.cos(5.0 * ang - 0.45)
+                    + 0.85 * math.sin(9.0 * ang + 1.10)
+                ) * fator_topo
                 y_raw = y_nom + pico * (1.0 - p_ab)
                 # Na abertura/rampa: desce suavemente até a plataforma de acesso (y = 18.2 m)
                 t_rampa = min(1.0, i_anel / 7.0)
@@ -969,72 +980,32 @@ def cratera():
 
     m.juntar_cores_vertice(vertices, faces, cores, mat_idx=0)
 
-    cor_b = _cor_basalto(y_ref=28.0, qtd_cinza=0.22, fase=0.8)
+    cor_b = _cor_basalto(y_ref=28.0, qtd_cinza=0.22, calor_base=0.18, fase=0.8)
 
-    # Contrafortes basálticos monumentais cravados ao redor da encosta (exceto na rampa +Z)
-    angulos_contra = (0.15, 0.88, 2.26, 2.95, 3.68, 4.42, 5.15, 5.75)
+    # Contrafortes basálticos orgânicos ancorando a encosta ao terreno (8 lados suaves, exceto na rampa +Z)
+    angulos_contra = (0.14, 0.86, 2.28, 2.96, 3.68, 4.44, 5.16, 5.76)
     for idx, ang in enumerate(angulos_contra):
         ca, sa = math.cos(ang), math.sin(ang)
-        r_c = 27.5 + 1.8 * math.sin(idx * 1.9)
-        h_c = 15.5 + 3.0 * math.cos(idx * 2.3)
-        cont = poligono_regular_xz(r_c * ca, r_c * sa, 3.2, 6, offset_ang=ang, irreq=0.14)
-        centro_topo = ((r_c - 6.8) * ca, (r_c - 6.8) * sa)
-        adicionar_prisma_y(m, cont, 0.0, h_c, cor_b, escala_topo=0.45, centro_topo=centro_topo)
+        r_c = 28.4 + 2.0 * math.sin(idx * 1.9)
+        h_c = 14.8 + 3.2 * math.cos(idx * 2.3)
+        cont = poligono_regular_xz(r_c * ca, r_c * sa, 3.6, 8, offset_ang=ang, irreq=0.14)
+        centro_topo = ((r_c - 7.8) * ca, (r_c - 7.8) * sa)
+        adicionar_prisma_y(m, cont, 0.0, h_c, cor_b, escala_topo=0.38, centro_topo=centro_topo)
 
-    # Rochas de coroa na borda recortada da cratera (dando silhueta vulcânica agressiva)
-    angulos_coroa = (0.05, 0.62, 2.52, 3.12, 3.85, 4.60, 5.38, 5.95)
-    for idx, ang in enumerate(angulos_coroa):
-        ca, sa = math.cos(ang), math.sin(ang)
-        r_cr = 17.8
-        y_cr = 26.2 + 1.2 * math.sin(idx * 2.1)
-        adicionar_esfera(
-            m, (r_cr * ca, y_cr + 1.2, r_cr * sa),
-            (2.8, 2.4 + 0.5 * (idx % 2), 2.5), cor_b, lados=6, faixas=4,
-            rot_euler=(0.15, ang, -0.10),
-        )
-
-    # Pórticos/paredões de basalto flanqueando a entrada inferior e a boca superior da rampa (+Z)
-    for sinal in (-1.0, 1.0):
-        # Entrada inferior da rampa
-        cont_inf = poligono_regular_xz(sinal * 5.6, 36.2, 2.6, 6, offset_ang=0.3 * sinal, irreq=0.14)
-        adicionar_prisma_y(
-            m, cont_inf, 0.0, 6.8, cor_b, escala_topo=0.58,
-            centro_topo=(sinal * 5.2, 35.4),
-        )
-        # Pórtico superior na abertura da cratera
-        cont_sup = poligono_regular_xz(sinal * 5.0, 18.8, 2.3, 6, offset_ang=-0.2 * sinal, irreq=0.15)
-        adicionar_prisma_y(
-            m, cont_sup, 14.5, 24.5, cor_b, escala_topo=0.52,
-            centro_topo=(sinal * 5.4, 18.4),
-        )
-
-    # Lajes/degraus largos de basalto marcando a trilha de subida da rampa frontal (+Z)
-    cor_laje = _cor_basalto(y_ref=20.0, qtd_cinza=0.45, fase=1.9)
-    n_lajes = 13
-    for k in range(n_lajes):
-        t = k / (n_lajes - 1)
-        z_l = 38.6 - t * 19.6
-        y_l = 0.25 + t * 17.85
-        x_l = math.sin(t * math.pi * 2.0) * 1.05
-        larg = 4.6 - 0.6 * t
-        adicionar_caixa(
-            m, (x_l, y_l, z_l), (larg, 0.55, 1.85), cor_laje,
-            rot_euler=(math.radians(-16.0), math.radians(6.0 * math.cos(t * math.pi * 2.0)), 0.0),
-        )
-
-    # 3 veios incandescentes de lava (canal Emissivo) escorrendo em fissuras da encosta externa
-    angulos_veios = (0.52, 2.65, 4.95)
-    for ang_v in angulos_veios:
+    # 5 veios largos e sinuosos de lava (canal Emissivo) escorrendo pelos 4 quadrantes da encosta externa
+    angulos_veios = (0.38, 1.05, 2.26, 3.48, 5.08)
+    for idx_v, ang_v in enumerate(angulos_veios):
         pts_v = []
         rs_v = []
-        for s in range(7):
-            frac = s / 6.0
-            a_local = ang_v + 0.08 * math.sin(frac * math.pi * 2.2)
-            r_v = 18.6 + frac * 17.2
-            y_v = 25.4 * (1.0 - frac) + 1.0 * frac
+        for s in range(8):
+            frac = s / 7.0
+            a_local = ang_v + 0.11 * math.sin(frac * math.pi * 2.3 + idx_v * 0.9)
+            r_v = 18.4 + frac * 17.8
+            y_v = 26.0 * (1.0 - frac) + 0.65 * frac
             pts_v.append((r_v * math.cos(a_local), y_v, r_v * math.sin(a_local)))
-            rs_v.append((0.45 + 0.25 * math.sin(frac * math.pi), 0.18))
-        adicionar_tubo(m, pts_v, rs_v, _cor_lava_veio, lados=5, fechar_polos=True, mat_idx=1)
+            larg = 0.88 + 0.44 * math.sin(frac * math.pi * 0.92 + 0.2)
+            rs_v.append((larg, 0.30))
+        adicionar_tubo(m, pts_v, rs_v, _cor_lava_veio, lados=6, fechar_polos=True, mat_idx=1)
 
     m.assentar_base()
     return m
@@ -1121,28 +1092,28 @@ def lava_cratera():
 
 
 def rio_lava_a():
-    """Faixa de lava plana e sinuosa em S suave (~12 m), slot Emissivo com UV de fluxo."""
+    """Faixa de lava larga e sinuosa em S suave (~12.6 m) com alargamentos, slot Emissivo e UV de fluxo."""
     m = MalhaVulcao("RioLava_A", suavizar=True, angulo_vivo=45.0)
     n = 17
     centros = []
     larguras = []
     for i in range(n):
         t = i / (n - 1)
-        z = -6.0 + t * 12.0
-        x = 1.55 * math.sin(t * math.pi * 1.85 - 0.35)
-        larg = 2.15 + 0.55 * math.sin(t * math.pi * 2.4 + 0.5)
+        z = -6.3 + t * 12.6
+        x = 1.65 * math.sin(t * math.pi * 1.85 - 0.35)
+        larg = 2.70 + 0.72 * math.sin(t * math.pi * 2.4 + 0.5)
         # Afina levemente nas extremidades
         if i == 0 or i == n - 1:
-            larg *= 0.72
+            larg *= 0.74
         centros.append((x, z))
         larguras.append(larg)
-    adicionar_faixa_lava(m, centros, larguras, espessura=0.08, escala_v=3.0)
+    adicionar_faixa_lava(m, centros, larguras, espessura=0.14, escala_v=3.2)
     m.assentar_base()
     return m
 
 
 def rio_lava_b():
-    """Faixa de lava plana sinuosa com curva acentuada em J/C (~14 m), slot Emissivo."""
+    """Faixa de lava larga sinuosa com curva acentuada em J/C (~14.5 m), slot Emissivo."""
     m = MalhaVulcao("RioLava_B", suavizar=True, angulo_vivo=45.0)
     n = 19
     centros = []
@@ -1150,14 +1121,14 @@ def rio_lava_b():
     for i in range(n):
         t = i / (n - 1)
         ang = -0.35 + t * 1.95
-        x = 4.6 * math.cos(ang) - 2.4 + 0.55 * math.sin(t * math.pi * 3.0)
-        z = 6.2 * math.sin(ang) - 2.8
-        larg = 1.85 + 0.65 * math.sin(t * math.pi * 1.9 + 0.9)
+        x = 4.7 * math.cos(ang) - 2.4 + 0.58 * math.sin(t * math.pi * 3.0)
+        z = 6.3 * math.sin(ang) - 2.8
+        larg = 2.45 + 0.78 * math.sin(t * math.pi * 1.9 + 0.9)
         if i == 0 or i == n - 1:
-            larg *= 0.68
+            larg *= 0.72
         centros.append((x, z))
         larguras.append(larg)
-    adicionar_faixa_lava(m, centros, larguras, espessura=0.08, escala_v=3.0)
+    adicionar_faixa_lava(m, centros, larguras, espessura=0.14, escala_v=3.2)
     m.assentar_base()
     return m
 

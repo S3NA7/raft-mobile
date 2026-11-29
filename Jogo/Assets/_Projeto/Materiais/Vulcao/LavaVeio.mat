@@ -31,17 +31,17 @@ Material:
     m_Floats:
     - _BordaForca: 0.42
     - _Cull: 2
-    - _Distorcao: 0.35
-    - _Intensidade: 2.55
+    - _Distorcao: 0.36
+    - _Intensidade: 2.25
     - _LimiarCrosta: 0.22
-    - _PesoCorVertice: 0.55
+    - _PesoCorVertice: 0.45
     - _PulsoAmplitude: 0.1
     - _PulsoVelocidade: 1.5
-    - _RuidoEscala: 3.6
+    - _RuidoEscala: 3.4
     m_Colors:
-    - _CorCrosta: {r: 0.24, g: 0.04, b: 0.015, a: 1}
-    - _CorLava: {r: 1, g: 0.44, b: 0.05, a: 1}
-    - _CorNucleo: {r: 1, g: 0.94, b: 0.58, a: 1}
-    - _FluxoUV: {r: 0.03, g: -0.1, b: 2, a: 2}
+    - _CorCrosta: {r: 0.18, g: 0.03, b: 0.012, a: 1}
+    - _CorLava: {r: 1, g: 0.4, b: 0.04, a: 1}
+    - _CorNucleo: {r: 1, g: 0.92, b: 0.5, a: 1}
+    - _FluxoUV: {r: 0.03, g: -0.1, b: 1.85, a: 1.85}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

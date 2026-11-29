@@ -151,8 +151,10 @@ namespace Jogo.Ferramentas
         /// <summary>Monta materiais, prefabs, terreno, cena Ilha_Vulcao.unity, bioma e Build Settings.</summary>
         public static void Montar()
         {
-            // M1-06: garante que os modelos CC0 (KayKit e Quaternius) e o material KayKit_Vulcao estejam importados.
+            // A1/A2/A7: garante pacotes KayKit novos, pacotes CC0 existentes e prefabs das tochas com partículas.
+            ImportarPacotesKayKit.GarantirImportados();
             ImportarPacotesCC0.GarantirImportados();
+            MontarTochas.GarantirPrefabs();
 
             Shader shaderToon = Shader.Find("Jogo/Toon")
                 ?? AssetDatabase.LoadAssetAtPath<Shader>(Raiz + "/Shaders/Toon.shader");
@@ -179,37 +181,41 @@ namespace Jogo.Ferramentas
             // 0. Garante que os assets do PrepararFarol existam (sem sobrescrever se já estiverem prontos).
             GarantirAssetsFarol();
 
-            // 1. Materiais compartilhados (3 materiais Jogo/Toon: Terreno, CorDeVertice, KayKit_Vulcao + Lava/Emissivo/Partícula)
+            // 1. Materiais compartilhados (exatamente 4 Jogo/Toon: Terreno, CorDeVertice, KayKit_Vulcao, Rocha_Vulcao)
             Material matCorVertice = ObterMaterialCorDeVertice(shaderToon);
             Material matTerreno = ObterMaterialTerreno(shaderToon);
             Material matKayKit = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesCC0.CaminhoMatKayKitVulcao);
             if (matKayKit == null)
                 throw new InvalidOperationException($"{Marca} Material ausente: {ImportarPacotesCC0.CaminhoMatKayKitVulcao}");
-            // M1-09: lava com maior contraste (crosta escura + núcleo amarelo-creme) e emissão legível sem bloom.
+            Material matRocha = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesCC0.CaminhoMatRochaVulcao);
+            if (matRocha == null)
+                throw new InvalidOperationException($"{Marca} Material ausente: {ImportarPacotesCC0.CaminhoMatRochaVulcao}");
+
+            // A5: lava com crosta basáltica bem marcada, magma laranja vivo e veios ouro-creme legíveis no Baixo e no Alto.
             Material matRioLava = ObterMaterialLava(
                 CaminhoMatRioLava, shaderLava, "RioLava",
-                corCrosta: new Color(0.18f, 0.025f, 0.01f, 1f),
-                corLava: new Color(1.00f, 0.42f, 0.04f, 1f),
-                corNucleo: new Color(1.00f, 0.95f, 0.62f, 1f),
-                intensidade: 2.65f, fluxoUV: new Vector4(0.02f, -0.22f, 1.30f, 1.30f),
-                ruidoEscala: 3.1f, distorcao: 0.46f, limiarCrosta: 0.26f,
-                pulsoVel: 1.75f, pulsoAmp: 0.11f, borda: 0.48f, pesoVertice: 0.74f);
+                corCrosta: new Color(0.14f, 0.025f, 0.010f, 1f),
+                corLava: new Color(1.00f, 0.36f, 0.03f, 1f),
+                corNucleo: new Color(1.00f, 0.88f, 0.42f, 1f),
+                intensidade: 2.15f, fluxoUV: new Vector4(0.02f, -0.22f, 1.25f, 1.25f),
+                ruidoEscala: 3.0f, distorcao: 0.46f, limiarCrosta: 0.28f,
+                pulsoVel: 1.70f, pulsoAmp: 0.11f, borda: 0.44f, pesoVertice: 0.62f);
             Material matLavaCratera = ObterMaterialLava(
                 CaminhoMatLavaCratera, shaderLava, "LavaCratera",
-                corCrosta: new Color(0.20f, 0.03f, 0.01f, 1f),
-                corLava: new Color(1.00f, 0.44f, 0.05f, 1f),
-                corNucleo: new Color(1.00f, 0.96f, 0.66f, 1f),
-                intensidade: 2.80f, fluxoUV: new Vector4(0.05f, 0.04f, 1.65f, 1.65f),
-                ruidoEscala: 2.6f, distorcao: 0.55f, limiarCrosta: 0.24f,
-                pulsoVel: 1.35f, pulsoAmp: 0.14f, borda: 0.52f, pesoVertice: 0.76f);
+                corCrosta: new Color(0.16f, 0.028f, 0.012f, 1f),
+                corLava: new Color(1.00f, 0.38f, 0.04f, 1f),
+                corNucleo: new Color(1.00f, 0.90f, 0.48f, 1f),
+                intensidade: 2.30f, fluxoUV: new Vector4(0.05f, 0.04f, 1.55f, 1.55f),
+                ruidoEscala: 2.5f, distorcao: 0.54f, limiarCrosta: 0.25f,
+                pulsoVel: 1.35f, pulsoAmp: 0.13f, borda: 0.48f, pesoVertice: 0.65f);
             Material matLavaVeio = ObterMaterialLava(
                 CaminhoMatLavaVeio, shaderLava, "LavaVeio",
-                corCrosta: new Color(0.24f, 0.04f, 0.015f, 1f),
-                corLava: new Color(1.00f, 0.44f, 0.05f, 1f),
-                corNucleo: new Color(1.00f, 0.94f, 0.58f, 1f),
-                intensidade: 2.55f, fluxoUV: new Vector4(0.03f, -0.10f, 2.00f, 2.00f),
-                ruidoEscala: 3.6f, distorcao: 0.35f, limiarCrosta: 0.22f,
-                pulsoVel: 1.50f, pulsoAmp: 0.10f, borda: 0.42f, pesoVertice: 0.55f);
+                corCrosta: new Color(0.18f, 0.030f, 0.012f, 1f),
+                corLava: new Color(1.00f, 0.40f, 0.04f, 1f),
+                corNucleo: new Color(1.00f, 0.92f, 0.50f, 1f),
+                intensidade: 2.25f, fluxoUV: new Vector4(0.03f, -0.10f, 1.85f, 1.85f),
+                ruidoEscala: 3.4f, distorcao: 0.36f, limiarCrosta: 0.22f,
+                pulsoVel: 1.50f, pulsoAmp: 0.10f, borda: 0.42f, pesoVertice: 0.45f);
             Material matRuna = ObterMaterialEmissivo(
                 CaminhoMatRuna, shaderEmissivo, "EmissivoRunaVulcao",
                 new Color(0.95f, 0.88f, 0.72f, 1f), new Color(1.00f, 0.98f, 0.88f, 1f),
@@ -222,10 +228,10 @@ namespace Jogo.Ferramentas
                 ruidoForca: 0.45f, ruidoEscala: 3.2f, pulsoVel: 2.1f, pulsoAmp: 0.16f, borda: 0.50f);
             Material matParticulaSuave = ObterMaterialParticulaSuave();
 
-            // 2. Prefabs da Ilha Vulcão (M1-06 + M1-01: rochas, minérios, obsidiana, arbusto, ponte, selos, moldura e altar em CC0)
-            int prefabsFbx = MontarPrefabsVulcao(matCorVertice, matKayKit, matRioLava, matLavaCratera, matLavaVeio, matRuna, out int placeholders);
-            int prefabsCC0 = CriarPrefabsCC0Vulcao(matCorVertice, matKayKit, matBrilho);
-            CriarPrefabsAuxiliares(matCorVertice, matKayKit, matParticulaSuave, matBrilho, matRuna);
+            // 2. Prefabs da Ilha Vulcão (A1/A5/A7: rochas ForestNature com Rocha_Vulcao, árvores secas Forest+Halloween, ruínas KayKit)
+            int prefabsFbx = MontarPrefabsVulcao(matCorVertice, matKayKit, matRocha, matRioLava, matLavaCratera, matLavaVeio, matRuna, out int placeholders);
+            int prefabsCC0 = CriarPrefabsCC0Vulcao(matKayKit, matRocha);
+            CriarPrefabsAuxiliares(matCorVertice, matKayKit, matLavaCratera, matParticulaSuave, matBrilho, matRuna);
 
             // 3. Terreno vulcânico
             GerarTerrenoVulcao.Gerar();
@@ -242,7 +248,7 @@ namespace Jogo.Ferramentas
             AdicionarCenaNaBuild(CaminhoCena);
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"{Marca} Concluído: {prefabsFbx} prefabs base (+{placeholders} placeholders) + {prefabsCC0} prefabs CC0 em {PastaPrefabs}, " +
+            Debug.Log($"{Marca} Concluído: {prefabsFbx} prefabs base (+{placeholders} placeholders) + {prefabsCC0} prefabs CC0/KayKit em {PastaPrefabs}, " +
                       $"bioma {CaminhoBioma} e cena {CaminhoCena}.");
         }
 
@@ -265,8 +271,8 @@ namespace Jogo.Ferramentas
 
         // ==================== 1. Prefabs dos 25 FBX + CC0 (M1-06) ====================
 
-        private static int MontarPrefabsVulcao(Material matCorVertice, Material matKayKit, Material matRioLava,
-            Material matLavaCratera, Material matLavaVeio, Material matRuna, out int placeholders)
+        private static int MontarPrefabsVulcao(Material matCorVertice, Material matKayKit, Material matRocha,
+            Material matRioLava, Material matLavaCratera, Material matLavaVeio, Material matRuna, out int placeholders)
         {
             int feitos = 0;
             placeholders = 0;
@@ -275,18 +281,19 @@ namespace Jogo.Ferramentas
             {
                 SpecFbx spec = ModelosVulcao[i];
 
-                // M1-06 + M1-01: substitui peças procedurais por modelos CC0 mantendo nome, encaixes e colisores.
+                // A1/A7: substitui peças procedurais por modelos KayKit (ForestNature/HalloweenBits/Dungeon/ResourceBits)
+                // preservando nome, encaixes, colisores e a paleta do Vulcão (Rocha_Vulcao nas pedras, KayKit_Vulcao nos demais).
                 switch (spec.Nome)
                 {
                     case "RochaVulcanica_A":
                     case "RochaVulcanica_B":
                     case "RochaVulcanica_C":
-                        CriarPrefabRochaVulcanicaCC0(spec.Nome, matCorVertice);
+                        CriarPrefabRochaVulcanicaKayKit(spec.Nome, matRocha);
                         feitos++;
                         continue;
 
                     case "Obsidiana_A":
-                        CriarPrefabRecursoCC0Vulcao(ImportarPacotesCC0.CaminhoFbxResourceBits("Stone_Chunks_Large"),
+                        CriarPrefabRecursoCC0Vulcao(ImportarPacotesKayKit.CaminhoFbx(PacoteKayKit.ResourceBits, "Stone_Chunks_Large"),
                             "Obsidiana_A", tamanhoAlvo: 1.15f,
                             CorLinear(0x28, 0x24, 0x3A), CorLinear(0x46, 0x3E, 0x62), CorLinear(0x7E, 0x72, 0xA8),
                             semente: 1103, matCorVertice, sombra: false);
@@ -294,7 +301,7 @@ namespace Jogo.Ferramentas
                         continue;
 
                     case "Obsidiana_B":
-                        CriarPrefabRecursoCC0Vulcao(ImportarPacotesCC0.CaminhoFbxResourceBits("Stone_Chunks_Small"),
+                        CriarPrefabRecursoCC0Vulcao(ImportarPacotesKayKit.CaminhoFbx(PacoteKayKit.ResourceBits, "Stone_Chunks_Small"),
                             "Obsidiana_B", tamanhoAlvo: 0.92f,
                             CorLinear(0x26, 0x22, 0x38), CorLinear(0x44, 0x3C, 0x5E), CorLinear(0x7A, 0x6E, 0xA4),
                             semente: 1109, matCorVertice, sombra: false);
@@ -302,7 +309,7 @@ namespace Jogo.Ferramentas
                         continue;
 
                     case "MinerioTitanio":
-                        CriarPrefabRecursoCC0Vulcao(ImportarPacotesCC0.CaminhoFbxResourceBits("Silver_Nugget_Large"),
+                        CriarPrefabRecursoCC0Vulcao(ImportarPacotesKayKit.CaminhoFbx(PacoteKayKit.ResourceBits, "Silver_Nugget_Large"),
                             "MinerioTitanio", tamanhoAlvo: 0.98f,
                             CorLinear(0x5E, 0x6A, 0x78), CorLinear(0x9E, 0xAE, 0xC0), CorLinear(0xD8, 0xE6, 0xF4),
                             semente: 1117, matCorVertice, sombra: false);
@@ -310,10 +317,9 @@ namespace Jogo.Ferramentas
                         continue;
 
                     case "ArbustoQueimado":
-                        CriarPrefabRecursoCC0Vulcao(ImportarPacotesCC0.CaminhoFbxQuaternius("DeadTree_5"),
-                            "ArbustoQueimado", tamanhoAlvo: 1.65f,
-                            CorLinear(0x36, 0x32, 0x34), CorLinear(0x54, 0x4E, 0x50), CorLinear(0x8A, 0x82, 0x80),
-                            semente: 1123, matCorVertice, sombra: false);
+                        CriarPrefabDetalheKayKit("ArbustoQueimado",
+                            PacoteKayKit.HalloweenBits, "tree_dead_small", null,
+                            matKayKit, maiorDimensaoAlvo: 1.65f, camadaDetalhe: true, comColisor: false, sombra: false);
                         feitos++;
                         continue;
 
@@ -336,10 +342,10 @@ namespace Jogo.Ferramentas
                 }
 
                 string caminhoFbx = PastaModelosFbx + "/" + spec.Nome + ".fbx";
-                ConfigurarImportadorFbx(caminhoFbx);
+                ConfigurarImportadorFbx(caminhoFbx, suavizarOrganico: spec.Nome == "Cratera");
                 GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(caminhoFbx);
 
-                // M1-06: remove da Cratera as 13 caixas de degrau soltas e os 2 pares de pilares retos da rampa,
+                // M1-06: remove da Cratera eventuais caixas de degrau ou pilares retos antigos da rampa,
                 // preservando 100% do cone vulcânico, da rampa caminhável e dos veios incandescentes (submesh 1).
                 Mesh malhaCrateraLimpa = (spec.Nome == "Cratera" && fbx != null)
                     ? ExtrairCrateraLimpaSemCaixas(caminhoFbx)
@@ -431,47 +437,52 @@ namespace Jogo.Ferramentas
         }
 
         /// <summary>
-        /// M1-06: substitui RochaVulcanica_A/B/C (antes prismas hexagonais parecendo caixas) por rochedos
-        /// orgânicos Quaternius assados na paleta basalto + cinzas + reflexo térmico na base (CorDeVertice.mat).
+        /// A1/A7: RochaVulcanica_A/B/C montadas com pedras orgânicas do KayKit Forest Nature (<c>Rock_*</c>)
+        /// usando o material <c>Rocha_Vulcao.mat</c> (basalto escuro com borda quente), em composições
+        /// assimétricas largas e estáveis (para enterrar 35–45% no terreno sem equilibrar na ponta).
         /// </summary>
-        private static void CriarPrefabRochaVulcanicaCC0(string nomePrefab, Material matCorVertice)
+        private static void CriarPrefabRochaVulcanicaKayKit(string nomePrefab, Material matRocha)
         {
-            int idxPrincipal = nomePrefab == "RochaVulcanica_A" ? 1 : (nomePrefab == "RochaVulcanica_B" ? 5 : 3);
-            int idxSecundario = nomePrefab == "RochaVulcanica_A" ? 4 : (nomePrefab == "RochaVulcanica_B" ? 2 : 0);
-            float tamPrincipal = nomePrefab == "RochaVulcanica_A" ? 4.4f : (nomePrefab == "RochaVulcanica_B" ? 4.8f : 3.4f);
+            string fbxPrim, fbxSec;
+            Vector3 tamPrim, tamSec, posSec, rotSec;
+            if (nomePrefab == "RochaVulcanica_A")
+            {
+                fbxPrim = "Rock_1_A_Color1";
+                fbxSec = "Rock_2_A_Color1";
+                tamPrim = new Vector3(5.2f, 3.8f, 4.6f);
+                tamSec = new Vector3(2.8f, 2.2f, 2.5f);
+                posSec = new Vector3(1.85f, -0.18f, 1.15f);
+                rotSec = new Vector3(4f, 126f, -5f);
+            }
+            else if (nomePrefab == "RochaVulcanica_B")
+            {
+                fbxPrim = "Rock_1_J_Color1";
+                fbxSec = "Rock_3_A_Color1";
+                tamPrim = new Vector3(4.9f, 4.7f, 4.5f);
+                tamSec = new Vector3(2.7f, 2.0f, 2.4f);
+                posSec = new Vector3(-1.75f, -0.15f, 1.25f);
+                rotSec = new Vector3(-3f, 214f, 6f);
+            }
+            else
+            {
+                fbxPrim = "Rock_2_D_Color1";
+                fbxSec = "Rock_3_K_Color1";
+                tamPrim = new Vector3(4.1f, 2.7f, 3.6f);
+                tamSec = new Vector3(2.1f, 1.5f, 1.9f);
+                posSec = new Vector3(1.35f, -0.12f, -0.95f);
+                rotSec = new Vector3(5f, 64f, -4f);
+            }
 
-            Mesh malhaPrincipal = SalvarMalhaAsset(
-                PastaModelosAssados + "/" + nomePrefab + "_P.asset",
-                CriarMalhaVulcanicaQuaternius(ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_" + idxPrincipal),
-                    nomePrefab + "_P", tamPrincipal, 910 + idxPrincipal * 53));
+            GameObject goPrim = CarregarFbxKayKitSeguro(PacoteKayKit.ForestNature, fbxPrim, "Rock_1_A_Color1");
+            GameObject goSec = CarregarFbxKayKitSeguro(PacoteKayKit.ForestNature, fbxSec, "Rock_1_A_Color1");
 
             var raiz = new GameObject(nomePrefab);
             try
             {
-                var pObj = new GameObject("RochedoPrincipal");
-                pObj.transform.SetParent(raiz.transform, false);
-                pObj.AddComponent<MeshFilter>().sharedMesh = malhaPrincipal;
-                var rp = pObj.AddComponent<MeshRenderer>();
-                rp.sharedMaterial = matCorVertice;
-                rp.shadowCastingMode = ShadowCastingMode.On;
-                rp.receiveShadows = true;
-
-                if (idxSecundario > 0)
-                {
-                    Mesh malhaSec = SalvarMalhaAsset(
-                        PastaModelosAssados + "/" + nomePrefab + "_S.asset",
-                        CriarMalhaVulcanicaQuaternius(ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_" + idxSecundario),
-                            nomePrefab + "_S", tamPrincipal * 0.54f, 940 + idxSecundario * 47));
-                    var sObj = new GameObject("RochedoSecundario");
-                    sObj.transform.SetParent(raiz.transform, false);
-                    sObj.transform.localPosition = new Vector3(tamPrincipal * 0.34f, -0.08f, tamPrincipal * 0.22f);
-                    sObj.transform.localRotation = Quaternion.Euler(0f, 118f, 0f);
-                    sObj.AddComponent<MeshFilter>().sharedMesh = malhaSec;
-                    var rs = sObj.AddComponent<MeshRenderer>();
-                    rs.sharedMaterial = matCorVertice;
-                    rs.shadowCastingMode = ShadowCastingMode.On;
-                    rs.receiveShadows = true;
-                }
+                InstanciarNormalizadoBox(goPrim, raiz.transform, "RochedoPrincipal", matRocha,
+                    tamPrim, Vector3.zero, Vector3.zero, sombra: true);
+                InstanciarNormalizadoBox(goSec, raiz.transform, "RochedoSecundario", matRocha,
+                    tamSec, posSec, rotSec, sombra: true);
 
                 AplicarColisorPrefab(raiz, TipoColisorPrefab.CaixaAjustada);
                 LimparFlagsStatic(raiz);
@@ -539,8 +550,8 @@ namespace Jogo.Ferramentas
         /// </summary>
         private static void CriarPrefabSeloCC0(string nomePrefab, Material matKayKit, Material matRuna)
         {
-            GameObject fbxColuna = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("column"));
-            GameObject fbxPilar = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("pillar_decorated"));
+            GameObject fbxColuna = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, "column");
+            GameObject fbxPilar = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, "pillar_decorated");
             Mesh malhaRuna = SalvarMalhaAsset(
                 PastaModelosAssados + "/RunaSelo_" + nomePrefab + ".asset",
                 ConstruirMalhaOctaedro("RunaSelo_" + nomePrefab, 0.22f));
@@ -582,13 +593,14 @@ namespace Jogo.Ferramentas
         }
 
         /// <summary>
-        /// M1-01: moldura da Porta dos Selos com <c>wall_arched</c> (sem porta) + 2 <c>pillar_decorated</c> KayKit
-        /// + 3 pedras-runa emissivas no lintel, respeitando exatamente o vão x in [-1.50, +1.50], y in [0, 3.20].
+        /// A5/M1-01: moldura da Porta dos Selos com <c>wall_doorway</c> (vão aberto, sem folha embutida!) +
+        /// 2 <c>pillar_decorated</c> KayKit + 3 pedras-runa emissivas no lintel, respeitando exatamente o vão
+        /// x in [-1.50, +1.50], y in [0, 3.20].
         /// </summary>
         private static void CriarPrefabPortaSelosMolduraCC0(Material matKayKit, Material matRuna)
         {
-            GameObject fbxArco = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("wall_arched"));
-            GameObject fbxPilar = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("pillar_decorated"));
+            GameObject fbxArco = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, "wall_doorway");
+            GameObject fbxPilar = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, "pillar_decorated");
             Mesh malhaRuna = SalvarMalhaAsset(
                 PastaModelosAssados + "/RunaLintelPortaSelos.asset",
                 ConstruirMalhaOctaedro("RunaLintelPortaSelos", 0.22f));
@@ -627,8 +639,8 @@ namespace Jogo.Ferramentas
 
         private static void CriarPrefabAltarNucleoCC0(Material matKayKit)
         {
-            GameObject fbxPiso = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("floor_tile_large"));
-            GameObject fbxColuna = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("column"));
+            GameObject fbxPiso = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, "floor_tile_large");
+            GameObject fbxColuna = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, "column");
 
             var raiz = new GameObject("AltarNucleoVulcao");
             try
@@ -645,83 +657,110 @@ namespace Jogo.Ferramentas
             finally { Object.DestroyImmediate(raiz); }
         }
 
-        private static int CriarPrefabsCC0Vulcao(Material matCorVertice, Material matKayKit, Material matBrilho)
+        private static int CriarPrefabsCC0Vulcao(Material matKayKit, Material matRocha)
         {
             int feitos = 0;
 
-            // 1. 5 Rochedos vulcânicos individuais Quaternius (4,2 m) -> CorDeVertice.mat (0 mat extra!)
-            for (int i = 1; i <= 5; i++)
+            // 1. 6 Rochedos individuais do KayKit Forest Nature (Rocha_Vulcao.mat: basalto escuro com borda quente)
+            (string prefab, string fbx, Vector3 tam)[] rochedos =
             {
-                Mesh malha = SalvarMalhaAsset(
-                    PastaModelosAssados + "/RochedoVulcao_" + i + ".asset",
-                    CriarMalhaVulcanicaQuaternius(ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_" + i),
-                        "RochedoVulcao_" + i, 4.2f, 970 + i * 61));
-
-                var raiz = new GameObject("RochedoVulcao_" + i);
+                ("RochedoVulcao_1", "Rock_1_C_Color1", new Vector3(4.3f, 3.1f, 3.8f)),
+                ("RochedoVulcao_2", "Rock_1_G_Color1", new Vector3(4.6f, 3.6f, 4.1f)),
+                ("RochedoVulcao_3", "Rock_1_M_Color1", new Vector3(3.9f, 2.7f, 3.5f)),
+                ("RochedoVulcao_4", "Rock_2_B_Color1", new Vector3(4.4f, 3.2f, 3.9f)),
+                ("RochedoVulcao_5", "Rock_2_F_Color1", new Vector3(4.8f, 3.8f, 4.2f)),
+                ("RochedoVulcao_6", "Rock_3_D_Color1", new Vector3(3.6f, 2.4f, 3.3f)),
+            };
+            for (int i = 0; i < rochedos.Length; i++)
+            {
+                var r = rochedos[i];
+                GameObject fbx = CarregarFbxKayKitSeguro(PacoteKayKit.ForestNature, r.fbx, "Rock_1_A_Color1");
+                var raiz = new GameObject(r.prefab);
                 try
                 {
-                    raiz.AddComponent<MeshFilter>().sharedMesh = malha;
-                    var r = raiz.AddComponent<MeshRenderer>();
-                    r.sharedMaterial = matCorVertice;
-                    r.shadowCastingMode = ShadowCastingMode.On;
-                    r.receiveShadows = true;
-                    Bounds b = malha.bounds;
-                    AdicionarCaixaColisor(raiz, b.center, b.size * 0.80f);
+                    InstanciarNormalizadoBox(fbx, raiz.transform, "Malha_Rocha", matRocha,
+                        r.tam, Vector3.zero, Vector3.zero, sombra: true);
+                    Bounds b = LimitesLocais(raiz);
+                    if (b.size.sqrMagnitude > 1e-4f)
+                        AdicionarCaixaColisor(raiz, b.center, b.size * 0.78f);
                     LimparFlagsStatic(raiz);
-                    SalvarPrefabVulcao(raiz, "RochedoVulcao_" + i);
+                    SalvarPrefabVulcao(raiz, r.prefab);
                     feitos++;
                 }
                 finally { Object.DestroyImmediate(raiz); }
             }
 
-            // 2. Tora carbonizada (KayKit Resource Bits Wood_Log_A) assada em carvão/cinza -> CorDeVertice.mat
+            // 2. 4 Pedras pequenas / pedregulhos de detalhe (ForestNature + Rocha_Vulcao, camada 8, sem sombra, sem colisor)
+            (string prefab, string fbx, float tam)[] pedrinhas =
             {
-                Mesh malhaTora = SalvarMalhaAsset(
-                    PastaModelosAssados + "/ToraQueimadaVulcao.asset",
-                    CriarMalhaVulcanicaQuaternius(ImportarPacotesCC0.CaminhoFbxResourceBits("Wood_Log_A"),
-                        "ToraQueimadaVulcao", 2.3f, 1021, calorBase: false));
-                var raiz = new GameObject("ToraQueimadaVulcao");
-                try
-                {
-                    raiz.AddComponent<MeshFilter>().sharedMesh = malhaTora;
-                    var r = raiz.AddComponent<MeshRenderer>();
-                    r.sharedMaterial = matCorVertice;
-                    r.shadowCastingMode = ShadowCastingMode.Off;
-                    r.receiveShadows = true;
-                    LimparFlagsStatic(raiz);
-                    SalvarPrefabVulcao(raiz, "ToraQueimadaVulcao");
-                    feitos++;
-                }
-                finally { Object.DestroyImmediate(raiz); }
+                ("PedraDetalheVulcao_1", "Rock_1_E_Color1", 1.20f),
+                ("PedraDetalheVulcao_2", "Rock_2_E_Color1", 0.96f),
+                ("PedraDetalheVulcao_3", "Rock_3_H_Color1", 1.32f),
+                ("PedraDetalheVulcao_4", "Rock_3_N_Color1", 0.82f),
+            };
+            for (int i = 0; i < pedrinhas.Length; i++)
+            {
+                var p = pedrinhas[i];
+                CriarPrefabDetalheKayKit(p.prefab, PacoteKayKit.ForestNature, p.fbx, "Rock_1_A_Color1",
+                    matRocha, p.tam, camadaDetalhe: true, comColisor: false, sombra: false);
+                feitos++;
             }
 
-            // 3. Escadaria estilizada KayKit (stairs_wide) normalizada para 3,20 x 1,68 x 2,16 m (sobe em +Z, ângulo 37,9° = rampa da cratera!).
+            // 3. A7: Árvores secas e queimadas (ForestNature Tree_Bare_* + HalloweenBits tree_dead_small/medium/large)
+            CriarPrefabArvoreKayKit("ArvoreSecaVulcao_1A", PacoteKayKit.ForestNature,
+                "Tree_Bare_1_A_Color1", null, matKayKit, alturaAlvo: 5.0f, camadaDetalhe: false, comColisor: true, sombra: true);
+            CriarPrefabArvoreKayKit("ArvoreSecaVulcao_1B", PacoteKayKit.ForestNature,
+                "Tree_Bare_1_B_Color1", "Tree_Bare_1_A_Color1", matKayKit, alturaAlvo: 4.3f, camadaDetalhe: false, comColisor: true, sombra: true);
+            CriarPrefabArvoreKayKit("ArvoreSecaVulcao_2A", PacoteKayKit.ForestNature,
+                "Tree_Bare_2_A_Color1", "Tree_Bare_1_A_Color1", matKayKit, alturaAlvo: 5.4f, camadaDetalhe: false, comColisor: true, sombra: true);
+            CriarPrefabArvoreKayKit("ArvoreSecaVulcao_2B", PacoteKayKit.ForestNature,
+                "Tree_Bare_2_B_Color1", "Tree_Bare_1_A_Color1", matKayKit, alturaAlvo: 3.9f, camadaDetalhe: false, comColisor: true, sombra: true);
+
+            CriarPrefabArvoreKayKit("ArvoreQueimadaVulcao_P", PacoteKayKit.HalloweenBits,
+                "tree_dead_small", null, matKayKit, alturaAlvo: 2.35f, camadaDetalhe: true, comColisor: false, sombra: false);
+            CriarPrefabArvoreKayKit("ArvoreQueimadaVulcao_M", PacoteKayKit.HalloweenBits,
+                "tree_dead_medium", null, matKayKit, alturaAlvo: 3.85f, camadaDetalhe: false, comColisor: true, sombra: true);
+            CriarPrefabArvoreKayKit("ArvoreQueimadaVulcao_G", PacoteKayKit.HalloweenBits,
+                "tree_dead_large", null, matKayKit, alturaAlvo: 5.20f, camadaDetalhe: false, comColisor: true, sombra: true);
+            feitos += 7;
+
+            // 4. Detalhes pequenos na camada 8 (tora carbonizada ResourceBits + caveira e ossos HalloweenBits)
+            CriarPrefabDetalheKayKit("ToraQueimadaVulcao", PacoteKayKit.ResourceBits,
+                "Wood_Log_A", null, matKayKit, maiorDimensaoAlvo: 2.20f, camadaDetalhe: true, comColisor: false, sombra: false);
+            CriarPrefabDetalheKayKit("CaveiraVulcao", PacoteKayKit.HalloweenBits,
+                "skull", null, matKayKit, maiorDimensaoAlvo: 0.44f, camadaDetalhe: true, comColisor: false, sombra: false);
+            CriarPrefabDetalheKayKit("OssoVulcao_A", PacoteKayKit.HalloweenBits,
+                "bone_A", "skull", matKayKit, maiorDimensaoAlvo: 0.56f, camadaDetalhe: true, comColisor: false, sombra: false);
+            CriarPrefabDetalheKayKit("OssoVulcao_B", PacoteKayKit.HalloweenBits,
+                "bone_B", "skull", matKayKit, maiorDimensaoAlvo: 0.48f, camadaDetalhe: true, comColisor: false, sombra: false);
+            feitos += 4;
+
+            // 5. Escadaria estilizada KayKit (stairs_wide) normalizada para 3,25 x 1,68 x 2,18 m (sobe em +Z, ângulo 37,9° = rampa da cratera!).
             //    Sem colisor: o jogador caminha liso sobre o MeshCollider da rampa da cratera.
             CriarPrefabEscadaVulcaoCC0(matKayKit);
             feitos++;
 
-            // 4. Pórtico/Arco em ruína KayKit (wall_arched sem porta) com vão livre central 100% transitável!
+            // 6. Pórtico/Arco em ruína KayKit (wall_doorway sem porta — vão aberto de verdade!)
             CriarPrefabArcoRuinaVulcaoCC0(matKayKit);
             feitos++;
 
-            // 5. Demais peças de ruína vulcânica KayKit (material único KayKit_Vulcao)
+            // 7. Demais peças de ruína vulcânica KayKit (material único KayKit_Vulcao; entulho pequeno vai para camada 8)
             CriarPrefabKayKitBox("MuroQuebradoVulcao", "wall_broken", matKayKit, new Vector3(4.0f, 3.1f, 1.05f), comColisor: true, sombra: true);
             CriarPrefabKayKitBox("MuroTrincadoVulcao", "wall_cracked", matKayKit, new Vector3(4.0f, 3.4f, 1.05f), comColisor: true, sombra: true);
             CriarPrefabKayKitBox("MuretaVulcao", "wall_half", matKayKit, new Vector3(3.2f, 1.65f, 0.95f), comColisor: true, sombra: true);
             CriarPrefabKayKitBox("PilarDecoradoVulcao", "pillar_decorated", matKayKit, new Vector3(1.12f, 3.85f, 1.12f), comColisor: true, sombra: true);
             CriarPrefabKayKitBox("ColunaVulcao", "column", matKayKit, new Vector3(0.95f, 2.55f, 0.95f), comColisor: true, sombra: true);
-            CriarPrefabKayKitUniforme("EntulhoVulcao_G", "rubble_large", matKayKit, 2.45f, comColisor: true, sombra: true);
-            CriarPrefabKayKitUniforme("EntulhoVulcao_M", "rubble_half", matKayKit, 1.50f, comColisor: false, sombra: false);
-            CriarPrefabTochaVulcaoCC0(matKayKit, matBrilho);
-            feitos += 8;
+            CriarPrefabKayKitUniforme("EntulhoVulcao_G", "rubble_large", matKayKit, 2.45f, comColisor: true, sombra: true, camadaDetalhe: false);
+            CriarPrefabKayKitUniforme("EntulhoVulcao_M", "rubble_half", matKayKit, 1.45f, comColisor: false, sombra: false, camadaDetalhe: true);
+            feitos += 7;
 
             return feitos;
         }
 
         private static void CriarPrefabEscadaVulcaoCC0(Material matKayKit)
         {
-            string caminhoFbx = ImportarPacotesCC0.CaminhoFbxDungeon("stairs_wide");
-            GameObject fbx = CarregarFbxObrigatorio(caminhoFbx);
+            string caminhoFbx = ImportarPacotesKayKit.CaminhoFbx(PacoteKayKit.Dungeon, "stairs_wide");
+            GameObject fbx = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, "stairs_wide");
             bool sobeParaMaisZ = VerificarEscadaSobeMaisZ(caminhoFbx);
 
             var raiz = new GameObject("EscadaVulcao");
@@ -812,8 +851,9 @@ namespace Jogo.Ferramentas
 
         private static void CriarPrefabArcoRuinaVulcaoCC0(Material matKayKit)
         {
-            GameObject fbxArco = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("wall_arched"));
-            GameObject fbxPilar = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("pillar_decorated"));
+            // A5: wall_doorway tem vão aberto de passagem (o antigo wall_arched era parede fechada!).
+            GameObject fbxArco = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, "wall_doorway");
+            GameObject fbxPilar = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, "pillar_decorated");
 
             var raiz = new GameObject("ArcoRuinaVulcao");
             try
@@ -836,43 +876,101 @@ namespace Jogo.Ferramentas
             finally { Object.DestroyImmediate(raiz); }
         }
 
-        private static void CriarPrefabTochaVulcaoCC0(Material matKayKit, Material matBrilho)
+        private static GameObject CarregarFbxKayKitSeguro(PacoteKayKit pacote, string nome, string nomeReserva)
         {
-            GameObject fbx = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("torch_mounted"));
-            Mesh malhaChama = SalvarMalhaAsset(
-                PastaModelosAssados + "/ChamaTochaVulcao.asset",
-                ConstruirMalhaOctaedro("ChamaTochaVulcao", 0.16f));
+            if (string.IsNullOrEmpty(nomeReserva) || nome == nomeReserva)
+                return ImportarPacotesKayKit.CarregarFbx(pacote, nome);
 
-            var raiz = new GameObject("TochaVulcao");
+            string caminho = ImportarPacotesKayKit.CaminhoFbx(pacote, nome);
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(caminho);
+            if (fbx != null) return fbx;
+
+            Debug.LogWarning($"{Marca} Modelo {pacote}/{nome} ausente em {caminho}; usando reserva {nomeReserva}.");
+            return ImportarPacotesKayKit.CarregarFbx(pacote, nomeReserva);
+        }
+
+        private static void CriarPrefabDetalheKayKit(string nomePrefab, PacoteKayKit pacote,
+            string nomeFbx, string nomeReserva, Material mat, float maiorDimensaoAlvo,
+            bool camadaDetalhe, bool comColisor, bool sombra)
+        {
+            GameObject fbx = CarregarFbxKayKitSeguro(pacote, nomeFbx, nomeReserva);
+            var raiz = new GameObject(nomePrefab);
             try
             {
                 GameObject corpo = Object.Instantiate(fbx, raiz.transform, false);
                 corpo.name = "Malha_KayKit";
                 corpo.transform.localPosition = Vector3.zero;
                 corpo.transform.localRotation = Quaternion.identity;
-                corpo.transform.localScale = Vector3.one * 1.15f;
-                AplicarMaterialCC0EmFilhos(corpo, matKayKit, sombra: false);
+                corpo.transform.localScale = Vector3.one;
+                AplicarMaterialCC0EmFilhos(corpo, mat, sombra);
 
-                var chama = new GameObject("Chama");
-                chama.transform.SetParent(raiz.transform, false);
-                chama.transform.localPosition = new Vector3(0f, 0.64f, 0.38f);
-                chama.transform.localScale = new Vector3(0.85f, 1.65f, 0.85f);
-                chama.AddComponent<MeshFilter>().sharedMesh = malhaChama;
-                var r = chama.AddComponent<MeshRenderer>();
-                r.sharedMaterial = matBrilho;
-                r.shadowCastingMode = ShadowCastingMode.Off;
-                r.receiveShadows = false;
+                Bounds b = LimitesLocais(raiz);
+                float maior = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+                if (maior > 1e-4f)
+                    corpo.transform.localScale = Vector3.one * (maiorDimensaoAlvo / maior);
+                Bounds b2 = LimitesLocais(raiz);
+                corpo.transform.localPosition = new Vector3(-b2.center.x, -b2.min.y, -b2.center.z);
 
+                if (comColisor)
+                {
+                    Bounds bCol = LimitesLocais(raiz);
+                    if (bCol.size.sqrMagnitude > 1e-4f)
+                        AdicionarCaixaColisor(raiz, bCol.center, bCol.size * 0.80f);
+                }
+                if (camadaDetalhe)
+                    DefinirCamadaRecursivo(raiz, RaizIlha.CamadaDetalhe);
                 LimparFlagsStatic(raiz);
-                SalvarPrefabVulcao(raiz, "TochaVulcao");
+                SalvarPrefabVulcao(raiz, nomePrefab);
             }
             finally { Object.DestroyImmediate(raiz); }
+        }
+
+        private static void CriarPrefabArvoreKayKit(string nomePrefab, PacoteKayKit pacote,
+            string nomeFbx, string nomeReserva, Material mat, float alturaAlvo,
+            bool camadaDetalhe, bool comColisor, bool sombra)
+        {
+            GameObject fbx = CarregarFbxKayKitSeguro(pacote, nomeFbx, nomeReserva);
+            var raiz = new GameObject(nomePrefab);
+            try
+            {
+                GameObject corpo = Object.Instantiate(fbx, raiz.transform, false);
+                corpo.name = "Malha_Arvore";
+                corpo.transform.localPosition = Vector3.zero;
+                corpo.transform.localRotation = Quaternion.identity;
+                corpo.transform.localScale = Vector3.one;
+                AplicarMaterialCC0EmFilhos(corpo, mat, sombra);
+
+                Bounds b = LimitesLocais(raiz);
+                if (b.size.y > 1e-4f)
+                    corpo.transform.localScale = Vector3.one * (alturaAlvo / b.size.y);
+                Bounds b2 = LimitesLocais(raiz);
+                corpo.transform.localPosition = new Vector3(-b2.center.x, -b2.min.y, -b2.center.z);
+
+                if (comColisor)
+                {
+                    var cap = raiz.AddComponent<CapsuleCollider>();
+                    cap.center = new Vector3(0f, Mathf.Min(1.6f, alturaAlvo * 0.35f), 0f);
+                    cap.radius = 0.34f;
+                    cap.height = Mathf.Min(3.2f, alturaAlvo * 0.70f);
+                }
+                if (camadaDetalhe)
+                    DefinirCamadaRecursivo(raiz, RaizIlha.CamadaDetalhe);
+                LimparFlagsStatic(raiz);
+                SalvarPrefabVulcao(raiz, nomePrefab);
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        private static void DefinirCamadaRecursivo(GameObject raiz, int camada)
+        {
+            foreach (Transform t in raiz.GetComponentsInChildren<Transform>(true))
+                t.gameObject.layer = camada;
         }
 
         private static void CriarPrefabKayKitBox(string nomePrefab, string arquivoDungeon, Material matKayKit,
             Vector3 tamanhoAlvo, bool comColisor, bool sombra)
         {
-            GameObject fbx = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon(arquivoDungeon));
+            GameObject fbx = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, arquivoDungeon);
             var raiz = new GameObject(nomePrefab);
             try
             {
@@ -891,9 +989,9 @@ namespace Jogo.Ferramentas
         }
 
         private static void CriarPrefabKayKitUniforme(string nomePrefab, string arquivoDungeon, Material matKayKit,
-            float maiorDimensaoAlvo, bool comColisor, bool sombra)
+            float maiorDimensaoAlvo, bool comColisor, bool sombra, bool camadaDetalhe = false)
         {
-            GameObject fbx = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon(arquivoDungeon));
+            GameObject fbx = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, arquivoDungeon);
             var raiz = new GameObject(nomePrefab);
             try
             {
@@ -917,6 +1015,8 @@ namespace Jogo.Ferramentas
                     if (bCol.size.sqrMagnitude > 1e-4f)
                         AdicionarCaixaColisor(raiz, bCol.center, bCol.size * 0.84f);
                 }
+                if (camadaDetalhe)
+                    DefinirCamadaRecursivo(raiz, RaizIlha.CamadaDetalhe);
                 LimparFlagsStatic(raiz);
                 SalvarPrefabVulcao(raiz, nomePrefab);
             }
@@ -1048,18 +1148,6 @@ namespace Jogo.Ferramentas
                     imp.SaveAndReimport();
                 }
             }
-        }
-
-        private static Mesh CriarMalhaVulcanicaQuaternius(string caminhoFbx, string nomeDestino, float tamanhoAlvo,
-            int semente, bool calorBase = true)
-        {
-            // M1-01: basalto cinza-escuro legível com variação e cinza clara no topo (nunca preto, mesmo no perfil Baixo!).
-            return CriarMalhaAssadaComCores(caminhoFbx, nomeDestino, tamanhoAlvo,
-                corSombra: CorLinear(0x3E, 0x3D, 0x46),
-                corBase: CorLinear(0x5E, 0x61, 0x6D),
-                corLuz: CorLinear(0x90, 0x92, 0x9B),
-                semente: semente,
-                calorBase: calorBase);
         }
 
         private static Mesh CriarMalhaAssadaComCores(string caminhoFbx, string nomeDestino, float tamanhoAlvo,
@@ -1372,10 +1460,14 @@ namespace Jogo.Ferramentas
             return malha;
         }
 
-        private static void ConfigurarImportadorFbx(string caminhoFbx)
+        private static void ConfigurarImportadorFbx(string caminhoFbx, bool suavizarOrganico = false)
         {
             var importador = AssetImporter.GetAtPath(caminhoFbx) as ModelImporter;
             if (importador == null) return;
+
+            ModelImporterNormals modoNormais = suavizarOrganico
+                ? ModelImporterNormals.Calculate
+                : ModelImporterNormals.Import;
 
             bool mudou = importador.materialImportMode != ModelImporterMaterialImportMode.None
                 || importador.importCameras
@@ -1384,7 +1476,8 @@ namespace Jogo.Ferramentas
                 || importador.animationType != ModelImporterAnimationType.None
                 || importador.meshCompression != ModelImporterMeshCompression.Medium
                 || importador.addCollider
-                || importador.isReadable;
+                || importador.isReadable
+                || (suavizarOrganico && (importador.importNormals != modoNormais || Mathf.Abs(importador.normalSmoothingAngle - 52f) > 0.5f));
 
             if (!mudou) return;
 
@@ -1398,6 +1491,11 @@ namespace Jogo.Ferramentas
             importador.isReadable = false;
             importador.meshCompression = ModelImporterMeshCompression.Medium;
             importador.addCollider = false;
+            if (suavizarOrganico)
+            {
+                importador.importNormals = ModelImporterNormals.Calculate;
+                importador.normalSmoothingAngle = 52f;
+            }
             importador.SaveAndReimport();
         }
 
@@ -1474,11 +1572,17 @@ namespace Jogo.Ferramentas
         /// da cratera e jatos de vapor, ≤ 12 partículas por emissor com quad suave e limite de overdraw),
         /// brasas vulcânicas, brilho dos colecionáveis e as 3 relíquias encaixadas nos selos.
         /// </summary>
-        private static void CriarPrefabsAuxiliares(Material matCorVertice, Material matKayKit, Material matParticulaSuave,
-            Material matBrilho, Material matRuna)
+        private static void CriarPrefabsAuxiliares(Material matCorVertice, Material matKayKit, Material matLavaCratera,
+            Material matParticulaSuave, Material matBrilho, Material matRuna)
         {
             CriarPrefabFumacaCratera(matParticulaSuave);
             CriarPrefabVaporSaida(matParticulaSuave);
+
+            // A5: poça/lago de lava para os desníveis do terreno (64 triângulos, UVs radiais + vertex color quente no centro).
+            Mesh malhaPocaLava = SalvarMalhaAssetMultiSubmesh(
+                PastaModelosAssados + "/PocaLavaVulcao.asset",
+                ConstruirMalhaPocaLava("PocaLavaVulcao"));
+            SalvarPrefabDeMalha("PocaLavaVulcao", malhaPocaLava, matLavaCratera, sombra: false, recebeSombra: false);
 
             Mesh malhaBrilho = SalvarMalhaAsset(
                 PastaModelosFbx + "/BrilhoEsferaVulcao.asset",
@@ -1501,6 +1605,79 @@ namespace Jogo.Ferramentas
 
             // M1-01: Altar do Núcleo do Farol montado com peças KayKit Dungeon (topo em y = 1,05 m).
             CriarPrefabAltarNucleoCC0(matKayKit);
+        }
+
+        /// <summary>
+        /// Constrói um disco orgânico de lava (raio nominal 1 m, 2 anéis, 16 setores = 48 triângulos no topo)
+        /// com UVs contínuas para <c>Jogo/Lava</c> e cor de vértice mais quente no miolo e crosta nas bordas.
+        /// </summary>
+        private static Mesh ConstruirMalhaPocaLava(string nome)
+        {
+            const int lados = 16;
+            var verts = new List<Vector3>(1 + lados * 2);
+            var norms = new List<Vector3>(1 + lados * 2);
+            var uvs = new List<Vector2>(1 + lados * 2);
+            var cores = new List<Color>(1 + lados * 2);
+            var tris = new List<int>(lados * 3 * 3);
+
+            Color corCentro = CorLinear(0xFF, 0xEC, 0x8A);
+            Color corMeio = CorLinear(0xFF, 0x7A, 0x18);
+            Color corBorda = CorLinear(0x68, 0x1A, 0x0B);
+
+            verts.Add(new Vector3(0f, 0.08f, 0f));
+            norms.Add(Vector3.up);
+            uvs.Add(new Vector2(0.5f, 0.5f));
+            cores.Add(corCentro);
+
+            for (int anel = 0; anel < 2; anel++)
+            {
+                float rBase = anel == 0 ? 0.52f : 1.00f;
+                float y = anel == 0 ? 0.06f : -0.18f;
+                Color corAnel = anel == 0 ? corMeio : corBorda;
+                for (int j = 0; j < lados; j++)
+                {
+                    float ang = j * (Mathf.PI * 2f) / lados;
+                    float irreg = 1f + 0.14f * Mathf.Sin(ang * 3f + 0.5f) + 0.08f * Mathf.Cos(ang * 5f - 0.8f);
+                    float r = rBase * irreg;
+                    float x = Mathf.Cos(ang) * r;
+                    float z = Mathf.Sin(ang) * r;
+                    verts.Add(new Vector3(x, y, z));
+                    norms.Add(Vector3.up);
+                    uvs.Add(new Vector2(0.5f + x * 0.45f, 0.5f + z * 0.45f));
+                    cores.Add(corAnel);
+                }
+            }
+
+            // Miolo -> anel 0
+            for (int j = 0; j < lados; j++)
+            {
+                int k = (j + 1) % lados;
+                tris.Add(0);
+                tris.Add(1 + k);
+                tris.Add(1 + j);
+            }
+            // Anel 0 -> anel 1 (borda descendo na bacia para nunca mostrar fresta)
+            int base1 = 1 + lados;
+            for (int j = 0; j < lados; j++)
+            {
+                int k = (j + 1) % lados;
+                tris.Add(1 + j);
+                tris.Add(1 + k);
+                tris.Add(base1 + k);
+
+                tris.Add(1 + j);
+                tris.Add(base1 + k);
+                tris.Add(base1 + j);
+            }
+
+            var malha = new Mesh { name = nome };
+            malha.SetVertices(verts);
+            malha.SetNormals(norms);
+            malha.SetUVs(0, uvs);
+            malha.SetColors(cores);
+            malha.SetTriangles(tris, 0);
+            malha.RecalculateBounds();
+            return malha;
         }
 
         private static void SalvarPrefabDeMalha(string nome, Mesh malha, Material mat, bool sombra, bool recebeSombra)
@@ -1605,22 +1782,84 @@ namespace Jogo.Ferramentas
             MontarColecionaveis(loteColecionaveis, matBrilho);
             MontarRecursos(loteRecursos);
 
+            // A5: ponto de foto "de dentro" na raiz da ilha (altura de jogador), enquadrando a ponte/rio de lava,
+            // o pórtico aberto, a escadaria de subida e a cratera com fumaça (sem parede colada na câmera!).
+            CriarPontoFotoDentro(raiz);
+
+            // A2: aquece por cor de vértice as pedras/estruturas vizinhas às tochas acesas ANTES de combinar malhas.
+            MontarTochas.AquecerVizinhos(raiz);
+            // Garante que suportes/cabos de tochas compartilhem KayKit_Vulcao.mat (mantendo ≤ 4 materiais Jogo/Toon na ilha).
+            UnificarMaterialToonDasTochas(raiz, AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesCC0.CaminhoMatKayKitVulcao));
+
             // M5-01: combina malhas estáticas não-interativas por setor 40×40 m e material (detalhes na camada 8 sem sombra;
             // lava, fumaça, brasas animadas, tochas, válvulas, selos, colecionáveis e recursos permanecem separados).
-            CombinadorIlha.CombinarIlha(raizObj, PastaModelosCombinados, "Vulcao", tamanhoSetor: 40f);
+            CombinadorIlha.CombinarIlha(raizObj, PastaModelosCombinados, "Vulcao", tamanhoSetor: 40f, usarLodNosDetalhes: true, distanciaLodDetalhes: 60f);
             CombinadorIlha.DesligarSombraEmPropsPequenosFora(raizObj, limiteTamanho: 1.6f);
 
             // Validação: 0 Static, exatamente 2 MeshColliders (Terreno_Vulcao + Cratera) e ≤ 60.000 triângulos.
             ValidarELimparCena(raizObj, out int triangulosTotais, out int meshCollidersTerreno, out int meshCollidersCratera);
 
-            // Salva os lotes filhos desligados para o RaizIlha ligar em lotes sem engasgar (GDD 0.2).
+            // Salva os lotes filhos desligados para o RaizIlha ligar em lotes sem engasgar (GDD 0.2),
+            // mantendo o marcador vazio PontoFotoDentro ativo na raiz.
             for (int i = 0; i < raiz.childCount; i++)
-                raiz.GetChild(i).gameObject.SetActive(false);
+            {
+                GameObject filho = raiz.GetChild(i).gameObject;
+                if (filho.name != "PontoFotoDentro")
+                    filho.SetActive(false);
+            }
             raizObj.SetActive(true);
 
             EditorSceneManager.SaveScene(cena, CaminhoCena);
             Debug.Log($"{Marca} Cena salva em {CaminhoCena}: {triangulosTotais} triângulos (limite {LimiteTriangulos}), " +
                       $"{raiz.childCount} lotes, {meshCollidersTerreno} MeshCollider de terreno + {meshCollidersCratera} da cratera, 0 Static.");
+        }
+
+        private static void CriarPontoFotoDentro(Transform raizIlha)
+        {
+            var ponto = new GameObject("PontoFotoDentro");
+            ponto.transform.SetParent(raizIlha, false);
+            float yChao = GerarTerrenoVulcao.Altura(-3.6f, -15.0f);
+            Vector3 posLocal = new Vector3(-3.6f, yChao + 1.75f, -15.0f);
+            Vector3 alvoLocal = new Vector3(0.2f, 6.4f, 10.5f);
+            ponto.transform.localPosition = posLocal;
+            ponto.transform.localRotation = Quaternion.LookRotation(alvoLocal - posLocal, Vector3.up);
+            ponto.transform.localScale = Vector3.one;
+        }
+
+        private static void UnificarMaterialToonDasTochas(Transform raizIlha, Material matKayKit)
+        {
+            if (matKayKit == null) return;
+            foreach (MeshRenderer r in raizIlha.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (r.name.IndexOf("Tocha", StringComparison.OrdinalIgnoreCase) < 0
+                    && (r.transform.parent == null || r.transform.parent.name.IndexOf("Tocha", StringComparison.OrdinalIgnoreCase) < 0))
+                {
+                    bool dentroDeTocha = false;
+                    for (Transform p = r.transform; p != null && p != raizIlha; p = p.parent)
+                    {
+                        if (p.name.IndexOf("Tocha", StringComparison.OrdinalIgnoreCase) >= 0) { dentroDeTocha = true; break; }
+                    }
+                    if (!dentroDeTocha) continue;
+                }
+
+                Material[] mats = r.sharedMaterials;
+                if (mats == null || mats.Length == 0) continue;
+                bool trocou = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] != null && mats[i].shader != null && mats[i].shader.name == "Jogo/Toon" && mats[i] != matKayKit)
+                    {
+                        mats[i] = matKayKit;
+                        trocou = true;
+                    }
+                }
+                if (trocou)
+                {
+                    r.sharedMaterials = mats;
+                    if (PrefabUtility.IsPartOfPrefabInstance(r))
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(r);
+                }
+            }
         }
 
         private static void MontarTerrenoCalorEPontoEstresse(Transform pai, Mesh malhaTerreno, Material matTerreno)
@@ -1680,7 +1919,7 @@ namespace Jogo.Ferramentas
             var ruinaSubida = new GameObject("Ruina_EscadariaCratera");
             ruinaSubida.transform.SetParent(pai, false);
 
-            // 1. Pórtico antigo em ruína no pé da subida (z = -2.8, bem visível em 20_ilha_de_dentro e do mar!)
+            // 1. Pórtico antigo em ruína no pé da subida (z = -2.85, agora com vão aberto wall_doorway e tochas A2!)
             float yBaseSubida = GerarTerrenoVulcao.Altura(0f, -2.8f);
             InstanciarPrefab(ruinaSubida.transform, "ArcoRuinaVulcao", "PorticoCratera_Arco",
                 new Vector3(0f, yBaseSubida - 0.12f, -2.85f), Vector3.zero, Vector3.one);
@@ -1688,14 +1927,14 @@ namespace Jogo.Ferramentas
                 new Vector3(-4.15f, GerarTerrenoVulcao.Altura(-4.15f, -2.2f) - 0.16f, -2.2f), new Vector3(0f, 22f, 0f), 0.92f);
             InstanciarPrefab(ruinaSubida.transform, "MuroQuebradoVulcao", "PorticoCratera_MuroLeste",
                 new Vector3( 4.15f, GerarTerrenoVulcao.Altura( 4.15f, -2.2f) - 0.16f, -2.2f), new Vector3(0f, -22f, 0f), 0.92f);
-            InstanciarPrefab(ruinaSubida.transform, "TochaVulcao", "PorticoCratera_TochaEsq",
-                new Vector3(-2.15f, yBaseSubida + 2.35f, -3.55f), new Vector3(0f, 180f, 0f), Vector3.one);
-            InstanciarPrefab(ruinaSubida.transform, "TochaVulcao", "PorticoCratera_TochaDir",
-                new Vector3( 2.15f, yBaseSubida + 2.35f, -3.55f), new Vector3(0f, 180f, 0f), Vector3.one);
+            MontarTochas.InstanciarTochaParede(ruinaSubida.transform,
+                new Vector3(-2.15f, yBaseSubida + 2.35f, -3.55f), Quaternion.Euler(0f, 180f, 0f), acesa: true, nome: "PorticoCratera_TochaEsq");
+            MontarTochas.InstanciarTochaParede(ruinaSubida.transform,
+                new Vector3( 2.15f, yBaseSubida + 2.35f, -3.55f), Quaternion.Euler(0f, 180f, 0f), acesa: true, nome: "PorticoCratera_TochaDir");
             InstanciarPrefab(ruinaSubida.transform, "EntulhoVulcao_G", "PorticoCratera_EntulhoEsq",
-                new Vector3(-3.35f, GerarTerrenoVulcao.Altura(-3.35f, -3.7f) - 0.10f, -3.7f), new Vector3(0f, 38f, 0f), 0.95f);
+                new Vector3(-3.35f, GerarTerrenoVulcao.Altura(-3.35f, -3.7f) - 0.14f, -3.7f), new Vector3(0f, 38f, 0f), 0.95f);
             InstanciarPrefab(ruinaSubida.transform, "EntulhoVulcao_G", "PorticoCratera_EntulhoDir",
-                new Vector3( 3.45f, GerarTerrenoVulcao.Altura( 3.45f, -3.6f) - 0.10f, -3.6f), new Vector3(0f, 145f, 0f), 0.90f);
+                new Vector3( 3.45f, GerarTerrenoVulcao.Altura( 3.45f, -3.6f) - 0.14f, -3.6f), new Vector3(0f, 145f, 0f), 0.90f);
 
             // 2. 5 lances contínuos de EscadaVulcao (stairs_wide CC0, sem colisor -> anda liso no MeshCollider da rampa!)
             //    Rampa da Cratera: z_mundo vai de -3.34 (y=1.41) até +7.24 (y=9.63), inclinação 37.8°.
@@ -1723,34 +1962,34 @@ namespace Jogo.Ferramentas
                 var p = pilaresSubida[i];
                 InstanciarPrefab(ruinaSubida.transform, p.prefab, $"Subida_Pilar_{i + 1}", p.pos, new Vector3(0f, p.giro, 0f), p.escala);
             }
-            InstanciarPrefab(ruinaSubida.transform, "TochaVulcao", "MiranteCratera_TochaEsq",
-                new Vector3(-2.85f, 11.45f, 6.95f), new Vector3(0f, 180f, 0f), Vector3.one);
-            InstanciarPrefab(ruinaSubida.transform, "TochaVulcao", "MiranteCratera_TochaDir",
-                new Vector3( 2.85f, 11.45f, 6.95f), new Vector3(0f, 180f, 0f), Vector3.one);
+            MontarTochas.InstanciarTochaParede(ruinaSubida.transform,
+                new Vector3(-2.85f, 11.45f, 6.95f), Quaternion.Euler(0f, 180f, 0f), acesa: true, nome: "MiranteCratera_TochaEsq");
+            MontarTochas.InstanciarTochaParede(ruinaSubida.transform,
+                new Vector3( 2.85f, 11.45f, 6.95f), Quaternion.Euler(0f, 180f, 0f), acesa: true, nome: "MiranteCratera_TochaDir");
         }
 
         private static void MontarRiosDeLavaECalorExtremo(Transform pai)
         {
-            // M1-09: 5 segmentos de rios de lava mais largos e encorpados (RioLava_A/B com Jogo/Lava)
-            // alinhados aos canais do terreno, mantendo vão livre sob as duas pontes de basalto.
+            // A5: 5 segmentos de rios de lava mais largos e visíveis (RioLava_A/B com Jogo/Lava)
+            // alinhados aos canais rebaixados do terreno, mantendo vão livre sob as duas pontes de basalto.
             (string modelo, Vector2 pos, float giroY, Vector3 escala, Vector3 tamCalor)[] rios =
             {
                 // 1. Rio principal centro-sul (passa perpendicular sob a PonteBasalto_1 em (0, -10.0)!)
-                ("RioLava_A", new Vector2(-0.5f, -10.0f), 123f, new Vector3(1.65f, 2.10f, 1.16f), new Vector3( 7.6f, 4.5f, 14.0f)),
+                ("RioLava_A", new Vector2(-0.5f, -10.0f), 123f, new Vector3(1.78f, 2.20f, 1.18f), new Vector3( 7.8f, 4.5f, 14.2f)),
                 // 2. Continuação sudeste descendo até perto da praia
-                ("RioLava_A", new Vector2( 7.5f, -16.8f), 151f, new Vector3(1.58f, 2.10f, 1.06f), new Vector3( 7.2f, 4.5f, 11.8f)),
+                ("RioLava_A", new Vector2( 7.5f, -16.8f), 151f, new Vector3(1.70f, 2.20f, 1.10f), new Vector3( 7.4f, 4.5f, 12.2f)),
                 // 3. Nascente noroeste saindo do flanco da cratera até o rio principal
-                ("RioLava_A", new Vector2(-7.0f,  -3.2f), 146f, new Vector3(1.55f, 2.10f, 1.06f), new Vector3( 7.0f, 4.5f, 11.2f)),
+                ("RioLava_A", new Vector2(-7.0f,  -3.2f), 146f, new Vector3(1.66f, 2.20f, 1.10f), new Vector3( 7.2f, 4.5f, 11.6f)),
                 // 4. Rio leste (passa perpendicular sob a PonteBasalto_2 em (13.6, -7.5)!)
-                ("RioLava_A", new Vector2(13.2f,  -6.5f), 174f, new Vector3(1.58f, 2.10f, 1.32f), new Vector3( 7.4f, 4.5f, 16.0f)),
+                ("RioLava_A", new Vector2(13.2f,  -6.5f), 174f, new Vector3(1.68f, 2.20f, 1.34f), new Vector3( 7.6f, 4.5f, 16.2f)),
                 // 5. Braço oeste na encosta oeste do vulcão
-                ("RioLava_B", new Vector2(-18.4f,  1.0f), 198f, new Vector3(1.38f, 2.10f, 1.30f), new Vector3( 8.2f, 4.5f, 15.2f)),
+                ("RioLava_B", new Vector2(-18.4f,  1.0f), 198f, new Vector3(1.52f, 2.20f, 1.34f), new Vector3( 8.4f, 4.5f, 15.6f)),
             };
 
             for (int i = 0; i < rios.Length; i++)
             {
                 var r = rios[i];
-                float y = GerarTerrenoVulcao.Altura(r.pos.x, r.pos.y) + 0.14f;
+                float y = GerarTerrenoVulcao.Altura(r.pos.x, r.pos.y) + 0.18f;
                 GameObject rio = InstanciarPrefab(pai, r.modelo, $"RioLava_{i + 1}",
                     new Vector3(r.pos.x, y, r.pos.y), new Vector3(0f, r.giroY, 0f), r.escala);
 
@@ -1766,6 +2005,25 @@ namespace Jogo.Ferramentas
                     centro: centroCalor, tamanho: tamanhoCalor,
                     nivel: 3, esquentaAoMeioDia: false);
                 zona.transform.localRotation = Quaternion.identity;
+            }
+
+            // A5: 3 poças de lava nos desníveis (Norte-Oeste, Nordeste e Sudoeste), garantindo lava visível do mar em 360°!
+            for (int i = 0; i < GerarTerrenoVulcao.PocasLava.Length; i++)
+            {
+                Vector3 spec = GerarTerrenoVulcao.PocasLava[i];
+                float raio = spec.z;
+                float yPoca = GerarTerrenoVulcao.Altura(spec.x, spec.y) + 0.30f;
+                Vector3 escalaPoca = new Vector3(raio * 1.12f, 1.0f, raio * 0.96f);
+
+                GameObject poca = InstanciarPrefab(pai, "PocaLavaVulcao", $"PocaLava_{i + 1}",
+                    new Vector3(spec.x, yPoca, spec.y), new Vector3(0f, i * 67f + 24f, 0f), escalaPoca);
+
+                float diam = raio * 1.85f;
+                var zonaPoca = CriarZonaCalor(poca.transform, $"ZonaCalor_PocaLava_{i + 1}",
+                    centro: new Vector3(0f, 1.6f, 0f),
+                    tamanho: new Vector3(diam / escalaPoca.x, 3.6f, diam / escalaPoca.z),
+                    nivel: 3, esquentaAoMeioDia: false);
+                zonaPoca.transform.localRotation = Quaternion.identity;
             }
         }
 
@@ -1786,39 +2044,68 @@ namespace Jogo.Ferramentas
         {
             float yPraca = GerarTerrenoVulcao.AlturaPracaSelos;
 
-            // Rochas ao redor da Câmara do Núcleo (fechando laterais e fundo atrás da PortaSelos) + encosta da Cratera.
-            (string modelo, Vector3 pos, float giro, float escala, bool absoluto)[] rochasNorte =
+            // A1: paredes da Câmara do Núcleo atrás da PortaSelos (enterradas 36% no platô da Praça dos Selos).
+            (string modelo, Vector2 pos, float giro, float escala)[] paredesCamara =
             {
-                // Paredes da Câmara do Núcleo atrás da PortaSelos (24.5, yPraca, 9.2)
-                ("RochaVulcanica_B", new Vector3(20.6f, yPraca - 0.15f, 10.6f),  15f, 1.45f, true),
-                ("RochaVulcanica_B", new Vector3(20.4f, yPraca - 0.15f, 14.2f),  78f, 1.48f, true),
-                ("RochaVulcanica_B", new Vector3(28.4f, yPraca - 0.15f, 10.6f), -18f, 1.45f, true),
-                ("RochaVulcanica_B", new Vector3(28.6f, yPraca - 0.15f, 14.2f), -82f, 1.48f, true),
-                ("RochaVulcanica_B", new Vector3(22.4f, yPraca - 0.15f, 16.4f), 165f, 1.50f, true),
-                ("RochaVulcanica_B", new Vector3(26.6f, yPraca - 0.15f, 16.4f), 195f, 1.50f, true),
-                ("RochaVulcanica_A", new Vector3(24.5f, yPraca - 0.10f, 16.8f), 180f, 1.55f, true),
-
-                // Estreitamento natural na entrada da Praça dos Selos (emoldura a SaidaVapor_3 em (23.0, +0.8)!)
-                ("RochaVulcanica_B", new Vector3(18.6f, yPraca - 0.25f,  2.0f),  40f, 1.25f, true),
-                ("RochaVulcanica_A", new Vector3(27.8f, yPraca - 0.25f,  1.2f), -55f, 1.32f, true),
-
-                // Flancos da base da Cratera (quebram a transição do cone com o terreno)
-                ("RochaVulcanica_A", new Vector3(-16.5f, 0f, 17.0f),  65f, 1.45f, false),
-                ("RochaVulcanica_B", new Vector3(-18.5f, 0f, 27.5f), 125f, 1.55f, false),
-                ("RochaVulcanica_A", new Vector3( -7.5f, 0f, 36.2f), 170f, 1.60f, false),
-                ("RochaVulcanica_B", new Vector3(  8.5f, 0f, 35.8f), 205f, 1.55f, false),
-                ("RochaVulcanica_A", new Vector3( 19.0f, 0f, 26.5f), 245f, 1.50f, false),
+                ("RochaVulcanica_B", new Vector2(20.4f, 10.6f),  15f, 1.38f),
+                ("RochaVulcanica_B", new Vector2(20.2f, 14.3f),  78f, 1.42f),
+                ("RochaVulcanica_B", new Vector2(28.6f, 10.6f), -18f, 1.38f),
+                ("RochaVulcanica_B", new Vector2(28.8f, 14.3f), -82f, 1.42f),
+                ("RochaVulcanica_B", new Vector2(22.3f, 16.6f), 165f, 1.44f),
+                ("RochaVulcanica_B", new Vector2(26.7f, 16.6f), 195f, 1.44f),
+                ("RochaVulcanica_A", new Vector2(24.5f, 17.0f), 180f, 1.48f),
+                // Estreitamento natural na entrada da Praça dos Selos (emoldura a SaidaVapor_3 em (22.8, +0.8)!)
+                ("RochaVulcanica_B", new Vector2(18.4f,  2.1f),  40f, 1.18f),
+                ("RochaVulcanica_A", new Vector2(28.0f,  1.2f), -55f, 1.24f),
             };
-
-            for (int i = 0; i < rochasNorte.Length; i++)
+            for (int i = 0; i < paredesCamara.Length; i++)
             {
-                var r = rochasNorte[i];
-                float y = r.absoluto ? r.pos.y : GerarTerrenoVulcao.Altura(r.pos.x, r.pos.z) - 0.28f;
-                InstanciarPrefab(paiNorte, r.modelo, $"RochaNorte_{i + 1:00}",
-                    new Vector3(r.pos.x, y, r.pos.z), new Vector3(0f, r.giro, 0f), r.escala);
+                var r = paredesCamara[i];
+                ColocarRochaEnterradaEmY(paiNorte, r.modelo, $"RochaCamara_{i + 1:00}", r.pos, yPraca,
+                    r.giro, Vector3.one * r.escala, fracaoEnterrar: 0.36f, inclinacaoMax: 3f);
             }
 
-            // M1-06: ruínas antigas KayKit emoldurando a Praça dos Selos (silhueta arquitetônica legível de longe!)
+            // A1/A5: afloramentos assimétricos ao redor dos flancos da Cratera e nos promontórios Norte/NO/NE
+            // (eliminam completamente a antiga "panqueca" vazia nas vistas ilha-vulcao-00, 01, 03 e 10!).
+            (string modelo, Vector2 pos, float giro, Vector3 escala, float enterrar)[] rochasNorteTerreno =
+            {
+                // Flanco oeste e noroeste da cratera (paredão assimétrico denso)
+                ("RochaVulcanica_A", new Vector2(-17.8f, 16.5f),  62f, new Vector3(1.42f, 1.28f, 1.38f), 0.40f),
+                ("RochaVulcanica_B", new Vector2(-20.4f, 26.8f), 124f, new Vector3(1.48f, 1.32f, 1.40f), 0.42f),
+                ("RochedoVulcao_5",  new Vector2(-24.8f, 20.6f), 148f, new Vector3(1.35f, 1.18f, 1.30f), 0.42f),
+                ("RochedoVulcao_2",  new Vector2(-16.2f, 34.4f),  88f, new Vector3(1.40f, 1.22f, 1.35f), 0.41f),
+
+                // Espigão Norte e entorno das duas poças de lava do Norte ((-11.8, 29.8) e (13.4, 27.6))
+                ("RochaVulcanica_A", new Vector2( -5.2f, 36.8f), 172f, new Vector3(1.52f, 1.25f, 1.44f), 0.41f),
+                ("RochedoVulcao_4",  new Vector2(  2.6f, 38.6f), 214f, new Vector3(1.38f, 1.15f, 1.32f), 0.42f),
+                ("RochaVulcanica_C", new Vector2( -8.6f, 34.2f), 142f, new Vector3(1.22f, 1.05f, 1.18f), 0.40f),
+                ("RochaVulcanica_B", new Vector2(  9.4f, 35.6f), 205f, new Vector3(1.44f, 1.24f, 1.36f), 0.41f),
+                ("RochedoVulcao_1",  new Vector2( 18.8f, 31.8f), 238f, new Vector3(1.36f, 1.20f, 1.30f), 0.42f),
+                ("RochaVulcanica_A", new Vector2( 19.6f, 24.4f), 262f, new Vector3(1.34f, 1.16f, 1.28f), 0.40f),
+                ("RochedoVulcao_6",  new Vector2( 10.6f, 22.8f), 310f, new Vector3(1.18f, 1.05f, 1.15f), 0.42f),
+                ("RochedoVulcao_3",  new Vector2(-14.4f, 24.6f),  35f, new Vector3(1.12f, 1.00f, 1.10f), 0.41f),
+            };
+            for (int i = 0; i < rochasNorteTerreno.Length; i++)
+            {
+                var r = rochasNorteTerreno[i];
+                ColocarRochaEnterrada(paiNorte, r.modelo, $"RochaNorte_{i + 1:00}", r.pos, r.giro, r.escala,
+                    fracaoEnterrar: r.enterrar, raioPegada: 2.2f);
+
+                // Grupo satélite assimétrico: 1 rochedo médio + 2 pedrinhas na camada 8
+                float rad = (r.giro + 48f) * Mathf.Deg2Rad;
+                Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+                if ((i % 2) == 0)
+                {
+                    ColocarRochaEnterrada(paiNorte, $"RochedoVulcao_{(i % 6) + 1}", $"RochaNorteSat_{i + 1:00}",
+                        r.pos + dir * 3.1f, r.giro + 115f, Vector3.one * 0.62f, fracaoEnterrar: 0.42f, raioPegada: 1.1f);
+                }
+                ColocarRochaEnterrada(paiNorte, $"PedraDetalheVulcao_{(i % 4) + 1}", $"PedraNorteDetA_{i + 1:00}",
+                    r.pos - dir * 2.5f, r.giro + 195f, Vector3.one * (0.95f + (i % 3) * 0.16f), fracaoEnterrar: 0.40f, raioPegada: 0.5f);
+                ColocarRochaEnterrada(paiNorte, $"PedraDetalheVulcao_{((i + 2) % 4) + 1}", $"PedraNorteDetB_{i + 1:00}",
+                    r.pos + new Vector2(-dir.y, dir.x) * 2.3f, r.giro + 72f, Vector3.one * 0.85f, fracaoEnterrar: 0.42f, raioPegada: 0.45f);
+            }
+
+            // M1-06 + A2: ruínas antigas KayKit emoldurando a Praça dos Selos + tochas A2 com partículas!
             InstanciarPrefab(paiNorte, "MuroQuebradoVulcao", "PracaSelos_MuroOeste",
                 new Vector3(19.0f, yPraca - 0.12f, 5.8f), new Vector3(0f, 92f, 0f), 0.95f);
             InstanciarPrefab(paiNorte, "MuroQuebradoVulcao", "PracaSelos_MuroLeste",
@@ -1827,85 +2114,135 @@ namespace Jogo.Ferramentas
                 new Vector3(20.2f, yPraca - 0.10f, 1.8f), new Vector3(0f, 15f, 0f), 0.96f);
             InstanciarPrefab(paiNorte, "PilarDecoradoVulcao", "PracaSelos_PilarEntradaDir",
                 new Vector3(26.4f, yPraca - 0.10f, 1.8f), new Vector3(0f, -15f, 0f), 0.96f);
-            InstanciarPrefab(paiNorte, "TochaVulcao", "PracaSelos_TochaEsq",
-                new Vector3(20.2f, yPraca + 2.15f, 1.2f), new Vector3(0f, 180f, 0f), Vector3.one);
-            InstanciarPrefab(paiNorte, "TochaVulcao", "PracaSelos_TochaDir",
-                new Vector3(26.4f, yPraca + 2.15f, 1.2f), new Vector3(0f, 180f, 0f), Vector3.one);
+            MontarTochas.InstanciarTochaParede(paiNorte,
+                new Vector3(20.2f, yPraca + 2.15f, 1.2f), Quaternion.Euler(0f, 180f, 0f), acesa: true, nome: "PracaSelos_TochaEsq");
+            MontarTochas.InstanciarTochaParede(paiNorte,
+                new Vector3(26.4f, yPraca + 2.15f, 1.2f), Quaternion.Euler(0f, 180f, 0f), acesa: true, nome: "PracaSelos_TochaDir");
             InstanciarPrefab(paiNorte, "EntulhoVulcao_M", "PracaSelos_Entulho1",
                 new Vector3(21.4f, yPraca - 0.04f, 8.2f), new Vector3(0f, 40f, 0f), 0.95f);
             InstanciarPrefab(paiNorte, "EntulhoVulcao_M", "PracaSelos_Entulho2",
                 new Vector3(27.8f, yPraca - 0.04f, 8.0f), new Vector3(0f, 210f, 0f), 0.92f);
 
-            // Rochas costeiras, corredor da SaidaVapor_1 e afloramentos no vale sul/oeste
-            // (deixando a vista (4, 3.2, -6) -> (0, 2, 4) do FotografoIlha 100% desobstruída!).
-            (string modelo, Vector2 pos, float giro, float escala)[] rochasSul =
+            // A1: rochas costeiras, corredor da SaidaVapor_1 e afloramentos assimétricos no vale sul/oeste/leste
+            // (deixando o corredor visual de PontoFotoDentro (-3.6, -15.0) -> (0.2, 6.4, 10.5) 100% desobstruído!).
+            (string modelo, Vector2 pos, float giro, Vector3 escala, float enterrar)[] rochasSul =
             {
                 // Emolduram a passagem do Trecho 1 (SaidaVapor_1 em (+6.5, -13.0))
-                ("RochaVulcanica_B", new Vector2( 4.2f, -11.4f),  24f, 1.05f),
-                ("RochaVulcanica_A", new Vector2( 9.6f, -15.2f), -42f, 1.15f),
+                ("RochaVulcanica_B", new Vector2(  4.5f, -11.6f),  24f, new Vector3(1.02f, 0.96f, 1.00f), 0.39f),
+                ("RochaVulcanica_A", new Vector2(  9.8f, -15.4f), -42f, new Vector3(1.16f, 1.06f, 1.12f), 0.40f),
 
-                // Margens oeste da praia e promontório oeste
-                ("RochaVulcanica_A", new Vector2(-14.5f, -14.8f),  32f, 1.35f),
-                ("RochaVulcanica_B", new Vector2(-22.5f,  -8.5f),  88f, 1.48f),
-                ("RochaVulcanica_C", new Vector2(-26.0f,   2.5f), 115f, 1.30f),
-                ("RochaVulcanica_A", new Vector2(-17.2f, -22.4f),  18f, 1.25f),
-                ("RochaVulcanica_C", new Vector2( -8.8f, -25.2f), -25f, 1.15f),
+                // Margens oeste da praia e promontório oeste (emoldurando a poça sudoeste (-14.6, -15.4))
+                ("RochaVulcanica_A", new Vector2(-19.2f, -15.2f),  32f, new Vector3(1.36f, 1.18f, 1.32f), 0.41f),
+                ("RochaVulcanica_B", new Vector2(-23.2f,  -8.2f),  88f, new Vector3(1.44f, 1.24f, 1.38f), 0.42f),
+                ("RochaVulcanica_C", new Vector2(-26.4f,   2.8f), 115f, new Vector3(1.34f, 1.15f, 1.28f), 0.41f),
+                ("RochaVulcanica_A", new Vector2(-17.8f, -22.2f),  18f, new Vector3(1.28f, 1.12f, 1.24f), 0.40f),
+                ("RochaVulcanica_C", new Vector2( -9.4f, -25.4f), -25f, new Vector3(1.18f, 1.02f, 1.14f), 0.41f),
 
                 // Praia sul-leste e costão sob a Praça dos Selos
-                ("RochaVulcanica_C", new Vector2(  6.4f, -26.5f),  48f, 1.12f),
-                ("RochaVulcanica_A", new Vector2( 16.5f, -20.5f), -65f, 1.38f),
-                ("RochaVulcanica_B", new Vector2( 23.8f, -12.8f), -85f, 1.45f),
-                ("RochaVulcanica_C", new Vector2( 28.5f,  -4.2f), -110f, 1.32f),
+                ("RochaVulcanica_C", new Vector2(  6.8f, -26.2f),  48f, new Vector3(1.16f, 1.00f, 1.10f), 0.40f),
+                ("RochaVulcanica_A", new Vector2( 16.8f, -20.4f), -65f, new Vector3(1.38f, 1.20f, 1.34f), 0.41f),
+                ("RochaVulcanica_B", new Vector2( 24.0f, -12.6f), -85f, new Vector3(1.42f, 1.22f, 1.36f), 0.42f),
+                ("RochaVulcanica_C", new Vector2( 28.8f,  -4.2f), -110f, new Vector3(1.32f, 1.14f, 1.26f), 0.41f),
 
-                // Afloramentos baixos perto do rio de lava principal
-                ("RochaVulcanica_C", new Vector2( -9.4f,  -6.0f),  72f, 1.05f),
-                ("RochaVulcanica_C", new Vector2(  6.2f,  -2.2f), 195f, 0.96f),
+                // Afloramentos baixos perto do rio de lava principal (fora do corredor visual)
+                ("RochaVulcanica_C", new Vector2( -9.8f,  -6.4f),  72f, new Vector3(1.06f, 0.92f, 1.04f), 0.40f),
+                ("RochaVulcanica_C", new Vector2(  6.6f,  -2.4f), 195f, new Vector3(0.98f, 0.88f, 0.96f), 0.40f),
             };
 
             for (int i = 0; i < rochasSul.Length; i++)
             {
                 var r = rochasSul[i];
-                ColocarNoChao(paiSul, r.modelo, $"RochaSul_{i + 1:00}", r.pos, r.giro, r.escala, afundar: 0.26f);
+                ColocarRochaEnterrada(paiSul, r.modelo, $"RochaSul_{i + 1:00}", r.pos, r.giro, r.escala,
+                    fracaoEnterrar: r.enterrar, raioPegada: 2.0f);
 
-                // M1-06: grupo orgânico satélite (pedregulho menor + entulho vulcânico) nos afloramentos costeiros
+                float rad = r.giro * Mathf.Deg2Rad;
+                Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
                 if ((i % 2) == 0)
                 {
-                    float rad = r.giro * Mathf.Deg2Rad;
-                    Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
-                    ColocarNoChao(paiSul, $"RochedoVulcao_{(i % 5) + 1}", $"PedregulhoSul_{i + 1:00}",
-                        r.pos + dir * (2.35f * r.escala), r.giro + 95f, r.escala * 0.42f, afundar: 0.14f);
+                    ColocarRochaEnterrada(paiSul, $"RochedoVulcao_{(i % 6) + 1}", $"PedregulhoSul_{i + 1:00}",
+                        r.pos + dir * 2.65f, r.giro + 95f, Vector3.one * 0.56f, fracaoEnterrar: 0.42f, raioPegada: 1.0f);
                     ColocarNoChao(paiSul, "EntulhoVulcao_M", $"EntulhoSul_{i + 1:00}",
-                        r.pos - dir * (2.05f * r.escala), r.giro + 185f, 0.95f, afundar: 0.06f);
+                        r.pos - dir * 2.25f, r.giro + 185f, 0.92f, afundar: 0.14f);
+                }
+                else
+                {
+                    ColocarRochaEnterrada(paiSul, $"PedraDetalheVulcao_{(i % 4) + 1}", $"PedraSulDet_{i + 1:00}",
+                        r.pos + dir * 2.35f, r.giro + 135f, Vector3.one * 1.05f, fracaoEnterrar: 0.40f, raioPegada: 0.5f);
                 }
             }
 
-            // M1-06: grupos de rochedos na costa sul e nos flancos do cone (quebram a praia lisa vista do mar!)
-            (int rockIdx, Vector2 pos, float giro, float escala)[] gruposCosta =
+            // A1/A5: grupos costeiros assimétricos quebrando a borda da praia preta nos 4 lados (enterrados 40–44%!)
+            (int rockIdx, Vector2 pos, float giro, Vector3 escala)[] gruposCosta =
             {
-                (2, new Vector2(-24.0f, -16.5f),  40f, 1.38f),
-                (4, new Vector2(-12.5f, -27.8f), 135f, 1.20f),
-                (1, new Vector2( 12.6f, -26.2f), 210f, 1.25f),
-                (5, new Vector2( 25.4f, -18.4f), 285f, 1.42f),
-                (3, new Vector2( 31.2f,   3.5f),  65f, 1.35f),
-                (2, new Vector2(-28.5f,  12.4f), 160f, 1.45f),
-                (4, new Vector2(-11.2f,  -0.8f),  88f, 1.10f),
-                (5, new Vector2(  8.8f,  -1.4f), 245f, 1.05f),
+                (2, new Vector2(-24.4f, -16.8f),  40f, new Vector3(1.34f, 1.12f, 1.28f)),
+                (4, new Vector2(-13.0f, -27.4f), 135f, new Vector3(1.18f, 0.98f, 1.14f)),
+                (1, new Vector2( 12.8f, -25.8f), 210f, new Vector3(1.24f, 1.04f, 1.20f)),
+                (5, new Vector2( 25.6f, -18.2f), 285f, new Vector3(1.38f, 1.16f, 1.32f)),
+                (3, new Vector2( 31.2f,   3.5f),  65f, new Vector3(1.32f, 1.10f, 1.26f)),
+                (2, new Vector2(-28.4f,  12.4f), 160f, new Vector3(1.40f, 1.18f, 1.34f)),
+                (6, new Vector2(-11.4f,  -1.0f),  88f, new Vector3(1.08f, 0.92f, 1.04f)),
+                (5, new Vector2(  9.0f,  -1.6f), 245f, new Vector3(1.04f, 0.90f, 1.00f)),
+                (1, new Vector2(-27.8f,  23.4f), 118f, new Vector3(1.32f, 1.10f, 1.24f)),
+                (4, new Vector2( 25.2f,  23.8f), 255f, new Vector3(1.28f, 1.08f, 1.22f)),
             };
             for (int i = 0; i < gruposCosta.Length; i++)
             {
                 var g = gruposCosta[i];
-                ColocarNoChao(paiSul, $"RochedoVulcao_{g.rockIdx}", $"CostaoVulcao_{i + 1:00}", g.pos, g.giro, g.escala, afundar: 0.30f);
-                ColocarNoChao(paiSul, $"RochedoVulcao_{(g.rockIdx % 5) + 1}", $"CostaoPedra_{i + 1:00}",
-                    g.pos + new Vector2(1.9f, -1.2f), g.giro + 110f, g.escala * 0.40f, afundar: 0.14f);
+                ColocarRochaEnterrada(paiSul, $"RochedoVulcao_{g.rockIdx}", $"CostaoVulcao_{i + 1:00}",
+                    g.pos, g.giro, g.escala, fracaoEnterrar: 0.42f, raioPegada: 1.9f);
+                ColocarRochaEnterrada(paiSul, $"RochedoVulcao_{(g.rockIdx % 6) + 1}", $"CostaoPedra_{i + 1:00}",
+                    g.pos + new Vector2(2.1f, -1.4f), g.giro + 112f, g.escala * 0.50f, fracaoEnterrar: 0.44f, raioPegada: 0.95f);
+                ColocarRochaEnterrada(paiSul, $"PedraDetalheVulcao_{(i % 4) + 1}", $"CostaoDetalhe_{i + 1:00}",
+                    g.pos + new Vector2(-1.8f, 1.6f), g.giro + 220f, Vector3.one * 0.95f, fracaoEnterrar: 0.42f, raioPegada: 0.45f);
             }
         }
 
         private static void MontarDecoracaoECinzas(Transform pai)
         {
-            // 11 Arbustos queimados na praia escura, encostas de cinza e bordas das trilhas.
+            // A7: 22 árvores secas e queimadas (ForestNature Tree_Bare_* + HalloweenBits tree_dead_small/medium/large)
+            // distribuídas em grupos assimétricos pelos 4 quadrantes (dando escala real ao vulcão sem bloquear trilhas nem PontoFotoDentro!).
+            (string prefab, Vector2 pos, float giro, float escala)[] arvores =
+            {
+                // Emolduram a vista PontoFotoDentro (-3.6, -15.0) -> (0.2, 6.4, 10.5) pelos lados!
+                ("ArvoreSecaVulcao_1A",     new Vector2( -8.2f, -12.6f),  28f, 1.08f),
+                ("ArvoreQueimadaVulcao_P",  new Vector2( -9.4f, -14.2f), 145f, 0.96f),
+                ("ArvoreSecaVulcao_2A",     new Vector2(  6.2f, -10.2f), 210f, 1.02f),
+                ("ArvoreQueimadaVulcao_M",  new Vector2( -7.4f, -21.8f),  76f, 1.05f),
+                ("ArvoreSecaVulcao_1B",     new Vector2(  4.8f, -23.4f), 315f, 0.95f),
+
+                // Encosta e promontório Oeste / Noroeste
+                ("ArvoreQueimadaVulcao_G",  new Vector2(-20.6f, -11.4f),  44f, 1.06f),
+                ("ArvoreSecaVulcao_2B",     new Vector2(-18.2f,  -7.6f), 178f, 1.00f),
+                ("ArvoreQueimadaVulcao_P",  new Vector2(-21.8f,  -4.8f), 262f, 1.08f),
+                ("ArvoreSecaVulcao_1A",     new Vector2(-24.2f,   9.6f), 112f, 1.10f),
+                ("ArvoreQueimadaVulcao_M",  new Vector2(-22.4f,  17.2f), 240f, 1.02f),
+
+                // Quadrante Norte / Norte-Oeste / Norte-Leste (dá escala e quebra a base nas vistas 00, 01, 03, 10!)
+                ("ArvoreSecaVulcao_2A",     new Vector2(-17.4f,  31.6f),  52f, 1.04f),
+                ("ArvoreQueimadaVulcao_P",  new Vector2(-15.2f,  32.8f), 184f, 0.94f),
+                ("ArvoreQueimadaVulcao_G",  new Vector2( -1.8f,  39.4f), 128f, 1.00f),
+                ("ArvoreSecaVulcao_1B",     new Vector2(  5.4f,  37.6f), 296f, 1.06f),
+                ("ArvoreSecaVulcao_2B",     new Vector2( 16.4f,  32.4f),  18f, 1.02f),
+                ("ArvoreQueimadaVulcao_M",  new Vector2( 22.8f,  21.4f), 156f, 0.98f),
+
+                // Quadrante Leste / Sudeste / Praça dos Selos
+                ("ArvoreSecaVulcao_1A",     new Vector2( 19.6f, -15.8f),  84f, 1.05f),
+                ("ArvoreQueimadaVulcao_P",  new Vector2( 21.4f, -17.4f), 220f, 0.92f),
+                ("ArvoreQueimadaVulcao_G",  new Vector2( 27.6f,  -8.4f), 305f, 1.04f),
+                ("ArvoreSecaVulcao_2A",     new Vector2( 29.4f,   1.8f),  66f, 0.96f),
+                ("ArvoreSecaVulcao_1B",     new Vector2( 17.8f,   8.6f), 192f, 0.94f),
+                ("ArvoreQueimadaVulcao_M",  new Vector2( 12.6f, -22.8f), 132f, 0.98f),
+            };
+            for (int i = 0; i < arvores.Length; i++)
+            {
+                var a = arvores[i];
+                ColocarNoChao(pai, a.prefab, $"ArvoreVulcao_{i + 1:00}", a.pos, a.giro, a.escala, afundar: 0.24f);
+            }
+
+            // 11 Arbustos queimados (HalloweenBits tree_dead_small em escala baixa, camada 8, sem sombra)
             (Vector2 pos, float giro, float escala)[] arbustos =
             {
-                (new Vector2( -5.8f, -20.2f),  18f, 1.05f),
+                (new Vector2( -6.2f, -20.4f),  18f, 1.05f),
                 (new Vector2( -1.6f, -24.0f), 125f, 0.95f),
                 (new Vector2(  4.8f, -21.8f), 210f, 1.10f),
                 (new Vector2(-12.2f, -18.5f),  68f, 1.00f),
@@ -1915,12 +2252,12 @@ namespace Jogo.Ferramentas
                 (new Vector2( 18.8f, -10.6f), 145f, 0.96f),
                 (new Vector2( 24.5f,  -1.6f), 255f, 1.02f),
                 (new Vector2( 19.6f,   7.4f),  82f, 0.90f),
-                (new Vector2( -4.2f, -14.2f), 315f, 0.88f),
+                (new Vector2( -7.8f, -16.0f), 315f, 0.88f),
             };
             for (int i = 0; i < arbustos.Length; i++)
-                ColocarNoChao(pai, "ArbustoQueimado", $"ArbustoQueimado_{i + 1:00}", arbustos[i].pos, arbustos[i].giro, arbustos[i].escala, afundar: 0.04f);
+                ColocarNoChao(pai, "ArbustoQueimado", $"ArbustoQueimado_{i + 1:00}", arbustos[i].pos, arbustos[i].giro, arbustos[i].escala, afundar: 0.14f);
 
-            // 6 Caveiras animais branqueadas pelo calor vulcânico (storytelling de perigo extremo!).
+            // 6 Caveiras animais branqueadas pelo calor vulcânico (camada 8, sem sombra; storytelling de perigo extremo!).
             (Vector2 pos, float giro, float escala)[] caveiras =
             {
                 (new Vector2( -3.2f, -18.4f),  35f, 1.35f),
@@ -1931,12 +2268,38 @@ namespace Jogo.Ferramentas
                 (new Vector2( -1.8f,  -4.4f),  12f, 1.35f),
             };
             for (int i = 0; i < caveiras.Length; i++)
-                ColocarNoChao(pai, "CaveiraAnimal", $"CaveiraAnimal_{i + 1:00}", caveiras[i].pos, caveiras[i].giro, caveiras[i].escala, afundar: 0.02f);
+            {
+                GameObject cav = ColocarNoChao(pai, "CaveiraAnimal", $"CaveiraAnimal_{i + 1:00}", caveiras[i].pos, caveiras[i].giro, caveiras[i].escala, afundar: 0.04f);
+                DefinirCamadaRecursivo(cav, RaizIlha.CamadaDetalhe);
+            }
 
-            // M1-06: toras carbonizadas e entulho vulcânico no vale/costa (quebram o chão vazio perto da câmera 20_ilha_de_dentro)
+            // A7 + A2: vestígios silenciosos de exploradores anteriores (caveira + ossos HalloweenBits na camada 8 + 2 tochas apagadas no chão)
+            (Vector2 pos, float giro)[] vestigios =
+            {
+                (new Vector2( -6.4f, -19.6f),  42f),
+                (new Vector2(  7.8f, -11.6f), 196f),
+                (new Vector2( 19.2f,  -0.4f), 285f),
+            };
+            for (int i = 0; i < vestigios.Length; i++)
+            {
+                Vector2 p = vestigios[i].pos;
+                float g = vestigios[i].giro;
+                ColocarNoChao(pai, "CaveiraVulcao", $"VestigioCaveira_{i + 1:00}", p, g, 1.0f, afundar: 0.03f);
+                ColocarNoChao(pai, "OssoVulcao_A", $"VestigioOssoA_{i + 1:00}", p + new Vector2(0.55f, 0.30f), g + 48f, 1.0f, afundar: 0.02f);
+                ColocarNoChao(pai, "OssoVulcao_B", $"VestigioOssoB_{i + 1:00}", p + new Vector2(-0.42f, 0.45f), g + 132f, 0.95f, afundar: 0.02f);
+                if (i < 2)
+                {
+                    Vector2 pt = p + new Vector2(0.85f, -0.55f);
+                    float yt = GerarTerrenoVulcao.Altura(pt.x, pt.y) + 0.03f;
+                    MontarTochas.InstanciarTochaApagadaChao(pai, new Vector3(pt.x, yt, pt.y),
+                        Quaternion.Euler(0f, g + 25f, 0f), $"TochaApagadaChao_{i + 1:00}");
+                }
+            }
+
+            // Toras carbonizadas e entulho vulcânico na camada 8 (quebram o chão vazio sem bloquear a câmera!)
             (Vector2 pos, float giro, float escala)[] toras =
             {
-                (new Vector2(-4.8f,  -6.6f),  32f, 0.95f),
+                (new Vector2(-6.2f,  -7.2f),  32f, 0.95f),
                 (new Vector2( 6.6f,  -5.4f), 148f, 0.90f),
                 (new Vector2(-9.6f, -18.8f),  75f, 1.05f),
                 (new Vector2( 8.2f, -22.2f), 215f, 1.00f),
@@ -1944,19 +2307,42 @@ namespace Jogo.Ferramentas
                 (new Vector2(-18.4f, -4.6f), 290f, 1.02f),
             };
             for (int i = 0; i < toras.Length; i++)
-                ColocarNoChao(pai, "ToraQueimadaVulcao", $"ToraQueimada_{i + 1:00}", toras[i].pos, toras[i].giro, toras[i].escala, afundar: 0.05f);
+                ColocarNoChao(pai, "ToraQueimadaVulcao", $"ToraQueimada_{i + 1:00}", toras[i].pos, toras[i].giro, toras[i].escala, afundar: 0.08f);
 
             (Vector2 pos, float giro, float escala)[] entulhos =
             {
-                (new Vector2(-2.8f,  -5.8f),  20f, 0.85f),
+                (new Vector2(-5.4f,  -5.8f),  20f, 0.85f),
                 (new Vector2( 5.4f,  -3.6f), 115f, 0.88f),
                 (new Vector2( 2.2f, -12.8f), 205f, 0.92f),
-                (new Vector2(-6.2f, -13.6f), 310f, 0.90f),
+                (new Vector2(-7.2f, -13.6f), 310f, 0.90f),
                 (new Vector2(-1.4f, -21.2f),  55f, 1.00f),
                 (new Vector2(14.8f, -13.4f), 170f, 0.95f),
             };
             for (int i = 0; i < entulhos.Length; i++)
-                ColocarNoChao(pai, "EntulhoVulcao_M", $"EntulhoVale_{i + 1:00}", entulhos[i].pos, entulhos[i].giro, entulhos[i].escala, afundar: 0.05f);
+                ColocarNoChao(pai, "EntulhoVulcao_M", $"EntulhoVale_{i + 1:00}", entulhos[i].pos, entulhos[i].giro, entulhos[i].escala, afundar: 0.12f);
+
+            // A1/A7: pedregulhos pequenos (ForestNature + Rocha_Vulcao, camada 8) espalhados nas trilhas e margens das poças
+            (Vector2 pos, float giro, float escala)[] pedrinhasChao =
+            {
+                (new Vector2( -1.8f, -17.6f),  15f, 0.92f),
+                (new Vector2(  2.6f, -18.8f), 108f, 1.05f),
+                (new Vector2( -6.8f, -10.8f), 220f, 0.95f),
+                (new Vector2(  4.2f,  -6.8f),  64f, 0.88f),
+                (new Vector2(-11.4f, -13.2f), 152f, 1.12f),
+                (new Vector2(-16.2f, -12.2f), 288f, 1.02f),
+                (new Vector2( -8.8f,  26.8f),  38f, 1.15f),
+                (new Vector2(-14.6f,  32.4f), 174f, 1.08f),
+                (new Vector2( 10.6f,  29.8f), 245f, 1.10f),
+                (new Vector2( 16.2f,  25.4f),  92f, 0.96f),
+                (new Vector2( 15.6f,  -3.2f), 312f, 1.00f),
+                (new Vector2( 22.2f,  -5.4f), 134f, 0.94f),
+            };
+            for (int i = 0; i < pedrinhasChao.Length; i++)
+            {
+                var pd = pedrinhasChao[i];
+                ColocarRochaEnterrada(pai, $"PedraDetalheVulcao_{(i % 4) + 1}", $"PedraChao_{i + 1:00}",
+                    pd.pos, pd.giro, Vector3.one * pd.escala, fracaoEnterrar: 0.42f, raioPegada: 0.45f);
+            }
 
             // 3 pequenos grupos de brasas/cinzas leves flutuando sobre os rios de lava (zero transparência!).
             CriarAnimadorNuvenzinhas(pai, "Brasas_RioPrincipal", "BrasaVulcao",
@@ -1973,6 +2359,45 @@ namespace Jogo.Ferramentas
                 new Vector3(0.0f, 9.4f, 14.5f),
                 quantidade: 5, alturaSubida: 5.5f, velocidadeCiclo: 0.20f, raioDeriva: 3.4f,
                 escalaMin: 0.06f, escalaMax: 0.18f, velocidadeGiro: 42f, fase: 0.72f);
+        }
+
+        /// <summary>
+        /// A1: posiciona uma pedra/rochedo amostrando o menor nível do terreno sob sua pegada (5 amostras)
+        /// e enterrando <paramref name="fracaoEnterrar"/> (35–45%) de sua altura real no solo — elimina
+        /// pedras equilibradas na ponta ou flutuando em encostas.
+        /// </summary>
+        private static GameObject ColocarRochaEnterrada(Transform pai, string nomePrefab, string nomeObjeto,
+            Vector2 pos, float giroY, Vector3 escala, float fracaoEnterrar = 0.40f, float raioPegada = 1.6f)
+        {
+            float yBase = GerarTerrenoVulcao.Altura(pos.x, pos.y);
+            if (raioPegada > 0.1f)
+            {
+                yBase = Mathf.Min(yBase, GerarTerrenoVulcao.Altura(pos.x + raioPegada, pos.y));
+                yBase = Mathf.Min(yBase, GerarTerrenoVulcao.Altura(pos.x - raioPegada, pos.y));
+                yBase = Mathf.Min(yBase, GerarTerrenoVulcao.Altura(pos.x, pos.y + raioPegada));
+                yBase = Mathf.Min(yBase, GerarTerrenoVulcao.Altura(pos.x, pos.y - raioPegada));
+            }
+            return ColocarRochaEnterradaEmY(pai, nomePrefab, nomeObjeto, pos, yBase, giroY, escala, fracaoEnterrar, inclinacaoMax: 5f);
+        }
+
+        private static GameObject ColocarRochaEnterradaEmY(Transform pai, string nomePrefab, string nomeObjeto,
+            Vector2 pos, float ySolo, float giroY, Vector3 escala, float fracaoEnterrar, float inclinacaoMax)
+        {
+            float h = Mathf.Sin(pos.x * 12.9898f + pos.y * 78.233f + giroY * 0.37f) * 43758.5453f;
+            float f1 = h - Mathf.Floor(h);
+            float h2 = Mathf.Sin(pos.x * 39.346f - pos.y * 11.135f + giroY * 0.71f) * 43758.5453f;
+            float f2 = h2 - Mathf.Floor(h2);
+            float pitch = (f1 - 0.5f) * 2f * inclinacaoMax;
+            float roll = (f2 - 0.5f) * 2f * inclinacaoMax;
+
+            GameObject obj = InstanciarPrefab(pai, nomePrefab, nomeObjeto,
+                new Vector3(pos.x, ySolo, pos.y), new Vector3(pitch, giroY, roll), escala);
+
+            Bounds b = LimitesLocais(obj);
+            float alturaReal = Mathf.Max(0.4f, b.size.y * Mathf.Abs(escala.y));
+            float enterrar = alturaReal * Mathf.Clamp(fracaoEnterrar, 0.35f, 0.45f);
+            obj.transform.localPosition = new Vector3(pos.x, ySolo - enterrar, pos.y);
+            return obj;
         }
 
         private static void MontarTubulacoesDecorativas(Transform pai)
@@ -2694,7 +3119,12 @@ namespace Jogo.Ferramentas
             mat.shader = shaderToon;
             mat.SetTexture("_BaseMap", null);
             mat.SetColor("_BaseColor", Color.white);
-            mat.SetFloat("_Suavidade", 0.06f);
+            mat.SetColor("_CorSombra", new Color(0.58f, 0.50f, 0.56f, 1f));
+            mat.SetFloat("_Suavidade", 0.08f);
+            mat.SetFloat("_BordaForca", 0.14f);
+            mat.SetColor("_BordaCor", new Color(1.00f, 0.70f, 0.42f, 1f));
+            mat.SetFloat("_RimForca", 0.22f);
+            mat.SetFloat("_RimPotencia", 3.4f);
             mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;

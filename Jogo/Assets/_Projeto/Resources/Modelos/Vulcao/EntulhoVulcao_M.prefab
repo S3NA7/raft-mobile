@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 575485618773414551}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: EntulhoVulcao_M
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -43,7 +43,7 @@ GameObject:
   - component: {fileID: 8101263099371901485}
   - component: {fileID: 1406625623656327209}
   - component: {fileID: 5636024950204401285}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Malha_KayKit
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -59,8 +59,8 @@ Transform:
   m_GameObject: {fileID: 4516966070576914644}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.7499571, y: 0.000043034554, z: 0.0061140517}
-  m_LocalScale: {x: 0.37501103, y: 0.37501103, z: 0.37501103}
+  m_LocalPosition: {x: 0.72495854, y: 0.000041604042, z: 0.00591025}
+  m_LocalScale: {x: 0.36251065, y: 0.36251065, z: 0.36251065}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 575485618773414551}

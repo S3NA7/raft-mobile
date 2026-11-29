@@ -160,41 +160,49 @@ Shader "Jogo/Lava"
                 float2 uvA = uvBase * _RuidoEscala + deslocamento;
                 half ruidoA = RuidoSuave(uvA);
                 float2 dist = float2(ruidoA - 0.5h, 0.5h - ruidoA) * _Distorcao;
-                float2 uvB = uvBase * (_RuidoEscala * 1.48) - deslocamento * 0.45 + dist + float2(4.3, 7.1);
+                float2 uvB = uvBase * (_RuidoEscala * 1.55) - deslocamento * 0.48 + dist + float2(4.3, 7.1);
                 half ruidoB = RuidoSuave(uvB);
 
-                // Veios vivos nas cristas onde os dois ruídos se cruzam; crosta escura onde ambos caem.
-                half fluxo = ruidoA * 0.55h + ruidoB * 0.45h;
+                // Fendas/veios estilizados onde o ruído cruza o meio (linhas contínuas de magma entre placas de crosta).
+                half fluxo = ruidoA * 0.52h + ruidoB * 0.48h;
                 half veioA = 1.0h - abs(ruidoA * 2.0h - 1.0h);
                 half veioB = 1.0h - abs(ruidoB * 2.0h - 1.0h);
-                half veio = max(veioA * veioA, veioB * veioB * 0.85h);
+                half cristaA = veioA * veioA;
+                half cristaB = veioB * veioB;
+                half veio = max(cristaA, cristaB * 0.88h);
+                half placa = saturate(fluxo * 0.72h + (1.0h - veio) * 0.28h);
 
-                // Cor de vértice pintada no Blender define margens mais frias e miolo mais quente.
-                half calorVertice = saturate(dot(entrada.cor.rgb, half3(0.35h, 0.55h, 0.10h)) * 1.65h);
-                half calorBase = lerp(0.58h, calorVertice, _PesoCorVertice);
-                half calor = saturate(fluxo * 0.64h + veio * 0.42h + (calorBase - 0.48h) * 0.68h);
+                // Cor de vértice pintada no Blender define margens mais frias (crosta) e miolo mais quente.
+                half calorVertice = saturate(dot(entrada.cor.rgb, half3(0.32h, 0.58h, 0.10h)) * 1.55h);
+                half calorBase = lerp(0.55h, calorVertice, _PesoCorVertice);
+                half calor = saturate(veio * 0.56h + fluxo * 0.34h + (calorBase - 0.44h) * 0.62h - (1.0h - placa) * 0.10h);
 
-                // M1-09: contraste nítido entre crosta escura, lava vibrante e núcleo incandescente legível sem bloom.
-                half tLava = smoothstep(_LimiarCrosta, _LimiarCrosta + 0.22h, calor);
-                half tNucleo = smoothstep(_LimiarCrosta + 0.24h, 0.82h, calor);
-                half tFenda = smoothstep(0.66h, 0.94h, calor + veio * 0.20h);
+                // A5: contraste cartoon nítido em 3 degraus suaves (crosta basáltica -> magma laranja -> veios ouro-creme),
+                // preservando saturação e leitura tanto no perfil Baixo (LDR, sem bloom) quanto no Alto (HDR + bloom).
+                half tLava = smoothstep(_LimiarCrosta, _LimiarCrosta + 0.18h, calor);
+                half tNucleo = smoothstep(_LimiarCrosta + 0.28h, 0.80h, calor + veio * 0.14h);
+                half tFenda = smoothstep(0.76h, 0.96h, calor * 0.65h + veio * 0.42h);
 
                 half3 normal = NormalizeNormalPerPixel(entrada.normalMundo);
                 half3 paraCamera = GetWorldSpaceNormalizeViewDir(entrada.posicaoMundo);
                 half borda = 1.0h - saturate(abs(dot(normal, paraCamera)));
                 borda = borda * borda * _BordaForca;
 
-                half3 corLava = lerp(_CorCrosta.rgb, _CorLava.rgb, tLava);
-                corLava = lerp(corLava, _CorNucleo.rgb, saturate(tNucleo + borda * 0.40h));
-                // Núcleo branco-amarelado nos veios mais quentes garante leitura brilhante mesmo em LDR (URP Médio/Baixo).
-                corLava = lerp(corLava, half3(1.0h, 0.98h, 0.82h), tFenda * 0.72h);
+                // Faixa intermediária vermelho-fogo evita que a lava estoure direto para branco em LDR.
+                half3 corRubro = lerp(_CorCrosta.rgb, _CorLava.rgb, 0.48h) * half3(1.15h, 0.78h, 0.55h);
+                half tRubro = smoothstep(_LimiarCrosta * 0.55h, _LimiarCrosta + 0.08h, calor);
+                half3 corLava = lerp(_CorCrosta.rgb, corRubro, tRubro);
+                corLava = lerp(corLava, _CorLava.rgb, tLava);
+                corLava = lerp(corLava, _CorNucleo.rgb, saturate(tNucleo * 0.88h + borda * 0.28h));
+                corLava = lerp(corLava, half3(1.0h, 0.96h, 0.76h), tFenda * 0.65h);
                 corLava *= textura;
 
                 // Pulso térmico lento variando levemente ao longo da superfície.
                 half fasePulso = (half)(_Time.y * _PulsoVelocidade + (uvBase.x + uvBase.y) * 0.85);
                 half pulso = 1.0h + (half)sin(fasePulso) * _PulsoAmplitude;
-                half fatorEmissao = saturate(tLava * 0.58h + tNucleo * 0.50h + tFenda * 0.28h);
-                half brilho = lerp(0.42h, _Intensidade, fatorEmissao) * pulso;
+                // Crosta fica escura/contrastada; emissão acima de 1,0 concentra-se no magma vivo e nas fendas (sem lavar o laranja em LDR).
+                half fatorEmissao = saturate(tLava * 0.42h + tNucleo * 0.44h + tFenda * 0.34h);
+                half brilho = lerp(0.55h, _Intensidade, fatorEmissao * fatorEmissao) * pulso;
 
                 half3 corFinal = corLava * brilho;
                 return half4(MixFog(corFinal, entrada.neblina), 1.0h);

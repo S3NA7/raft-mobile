@@ -33,7 +33,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BordaForca: 0.12
+    - _BordaForca: 0.14
     - _BumpScale: 1
     - _Cull: 2
     - _Faixas: 3
@@ -43,16 +43,16 @@ Material:
     - _OndulacaoIntensidade: 1
     - _OndulacaoVelocidade: 4
     - _Recorte: 0.5
-    - _RimForca: 0.36
-    - _RimPotencia: 3.2
-    - _Suavidade: 0.06
+    - _RimForca: 0.22
+    - _RimPotencia: 3.4
+    - _Suavidade: 0.08
     - _SuavidadeFaixas: 0.45
     - _UsarNormal: 0
     - _UsarOndulacao: 0
     - _UsarRecorte: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _BordaCor: {r: 0.82, g: 0.94, b: 1, a: 1}
-    - _CorSombra: {r: 0.62, g: 0.62, b: 0.85, a: 1}
+    - _BordaCor: {r: 1, g: 0.7, b: 0.42, a: 1}
+    - _CorSombra: {r: 0.58, g: 0.5, b: 0.56, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
