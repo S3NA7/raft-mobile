@@ -53,7 +53,11 @@ namespace Jogo.Core
                 raiz = new GameObject(nomeRaiz).transform;
                 raiz.gameObject.AddComponent<RaizPoolObjetos>().Dono = this;
             }
-            if (vinculo == null) vinculo = objeto.AddComponent<VinculoPoolObjetos>();
+            if (vinculo == null)
+            {
+                vinculo = objeto.AddComponent<VinculoPoolObjetos>();
+                Jogo.Qualidade.ParticulasPorPerfil.Cobrir(objeto); // M5-02: instância nova de efeito segue o perfil
+            }
             vinculo.Dono = this;
             vinculo.Chave = chave;
         }

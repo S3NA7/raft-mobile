@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
 
 namespace Jogo.Qualidade
 {
@@ -80,11 +81,18 @@ namespace Jogo.Qualidade
             aquecimentoRestante = config.segundosAquecimento;
             AplicarEscala();
             AjustarCamera();
+            SceneManager.sceneLoaded += AoCarregarCena;
             Debug.Log($"[Qualidade] início: perfil {NomePerfil()} · escala {Escala:0.00} · automática {(automatica ? "sim" : "não")}");
         }
 
+        private void Start() => ParticulasPorPerfil.CobrirCena();
+
+        // M5-02: cenas aditivas (ilhas) trazem partículas novas.
+        private void AoCarregarCena(Scene cena, LoadSceneMode modo) => ParticulasPorPerfil.CobrirCena();
+
         private void OnDestroy()
         {
+            SceneManager.sceneLoaded -= AoCarregarCena;
             if (Instancia == this) Instancia = null;
         }
 
@@ -211,6 +219,8 @@ namespace Jogo.Qualidade
 
         private void AjustarCamera()
         {
+            // M5-02: metade das partículas no Médio e no Baixo (overdraw de transparência).
+            ParticulasPorPerfil.DefinirFator(decisor.Perfil >= QualitySettings.count - 1 ? 1f : 0.5f);
             Camera camera = Camera.main;
             if (camera == null) return;
             int perfilDetalhe = Mathf.Clamp(decisor.Perfil, 0, DistanciaDetalhe.Length - 1);
