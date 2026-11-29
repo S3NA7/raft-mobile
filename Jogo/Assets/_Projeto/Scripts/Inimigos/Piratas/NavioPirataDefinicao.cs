@@ -58,6 +58,14 @@ namespace Jogo.Inimigos.Piratas
 
         private static NavioPirataDefinicao padraoTier1;
 
+        private void OnEnable()
+        {
+            // Assets e referências de prefabs anteriores ao M6-02 ainda trazem o saque compartilhado.
+            // Atualiza só essa tabela conhecida em memória, sem alterar combate nem saques personalizados.
+            if (LogicaLootNavio.EhTabelaLegada(tabelaLoot))
+                tabelaLoot = tier >= 2 ? LogicaLootNavio.CriarTabelaPadraoTier2() : LogicaLootNavio.CriarTabelaPadraoTier1();
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Limpar()
         {
@@ -116,6 +124,7 @@ namespace Jogo.Inimigos.Piratas
             danoBalaJogador = 26f;
             chanceErroProposital = 0.40f;
             chanceMapa = 0.5f;
+            tabelaLoot = LogicaLootNavio.CriarTabelaPadraoTier2();
             fonteXPRendicao = FontesXP.NavioTier2;
         }
 

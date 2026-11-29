@@ -40,8 +40,9 @@ namespace Jogo.Ferramentas
             receita.precisaBlueprint = true;
             receita.ingredientes = new[]
             {
-                new Ingrediente("nucleo_farol", 1), new Ingrediente("titanio", 4),
-                new Ingrediente("obsidiana", 4), new Ingrediente("tabua", 6),
+                // M6-02: custos revisados com o saque novo (antes 4 titânio, 4 obsidiana, 6 tábuas).
+                new Ingrediente("nucleo_farol", 1), new Ingrediente("titanio", 5),
+                new Ingrediente("obsidiana", 5), new Ingrediente("tabua", 10),
             };
             EditorUtility.SetDirty(receita);
 

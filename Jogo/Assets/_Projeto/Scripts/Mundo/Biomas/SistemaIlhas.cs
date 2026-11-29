@@ -185,6 +185,16 @@ namespace Jogo.Mundo
             return fator > 0.001f;
         }
 
+        /// <summary>M6-02: a jangada está na área da ilha temática carregada (praia + margem, em metros)?</summary>
+        public static bool PertoDaIlha(Vector3 referencia, float margem)
+        {
+            SistemaIlhas s = Instancia;
+            if (s == null || s.raizCarregada == null || s.biomaAtivo == null) return false;
+            Vector3 centro = s.raizCarregada.transform.position;
+            float distancia = new Vector2(referencia.x - centro.x, referencia.z - centro.z).magnitude;
+            return distancia <= s.biomaAtivo.raioPraia + margem;
+        }
+
         /// <summary>Alvo para a bússola: a ilha temática revelada e ainda não visitada (posição Unity).</summary>
         public bool TemAlvo(out Vector3 posicao, out string idBioma)
         {

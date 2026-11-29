@@ -16,10 +16,10 @@ MonoBehaviour:
   quantidade: 1
   ingredientes:
   - id: tabua
-    quantidade: 4
+    quantidade: 6
   - id: peca_motor
-    quantidade: 4
+    quantidade: 6
   - id: corda
-    quantidade: 3
+    quantidade: 4
   ordem: 50
   precisaBlueprint: 1

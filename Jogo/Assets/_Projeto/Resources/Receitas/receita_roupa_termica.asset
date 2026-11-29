@@ -18,8 +18,8 @@ MonoBehaviour:
   - id: tecido
     quantidade: 4
   - id: sucata_rara
-    quantidade: 2
+    quantidade: 3
   - id: corda
-    quantidade: 2
+    quantidade: 3
   ordem: 19
   precisaBlueprint: 1

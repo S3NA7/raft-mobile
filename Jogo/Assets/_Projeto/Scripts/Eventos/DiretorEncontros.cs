@@ -105,7 +105,22 @@ namespace Jogo.Eventos
 
         private void OnDestroy()
         {
+            if (partidaEscutada != null)
+            {
+                partidaEscutada.Eventos.JogadorDesmaiou -= AoVoltar;
+                partidaEscutada.Eventos.JogadorRevivido -= AoVoltar;
+            }
             if (Instancia == this) Instancia = null;
+        }
+
+        // M6-02: respiro depois de desmaiar/reviver (o navio não chega logo em seguida).
+        private Partida partidaEscutada;
+        private bool pertoDaIlha;
+
+        private void AoVoltar()
+        {
+            Partida partida = Partida.Instancia;
+            if (partida != null) partida.Estado.encontros.desdeRetorno = 0d;
         }
 
         private void Start()
@@ -113,6 +128,9 @@ namespace Jogo.Eventos
             // Drop e navio que estavam ativos quando o jogo foi salvo voltam no mesmo lugar.
             Partida partida = Partida.Instancia;
             if (partida == null) return;
+            partidaEscutada = partida;
+            partida.Eventos.JogadorDesmaiou += AoVoltar;
+            partida.Eventos.JogadorRevivido += AoVoltar;
             DadosEncontros e = partida.Estado.encontros;
             if (e.temDropAtivo && e.drop.lootRestante != null && e.drop.lootRestante.Count > 0)
             {
@@ -164,6 +182,20 @@ namespace Jogo.Eventos
 
             bool combatePirata = CombatePirataAtivo;
 
+            // M6-02: relógios das janelas de respiro (segundos de jogo; vão para o save).
+            e.desdeRetorno += passou;
+            e.desdeChegadaIlha += passou;
+            e.desdeAviao += passou;
+            e.desdeNavio += passou;
+            bool perto = SistemaIlhas.PertoDaIlha(partida.Jangada.CentroMundo, 60f);
+            if (perto && !pertoDaIlha) e.desdeChegadaIlha = 0d;
+            pertoDaIlha = perto;
+            Balanceamento b = Balanceamento.Atual;
+            double respiroAviao = LogicaDiretorEncontros.RespiroRestante(double.PositiveInfinity, double.PositiveInfinity,
+                e.desdeNavio, 0d, 0d, b.intervaloEntreEncontros);
+            double respiroNavio = LogicaDiretorEncontros.RespiroRestante(e.desdeRetorno, e.desdeChegadaIlha,
+                e.desdeAviao, b.respiroAposRetorno, b.respiroNaIlha, b.intervaloEntreEncontros);
+
             // Agenda dos aviões em CONTAGEM REGRESSIVA (save v3): -1 = não agendado; nunca durante combate pirata.
             int tierAviao = BloqueadoPeloFinal ? 0 : TierAviaoLiberado();
             if (tierAviao > 0 && aviao == null)
@@ -174,10 +206,14 @@ namespace Jogo.Eventos
                     e.proximoAviaoEm -= passou;
                     if (e.proximoAviaoEm <= 0d)
                     {
-                        if (LogicaDiretorEncontros.PodeLancarAviao(true, 0d, 0d, false, combatePirata, out _)
-                            && LancarAviao(partida, tierAviao))
+                        bool pode = LogicaDiretorEncontros.PodeLancarAviao(true, 0d, 0d, false, combatePirata, out double adiarAviao,
+                                navioAtivo: navio != null, respiroRestante: respiroAviao);
+                        if (pode && LancarAviao(partida, tierAviao))
+                        {
                             e.proximoAviaoEm = LogicaDiretorEncontros.ProximoVoo(0d, Random.value);
-                        else e.proximoAviaoEm = LogicaDiretorEncontros.AdiamentoSeOcupado;
+                            e.desdeAviao = 0d;
+                        }
+                        else e.proximoAviaoEm = pode ? LogicaDiretorEncontros.AdiamentoSeOcupado : System.Math.Max(adiarAviao, LogicaDiretorEncontros.AdiamentoSeOcupado);
                     }
                 }
             }
@@ -192,10 +228,11 @@ namespace Jogo.Eventos
                     e.proximoPirataEm -= passou;
                     if (e.proximoPirataEm <= 0d)
                     {
-                        if (LogicaDiretorPiratas.PodeLancarNavio(true, nivelJogador, 0d, 0d, false, out _)
-                            && LancarNavio(partida, NavioPirataDefinicao.Tier1.distanciaAvistar))
+                        bool pode = LogicaDiretorPiratas.PodeLancarNavio(true, nivelJogador, 0d, 0d, false, out double adiarNavio,
+                                aviaoAtivo: aviao != null, respiroRestante: respiroNavio);
+                        if (pode && LancarNavio(partida, NavioPirataDefinicao.Tier1.distanciaAvistar))
                             e.proximoPirataEm = LogicaDiretorPiratas.ProximoNavio(0d, Random.value);
-                        else e.proximoPirataEm = LogicaDiretorPiratas.AdiamentoSeOcupado;
+                        else e.proximoPirataEm = pode ? LogicaDiretorPiratas.AdiamentoSeOcupado : System.Math.Max(adiarNavio, LogicaDiretorPiratas.AdiamentoSeOcupado);
                     }
                 }
             }
@@ -286,6 +323,7 @@ namespace Jogo.Eventos
             if (partida.Estado != null && partida.Estado.encontros != null)
             {
                 partida.Estado.encontros.temNavioAtivo = true;
+                partida.Estado.encontros.desdeNavio = 0d; // M6-02: conta para o respiro do avião
                 navio.PreencherSave(partida.Estado.encontros.navio);
             }
             return true;
@@ -417,14 +455,16 @@ namespace Jogo.Eventos
         private static void MontarLoot(int tier, List<PilhaItem> destino)
         {
             destino.Clear();
-            destino.Add(new PilhaItem("peixe_assado", 2));
-            destino.Add(new PilhaItem("copo_agua", 2));
+            destino.Add(new PilhaItem(tier >= 3 ? "carne_tubarao_assada" : "peixe_assado", 2));
+            // Não existe água de qualidade superior: o T3 traz uma reserva maior de água potável.
+            destino.Add(new PilhaItem("copo_agua", tier >= 3 ? 4 : 2));
             destino.Add(new PilhaItem(Partida.IdKitReviver, tier >= 3 ? 2 : 1));
             if (tier >= 2)
             {
                 destino.Add(new PilhaItem(Sinalizador.IdCartucho, 1));
                 destino.Add(new PilhaItem("peca_motor", 1));
             }
+            if (tier >= 3) destino.Add(new PilhaItem("sucata_rara", 1));
         }
 
         private void CriarDrop(int tier, Vector3 posicao, IReadOnlyList<PilhaItem> itens, bool naAgua, float tempoRestante)

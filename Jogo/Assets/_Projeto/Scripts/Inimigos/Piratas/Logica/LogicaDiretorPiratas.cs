@@ -30,16 +30,19 @@ namespace Jogo.Core
 
         /// <summary>
         /// Pode lançar um navio pirata agora? Exige desbloqueio, nível mínimo, horário vencido e nenhum
-        /// outro navio ativo (máximo 1 navio por vez). Se já houver navio ativo, devolve false e adia.
+        /// outro encontro ativo. O chamador fornece o respiro após retorno, chegada à ilha ou outro
+        /// encontro; enquanto houver impedimento, devolve false e o horário para tentar novamente.
         /// </summary>
         public static bool PodeLancarNavio(bool liberado, int nivel, double tempoAgora, double agendado,
-            bool navioAtivo, out double adiarPara)
+            bool navioAtivo, out double adiarPara, bool aviaoAtivo = false, double respiroRestante = 0d)
         {
             adiarPara = agendado;
             if (!liberado || nivel < NivelMinimoTier1 || agendado < 0d || tempoAgora < agendado) return false;
-            if (navioAtivo)
+            // Respiro calculado por LogicaDiretorEncontros.RespiroRestante com os tempos da partida.
+            // Bloquear todo voo ativo também impede tempestade + navio + avião, em qualquer ordem.
+            if (navioAtivo || aviaoAtivo || respiroRestante > 0d)
             {
-                adiarPara = tempoAgora + AdiamentoSeOcupado;
+                adiarPara = tempoAgora + Math.Max(AdiamentoSeOcupado, respiroRestante);
                 return false;
             }
             return true;

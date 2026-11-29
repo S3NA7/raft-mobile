@@ -18,10 +18,10 @@ MonoBehaviour:
   - id: nucleo_farol
     quantidade: 1
   - id: titanio
-    quantidade: 4
+    quantidade: 5
   - id: obsidiana
-    quantidade: 4
+    quantidade: 5
   - id: tabua
-    quantidade: 6
+    quantidade: 10
   ordem: 90
   precisaBlueprint: 1

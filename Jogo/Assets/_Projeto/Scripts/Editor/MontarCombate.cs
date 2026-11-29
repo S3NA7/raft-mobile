@@ -57,7 +57,7 @@ namespace Jogo.Ferramentas
             Item("bala_canhao", bala, AcaoPrincipal.Nenhuma, 0); Item("canhao", canhao, AcaoPrincipal.Nenhuma, 0);
             Receita("espada_sucata", 1, new[] { new Ingrediente("peca_motor", 3), new Ingrediente("corda", 2) });
             Receita("arco", 1, new[] { new Ingrediente("tabua", 4), new Ingrediente("corda", 3) });
-            Receita("besta", 1, new[] { new Ingrediente("tabua", 4), new Ingrediente("peca_motor", 4), new Ingrediente("corda", 3) });
+            Receita("besta", 1, new[] { new Ingrediente("tabua", 6), new Ingrediente("peca_motor", 6), new Ingrediente("corda", 4) }); // M6-02
             Receita("flecha", 5, new[] { new Ingrediente("tabua", 2), new Ingrediente("pedra", 1) });
             Receita("virote", 5, new[] { new Ingrediente("tabua", 1), new Ingrediente("peca_motor", 1) });
             Receita("bala_canhao", 3, new[] { new Ingrediente("peca_motor", 2), new Ingrediente("pedra", 2) });

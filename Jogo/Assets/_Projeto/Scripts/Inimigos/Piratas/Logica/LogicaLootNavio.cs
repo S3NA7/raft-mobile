@@ -14,7 +14,7 @@ namespace Jogo.Core
 
     /// <summary>
     /// Regras puras do saque de navios piratas (E9, GDD 11.6):
-    /// - Tabela padrão do tier 1 (cartucho do sinalizador, comida, água, metal, corda, balas de canhão);
+    /// - Tier 1: suprimentos e munição; tier 2: metais, peças e blueprint avançado;
     /// - Blueprint do canhão da jangada garantido no 1º navio (enquanto o jogador ainda não conhece a receita);
     /// - Chance de mapa do tesouro que vira pista no diário (em EstadoJogo.ilhas, bioma "pirata").
     /// </summary>
@@ -35,14 +35,48 @@ namespace Jogo.Core
         {
             return new[]
             {
-                new EntradaLoot("cartucho", 1, 2, 0.85f, 1),
+                new EntradaLoot("cartucho", 1, 1, 0.30f, 1),
                 new EntradaLoot("peixe_assado", 1, 2, 0.75f, 1),
                 new EntradaLoot("copo_agua", 1, 2, 0.55f, 1),
-                new EntradaLoot("peca_motor", 2, 4, 0.90f, 1),
                 new EntradaLoot("corda", 2, 4, 0.80f, 1),
                 new EntradaLoot("bala_canhao", 1, 3, 0.65f, 1),
                 new EntradaLoot("tabua", 3, 6, 0.70f, 1),
             };
+        }
+
+        /// <summary>T2: materiais avançados. Cartuchos continuam escassos (0,9–1,2 por navio de 3–4 baús).</summary>
+        public static EntradaLoot[] CriarTabelaPadraoTier2()
+        {
+            return new[]
+            {
+                new EntradaLoot("cartucho", 1, 1, 0.30f, 1),
+                new EntradaLoot("sucata_rara", 1, 2, 0.65f, 1),
+                new EntradaLoot("peca_motor", 2, 4, 0.90f, 1),
+                new EntradaLoot("polvora", 1, 1, 0.35f, 1),
+                new EntradaLoot("minerio_ferro", 2, 3, 0.80f, 1),
+                new EntradaLoot("minerio_cobre", 1, 2, 0.60f, 1),
+                new EntradaLoot("bala_canhao", 2, 3, 0.75f, 1),
+                new EntradaLoot("blueprint_besta", 1, 1, 0.12f, 1),
+            };
+        }
+
+        /// <summary>Reconhece somente a tabela antiga compartilhada pelos dois tiers, preservando ajustes próprios.</summary>
+        public static bool EhTabelaLegada(IReadOnlyList<EntradaLoot> tabela)
+        {
+            if (tabela == null || tabela.Count != 7) return false;
+            return Igual(tabela[0], "cartucho", 1, 2, 0.85f)
+                && Igual(tabela[1], "peixe_assado", 1, 2, 0.75f)
+                && Igual(tabela[2], "copo_agua", 1, 2, 0.55f)
+                && Igual(tabela[3], "peca_motor", 2, 4, 0.90f)
+                && Igual(tabela[4], "corda", 2, 4, 0.80f)
+                && Igual(tabela[5], "bala_canhao", 1, 3, 0.65f)
+                && Igual(tabela[6], "tabua", 3, 6, 0.70f);
+        }
+
+        private static bool Igual(EntradaLoot entrada, string item, int minimo, int maximo, float chance)
+        {
+            return entrada.item == item && entrada.minimo == minimo && entrada.maximo == maximo
+                && entrada.chance == chance && entrada.nivelMinimo == 1;
         }
 
         /// <summary>

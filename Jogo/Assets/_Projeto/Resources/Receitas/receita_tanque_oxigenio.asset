@@ -16,12 +16,12 @@ MonoBehaviour:
   quantidade: 1
   ingredientes:
   - id: minerio_ferro
-    quantidade: 3
+    quantidade: 4
   - id: minerio_cobre
     quantidade: 2
   - id: plastico
-    quantidade: 2
+    quantidade: 4
   - id: corda
-    quantidade: 2
+    quantidade: 3
   ordem: 17
   precisaBlueprint: 1

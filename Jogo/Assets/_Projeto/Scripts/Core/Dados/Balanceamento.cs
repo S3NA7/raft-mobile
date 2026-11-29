@@ -89,6 +89,14 @@ namespace Jogo.Core
         public float intervaloAtaqueMinimo = 90f;
         public float intervaloAtaqueMaximo = 130f;
         public float danoMordidaJangada = 12f;
+
+        [Header("Respiro entre encontros (M6-02, segundos de jogo)")]
+        [Tooltip("Navio pirata não começa logo depois de desmaiar ou reviver.")]
+        public float respiroAposRetorno = 180f;
+        [Tooltip("Navio pirata não começa logo depois de chegar perto de uma ilha.")]
+        public float respiroNaIlha = 180f;
+        [Tooltip("Avião e navio nunca começam com menos que isto entre um e outro.")]
+        public float intervaloEntreEncontros = 180f;
         public float danoMordidaJogador = 15f;
         public int golpesParaEspantar = 3;
         public float tempoFugindo = 45f;

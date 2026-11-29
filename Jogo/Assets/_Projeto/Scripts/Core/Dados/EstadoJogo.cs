@@ -122,6 +122,12 @@ namespace Jogo.Core
         /// <summary>Contagem regressiva em segundos de jogo (negativo = não agendado).</summary>
         public double proximoAviaoEm = -1d;
         public double proximoPirataEm = -1d;
+        /// <summary>M6-02: segundos de jogo desde reviver/desmaiar, desde chegar perto da ilha e desde o último
+        /// avião/navio (janelas de respiro). Valor grande = nunca aconteceu (saves antigos começam assim).</summary>
+        public double desdeRetorno = 1e9;
+        public double desdeChegadaIlha = 1e9;
+        public double desdeAviao = 1e9;
+        public double desdeNavio = 1e9;
         public bool temNavioAtivo;
         public DadosNavio navio = new DadosNavio();
         public bool temDropAtivo;
