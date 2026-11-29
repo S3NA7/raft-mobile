@@ -42,8 +42,7 @@ Shader "Jogo/FundoSubmerso"
             half4 _HorizonteCor;
             float _Submerso;
             float _CameraProfundidadeAgua;
-            float _FundoFatorProximo;
-            float _LinhaDaguaAlturaNear;
+            float4 _AguaPlanoContato;
 
             struct Attributes
             {
@@ -68,8 +67,9 @@ Shader "Jogo/FundoSubmerso"
                 float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
                 OUT.positionWS = posWS;
                 OUT.positionCS = TransformWorldToHClip(posWS);
-                float fator = max(_FundoFatorProximo, 0.0001);
-                OUT.posPlanoProximoWS = _WorldSpaceCameraPos.xyz + (posWS - _WorldSpaceCameraPos.xyz) * fator;
+                float3 raio = posWS - _WorldSpaceCameraPos.xyz;
+                OUT.posPlanoProximoWS = _WorldSpaceCameraPos.xyz + raio *
+                    (_AguaPlanoContato.w / max(dot(raio, _AguaPlanoContato.xyz), 0.0001));
                 return OUT;
             }
 
@@ -102,14 +102,9 @@ Shader "Jogo/FundoSubmerso"
                 UNITY_BRANCH
                 if (_CameraProfundidadeAgua > -1.35)
                 {
-                    float2 posAbs = IN.posPlanoProximoWS.xz + _OrigemMundo.xz;
-                    float altNear = max(_LinhaDaguaAlturaNear, 0.04);
-                    // Mesma micro-ondulação usada em Jogo/LinhaDagua para a divisão coincidir ao pixel.
-                    float microOnda = (sin(posAbs.x * 7.5 + _OndaTempo * 2.1) * 0.6
-                                     + sin(posAbs.y * 9.2 - _OndaTempo * 1.7) * 0.4) * (altNear * 0.010);
-                    float alturaOnda = AlturaOndaEm(IN.posPlanoProximoWS.xz) + microOnda;
+                    float alturaOnda = AlturaOndaEm(IN.posPlanoProximoWS.xz);
                     float abaixo = alturaOnda - IN.posPlanoProximoWS.y;
-                    pesoAbaixoLinha = (half)smoothstep(-altNear * 0.003, altNear * 0.003, abaixo);
+                    pesoAbaixoLinha = step(0.0, abaixo);
                 }
 
                 // Acima do horizonte e acima da linha d'água: descarta para o Skybox aparecer intacto.

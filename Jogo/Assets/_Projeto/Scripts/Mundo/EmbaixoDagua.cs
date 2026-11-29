@@ -14,7 +14,8 @@ namespace Jogo.Mundo
     ///   1) FundoSubmerso (no plano distante, ZTest LEqual): preenche o abismo azul-petróleo atrás da água
     ///      semitransparente em mar aberto e abaixo da linha d'água na tela;
     ///   2) LinhaDagua (no plano próximo, ligado só quando a câmera está perto/dentro da água): desenha o
-    ///      menisco ondulante pela fórmula das ondas e a lente submersa, funcionando no Alto e no Baixo.
+    ///      menisco fino pela fórmula das ondas, sem tinta cobrindo os objetos.
+    /// Gotas usam uma malha pequena separada, desligada no Baixo, sem passe de tela cheia.
     /// Sem lixo de memória por quadro.
     /// </summary>
     [DefaultExecutionOrder(80)] // depois do jogador mover a câmera (50) e antes do CicloDia (90)
@@ -24,6 +25,8 @@ namespace Jogo.Mundo
         private const float FracaoPlanoFundo = 0.99f;
         private const float MargemEscalaQuad = 1.25f;
         private const float LimiteAtivarLinhaDagua = -1.35f;
+        // Plano óptico a 35 cm: amostra uma extensão real da onda, sem inventar micro-ondas.
+        private const float DistanciaContatoLente = 0.35f;
 
         /// <summary>A câmera está embaixo d'água neste quadro?</summary>
         public static bool Submerso { get; private set; }
@@ -42,8 +45,7 @@ namespace Jogo.Mundo
 
         private static readonly int IdSubmerso = Shader.PropertyToID("_Submerso");
         private static readonly int IdCameraProfundidadeAgua = Shader.PropertyToID("_CameraProfundidadeAgua");
-        private static readonly int IdFundoFatorProximo = Shader.PropertyToID("_FundoFatorProximo");
-        private static readonly int IdLinhaDaguaAlturaNear = Shader.PropertyToID("_LinhaDaguaAlturaNear");
+        private static readonly int IdAguaPlanoContato = Shader.PropertyToID("_AguaPlanoContato");
         private static readonly int IdAguaUsarRefracao = Shader.PropertyToID("_AguaUsarRefracao");
 
         private Mesh malhaQuad;
@@ -54,7 +56,7 @@ namespace Jogo.Mundo
         private MeshRenderer rendererFundo;
         private MeshRenderer rendererLinha;
         private bool efeitosProntos;
-        private int perfilQualidadeChecado = -1;
+        private GotasLente gotas;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void LimparEstaticos()
@@ -66,9 +68,10 @@ namespace Jogo.Mundo
         private void OnEnable()
         {
             RenderPipelineManager.beginCameraRendering += AntesDeRenderizarCamera;
-            perfilQualidadeChecado = -1;
             GarantirEfeitos();
-            AtualizarFlagRefracao();
+            if (gotas == null) gotas = GetComponent<GotasLente>();
+            if (gotas == null) gotas = gameObject.AddComponent<GotasLente>();
+            AtualizarFlagRefracao(Camera.main);
         }
 
         private void OnDisable()
@@ -78,11 +81,13 @@ namespace Jogo.Mundo
             if (raios != null) raios.SetActive(false);
             if (rendererFundo != null) rendererFundo.enabled = false;
             if (rendererLinha != null) rendererLinha.enabled = false;
+            if (gotas != null) gotas.Limpar();
             Submerso = false;
             Profundidade = 0f;
             Shader.SetGlobalFloat(IdSubmerso, 0f);
             Shader.SetGlobalFloat(IdCameraProfundidadeAgua, -10f);
             Shader.SetGlobalFloat(IdAguaUsarRefracao, 0f);
+            Shader.SetGlobalVector(IdAguaPlanoContato, Vector4.zero);
         }
 
         private void OnDestroy()
@@ -101,15 +106,17 @@ namespace Jogo.Mundo
             if (camera != null && ondas != null)
             {
                 Vector3 posicao = camera.transform.position;
-                // Uma folga de 5 cm: rente à superfície ainda conta como fora (sem piscar).
                 profundidade = ondas.AlturaEm(posicao) - posicao.y;
-                submerso = profundidade > 0.05f;
+                // Só fecha a neblina global quando a lente inteira está dentro da água.
+                // Na tela dividida, Jogo/Toon já aplica absorção apenas aos objetos submersos.
+                submerso = LenteSubmersa(camera, ondas, profundidade);
             }
             Submerso = submerso;
-            Profundidade = submerso ? profundidade : 0f;
+            Profundidade = Mathf.Max(profundidade, 0f);
             Shader.SetGlobalFloat(IdSubmerso, submerso ? 1f : 0f);
             Shader.SetGlobalFloat(IdCameraProfundidadeAgua, profundidade);
-            AtualizarFlagRefracao();
+            AtualizarFlagRefracao(camera);
+            if (gotas != null) gotas.Atualizar(profundidade, Time.deltaTime, QualitySettings.GetQualityLevel());
 
             if (raios != null)
             {
@@ -118,7 +125,8 @@ namespace Jogo.Mundo
                 if (submerso && camera != null)
                 {
                     Vector3 c = camera.transform.position;
-                    raios.transform.position = new Vector3(c.x, c.y + profundidade, c.z);
+                    c.y += profundidade;
+                    raios.transform.position = c;
                 }
             }
 
@@ -136,10 +144,13 @@ namespace Jogo.Mundo
             if (!efeitosProntos) return;
 
             bool ehPrincipal = cam != null && cam.cameraType == CameraType.Game && cam == Camera.main;
+            if (gotas != null) gotas.PrepararCamera(cam, ehPrincipal);
             if (!ehPrincipal)
             {
                 if (rendererFundo != null) rendererFundo.enabled = false;
                 if (rendererLinha != null) rendererLinha.enabled = false;
+                Shader.SetGlobalVector(IdAguaPlanoContato, Vector4.zero);
+                Shader.SetGlobalFloat(IdAguaUsarRefracao, 0f);
                 return;
             }
 
@@ -151,7 +162,7 @@ namespace Jogo.Mundo
 
             float profundidadeAtual = ondas != null ? ondas.AlturaEm(posCam) - posCam.y : -10f;
             Shader.SetGlobalFloat(IdCameraProfundidadeAgua, profundidadeAtual);
-            AtualizarFlagRefracao();
+            AtualizarFlagRefracao(cam);
 
             float distProximo = Mathf.Max(cam.nearClipPlane + FolgaPlanoProximo, 0.02f);
             float distFundo = Mathf.Max(cam.farClipPlane * FracaoPlanoFundo, distProximo + 1f);
@@ -160,8 +171,9 @@ namespace Jogo.Mundo
             float aspecto = Mathf.Max(cam.aspect, 2.5f);
 
             float alturaNearExata = 2f * distProximo * tanMeioFov;
-            Shader.SetGlobalFloat(IdFundoFatorProximo, distProximo / distFundo);
-            Shader.SetGlobalFloat(IdLinhaDaguaAlturaNear, alturaNearExata);
+            Vector4 planoContato = frenteCam;
+            planoContato.w = Mathf.Max(DistanciaContatoLente, distProximo);
+            Shader.SetGlobalVector(IdAguaPlanoContato, planoContato);
 
             if (rendererFundo != null)
             {
@@ -174,7 +186,8 @@ namespace Jogo.Mundo
 
             if (rendererLinha != null)
             {
-                bool mostrarLinha = profundidadeAtual > LimiteAtivarLinhaDagua;
+                bool mostrarLinha = profundidadeAtual > LimiteAtivarLinhaDagua
+                    && !LenteSubmersa(cam, ondas, profundidadeAtual);
                 if (mostrarLinha)
                 {
                     float hNear = alturaNearExata * MargemEscalaQuad;
@@ -186,14 +199,31 @@ namespace Jogo.Mundo
             }
         }
 
-        private void AtualizarFlagRefracao()
+        private static bool LenteSubmersa(Camera camera, Ondas ondas, float profundidade)
         {
-            int nivel = QualitySettings.GetQualityLevel();
-            if (nivel == perfilQualidadeChecado) return;
-            perfilQualidadeChecado = nivel;
+            if (ondas == null || profundidade <= 0.05f) return false;
+            float distancia = Mathf.Max(DistanciaContatoLente, camera.nearClipPlane + FolgaPlanoProximo);
+            float meiaAltura = distancia * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            Transform t = camera.transform;
+            Vector3 centro = t.position + t.forward * distancia;
+            Vector3 cima = t.up * meiaAltura;
+            Vector3 lado = t.right * (meiaAltura * camera.aspect);
+            // Quatro cantos + centro evitam trocar toda a neblina durante uma braçada.
+            Vector3 a = centro + cima + lado;
+            Vector3 b = centro + cima - lado;
+            Vector3 c = centro - cima + lado;
+            Vector3 d = centro - cima - lado;
+            return ondas.AlturaEm(centro) > centro.y + 0.02f
+                && ondas.AlturaEm(a) > a.y + 0.02f && ondas.AlturaEm(b) > b.y + 0.02f
+                && ondas.AlturaEm(c) > c.y + 0.02f && ondas.AlturaEm(d) > d.y + 0.02f;
+        }
 
+        private static void AtualizarFlagRefracao(Camera camera)
+        {
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-            bool usarRefracao = urp != null && urp.supportsCameraOpaqueTexture;
+            bool usarRefracao = urp != null && urp.supportsCameraOpaqueTexture && camera != null;
+            if (camera != null && camera.TryGetComponent(out UniversalAdditionalCameraData dados))
+                usarRefracao &= dados.requiresColorTexture;
             Shader.SetGlobalFloat(IdAguaUsarRefracao, usarRefracao ? 1f : 0f);
         }
 

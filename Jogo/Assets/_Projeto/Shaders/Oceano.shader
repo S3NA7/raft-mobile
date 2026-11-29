@@ -27,7 +27,7 @@ Shader "Jogo/Oceano"
     SubShader
     {
         // Transparent-100 (2900): desenha depois de todos os opacos (flutuadores, peixes, tubarão, ilhas)
-        // e do Jogo/FundoSubmerso (2850), e antes de raios de sol, respingos e partículas (3000+).
+        // e do Jogo/FundoSubmerso (2490), e antes de raios de sol, respingos e partículas (3000+).
         Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent-100" }
 
         HLSLINCLUDE
@@ -73,6 +73,9 @@ Shader "Jogo/Oceano"
         half4 _NuvemClara;       // nuvens para reflexo sutil
         float _NuvemCobertura;
         float _AguaUsarRefracao; // 1 só quando o perfil URP tem Opaque Texture ligado (Alto); 0 no Médio/Baixo
+        float4 _AguaPlanoContato; // A3: mesma interface da lente em LinhaDagua e FundoSubmerso
+        float _CameraProfundidadeAgua;
+        float _GotasLenteForca;
 
         // Ilha mais próxima no espaço atual da cena: xyz = centro no mundo, w = raio da praia (0 = sem ilha).
         float4 _IlhaPosicaoRaio;
@@ -138,6 +141,20 @@ Shader "Jogo/Oceano"
 
             return SAMPLE_TEXTURE2D_LOD(_JangadaMascara, sampler_JangadaMascara, uv, 0).rg;
         }
+        // A3: a face superior rasante encobria os raios já submersos com alpha 0,96.
+        // Recorta só essa face; a face inferior continua sendo a saída da água.
+        // Mesmo recorte nos dois passes: não deixa profundidade invisível contra partículas.
+        void RecortarSuperficieNaLente(float3 posicaoMundo, bool frente)
+        {
+            UNITY_BRANCH
+            if (frente && _CameraProfundidadeAgua > -1.35 && _AguaPlanoContato.w > 0.0)
+            {
+                float3 raio = posicaoMundo - _WorldSpaceCameraPos;
+                float3 contato = _WorldSpaceCameraPos + raio *
+                    (_AguaPlanoContato.w / max(dot(raio, _AguaPlanoContato.xyz), 0.0001));
+                clip(contato.y - AlturaOndaEm(contato.xz));
+            }
+        }
         ENDHLSL
 
         // Passe 1: pre-pass de profundidade só na superfície do mar (sem cor, sem texturas de marola/espuma).
@@ -156,9 +173,10 @@ Shader "Jogo/Oceano"
             #pragma vertex vert
             #pragma fragment fragPrepass
 
-            half4 fragPrepass(Varyings IN) : SV_Target
+            half4 fragPrepass(Varyings IN, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
+                RecortarSuperficieNaLente(IN.positionWS, IS_FRONT_VFACE(face, true, false));
                 half2 mascaraJangada = AmostrarMascaraJangada(IN.positionWS);
                 clip(0.5h - mascaraJangada.r);
                 return 0;
@@ -210,6 +228,7 @@ Shader "Jogo/Oceano"
             half4 frag(Varyings IN, FRONT_FACE_TYPE faceFrente : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
+                RecortarSuperficieNaLente(IN.positionWS, IS_FRONT_VFACE(faceFrente, true, false));
 
                 // -----------------------------------------------------------------
                 // 1. Recorte interno da jangada (P2-05): impede ondas no convés
@@ -630,10 +649,14 @@ Shader "Jogo/Oceano"
                 half fatorDistOpaco = (half)smoothstep(3.0, 20.0, distCamera);
                 // Em ângulo rasante (crista perto/acima do horizonte), fecha opacidade para não vazar céu atrás.
                 half fatorHorizonte = 1.0h - (half)smoothstep(0.05, 0.28, v.y);
-                half alphaBase = lerp(0.32h, 0.96h, max(fatorDistOpaco, fatorHorizonte));
+                // Ao nadar, abre a crista próxima; a distância continua fechando o mar.
+                half pertoDaLinha = 1.0h - (half)smoothstep(0.15, 0.75, abs(_CameraProfundidadeAgua));
+                half alphaBase = lerp(0.32h, 0.96h, max(fatorDistOpaco,
+                    fatorHorizonte * (1.0h - pertoDaLinha * 0.65h)));
                 // No raso da ilha (M1-05), a água fica mais transparente perto da areia molhada.
                 alphaBase *= lerp(1.0h, 0.42h, pesoRasoIlha);
-                half alpha = saturate(max(alphaBase, fresnel * 1.12h));
+                half alpha = saturate(max(alphaBase,
+                    fresnel * 1.12h * (1.0h - pertoDaLinha * (1.0h - fatorDistOpaco) * 0.35h)));
                 alpha = saturate(lerp(alpha, 1.0h, espumaTotal));
 
                 cor = MixFog(cor, IN.fogFactor);
@@ -644,6 +667,9 @@ Shader "Jogo/Oceano"
                     float2 uvTela = GetNormalizedScreenSpaceUV(IN.positionCS.xy);
                     half fadeRefr = (1.0h - fatorDistOpaco) * (1.0h - espumaTotal) * (1.0h - mascaraJangada.g * 0.85h);
                     float2 desloc = float2(n.x, n.z) * (0.012 * (float)fadeRefr * (float)(1.0h - alpha));
+                    // Filme de água ao sair: reutiliza esta refração, sem cópia de tela adicional.
+                    desloc += float2(sin(uvTela.y * 24.0 + _OndaTempo * 2.0),
+                        cos(uvTela.x * 21.0 - _OndaTempo)) * (0.0012 * _GotasLenteForca);
                     float2 margemBorda = saturate(min(uvTela, 1.0 - uvTela) * 14.0);
                     desloc *= min(margemBorda.x, margemBorda.y);
                     half3 corFundoRefr = SampleSceneColor(saturate(uvTela + desloc));

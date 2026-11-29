@@ -118,6 +118,7 @@ namespace Jogo.Qualidade
             // A câmera passa a ser do fotógrafo: o jogador para de mexer nela, e a mão/ferramenta some
             // (volta nas vistas com interface).
             JogadorControle controle = FindAnyObjectByType<JogadorControle>();
+            Vector3 posicaoCabecaParaNado = camera.transform.localPosition;
             if (controle != null) controle.enabled = false;
 
             // Perfil de qualidade fixo (fotografar.ps1 -Perfil Baixo|Medio|Alto): o plano pede conferir o Baixo.
@@ -162,6 +163,14 @@ namespace Jogo.Qualidade
                 AbrirPainel(hud, vista.painel);
                 AplicarModoHud(hud, vista.modoHud);
                 hud.ConcluirTransicoes(); // painéis deslizam (P6-07): no print, já abertos por inteiro
+
+                if (vista.arquivo == "10-linha-dagua-nadando" && controle != null)
+                {
+                    yield return FotografarNado(camera, controle, jangada, ilha, textura,
+                        Path.Combine(pasta, vista.arquivo + ".png"), posicaoCabecaParaNado);
+                    salvas++;
+                    continue;
+                }
 
                 // Alguns quadros para o ciclo do dia aplicar a luz, a chuva começar a cair, o fantasma
                 // seguir a mira e a interface se ajustar ao tamanho da foto.
@@ -251,23 +260,29 @@ namespace Jogo.Qualidade
                     break;
                 case "10-linha-dagua-nadando":
                 {
-                    // Olho 1 cm acima da onda, 4 m fora da borda (a jangada da cena de estresse é grande): em cima o
-                    // convés e o céu, embaixo os flutuadores, com a linha d'água ondulando.
-                    Vector3 dirNado = (frente + lado * 0.45f).normalized;
-                    float bordaNado = Mathf.Max(jangada.Limites.width, jangada.Limites.height) * 0.5f;
-                    Vector3 ponto = centro + dirNado * (bordaNado + 4f);
+                    // Quatro metros fora da aresta frontal REAL, inclusive numa jangada retangular.
+                    // O raio diagonal anterior podia cair ao lado/dentro da borda.
+                    Rect limitesNado = jangada.Limites;
+                    Vector3 bordaNado = jangada.transform.TransformPoint(new Vector3(
+                        limitesNado.center.x, 0f, limitesNado.yMax));
+                    Vector3 ponto = bordaNado + frente * 4f;
                     float yAgua = Ondas.Instancia != null ? Ondas.Instancia.AlturaEm(ponto) : 0f;
                     posicao = new Vector3(ponto.x, yAgua + 0.01f, ponto.z);
-                    alvo = new Vector3(centro.x, yAgua - 0.15f, centro.z);
+                    alvo = new Vector3(bordaNado.x, yAgua - 0.04f, bordaNado.z);
                     break;
                 }
                 case "11-embaixo-jangada-perto":
                 {
-                    // Rente à borda, olhando para baixo através da água: flutuadores, absorção e espuma de contato.
-                    Vector3 dir = (frente - lado * 0.6f).normalized;
-                    float borda = Mathf.Max(jangada.Limites.width, jangada.Limites.height) * 0.5f;
-                    posicao = centro + dir * (borda + 1.8f) + Vector3.up * 1.35f;
-                    alvo = centro + dir * (borda - 1.2f) + Vector3.down * 1.4f;
+                    // Dentro da projeção da jangada, dois metros abaixo do piso e mirando os flutuadores.
+                    Rect limitesBaixo = jangada.Limites;
+                    float recuo = Mathf.Min(0.9f, limitesBaixo.height * 0.3f);
+                    Vector3 pontoBaixo = jangada.transform.TransformPoint(new Vector3(
+                        limitesBaixo.center.x, 0f, limitesBaixo.yMax - recuo));
+                    float ondaBaixo = Ondas.Instancia != null ? Ondas.Instancia.AlturaEm(pontoBaixo) : 0f;
+                    posicao = pontoBaixo;
+                    posicao.y = Mathf.Min(pontoBaixo.y, ondaBaixo) - 2f;
+                    alvo = pontoBaixo - frente * Mathf.Min(1.3f, limitesBaixo.height * 0.35f);
+                    alvo.y = pontoBaixo.y - 0.35f;
                     break;
                 }
                 case "06-jangada-de-fora":
@@ -299,6 +314,75 @@ namespace Jogo.Qualidade
                     break;
             }
             camera.transform.SetPositionAndRotation(posicao, Quaternion.LookRotation(alvo - posicao));
+        }
+
+        // Só a vista 10 usa o controlador real: a animação da janela Codex 3 recebe Nadando,
+        // velocidade e comando de avanço. Não precisa de API fictícia nem reflexão no jogador.
+        private static IEnumerator FotografarNado(Camera camera, JogadorControle controle, Jangada jangada,
+            Ilha ilha, RenderTexture textura, string arquivo, Vector3 cabecaEmRepouso)
+        {
+            EntradaJogador entrada = FindAnyObjectByType<EntradaJogador>();
+            bool entradaAtiva = entrada != null && entrada.enabled;
+            bool controleAtivo = controle.enabled;
+            Vector3 posicaoJogador = controle.transform.position;
+            float yaw = controle.Yaw;
+            Vector3 posicaoCamera = camera.transform.localPosition;
+            Quaternion rotacaoCamera = camera.transform.localRotation;
+            float fov = camera.fieldOfView;
+            float aspecto = camera.aspect;
+            Vector2 mover = Entrada.Mover;
+            Vector2 olhar = Entrada.Olhar;
+            Renderer[] bracos = camera.GetComponentsInChildren<Renderer>(true);
+            var visibilidade = new bool[bracos.Length];
+            for (int i = 0; i < bracos.Length; i++) visibilidade[i] = bracos[i].enabled;
+            try
+            {
+                if (entrada != null) entrada.enabled = false;
+                Entrada.CancelarAcaoPrincipal();
+                Entrada.Atacar = Entrada.Interagir = Entrada.Pular = Entrada.PularSegurando = false;
+                Entrada.Olhar = Vector2.zero;
+                Entrada.Mover = Vector2.up;
+                camera.aspect = (float)Largura / Altura;
+                PosicionarCamera(camera, "10-linha-dagua-nadando", jangada, ilha);
+                float rumo = camera.transform.eulerAngles.y;
+                Vector3 pes = camera.transform.position - Quaternion.Euler(0f, rumo, 0f) * cabecaEmRepouso;
+                camera.transform.localPosition = cabecaEmRepouso;
+                controle.Teleportar(pes, rumo);
+                controle.enabled = true;
+                MostrarMao(bracos, true);
+                // Dá tempo para guardar a ferramenta e completar a transição para a braçada.
+                float tempo = 0f;
+                while (tempo < 0.8f)
+                {
+                    yield return null;
+                    tempo += Time.deltaTime;
+                    PosicionarCamera(camera, "10-linha-dagua-nadando", jangada, ilha);
+                }
+                DynamicGI.UpdateEnvironment();
+                // Usa a pose concluída no quadro anterior; WaitForEndOfFrame não roda em batchmode.
+                yield return null;
+                PosicionarCamera(camera, "10-linha-dagua-nadando", jangada, ilha);
+                Renderizar(camera, textura);
+                Texture2D foto = Ler(textura);
+                try { File.WriteAllBytes(arquivo, foto.EncodeToPNG()); }
+                finally { Destroy(foto); }
+                Debug.Log($"[FotografoVistas] 10-linha-dagua-nadando: nado real={controle.Nadando}, câmera={camera.transform.position}, distância da aresta=4 m");
+            }
+            finally
+            {
+                controle.enabled = false;
+                controle.Teleportar(posicaoJogador, yaw);
+                camera.transform.localPosition = posicaoCamera;
+                camera.transform.localRotation = rotacaoCamera;
+                camera.fieldOfView = fov;
+                camera.aspect = aspecto;
+                Entrada.Mover = mover;
+                Entrada.Olhar = olhar;
+                if (entrada != null) entrada.enabled = entradaAtiva;
+                controle.enabled = controleAtivo;
+                for (int i = 0; i < bracos.Length; i++)
+                    if (bracos[i] != null) bracos[i].enabled = visibilidade[i];
+            }
         }
 
         // ---------- Interface nas fotos ----------
