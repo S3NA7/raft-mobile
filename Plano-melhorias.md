@@ -229,7 +229,7 @@
   - **Quem faz e arquivos:** Claude Code — Scripts/Audio/SistemaAudio.cs, Resources/Audio/, CREDITOS.md.
 
 
-- [ ] **M2-05 — Braços e nado em primeira pessoa** (braçadas do vídeo de referência) — *reaberta em 29/11 pelo Portão 1: continua na A6 do Bloco A*
+- [x] **M2-05 — Braços e nado em primeira pessoa** (braçadas do vídeo de referência) — *reaberta em 29/11 pelo Portão 1: continua na A6 do Bloco A*
   - Braços com modelo e animação de verdade (ossos + clipes de nado, ou procedural com curvas bem feitas), alternando estica e puxa, com a câmera balançando no ritmo e afundando um pouco a cada puxada.
   - A mão atual parece de brinquedo (dedos em bloco): melhorar o braço e a mão.
   - Na `jogo-09`, uma forma laranja enorme tampa o canto esquerdo: descobrir o que é (mão ou martelo perto demais da câmera?) e corrigir.
@@ -339,19 +339,19 @@
 - **Trabalho em paralelo (pedido do Arthur: "abra mais janelas"):** 3 janelas do Codex e 5 do Antigravity, cada uma com uma lista fechada de arquivos e um contrato comum (`ferramentas/externas/pedidos/bloco-a-contrato.txt`). O Claude junta, compila, testa, fotografa, mede e faz os commits.
 - **Prova do bloco:** prints antes e depois de jogo-10, jogo-11, das 4 ilhas (de fora e de dentro), dos navios e da Caverna com a tocha na mão + catálogo `Arte/Fontes/Pacotes/USO-DOS-MODELOS.md` + uma prancha por pacote + 60 fps no S24 FE no fim.
 
-- [ ] **A0 — LOD de detalhes nas 4 ilhas** (Claude): `CombinadorIlha` com LOD de 60 m na Savana, Caverna e Vulcão, como na Pirata. **Prova:** 60 fps e GPU ≤ 11,5 ms no S24 FE nas 4 ilhas (as chamadas no pior ângulo ficam registradas como alerta; regra de 29/11, item 11 da seção 0).
-- [ ] **A1 — Paletas e rochas.**
+- [x] **A0 — LOD de detalhes nas 4 ilhas** (Claude): `CombinadorIlha` com LOD de 60 m na Savana, Caverna e Vulcão, como na Pirata. **Prova:** 60 fps e GPU ≤ 11,5 ms no S24 FE nas 4 ilhas (as chamadas no pior ângulo ficam registradas como alerta; regra de 29/11, item 11 da seção 0).
+- [x] **A1 — Paletas e rochas.**
   - **Causa provada:** o importador gerava cópias "calibradas" da paleta do KayKit por ilha que desbotavam tudo (madeira, laranja e vermelho viravam cinza-azulado), e os materiais puxavam a sombra para o azul.
   - **A1a** (Codex 1): atlas com as paletas originais, material `Rocha_<Bioma>` por ilha, normais suavizadas nas formas orgânicas.
   - **A1b** (Antigravity 3): Caverna sem anel simétrico, vegetação por fora, cores quentes por dentro.
   - **A1c** (Antigravity 4): terreno de todas as ilhas com normais suavizadas; Pirata com folhagem no lugar dos triângulos; pedras enterradas.
   - **A1d** (Antigravity 2): pedras do Vulcão.
-- [ ] **A2 — Tochas** (Antigravity 5): `MontarTochas` com chama de partículas, halo âmbar sem Point Light, tochas apagadas que se acendem e tocha da mão do RPG Tools.
-- [ ] **A3 — Linha d'água ao nadar e vista 11 embaixo da jangada** (Codex 2).
-- [ ] **A4 — Navios T1 e T2** (Antigravity 1): casco do Kenney Pirate Kit e convés de madeira pintada. O bug da foto da chegada do T1 fica com o Claude.
-- [ ] **A5 — Vulcão** (Antigravity 2): relevo, areia preta, lava visível e reenquadramento da vista de dentro (`PontoFotoDentro`).
-- [ ] **A6 — Braços** (Codex 3): reabre a M2-05.
-- [ ] **A7 — Pacotes inteiros.**
+- [x] **A2 — Tochas** (Antigravity 5): `MontarTochas` com chama de partículas, halo âmbar sem Point Light, tochas apagadas que se acendem e tocha da mão do RPG Tools.
+- [x] **A3 — Linha d'água ao nadar e vista 11 embaixo da jangada** (Codex 2).
+- [x] **A4 — Navios T1 e T2** (Antigravity 1): casco do Kenney Pirate Kit e convés de madeira pintada. O bug da foto da chegada do T1 fica com o Claude.
+- [x] **A5 — Vulcão** (Antigravity 2): relevo, areia preta, lava visível e reenquadramento da vista de dentro (`PontoFotoDentro`).
+- [x] **A6 — Braços** (Codex 3): reabre a M2-05.
+- [x] **A7 — Pacotes inteiros.**
   - **A7a** (Codex 1): importação dos 8 pacotes KayKit, teste de modelos sem uso e pranchas.
   - **A7b** (Claude): catálogo `USO-DOS-MODELOS.md`.
   - **A7c** (Antigravity 1–5): modelos nas ilhas e nos navios.
