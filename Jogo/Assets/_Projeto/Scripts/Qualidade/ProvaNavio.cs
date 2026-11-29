@@ -71,6 +71,9 @@ namespace Jogo.Qualidade
                 // Fotos de dia e com tempo bom; a tempestade (pior caso para andar) volta antes do teste do convés.
                 partida.Estado.horaDoDia = 0.42f;
                 if (tempestade != null) tempestade.Definir(0f, imediato: true);
+                // Os andares provisórios da cena de estresse tampam a vista do convés (como no FotografoVistas).
+                foreach (Transform filho in partida.Jangada.transform)
+                    if (filho.name.StartsWith("Andar provisório")) filho.gameObject.SetActive(false);
             }
             if (tier >= 2)
                 for (int i = 0; i < 40 && progressao != null && progressao.Nivel < 11; i++)
@@ -127,7 +130,6 @@ namespace Jogo.Qualidade
             {
                 yield return new WaitForSeconds(2.5f); // bandeira branca subindo e destaque da prancha
                 FotografarNavio("4-rendido", partida, navio, 3f, 40f);
-                if (tempestade != null) tempestade.Definir(1f, imediato: true);
             }
 
             // Abordar pela prancha (Usar "Atravessar").
@@ -137,6 +139,13 @@ namespace Jogo.Qualidade
             yield return null;
             abordou &= jogador.NaPlataforma && ReferenceEquals(jogador.Plataforma, navio.Plataforma);
             rel.AppendLine($"abordou pela prancha: {(abordou ? "SIM" : "NÃO")}");
+            if (!abordou)
+            {
+                int pontos = FindObjectsByType<PontoPrancha>(FindObjectsSortMode.None).Length;
+                rel.AppendLine($"   diagnóstico: pontos de prancha {pontos}; ponto {(ponto != null ? ponto.transform.position.ToString("F1") : "nenhum")}; " +
+                    $"pode interagir {(ponto != null && ponto.PodeInteragir(contexto))}; na plataforma {jogador.NaPlataforma}; " +
+                    $"plataforma é o navio {ReferenceEquals(jogador.Plataforma, navio.Plataforma)}; jogador {jogador.transform.position.ToString("F1")}; navio {navio.transform.position.ToString("F1")}");
+            }
             if (!abordou) { Fim(rel, false); yield break; }
             if (fotos && Camera.main != null)
             {
@@ -144,6 +153,9 @@ namespace Jogo.Qualidade
                 Transform olho = Camera.main.transform;
                 Fotografar("5-conves", olho.position, olho.position + olho.forward, Camera.main.fieldOfView);
             }
+            // As fotos foram com tempo bom; o teste do convés volta ao pior caso (ondas grandes) DEPOIS de embarcar
+            // (ligar antes desalinhava a prancha e o embarque falhava só no modo -Fotos).
+            if (fotos && tempestade != null) tempestade.Definir(1f, imediato: true);
 
             // Parado 6 s com ondas grandes: a posição local não pode mudar (não escorrega).
             Vector3 parado = jogador.PosicaoLocalNaPlataforma;

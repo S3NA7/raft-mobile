@@ -125,6 +125,45 @@ namespace Jogo.Qualidade
             Terminar(fotos > 0, $"{fotos} fotos em {pasta}");
         }
 
+        /// <summary>
+        /// M5-01: estimativa das chamadas de desenho do quadro (no Unity sem janela os contadores do Profiler ficam
+        /// em zero): cada renderizador ligado, na máscara e no campo da câmera, respeitando a distância de corte por
+        /// camada (camada 8 "Detalhe"), conta um por material; sombra conta à parte até a distância de sombra.
+        /// Indicador no PC para comparar antes/depois; o número que vale é o do S24 FE.
+        /// </summary>
+        private static void EstimarChamadas(Camera camera, out int chamadas, out int sombras, out int triangulos)
+        {
+            chamadas = sombras = triangulos = 0;
+            Plane[] planos = GeometryUtility.CalculateFrustumPlanes(camera);
+            float[] corte = camera.layerCullDistances;
+            float distanciaSombra = QualitySettings.shadowDistance;
+            Vector3 olho = camera.transform.position;
+            foreach (Renderer r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (!r.enabled || r is ParticleSystemRenderer || (camera.cullingMask & (1 << r.gameObject.layer)) == 0) continue;
+                Bounds limites = r.bounds;
+                float distancia = Mathf.Sqrt(limites.SqrDistance(olho));
+                float limiteCamada = corte != null && corte.Length > r.gameObject.layer ? corte[r.gameObject.layer] : 0f;
+                if (limiteCamada > 0f && distancia > limiteCamada) continue;
+                if (distancia > camera.farClipPlane) continue;
+                int materiais = Mathf.Max(1, r.sharedMaterials.Length);
+                if (r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off && distancia <= distanciaSombra) sombras += materiais;
+                if (!GeometryUtility.TestPlanesAABB(planos, limites)) continue;
+                chamadas += materiais;
+                Mesh malha = r is SkinnedMeshRenderer smr ? smr.sharedMesh : r.TryGetComponent(out MeshFilter mf) ? mf.sharedMesh : null;
+                triangulos += Triangulos(malha);
+            }
+        }
+
+        // GetIndexCount não aloca e funciona com malha não legível (o .triangles falharia).
+        private static int Triangulos(Mesh malha)
+        {
+            if (malha == null) return 0;
+            long indices = 0;
+            for (int i = 0; i < malha.subMeshCount; i++) indices += malha.GetIndexCount(i);
+            return (int)(indices / 3);
+        }
+
         private static void Fotografar(Camera camera, RenderTexture textura, Texture2D leitura, string arquivo)
         {
             var pedido = new RenderPipeline.StandardRequest { destination = textura };
@@ -137,6 +176,8 @@ namespace Jogo.Qualidade
                 camera.targetTexture = antes;
             }
             if (arquivo == null) return;
+            EstimarChamadas(camera, out int chamadas, out int sombras, out int triangulos);
+            Debug.Log($"[FotografoIlha] {Path.GetFileNameWithoutExtension(arquivo)}: chamadas ~{chamadas} (+{sombras} de sombra) · triângulos ~{triangulos / 1000}k");
             RenderTexture ativa = RenderTexture.active;
             RenderTexture.active = textura;
             leitura.ReadPixels(new Rect(0, 0, Largura, Altura), 0, 0);
