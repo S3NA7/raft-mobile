@@ -85,7 +85,7 @@
   - **Risco para os 60 fps:** Positivo (reduz custo de vértices e recupera ~0,8–1,2 ms de GPU).
   - **Quem faz e arquivos:** Antigravity — Scripts/Construcao/CombinadorMalhasJangada.cs.
 
-- [ ] **M0-03 — Conferência da Ilha Pirata, AtlasUI e glifos do TextMeshPro**
+- [x] **M0-03 — Conferência da Ilha Pirata, AtlasUI e glifos do TextMeshPro**
   - **Problema provável / o que olhar:** Areia da Ilha Pirata ainda não remontada/fotografada após ajuste; 10 ícones da E2/E7 possivelmente fora do AtlasUI.spriteatlasv2; caracteres acentuados ou símbolos novos de pt-BR.json e creditos.txt ausentes do atlas estático da fonte Fredoka.
   - **Melhoria técnica:** Rodar MontarIlhaPirata; atualizar MontarAtlasUI para incluir todas as subpastas de ícones novos em página única 1024×1024 (ASTC 4×4, sem mipmaps); atualizar MontarTemaUI gerando conjunto de caracteres a partir de todos os caracteres únicos presentes em pt-BR.json + creditos.txt.
   - **Critério de pronto (medível):** fotografar-ilha.ps1 -Bioma pirata + comparar-prints.ps1 confirmando areia equilibrada; novo teste EditMode em testar.ps1 garantindo que todo caractere de pt-BR.json existe no TMP Font Asset e que todos os ícones ativos pertencem ao AtlasUI.
