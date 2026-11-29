@@ -43,38 +43,43 @@ MonoBehaviour:
   tabelaLoot:
   - item: cartucho
     minimo: 1
-    maximo: 2
-    chance: 0.85
+    maximo: 1
+    chance: 0.3
     nivelMinimo: 1
-  - item: peixe_assado
+  - item: sucata_rara
     minimo: 1
     maximo: 2
-    chance: 0.75
-    nivelMinimo: 1
-  - item: copo_agua
-    minimo: 1
-    maximo: 2
-    chance: 0.55
+    chance: 0.65
     nivelMinimo: 1
   - item: peca_motor
     minimo: 2
     maximo: 4
     chance: 0.9
     nivelMinimo: 1
-  - item: corda
+  - item: polvora
+    minimo: 1
+    maximo: 1
+    chance: 0.35
+    nivelMinimo: 1
+  - item: minerio_ferro
     minimo: 2
-    maximo: 4
+    maximo: 3
     chance: 0.8
     nivelMinimo: 1
-  - item: bala_canhao
+  - item: minerio_cobre
     minimo: 1
-    maximo: 3
-    chance: 0.65
+    maximo: 2
+    chance: 0.6
     nivelMinimo: 1
-  - item: tabua
-    minimo: 3
-    maximo: 6
-    chance: 0.7
+  - item: bala_canhao
+    minimo: 2
+    maximo: 3
+    chance: 0.75
+    nivelMinimo: 1
+  - item: blueprint_besta
+    minimo: 1
+    maximo: 1
+    chance: 0.12
     nivelMinimo: 1
   idReceitaBlueprint: canhao
   chanceMapa: 0.5

@@ -86,28 +86,32 @@ namespace Jogo.Ferramentas
             AssetDatabase.Refresh();
 
             ConfigurarImportadoresFbx();
+            GarantirAtivosKenneyNavio();
 
-            Material matComum = ObterMaterialCorDeVertice();
+            Material matCascoT1 = ObterMaterialCascoTier1();
+            Material matCascoT2 = ObterMaterialCascoTier2();
+            Material matKenney = ObterMaterialNavioKenney();
             Material matAnel = ObterMaterialAnelImpacto();
             Material matAnelBorda = ObterMaterialAnelBorda();
             Material matAnelPreenchimento = ObterMaterialAnelPreenchimento();
             Material matDestaqueAbordagem = ObterMaterialDestaqueAbordagem();
+            MalhasKenneyNavio malhasKenney = PrepararMalhasKenneyNavio();
 
             GarantirDefinicaoTier1();
             GarantirDefinicaoTier2();
             GarantirReceitaCanhao();
             GarantirEventosAudio();
 
-            MontarPrefabBala(matComum);
+            MontarPrefabBala(matKenney);
             MontarPrefabAnel(matAnel, matAnelBorda, matAnelPreenchimento);
             MontarPrefabParticula("FumacaCanhao", new Color(0.86f, 0.84f, 0.80f, 0.75f), 0.35f, 1.8f, 0.65f, 8);
             MontarPrefabParticula("BolhasNavio", new Color(0.84f, 0.96f, 1.0f, 0.80f), 0.22f, 2.2f, 0.90f, 10);
             MontarPrefabFumacaDano();
-            MontarPrefabNavioTier1(matComum, matDestaqueAbordagem);
-            MontarPrefabNavioTier2(matComum, matDestaqueAbordagem); // E11: navio médio com atiradores (MontarNavio.Tier2.cs)
+            MontarPrefabNavioTier1(matCascoT1, matKenney, matDestaqueAbordagem, malhasKenney);
+            MontarPrefabNavioTier2(matCascoT2, matKenney, matDestaqueAbordagem, malhasKenney); // E11 + M1-02: navio médio com peças Kenney
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"{Marca} Navio pirata tier 1, definição, prefabs de pool e receita do canhão montados em {PastaPiratas}.");
+            Debug.Log($"{Marca} Navios piratas T1/T2 (Kenney Pirate Kit + Jogo/Toon), definições, prefabs de pool e receita do canhão montados em {PastaPiratas}.");
         }
 
         // ---------- Assets de dados ----------
@@ -164,13 +168,19 @@ namespace Jogo.Ferramentas
 
         // ---------- Prefabs de pool ----------
 
-        private static void MontarPrefabBala(Material matComum)
+        private static void MontarPrefabBala(Material matKenney)
         {
             var raiz = new GameObject("BalaCanhaoPirata");
             try
             {
-                GameObject visual = InstanciarFbxOuPlaceholder("BalaCanhao", matComum, Vector3.one * 0.30f, sombra: false, esfera: true);
-                visual.transform.SetParent(raiz.transform, false);
+                GameObject visual = InstanciarKenneyNormalizadoUniforme(
+                    "cannon-ball", raiz.transform, "Visual", matKenney,
+                    alvo: 0.34f, usarAlturaY: false, new Vector3(0f, -0.17f, 0f), Vector3.zero, sombra: false);
+                if (visual == null)
+                {
+                    visual = InstanciarFbxOuPlaceholder("BalaCanhao", matKenney, Vector3.one * 0.30f, sombra: false, esfera: true);
+                    visual.transform.SetParent(raiz.transform, false);
+                }
                 raiz.AddComponent<BalaCanhaoPirata>();
                 SalvarPrefab(raiz, PastaPiratas + "BalaCanhaoPirata.prefab");
             }
@@ -316,7 +326,8 @@ namespace Jogo.Ferramentas
 
         // ---------- Prefab principal do Navio Tier 1 ----------
 
-        private static void MontarPrefabNavioTier1(Material matComum, Material matDestaqueAbordagem)
+        private static void MontarPrefabNavioTier1(
+            Material matCasco, Material matKenney, Material matDestaqueAbordagem, MalhasKenneyNavio malhasKenney)
         {
             var raiz = new GameObject("NavioPirata_T1");
             try
@@ -331,7 +342,7 @@ namespace Jogo.Ferramentas
                 var navio = raiz.AddComponent<NavioPirata>();
 
                 // 1. Casco visual + colisor sólido simples (camada Default)
-                GameObject casco = InstanciarFbxOuPlaceholder("NavioPequeno_Casco", matComum, new Vector3(5.0f, 3.0f, 12.5f));
+                GameObject casco = InstanciarFbxOuPlaceholder("NavioPequeno_Casco", matCasco, new Vector3(5.0f, 3.0f, 12.5f));
                 casco.name = "Casco";
                 casco.transform.SetParent(raiz.transform, false);
 
@@ -365,24 +376,27 @@ namespace Jogo.Ferramentas
                     new[] { subidaEstibordo, subidaBombordo });
 
                 // 3. Escadas de corda (laterais em ±2,54, y = 2,48, z = 0)
-                var renderersAbordagem = new List<Renderer>(6);
+                var renderersAbordagem = new List<Renderer>(10);
                 var marcadoresAbordagem = new List<GameObject>(3);
-                MontarEscada(raiz.transform, "EscadaEstibordo", matComum, matDestaqueAbordagem, new Vector3(2.54f, 2.48f, 0f), 90f, renderersAbordagem, marcadoresAbordagem);
-                MontarEscada(raiz.transform, "EscadaBombordo", matComum, matDestaqueAbordagem, new Vector3(-2.54f, 2.48f, 0f), -90f, renderersAbordagem, marcadoresAbordagem);
+                MontarEscada(raiz.transform, "EscadaEstibordo", matCasco, matDestaqueAbordagem, new Vector3(2.54f, 2.48f, 0f), 90f, renderersAbordagem, marcadoresAbordagem);
+                MontarEscada(raiz.transform, "EscadaBombordo", matCasco, matDestaqueAbordagem, new Vector3(-2.54f, 2.48f, 0f), -90f, renderersAbordagem, marcadoresAbordagem);
 
                 // 4. Pontos fracos na ordem canônica: [0] Canhão Bombordo, [1] Canhão Estibordo, [2] Mastro, [3] Leme.
-                PontoFracoNavio pfCanhaoBombordo = MontarCanhao(raiz.transform, "Canhao_Bombordo", 0, -1, matComum, new Vector3(-1.68f, 1.60f, 2.00f), -90f, out CanhaoPirata canhaoBombordo);
-                PontoFracoNavio pfCanhaoEstibordo = MontarCanhao(raiz.transform, "Canhao_Estibordo", 1, 1, matComum, new Vector3(1.68f, 1.60f, 2.00f), 90f, out CanhaoPirata canhaoEstibordo);
-                PontoFracoNavio pfMastro = MontarMastro(raiz.transform, 2, matComum, out GameObject bandeiraPirata, out GameObject bandeiraBranca, out Transform velaInteira, out Transform velaRasgada);
-                PontoFracoNavio pfLeme = MontarLeme(raiz.transform, 3, matComum);
+                PontoFracoNavio pfCanhaoBombordo = MontarCanhao(raiz.transform, "Canhao_Bombordo", 0, -1, matKenney, malhasKenney.InverterZCanhao, new Vector3(-1.68f, 1.60f, 2.00f), -90f, out CanhaoPirata canhaoBombordo);
+                PontoFracoNavio pfCanhaoEstibordo = MontarCanhao(raiz.transform, "Canhao_Estibordo", 1, 1, matKenney, malhasKenney.InverterZCanhao, new Vector3(1.68f, 1.60f, 2.00f), 90f, out CanhaoPirata canhaoEstibordo);
+                PontoFracoNavio pfMastro = MontarMastro(raiz.transform, 2, matCasco, matKenney, malhasKenney, out GameObject bandeiraPirata, out GameObject bandeiraBranca, out Transform velaInteira, out Transform velaRasgada);
+                PontoFracoNavio pfLeme = MontarLeme(raiz.transform, 3, matCasco);
 
                 // 5. Prancha de abordagem (desligada até ficar Abordável)
-                PranchaAbordagem prancha = MontarPrancha(raiz.transform, matComum, matDestaqueAbordagem, renderersAbordagem, marcadoresAbordagem);
+                PranchaAbordagem prancha = MontarPrancha(raiz.transform, matKenney, matDestaqueAbordagem, renderersAbordagem, marcadoresAbordagem);
 
-                // 6. Saque no convés (baú principal, barril e caixote)
-                ContainerSaqueNavio bau = MontarBau(raiz.transform, matComum);
-                ContainerSaqueNavio barril = MontarPropSaque(raiz.transform, "BarrilNavio", "barril", matComum, new Vector3(-1.35f, 1.60f, -4.25f), 0f, new Vector3(0.72f, 0.84f, 0.72f));
-                ContainerSaqueNavio caixote = MontarPropSaque(raiz.transform, "CaixoteNavio", "caixote", matComum, new Vector3(1.25f, 1.60f, -4.15f), 16f, new Vector3(0.80f, 0.78f, 0.80f));
+                // 6. Saque no convés (baú principal, barril e caixote — peças Kenney com colisores e IDs preservados)
+                ContainerSaqueNavio bau = MontarBau(raiz.transform, matKenney, malhasKenney);
+                ContainerSaqueNavio barril = MontarPropSaque(raiz.transform, "BarrilNavio", "barril", matKenney, new Vector3(-1.35f, 1.60f, -4.25f), 0f, new Vector3(0.72f, 0.84f, 0.72f), "barrel");
+                ContainerSaqueNavio caixote = MontarPropSaque(raiz.transform, "CaixoteNavio", "caixote", matKenney, new Vector3(1.25f, 1.60f, -4.15f), 16f, new Vector3(0.80f, 0.78f, 0.80f), "crate");
+
+                // 7. Acabamentos decorativos Kenney Tier 1 (sem colisores, sem luzes)
+                MontarDecoracaoTier1(raiz.transform, matKenney);
 
                 navio.ConfigurarPrefab(
                     corpo,
@@ -425,7 +439,7 @@ namespace Jogo.Ferramentas
         }
 
         private static PontoFracoNavio MontarCanhao(
-            Transform pai, string nome, int indice, int lado, Material mat, Vector3 pos, float rotY,
+            Transform pai, string nome, int indice, int lado, Material matKenney, bool inverterZCanhao, Vector3 pos, float rotY,
             out CanhaoPirata canhao)
         {
             var obj = new GameObject(nome);
@@ -433,13 +447,41 @@ namespace Jogo.Ferramentas
             obj.transform.localPosition = pos;
             obj.transform.localRotation = Quaternion.Euler(0f, rotY, 0f);
 
-            GameObject inteiro = InstanciarFbxOuPlaceholder("CanhaoNavio", mat, new Vector3(0.85f, 0.90f, 1.50f));
-            inteiro.name = "Inteiro";
-            inteiro.transform.SetParent(obj.transform, false);
+            // Canhão naval Kenney sobre rodas (boca sempre orientada para +Z / fora da portinhola).
+            GameObject inteiro = InstanciarKenneyNormalizadoUniforme(
+                "cannon-mobile", obj.transform, "Inteiro", matKenney,
+                alvo: 0.86f, usarAlturaY: true,
+                new Vector3(0f, 0f, 0.18f),
+                inverterZCanhao ? new Vector3(0f, 180f, 0f) : Vector3.zero,
+                sombra: true);
+            if (inteiro == null)
+            {
+                inteiro = InstanciarFbxOuPlaceholder("CanhaoNavio", matKenney, new Vector3(0.85f, 0.90f, 1.50f));
+                inteiro.name = "Inteiro";
+                inteiro.transform.SetParent(obj.transform, false);
+            }
 
-            GameObject quebrado = InstanciarFbxOuPlaceholder("CanhaoNavioQuebrado", mat, new Vector3(0.90f, 0.55f, 1.35f));
-            quebrado.name = "Quebrado";
+            // Estado quebrado: cano Kenney tombado sobre estilhaços de pranchas (0 colisores).
+            var quebrado = new GameObject("Quebrado");
             quebrado.transform.SetParent(obj.transform, false);
+            GameObject canoTombado = InstanciarKenneyNormalizadoUniforme(
+                "cannon", quebrado.transform, "CanoTombado", matKenney,
+                alvo: 0.60f, usarAlturaY: true,
+                new Vector3(-0.08f, 0.02f, 0.12f),
+                new Vector3(18f, inverterZCanhao ? 154f : -26f, 52f),
+                sombra: true);
+            if (canoTombado != null)
+            {
+                InstanciarKenneyNormalizadoBox("platform-planks", quebrado.transform, "Estilhaco_A", matKenney,
+                    new Vector3(0.75f, 0.09f, 0.42f), new Vector3(0.24f, 0f, -0.14f), new Vector3(0f, 24f, 6f), sombra: false);
+                InstanciarKenneyNormalizadoBox("platform-planks", quebrado.transform, "Estilhaco_B", matKenney,
+                    new Vector3(0.58f, 0.08f, 0.34f), new Vector3(-0.22f, 0f, 0.32f), new Vector3(0f, -38f, -5f), sombra: false);
+            }
+            else
+            {
+                GameObject fallbackQuebrado = InstanciarFbxOuPlaceholder("CanhaoNavioQuebrado", matKenney, new Vector3(0.90f, 0.55f, 1.35f));
+                fallbackQuebrado.transform.SetParent(quebrado.transform, false);
+            }
             quebrado.SetActive(false);
 
             Transform boca = CriarPonto(obj.transform, "Boca", new Vector3(0f, 0.56f, 0.96f), Quaternion.identity);
@@ -460,7 +502,7 @@ namespace Jogo.Ferramentas
         }
 
         private static PontoFracoNavio MontarMastro(
-            Transform pai, int indice, Material mat,
+            Transform pai, int indice, Material matCasco, Material matKenney, MalhasKenneyNavio malhasKenney,
             out GameObject bandeiraPirata, out GameObject bandeiraBranca,
             out Transform velaInteira, out Transform velaRasgada)
         {
@@ -468,30 +510,54 @@ namespace Jogo.Ferramentas
             obj.transform.SetParent(pai, false);
             obj.transform.localPosition = new Vector3(0f, 1.60f, 0f);
 
-            // O poste do mastro fica sempre visível para segurar as bandeiras; a vela troca para a rasgada ao quebrar.
-            GameObject poste = InstanciarFbxOuPlaceholder("NavioPequeno_Mastro", mat, new Vector3(0.45f, 8.60f, 0.45f));
-            poste.name = "Poste";
-            poste.transform.SetParent(obj.transform, false);
+            // Mastro Kenney único com cesto da gávea (altura 9,04 m) + enxárcias até o corrimão da amurada.
+            GameObject poste = InstanciarKenney(
+                "mast", obj.transform, "Poste", matKenney,
+                Vector3.zero, Vector3.zero, new Vector3(0.88f, 1.15f, 0.88f), sombra: true);
+            if (poste == null)
+            {
+                poste = InstanciarFbxOuPlaceholder("NavioPequeno_Mastro", matCasco, new Vector3(0.45f, 8.60f, 0.45f));
+                poste.name = "Poste";
+                poste.transform.SetParent(obj.transform, false);
+            }
+            if (malhasKenney.EnxarciaT1 != null)
+            {
+                InstanciarMalhaKenneyAsset(malhasKenney.EnxarciaT1, obj.transform, "Enxarcia", matKenney,
+                    Vector3.zero, Vector3.zero, Vector3.one, sombra: false);
+            }
 
-            GameObject vInteira = InstanciarFbxOuPlaceholder("NavioPequeno_Vela", mat, new Vector3(4.60f, 4.20f, 0.40f));
-            vInteira.name = "VelaInteira";
-            vInteira.transform.SetParent(obj.transform, false);
-            vInteira.transform.localPosition = new Vector3(0f, 6.00f, 0.28f);
+            // Tier 1: vela clara com 3 remendos 3D sólidos (sem transparência) e versão rasgada em farrapos sólidos.
+            GameObject vInteira = malhasKenney.VelaT1ClaraRemendada != null
+                ? InstanciarMalhaKenneyAsset(malhasKenney.VelaT1ClaraRemendada, obj.transform, "VelaInteira", matKenney,
+                    new Vector3(0f, 6.00f, 0.28f), Vector3.zero, Vector3.one, sombra: true)
+                : InstanciarFbxOuPlaceholder("NavioPequeno_Vela", matCasco, new Vector3(4.60f, 4.20f, 0.40f));
+            if (vInteira.transform.parent != obj.transform)
+            {
+                vInteira.name = "VelaInteira";
+                vInteira.transform.SetParent(obj.transform, false);
+                vInteira.transform.localPosition = new Vector3(0f, 6.00f, 0.28f);
+            }
             velaInteira = vInteira.transform;
 
-            GameObject vRasgada = InstanciarFbxOuPlaceholder("NavioPequeno_VelaRasgada", mat, new Vector3(4.20f, 2.20f, 0.40f));
-            vRasgada.name = "VelaRasgada";
-            vRasgada.transform.SetParent(obj.transform, false);
-            vRasgada.transform.localPosition = new Vector3(0f, 6.00f, 0.28f);
+            GameObject vRasgada = malhasKenney.VelaT1Rasgada != null
+                ? InstanciarMalhaKenneyAsset(malhasKenney.VelaT1Rasgada, obj.transform, "VelaRasgada", matKenney,
+                    new Vector3(0f, 6.00f, 0.28f), Vector3.zero, Vector3.one, sombra: true)
+                : InstanciarFbxOuPlaceholder("NavioPequeno_VelaRasgada", matCasco, new Vector3(4.20f, 2.20f, 0.40f));
+            if (vRasgada.transform.parent != obj.transform)
+            {
+                vRasgada.name = "VelaRasgada";
+                vRasgada.transform.SetParent(obj.transform, false);
+                vRasgada.transform.localPosition = new Vector3(0f, 6.00f, 0.28f);
+            }
             vRasgada.SetActive(false);
             velaRasgada = vRasgada.transform;
 
-            bandeiraPirata = InstanciarFbxOuPlaceholder("BandeiraPirata", mat, new Vector3(0.08f, 0.90f, 1.50f), sombra: false);
+            bandeiraPirata = InstanciarFbxOuPlaceholder("BandeiraPirata", matCasco, new Vector3(0.08f, 0.90f, 1.50f), sombra: false);
             bandeiraPirata.name = "BandeiraPirata";
             bandeiraPirata.transform.SetParent(obj.transform, false);
             bandeiraPirata.transform.localPosition = new Vector3(0f, 8.40f, -0.09f);
 
-            bandeiraBranca = InstanciarFbxOuPlaceholder("BandeiraBranca", mat, new Vector3(0.08f, 0.90f, 1.50f), sombra: false);
+            bandeiraBranca = InstanciarFbxOuPlaceholder("BandeiraBranca", matCasco, new Vector3(0.08f, 0.90f, 1.50f), sombra: false);
             bandeiraBranca.name = "BandeiraBranca";
             bandeiraBranca.transform.SetParent(obj.transform, false);
             bandeiraBranca.transform.localPosition = new Vector3(0f, 8.40f, -0.09f);
@@ -544,16 +610,30 @@ namespace Jogo.Ferramentas
         }
 
         private static PranchaAbordagem MontarPrancha(
-            Transform pai, Material mat, Material matDestaque,
+            Transform pai, Material matKenney, Material matDestaque,
             List<Renderer> renderersAbordagem, List<GameObject> marcadoresAbordagem)
         {
             var obj = new GameObject("PranchaAbordagem");
             obj.transform.SetParent(pai, false);
             obj.transform.localPosition = new Vector3(4.5f, 2.0f, 0f);
 
-            GameObject visual = InstanciarFbxOuPlaceholder("Prancha", mat, new Vector3(0.85f, 0.12f, 6.0f));
-            visual.name = "Visual";
+            // 3 módulos Kenney platform-planks enfileirados formando passarela de 6 m (topo y = 0,12, abaixo do DestaquePrancha em y = 0,135).
+            var visual = new GameObject("Visual");
             visual.transform.SetParent(obj.transform, false);
+            GameObject p0 = InstanciarKenneyNormalizadoBox("platform-planks", visual.transform, "Tabuas_0", matKenney,
+                new Vector3(0.86f, 0.12f, 2.04f), new Vector3(0f, 0f, -2.00f), Vector3.zero, sombra: true);
+            if (p0 != null)
+            {
+                InstanciarKenneyNormalizadoBox("platform-planks", visual.transform, "Tabuas_1", matKenney,
+                    new Vector3(0.86f, 0.12f, 2.04f), new Vector3(0f, 0f, 0f), new Vector3(0f, 180f, 0f), sombra: true);
+                InstanciarKenneyNormalizadoBox("platform-planks", visual.transform, "Tabuas_2", matKenney,
+                    new Vector3(0.86f, 0.12f, 2.04f), new Vector3(0f, 0f, 2.00f), Vector3.zero, sombra: true);
+            }
+            else
+            {
+                GameObject fallback = InstanciarFbxOuPlaceholder("Prancha", matKenney, new Vector3(0.85f, 0.12f, 6.0f));
+                fallback.transform.SetParent(visual.transform, false);
+            }
 
             if (renderersAbordagem != null)
                 renderersAbordagem.AddRange(visual.GetComponentsInChildren<Renderer>(true));
@@ -575,23 +655,36 @@ namespace Jogo.Ferramentas
             return prancha;
         }
 
-        private static ContainerSaqueNavio MontarBau(Transform pai, Material mat)
+        private static ContainerSaqueNavio MontarBau(
+            Transform pai, Material matKenney, MalhasKenneyNavio malhasKenney, float escalaVisual = 1f)
         {
             var obj = new GameObject("BauNavio");
             obj.transform.SetParent(pai, false);
             obj.transform.localPosition = new Vector3(0f, 1.60f, -4.65f);
 
-            GameObject baseBau = InstanciarFbxOuPlaceholder("BauNavio_Base", mat, new Vector3(0.95f, 0.45f, 0.62f));
-            baseBau.name = "Base";
-            baseBau.transform.SetParent(obj.transform, false);
-
-            var pivTampa = new GameObject("Tampa").transform;
+            Transform pivTampa = new GameObject("Tampa").transform;
             pivTampa.SetParent(obj.transform, false);
-            pivTampa.localPosition = new Vector3(0f, 0.44f, -0.30f);
 
-            GameObject malhaTampa = InstanciarFbxOuPlaceholder("BauNavio_Tampa", mat, new Vector3(0.95f, 0.25f, 0.62f));
-            malhaTampa.name = "MalhaTampa";
-            malhaTampa.transform.SetParent(pivTampa, false);
+            if (malhasKenney.BauBase != null && malhasKenney.BauTampa != null)
+            {
+                InstanciarMalhaKenneyAsset(malhasKenney.BauBase, obj.transform, "Base", matKenney,
+                    Vector3.zero, Vector3.zero, Vector3.one * escalaVisual, sombra: true);
+                pivTampa.localPosition = malhasKenney.DobradicaBau * escalaVisual;
+                InstanciarMalhaKenneyAsset(malhasKenney.BauTampa, pivTampa, "MalhaTampa", matKenney,
+                    Vector3.zero, Vector3.zero, Vector3.one * escalaVisual, sombra: true);
+            }
+            else
+            {
+                GameObject baseBau = InstanciarFbxOuPlaceholder("BauNavio_Base", matKenney, new Vector3(0.95f, 0.45f, 0.62f));
+                baseBau.name = "Base";
+                baseBau.transform.SetParent(obj.transform, false);
+
+                pivTampa.localPosition = new Vector3(0f, 0.44f, -0.30f);
+
+                GameObject malhaTampa = InstanciarFbxOuPlaceholder("BauNavio_Tampa", matKenney, new Vector3(0.95f, 0.25f, 0.62f));
+                malhaTampa.name = "MalhaTampa";
+                malhaTampa.transform.SetParent(pivTampa, false);
+            }
 
             var col = obj.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.35f, 0f);
@@ -603,16 +696,24 @@ namespace Jogo.Ferramentas
         }
 
         private static ContainerSaqueNavio MontarPropSaque(
-            Transform pai, string nomeFbx, string idContainer, Material mat, Vector3 pos, float rotY, Vector3 tamanhoCaixa)
+            Transform pai, string nomeFbx, string idContainer, Material mat, Vector3 pos, float rotY, Vector3 tamanhoCaixa,
+            string nomeKenneyFbx = null)
         {
             var obj = new GameObject(nomeFbx);
             obj.transform.SetParent(pai, false);
             obj.transform.localPosition = pos;
             obj.transform.localRotation = Quaternion.Euler(0f, rotY, 0f);
 
-            GameObject visual = InstanciarFbxOuPlaceholder(nomeFbx, mat, tamanhoCaixa);
-            visual.name = "Visual";
-            visual.transform.SetParent(obj.transform, false);
+            GameObject visual = !string.IsNullOrEmpty(nomeKenneyFbx)
+                ? InstanciarKenneyNormalizadoUniforme(nomeKenneyFbx, obj.transform, "Visual", mat,
+                    alvo: tamanhoCaixa.y, usarAlturaY: true, Vector3.zero, Vector3.zero, sombra: true)
+                : null;
+            if (visual == null)
+            {
+                visual = InstanciarFbxOuPlaceholder(nomeFbx, mat, tamanhoCaixa);
+                visual.name = "Visual";
+                visual.transform.SetParent(obj.transform, false);
+            }
 
             var col = obj.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, tamanhoCaixa.y * 0.5f, 0f);
@@ -723,19 +824,6 @@ namespace Jogo.Ferramentas
                 r.receiveShadows = true;
             }
             return instancia;
-        }
-
-        private static Material ObterMaterialCorDeVertice()
-        {
-            string caminho = Raiz + "/Materiais/CorDeVertice.mat";
-            Material mat = AssetDatabase.LoadAssetAtPath<Material>(caminho);
-            if (mat != null) return mat;
-
-            Shader shader = Shader.Find("Jogo/Toon") ?? AssetDatabase.LoadAssetAtPath<Shader>(Raiz + "/Shaders/Toon.shader");
-            if (shader == null) throw new InvalidOperationException($"{Marca} Falta o shader Jogo/Toon e o material CorDeVertice.mat.");
-            mat = new Material(shader) { name = "CorDeVertice" };
-            AssetDatabase.CreateAsset(mat, caminho);
-            return mat;
         }
 
         private static Material ObterMaterialAnelImpacto()

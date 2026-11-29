@@ -43,8 +43,8 @@ MonoBehaviour:
   tabelaLoot:
   - item: cartucho
     minimo: 1
-    maximo: 2
-    chance: 0.85
+    maximo: 1
+    chance: 0.3
     nivelMinimo: 1
   - item: peixe_assado
     minimo: 1
@@ -55,11 +55,6 @@ MonoBehaviour:
     minimo: 1
     maximo: 2
     chance: 0.55
-    nivelMinimo: 1
-  - item: peca_motor
-    minimo: 2
-    maximo: 4
-    chance: 0.9
     nivelMinimo: 1
   - item: corda
     minimo: 2

@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: NavioKenney
+  m_Shader: {fileID: 4800000, guid: 052f00f2d61085242b9e6a7581e279e6, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 9c919b69917af1a4889a49607bda498b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BordaForca: 0.14
+    - _BumpScale: 1
+    - _Cull: 2
+    - _Faixas: 3
+    - _OndulacaoFase: 0
+    - _OndulacaoForca: 0.12
+    - _OndulacaoFrequencia: 3
+    - _OndulacaoIntensidade: 1
+    - _OndulacaoVelocidade: 4
+    - _Recorte: 0.5
+    - _RimForca: 0.34
+    - _RimPotencia: 3.2
+    - _Suavidade: 0.09
+    - _SuavidadeFaixas: 0.45
+    - _UsarNormal: 0
+    - _UsarOndulacao: 0
+    - _UsarRecorte: 0
+    m_Colors:
+    - _BaseColor: {r: 0.98, g: 0.96, b: 0.92, a: 1}
+    - _BordaCor: {r: 0.82, g: 0.94, b: 1, a: 1}
+    - _CorSombra: {r: 0.55, g: 0.56, b: 0.72, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
