@@ -47,6 +47,15 @@ Todo arquivo que **não foi feito por nós** (modelo 3D, textura, som, música, 
 | `Jogo/Assets/_Projeto/Audio/Sons/` (de `kenney_sci-fi-sounds/`) | Efeitos sonoros (Sci-fi Sounds 1.0): explosões do canhão, dos tiros piratas e do sinalizador | https://kenney.nl/assets/sci-fi-sounds | Kenney (kenney.nl) | CC0 1.0 | Sim: idem |
 | `Jogo/Assets/_Projeto/Audio/Sons/` (`canhao_pavio`, `drop_agua`, `aviao_motor_longe`, `sinalizador_tiro`, `braseiro_acende`, `sem_ar`) | Efeitos sonoros sintetizados para este jogo (ferramentas/audio/preparar_sons.py) | — | Projeto | Mesma do jogo | Original |
 
+| `Arte/Fontes/Pacotes/kaykit_skeletons/` → `Modelos/KayKit/Skeletons/` | KayKit Skeletons 1.1 (personagens e acessórios; reservados para o Bloco B) | www.kaylousberg.com; `License.txt` do pacote | Kay Lousberg, www.kaylousberg.com | CC0 | Jogo/Toon; rig Generic, 2 ossos por vértice; paleta original |
+| `Arte/Fontes/Pacotes/kaykit_fantasy-weapons/` → `Modelos/KayKit/FantasyWeapons/` | KayKit Fantasy Weapons Bits 1.0 | www.kaylousberg.com; `License.txt` do pacote | Kay Lousberg, www.kaylousberg.com | CC0 | Jogo/Toon; paleta original em atlas, UV remapeado |
+| `Arte/Fontes/Pacotes/kaykit_rpg-tools/` → `Modelos/KayKit/RPGTools/` | KayKit RPG Tools Bits 1.0 | www.kaylousberg.com; `License.txt` do pacote | Kay Lousberg, www.kaylousberg.com | CC0 | Jogo/Toon; paletas originais (incluindo mapas e blueprint); atlas com exceção para UV repetido |
+| `Arte/Fontes/Pacotes/kaykit_forest-nature/` → `Modelos/KayKit/ForestNature/` | KayKit Forest Nature Pack 1.0 | www.kaylousberg.com; `License.txt` do pacote | Kay Lousberg, www.kaylousberg.com | CC0 | Jogo/Toon; paleta original em atlas; normais orgânicas suavizadas |
+| `Arte/Fontes/Pacotes/kaykit_medieval-hexagon/` → `Modelos/KayKit/MedievalHexagon/` | KayKit Medieval Hexagon Pack 1.0 (objetos; sem ladrilhos) | www.kaylousberg.com; `License.txt` do pacote | Kay Lousberg, www.kaylousberg.com | CC0 | Jogo/Toon; atlas; variante blue sem sufixo no nome importado |
+| `Arte/Fontes/Pacotes/kaykit_character-animations/` → `Modelos/KayKit/Animacoes/Rig_Medium/` | KayKit Character Animations 1.1 (apenas Rig_Medium) | www.kaylousberg.com; `License.txt` do pacote | Kay Lousberg, www.kaylousberg.com | CC0 | Rig Generic; conjunto único; sem Resources |
+| `Arte/Fontes/Pacotes/kaykit_adventurers/` → `Modelos/KayKit/Adventurers/` | KayKit Adventurers 2.0 (6 personagens e objetos sem magia) | www.kaylousberg.com; `License.txt` do pacote | Kay Lousberg, www.kaylousberg.com | CC0 | Jogo/Toon; paleta por personagem; objetos em atlas; 2 ossos por vértice |
+| `Arte/Fontes/Pacotes/kaykit_halloween-bits/` → `Modelos/KayKit/HalloweenBits/` | KayKit Halloween Bits 1.0 (seleção do contrato Bloco A) | www.kaylousberg.com; `License.txt` do pacote | Kay Lousberg, www.kaylousberg.com | CC0 | Jogo/Toon; paleta original em atlas; normais orgânicas suavizadas |
+
 Itens da própria Unity usados hoje (cobertos pela licença do Unity, não precisam de linha acima): pipeline URP, fonte `LegacyRuntime.ttf` da interface atual, cena e arquivos do modelo "3D URP".
 
 ## Como registrar um asset novo

@@ -24,7 +24,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 20a197dba6a3ae046adbbb71d815ef99, type: 3}
+        m_Texture: {fileID: 2800000, guid: 7b2713adc08943f4a9c6638080f72453, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
@@ -33,7 +33,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BordaForca: 0.14
+    - _BordaForca: 0.1
     - _BumpScale: 1
     - _Cull: 2
     - _Faixas: 3
@@ -43,16 +43,16 @@ Material:
     - _OndulacaoIntensidade: 1
     - _OndulacaoVelocidade: 4
     - _Recorte: 0.5
-    - _RimForca: 0.34
+    - _RimForca: 0.22
     - _RimPotencia: 3.2
-    - _Suavidade: 0.09
+    - _Suavidade: 0.08
     - _SuavidadeFaixas: 0.45
     - _UsarNormal: 0
     - _UsarOndulacao: 0
     - _UsarRecorte: 0
     m_Colors:
-    - _BaseColor: {r: 1.02, g: 0.99, b: 0.93, a: 1}
-    - _BordaCor: {r: 0.92, g: 0.96, b: 1, a: 1}
-    - _CorSombra: {r: 0.62, g: 0.64, b: 0.76, a: 1}
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _BordaCor: {r: 1, g: 0.96, b: 0.84, a: 1}
+    - _CorSombra: {r: 0.73, g: 0.7, b: 0.63, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

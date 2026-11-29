@@ -31,10 +31,10 @@ namespace Jogo.Ferramentas
         public const string PastaKenneyNature = Raiz + "/Modelos/Kenney/nature-kit";
 
         public const string CaminhoTexturaDungeon = PastaKayKitDungeon + "/Textures/dungeon_texture.png";
-        public const string CaminhoTexturaDungeonSavana = PastaKayKitDungeon + "/Textures/dungeon_texture_savana.png";
-        public const string CaminhoTexturaDungeonCaverna = PastaKayKitDungeon + "/Textures/dungeon_texture_caverna.png";
-        public const string CaminhoTexturaDungeonPirata = PastaKayKitDungeon + "/Textures/dungeon_texture_pirata.png";
-        public const string CaminhoTexturaDungeonVulcao = PastaKayKitDungeon + "/Textures/dungeon_texture_vulcao.png";
+        public const string CaminhoTexturaDungeonSavana = ImportarPacotesKayKit.CaminhoAtlas; // Apelido público legado.
+        public const string CaminhoTexturaDungeonCaverna = ImportarPacotesKayKit.CaminhoAtlas;
+        public const string CaminhoTexturaDungeonPirata = ImportarPacotesKayKit.CaminhoAtlas;
+        public const string CaminhoTexturaDungeonVulcao = ImportarPacotesKayKit.CaminhoAtlas;
         public const string CaminhoTexturaResourceBits = PastaKayKitResourceBits + "/Textures/resource_bits_texture.png";
         public const string CaminhoTexturaKenneySurvival = PastaKenneySurvival + "/Textures/colormap.png";
         public const string CaminhoTexturaKenneyPirate = PastaKenneyPirate + "/Textures/colormap.png";
@@ -42,11 +42,15 @@ namespace Jogo.Ferramentas
         public const string CaminhoMatKayKitSavana = Raiz + "/Materiais/Savana/KayKit_Savana.mat";
         public const string CaminhoMatKayKitPirata = Raiz + "/Materiais/IlhaPirata/KayKit_Pirata.mat";
         public const string CaminhoMatKayKitVulcao = Raiz + "/Materiais/Vulcao/KayKit_Vulcao.mat";
+        public const string CaminhoMatRochaSavana = Raiz + "/Materiais/Savana/Rocha_Savana.mat";
+        public const string CaminhoMatRochaCaverna = Raiz + "/Materiais/Caverna/Rocha_Caverna.mat";
+        public const string CaminhoMatRochaPirata = Raiz + "/Materiais/IlhaPirata/Rocha_Pirata.mat";
+        public const string CaminhoMatRochaVulcao = Raiz + "/Materiais/Vulcao/Rocha_Vulcao.mat";
         public const string CaminhoMatKenneySurvival = Raiz + "/Materiais/Kenney_survival-kit.mat";
         public const string CaminhoMatKenneyPirate = Raiz + "/Materiais/Kenney_pirate-kit.mat";
 
         private const string RelOrigemDungeon = "kaykit_dungeon-pack/KayKit_Dungeon_Pack_1.1_FREE/Assets/fbx(unity)";
-        private const string RelOrigemResourceBits = "kaykit_resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/fbx";
+        private const string RelOrigemResourceBits = "kaykit_resource-bits/KayKit_ResourceBits_1.0_FREE/Assets/fbx(unity)";
         private const string RelOrigemQuaterniusNature = "quaternius_ultimate-stylized-nature/FBX";
         private const string RelOrigemKenneySurvival = "kenney_survival-kit/Models/FBX format";
         private const string RelOrigemKenneyPirate = "kenney_pirate-kit/Models/FBX format";
@@ -204,6 +208,7 @@ namespace Jogo.Ferramentas
         [MenuItem("Jogo/Importar pacotes CC0 (M1)", priority = 45)]
         public static void Importar()
         {
+            ImportarPacotesKayKit.GarantirImportados();
             string raizPacotes = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Arte/Fontes/Pacotes"));
             string origemDungeon = Path.Combine(raizPacotes, RelOrigemDungeon);
             string origemResourceBits = Path.Combine(raizPacotes, RelOrigemResourceBits);
@@ -256,10 +261,6 @@ namespace Jogo.Ferramentas
             CopiarEImportar(origemTexDungeon, CaminhoTexturaDungeon);
             ConfigurarTexturaPaleta(CaminhoTexturaDungeon, maxTamanhoAndroid: 1024);
 
-            GerarTexturaDungeonBioma(origemTexDungeon, CaminhoTexturaDungeonSavana, EstiloPaletaDungeon.Savana);
-            GerarTexturaDungeonBioma(origemTexDungeon, CaminhoTexturaDungeonCaverna, EstiloPaletaDungeon.Caverna);
-            GerarTexturaDungeonBioma(origemTexDungeon, CaminhoTexturaDungeonPirata, EstiloPaletaDungeon.Pirata);
-            GerarTexturaDungeonBioma(origemTexDungeon, CaminhoTexturaDungeonVulcao, EstiloPaletaDungeon.Vulcao);
 
             CopiarEImportar(Path.Combine(origemResourceBits, "resource_bits_texture.png"), CaminhoTexturaResourceBits);
             ConfigurarTexturaPaleta(CaminhoTexturaResourceBits, maxTamanhoAndroid: 512);
@@ -323,75 +324,13 @@ namespace Jogo.Ferramentas
                 totalFbx++;
             }
 
-            // 4. Cria UM material Jogo/Toon por bioma usando a textura-paleta calibrada do KayKit (+ materiais Kenney se ausentes).
-            Texture2D texDungeonCaverna = AssetDatabase.LoadAssetAtPath<Texture2D>(CaminhoTexturaDungeonCaverna);
-            Texture2D texDungeonSavana = AssetDatabase.LoadAssetAtPath<Texture2D>(CaminhoTexturaDungeonSavana);
-            Texture2D texDungeonPirata = AssetDatabase.LoadAssetAtPath<Texture2D>(CaminhoTexturaDungeonPirata);
-            Texture2D texDungeonVulcao = AssetDatabase.LoadAssetAtPath<Texture2D>(CaminhoTexturaDungeonVulcao);
-            if (texDungeonCaverna == null || texDungeonSavana == null || texDungeonPirata == null || texDungeonVulcao == null)
-                throw new InvalidOperationException($"{Marca} Falha ao carregar texturas-paleta KayKit por bioma.");
-
-            ObterOuCriarMaterialKayKitBioma(
-                CaminhoMatKayKitCaverna,
-                "KayKit_Caverna",
-                shaderToon,
-                texDungeonCaverna,
-                // M1-01: textura-paleta ardósia já clareada para leitura limpa no interior e no perfil Baixo.
-                corBase: new Color(0.96f, 0.98f, 1.00f, 1f),
-                corSombra: new Color(0.62f, 0.66f, 0.82f, 1f),
-                suavidade: 0.10f,
-                bordaForca: 0.16f,
-                bordaCor: new Color(0.76f, 0.88f, 1.00f, 1f),
-                rimForca: 0.36f,
-                rimPotencia: 3.0f);
-
-            ObterOuCriarMaterialKayKitBioma(
-                CaminhoMatKayKitSavana,
-                "KayKit_Savana",
-                shaderToon,
-                texDungeonSavana,
-                // M1-01: pedra remapeada para arenito quente claro (bege-ocre) para não ficar cinza-escura na areia.
-                corBase: new Color(1.06f, 1.02f, 0.96f, 1f),
-                corSombra: new Color(0.76f, 0.64f, 0.56f, 1f),
-                suavidade: 0.08f,
-                bordaForca: 0.16f,
-                bordaCor: new Color(1.00f, 0.92f, 0.74f, 1f),
-                rimForca: 0.30f,
-                rimPotencia: 3.2f);
-
-            ObterOuCriarMaterialKayKitBioma(
-                CaminhoMatKayKitPirata,
-                "KayKit_Pirata",
-                shaderToon,
-                texDungeonPirata,
-                corBase: new Color(1.02f, 0.99f, 0.93f, 1f),
-                corSombra: new Color(0.62f, 0.64f, 0.76f, 1f),
-                suavidade: 0.09f,
-                bordaForca: 0.14f,
-                bordaCor: new Color(0.92f, 0.96f, 1.00f, 1f),
-                rimForca: 0.34f,
-                rimPotencia: 3.2f);
-
-            ObterOuCriarMaterialKayKitBioma(
-                CaminhoMatKayKitVulcao,
-                "KayKit_Vulcao",
-                shaderToon,
-                texDungeonVulcao,
-                // M1-01: basalto cinza-escuro legível (nunca preto!) com variação e reflexo quente da lava nas bordas,
-                // pensado para ler bem tanto no Alto quanto no Baixo (sem bloom e sem luzes extras).
-                corBase: new Color(1.04f, 0.98f, 0.94f, 1f),
-                corSombra: new Color(0.68f, 0.52f, 0.50f, 1f),
-                suavidade: 0.10f,
-                bordaForca: 0.28f,
-                bordaCor: new Color(1.00f, 0.56f, 0.22f, 1f),
-                rimForca: 0.48f,
-                rimPotencia: 2.6f);
+            // A1/A7: materiais do atlas são centralizados no importador KayKit.
 
             GarantirMaterialKenneyPadrao(CaminhoMatKenneySurvival, "Kenney_survival-kit", shaderToon, CaminhoTexturaKenneySurvival);
             GarantirMaterialKenneyPadrao(CaminhoMatKenneyPirate, "Kenney_pirate-kit", shaderToon, CaminhoTexturaKenneyPirate);
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"{Marca} Concluído: {totalFbx} FBX copiados/configurados, texturas-paleta calibradas e materiais Jogo/Toon por bioma atualizados.");
+            Debug.Log($"{Marca} Concluído: {totalFbx} FBX copiados/configurados, paletas originais em atlas e materiais Jogo/Toon por bioma atualizados.");
         }
 
         /// <summary>
@@ -399,6 +338,7 @@ namespace Jogo.Ferramentas
         /// </summary>
         public static void GarantirImportados()
         {
+            ImportarPacotesKayKit.GarantirImportados();
             if (AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatKayKitCaverna) != null
                 && AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatKayKitSavana) != null
                 && AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatKayKitPirata) != null
@@ -516,147 +456,6 @@ namespace Jogo.Ferramentas
             return mat;
         }
 
-        private enum EstiloPaletaDungeon
-        {
-            Savana,
-            Caverna,
-            Pirata,
-            Vulcao,
-        }
-
-        /// <summary>
-        /// M1-01: remapeia a textura-paleta <c>dungeon_texture.png</c> em sRGB por bioma para evitar que
-        /// a pedra cinza-escura original do KayKit fique preta no perfil Baixo (Vulcão/Caverna) ou
-        /// escura demais contra a areia clara (Savana). Mantém 1 único material KayKit por ilha.
-        /// </summary>
-        private static void GerarTexturaDungeonBioma(string origemAbsoluta, string destinoAsset, EstiloPaletaDungeon estilo)
-        {
-            byte[] bytesOrigem = File.ReadAllBytes(origemAbsoluta);
-            var texOrigem = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-            try
-            {
-                if (!texOrigem.LoadImage(bytesOrigem))
-                    throw new InvalidOperationException($"{Marca} Não foi possível decodificar {origemAbsoluta}.");
-
-                Color[] pixels = texOrigem.GetPixels();
-                for (int i = 0; i < pixels.Length; i++)
-                {
-                    Color c = pixels[i];
-                    float maxC = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
-                    float minC = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
-                    float sat = maxC > 1e-4f ? (maxC - minC) / maxC : 0f;
-                    float lum = 0.299f * c.r + 0.587f * c.g + 0.114f * c.b;
-                    // Peso alto para tons neutros (pedra/ferro do KayKit), caindo suavemente em madeira/ouro/bandeira.
-                    float pesoPedra = 1f - Mathf.SmoothStep(0.10f, 0.28f, sat);
-                    float tLum = Mathf.Clamp01(lum / 0.85f);
-
-                    Color alvoPedra;
-                    float pisoSaturado;
-                    Color tintSaturado;
-
-                    switch (estilo)
-                    {
-                        case EstiloPaletaDungeon.Vulcao:
-                        {
-                            // Basalto cinza-escuro com variação nítida (nunca preto) + calor sutil da lava nos baixos.
-                            float tCurva = Mathf.Pow(tLum, 0.70f);
-                            alvoPedra = Color.Lerp(
-                                new Color(0.46f, 0.40f, 0.40f, 1f),
-                                new Color(0.76f, 0.72f, 0.70f, 1f),
-                                tCurva);
-                            // Rejuntes/ferro muito escuros puxam leve reflexo âmbar de lava para manter silhueta legível.
-                            float reflexoLava = (1f - tCurva) * 0.16f;
-                            alvoPedra.r = Mathf.Clamp01(alvoPedra.r + reflexoLava * 0.48f);
-                            alvoPedra.g = Mathf.Clamp01(alvoPedra.g + reflexoLava * 0.16f);
-                            pisoSaturado = 0.36f;
-                            tintSaturado = new Color(1.06f, 0.96f, 0.90f, 1f);
-                            break;
-                        }
-                        case EstiloPaletaDungeon.Savana:
-                        {
-                            // Pedra cinza remapeada para arenito quente claro (ocre/bege) harmonizado com a savana.
-                            float tCurva = Mathf.Pow(tLum, 0.76f);
-                            alvoPedra = Color.Lerp(
-                                new Color(0.64f, 0.50f, 0.36f, 1f),
-                                new Color(0.96f, 0.88f, 0.70f, 1f),
-                                tCurva);
-                            pisoSaturado = 0.38f;
-                            tintSaturado = new Color(1.08f, 1.02f, 0.92f, 1f);
-                            break;
-                        }
-                        case EstiloPaletaDungeon.Caverna:
-                        {
-                            // Ardósia cinza-azulada legível no interior e no perfil Baixo (sem luzes extras).
-                            float tCurva = Mathf.Pow(tLum, 0.72f);
-                            alvoPedra = Color.Lerp(
-                                new Color(0.40f, 0.45f, 0.52f, 1f),
-                                new Color(0.80f, 0.85f, 0.92f, 1f),
-                                tCurva);
-                            pisoSaturado = 0.36f;
-                            tintSaturado = new Color(1.02f, 1.03f, 1.06f, 1f);
-                            break;
-                        }
-                        default: // Pirata
-                        {
-                            // Calcário tropical quente claro para o forte sobressair visto do mar.
-                            float tCurva = Mathf.Pow(tLum, 0.76f);
-                            alvoPedra = Color.Lerp(
-                                new Color(0.48f, 0.46f, 0.42f, 1f),
-                                new Color(0.90f, 0.86f, 0.78f, 1f),
-                                tCurva);
-                            pisoSaturado = 0.34f;
-                            tintSaturado = new Color(1.04f, 1.01f, 0.96f, 1f);
-                            break;
-                        }
-                    }
-
-                    // Levanta o piso de luminância das partes saturadas (madeira, ferro tingido, ouro, bandeira).
-                    Color saturada = new Color(
-                        Mathf.Clamp01(c.r * tintSaturado.r),
-                        Mathf.Clamp01(c.g * tintSaturado.g),
-                        Mathf.Clamp01(c.b * tintSaturado.b),
-                        1f);
-                    float lumSat = 0.299f * saturada.r + 0.587f * saturada.g + 0.114f * saturada.b;
-                    if (lumSat < pisoSaturado)
-                    {
-                        float ganho = pisoSaturado - lumSat;
-                        saturada.r = Mathf.Clamp01(saturada.r + ganho * 0.92f);
-                        saturada.g = Mathf.Clamp01(saturada.g + ganho * 0.86f);
-                        saturada.b = Mathf.Clamp01(saturada.b + ganho * 0.80f);
-                    }
-
-                    Color final = Color.Lerp(saturada, alvoPedra, pesoPedra);
-                    final.a = 1f;
-                    pixels[i] = final;
-                }
-
-                var texDestino = new Texture2D(texOrigem.width, texOrigem.height, TextureFormat.RGBA32, false);
-                try
-                {
-                    texDestino.SetPixels(pixels);
-                    texDestino.Apply(false, false);
-                    byte[] png = texDestino.EncodeToPNG();
-
-                    string destinoAbsoluto = Path.GetFullPath(Path.Combine(Application.dataPath, "..", destinoAsset));
-                    string pasta = Path.GetDirectoryName(destinoAbsoluto);
-                    if (!string.IsNullOrEmpty(pasta)) Directory.CreateDirectory(pasta);
-                    File.WriteAllBytes(destinoAbsoluto, png);
-                }
-                finally
-                {
-                    UnityEngine.Object.DestroyImmediate(texDestino);
-                }
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(texOrigem);
-            }
-
-            AssetDatabase.ImportAsset(destinoAsset,
-                ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
-            ConfigurarTexturaPaleta(destinoAsset, maxTamanhoAndroid: 1024);
-        }
-
         private static void ValidarArquivoOrigem(string caminhoAbsoluto)
         {
             if (!File.Exists(caminhoAbsoluto))
@@ -684,13 +483,19 @@ namespace Jogo.Ferramentas
             if (importador == null)
                 throw new InvalidOperationException($"{Marca} ModelImporter não encontrado para {caminhoFbx}");
 
+            // O pós-processador mantém materiais/submalhas e remapeia o UV dos KayKit.
+            if (caminhoFbx.StartsWith(ImportarPacotesKayKit.PastaModelos + "/", StringComparison.Ordinal)) return;
+            bool organico = PosProcessadorKayKit.EhOrganico(caminhoFbx);
+            ModelImporterNormals normais = organico ? ModelImporterNormals.Calculate : ModelImporterNormals.Import;
             bool mudou = !Mathf.Approximately(importador.globalScale, 1f)
                 || !importador.useFileScale
                 || importador.importCameras
                 || importador.importLights
                 || importador.importAnimation
                 || importador.animationType != ModelImporterAnimationType.None
-                || importador.importNormals != ModelImporterNormals.Import
+                || importador.importNormals != normais
+                || (organico && (!Mathf.Approximately(importador.normalSmoothingAngle, 50f)
+                    || importador.normalSmoothingSource != ModelImporterNormalSmoothingSource.FromAngle))
                 || importador.materialImportMode != ModelImporterMaterialImportMode.None
                 || importador.materialLocation != ModelImporterMaterialLocation.InPrefab
                 || importador.isReadable
@@ -705,7 +510,12 @@ namespace Jogo.Ferramentas
             importador.importLights = false;
             importador.importAnimation = false;
             importador.animationType = ModelImporterAnimationType.None;
-            importador.importNormals = ModelImporterNormals.Import;
+            importador.importNormals = normais;
+            if (organico)
+            {
+                importador.normalSmoothingAngle = 50f;
+                importador.normalSmoothingSource = ModelImporterNormalSmoothingSource.FromAngle;
+            }
             importador.materialImportMode = ModelImporterMaterialImportMode.None;
             importador.materialLocation = ModelImporterMaterialLocation.InPrefab;
             importador.isReadable = false;
