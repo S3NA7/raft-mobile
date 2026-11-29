@@ -36,6 +36,11 @@ namespace Jogo.Qualidade
         /// tentativa para aquele nível exige o dobro de folga (evita ficar subindo e descendo).
         /// </summary>
         public float janelaConfirmacao;
+        /// <summary>
+        /// M5-03: trocar o asset do URP é o que trava (as 2 travadas do protótipo E1c); a troca de PERFIL exige este
+        /// múltiplo do tempo lento/folgado de um degrau de resolução. 0 ou 1 = mesmo tempo.
+        /// </summary>
+        public float multiplicadorTrocaPerfil;
     }
 
     /// <summary>
@@ -102,9 +107,12 @@ namespace Jogo.Qualidade
             segundosLento = msQuadro > regras.limiteMsBaixar ? segundosLento + segundos : 0f;
             segundosFolgado = msQuadro < regras.limiteMsSubir && frio ? segundosFolgado + segundos : 0f;
 
-            if (segundosLento >= regras.segundosParaBaixar) return Baixar();
+            float fatorPerfil = regras.multiplicadorTrocaPerfil > 1f ? regras.multiplicadorTrocaPerfil : 1f;
+            bool proximaBaixaTrocaPerfil = Degrau >= regras.degrausResolucao;
+            if (segundosLento >= regras.segundosParaBaixar * (proximaBaixaTrocaPerfil ? fatorPerfil : 1f)) return Baixar();
             int destino = DestinoDaSubida();
-            if (destino >= 0 && segundosFolgado >= FolgaExigida(destino)) return Subir();
+            bool proximaSubidaTrocaPerfil = Degrau == 0;
+            if (destino >= 0 && segundosFolgado >= FolgaExigida(destino) * (proximaSubidaTrocaPerfil ? fatorPerfil : 1f)) return Subir();
             return AcaoQualidade.Nenhuma;
         }
 

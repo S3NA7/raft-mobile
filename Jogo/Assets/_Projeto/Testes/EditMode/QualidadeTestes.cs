@@ -95,6 +95,25 @@ namespace Jogo.Testes
         }
 
         [Test]
+        public void TrocaDePerfil_ExigeODobroDoTempo_DegrauDeResolucaoNao()
+        {
+            RegrasQualidade regras = Regras();
+            regras.multiplicadorTrocaPerfil = 2f;
+            var decisor = new DecisorQualidade(regras, 2, 2);
+            Assert.AreEqual(AcaoQualidade.BaixarResolucao, Rodar(decisor, 20f, 20f, 0, out float primeiro));
+            Assert.AreEqual(5f, primeiro, 0.01f, "degrau de resolução continua em 5 s");
+            for (int i = 0; i < 2; i++) Rodar(decisor, 20f, 20f, 0, out _);
+            AcaoQualidade acao = Rodar(decisor, 30f, 20f, 0, out float quando);
+            Assert.AreEqual(AcaoQualidade.BaixarPerfil, acao);
+            Assert.AreEqual(19.5f, quando, 0.01f, "10 s de espera depois de mudar (o último trecho dela já conta) + 10 s lento (o dobro de 5)");
+
+            var subindo = new DecisorQualidade(regras, 1, 2);
+            AcaoQualidade sobe = Rodar(subindo, 90f, 8f, 0, out float quandoSobe);
+            Assert.AreEqual(AcaoQualidade.SubirPerfil, sobe);
+            Assert.AreEqual(60f, quandoSobe, 0.01f, "subir de perfil pede 60 s de folga (o dobro de 30)");
+        }
+
+        [Test]
         public void NoMinimo_NaoPassaDoBaixo()
         {
             var decisor = new DecisorQualidade(Regras(), 0, 2);

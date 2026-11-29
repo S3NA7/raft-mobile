@@ -48,6 +48,9 @@ namespace Jogo.Qualidade
         [Tooltip("Se cair de novo até este tempo (s) depois de subir, a próxima subida para aquele nível exige o dobro de folga.")]
         public float janelaConfirmacao = 60f;
 
+        [Tooltip("M5-03: trocar de PERFIL (asset do URP, que trava) exige este múltiplo do tempo de um degrau de resolução.")]
+        [Range(1f, 4f)] public float multiplicadorTrocaPerfil = 2f;
+
         [Tooltip("Segundos ignorados ao abrir o jogo ou voltar do segundo plano (o carregamento não conta como lentidão).")]
         public float segundosAquecimento = 5f;
 
@@ -73,6 +76,7 @@ namespace Jogo.Qualidade
             degrausResolucao = degrausResolucao,
             tamanhoDegrau = tamanhoDegrau,
             janelaConfirmacao = janelaConfirmacao,
+            multiplicadorTrocaPerfil = multiplicadorTrocaPerfil,
         };
 
         private static ConfiguracaoQualidade atual;
