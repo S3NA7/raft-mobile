@@ -37,6 +37,13 @@
     - commit por tarefa com o código (ex.: `M0-02: combinador sem malhas duplicadas`);
     - textos só na tabela pt-BR.
 
+11. **Chamadas de desenho viram alerta, não limite (decisão do Arthur, 29/11/2026).** "Por que limitar a 220? Eu quero que o jogo final chegue a pesar GBs."
+    - O limite de 220 chamadas veio deste plano como margem de segurança, sem medição. No S24 FE, 274 chamadas deram 60 fps, GPU 10,2 ms e aquecimento 0.
+    - **Critério que vale agora:** 60 fps e GPU ≤ 11,5 ms no S24 FE, 0 travadas acima de 100 ms, sem aquecer em 20 min. As chamadas continuam medidas e anotadas como alerta.
+    - **Tamanho do jogo (GB) não é limite:** só o que está na tela é desenhado. Acima de ~200 MB na Google Play entra o Play Asset Delivery (conferir os limites na época do lançamento).
+    - **Celulares mais fracos:** quem segura são os perfis Médio/Baixo e o teste no celular intermediário do Plano-evolucao.
+    - O critério do M5-01 (≤ 220) fica como registro histórico.
+
 ---
 
 ## 1. Revisão do rascunho (faltas, ordem e riscos)
@@ -141,7 +148,7 @@
   - **Problema:** o anel de espuma flutua descolado da areia e a beira da praia tem pontas triangulares duras.
   - **Montagem (GerarTerreno\*):** suavizar o ruído da borda (sem bicos); assar por ilha uma máscara 128×128 R8 (linear, clamp, bilinear) com a altura do terreno perto do nível do mar (y de −4 a +2 m → 0..1); pintar areia molhada (cor de vértice mais escura) entre y −0,3 e +0,6 m.
   - **Oceano.shader + AguaGlobais:** enviar a máscara da ilha mais próxima (`_MascaraIlhaTex` + `_MascaraIlhaBounds`, respeitando a OrigemFlutuante) e usar 1 leitura dela para a água rasa (turquesa → mar fundo) e para a faixa de espuma seguindo o contorno real. Sem textura de profundidade. Fallback limpo para ilha sem máscara.
-  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
+  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, sem aquecer; chamadas de desenho medidas como alerta — regra de 29/11, item 11 da seção 0).
   - **Quem faz:** Antigravity (GerarTerreno\*, Oceano.shader) + Claude Code (AguaGlobais).
 
 - [x] **M1-06 — Ilhas planas e vazias** (pranchas e `ilha-*-20_ilha_de_dentro`)
@@ -151,29 +158,29 @@
   - **Densidade e escala:** grupos (1 objeto principal + 2–3 médios + detalhes), vegetação de costa, pedregulhos e uma referência de escala humana legível do mar a 80–120 m (ex.: estrutura de mina ou cais quebrado na Caverna; equivalente nas outras).
   - **Camada 8:** decoração pequena vai para ela; puzzles, braseiros, engrenagens, saques e colecionáveis NUNCA (com teste).
   - **Topo da troca por CC0** (tudo no Jogo/Toon, 3–4 materiais por ilha, colisores primitivos, folhas sólidas ou alpha-clip): ruínas da Pirata (muros cinza lisos), totens da Savana (parecem lixeiras), pilares de basalto e escadaria do Vulcão (caixas), rochas da Caverna (bolhas escuras iguais).
-  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
+  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, sem aquecer; chamadas de desenho medidas como alerta — regra de 29/11, item 11 da seção 0).
 
 - [x] **M1-07 — Entrada da Caverna** (`ilha-caverna-20`)
   - Fechar a fresta à esquerda do arco com rochedos e emoldurar a boca com vigas de mina.
   - Remover os cones escuros e os blocos verdes quadrados sob as tochas; usar tochas e braseiros do KayKit.
   - Luz quente barata, sem Point Light nem bloom: cor de vértice âmbar com queda em 3,5–4,5 m nas rochas e no chão perto de cada tocha + billboard aditivo suave pulsando, sem alocação.
   - Manter os cristais e cogumelos emissivos.
-  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
+  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, sem aquecer; chamadas de desenho medidas como alerta — regra de 29/11, item 11 da seção 0).
 
 - [x] **M1-08 — Luz do entardecer e sombras**
   - No contra-luz a ilha vira uma massa quase preta: levantar a cor ambiente (equador e chão) do entardecer em espaço linear, para um roxo-azulado suave; se couber, rim light sutil no Jogo/Toon com a cor do sol.
   - Água rasa do entardecer mais dessaturada e quente, não turquesa.
   - Sombras serrilhadas na areia: URP_Alto com 2 cascatas (a 1ª nos primeiros 18–22 m), depth bias ~1,0, normal bias ~1,5–2,0, soft shadows; decoração pequena sem sombra. Conferir Médio e Baixo.
-  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
+  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, sem aquecer; chamadas de desenho medidas como alerta — regra de 29/11, item 11 da seção 0).
 
 - [x] **M1-09 — Fumaça do Vulcão:** hoje são cubos pretos flutuando sobre a cratera. Trocar por fumaça de partículas macias (pool, poucas partículas). Rios de lava mais largos e brilhantes, legíveis sem bloom.
-  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
+  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, sem aquecer; chamadas de desenho medidas como alerta — regra de 29/11, item 11 da seção 0).
 
 - [x] **M1-10 — Embaixo da jangada** (`jogo-04`): ainda parece ferro-velho. No máximo 1 flutuador a cada 2 células, perto das bordas e quinas, em 2 materiais apagados (madeira e plástico desbotado).
-  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
+  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, sem aquecer; chamadas de desenho medidas como alerta — regra de 29/11, item 11 da seção 0).
 
 - [x] **M1-11 — Tempestade** (`jogo-05`): faixa escura dura logo acima do horizonte. Suavizar céu, neblina e horizonte (mesma cor da neblina no horizonte).
-  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
+  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, sem aquecer; chamadas de desenho medidas como alerta — regra de 29/11, item 11 da seção 0).
 
 - [x] **M1-12 — Água nova no estilo da referência** (`Arte/Referencias/delta-force-agua/README.md` + os 6 quadros). Hoje é ciano de piscina, uniforme e opaca (`jogo-01`, `06` e `07`). Estilizada, pelo caminho barato:
   - cor funda (azul-petróleo) na média e longa distância; turquesa só no raso (máscara do M1-05) e bem perto;
@@ -184,7 +191,7 @@
   - embaixo d'água: absorção e visibilidade de ~15–25 m, mantendo as cáusticas e os raios de sol atuais;
   - **fórmula das ondas intocável**;
   - vistas novas no fotógrafo: "nadando na linha d'água" e "embaixo da jangada de perto".
-  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
+  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, sem aquecer; chamadas de desenho medidas como alerta — regra de 29/11, item 11 da seção 0).
 
 
 ### M2 — Sensação de Jogo (Game Feel) e SFX Essenciais
@@ -226,7 +233,7 @@
   - Braços com modelo e animação de verdade (ossos + clipes de nado, ou procedural com curvas bem feitas), alternando estica e puxa, com a câmera balançando no ritmo e afundando um pouco a cada puxada.
   - A mão atual parece de brinquedo (dedos em bloco): melhorar o braço e a mão.
   - Na `jogo-09`, uma forma laranja enorme tampa o canto esquerdo: descobrir o que é (mão ou martelo perto demais da câmera?) e corrigir.
-  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
+  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, sem aquecer; chamadas de desenho medidas como alerta — regra de 29/11, item 11 da seção 0).
 
 
 ### M3 — Interface dos Sistemas Novos e Coerência Multi-Tela
@@ -254,10 +261,10 @@
 
 
 - [x] **M3-04 — Ícone do gancho:** no botão principal e na barra ainda parece fogos de artifício; trocar por um gancho claro (`jogo-07`, `jogo-09`).
-  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
+  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, sem aquecer; chamadas de desenho medidas como alerta — regra de 29/11, item 11 da seção 0).
 
 - [x] **M3-05 — Custo dos materiais:** ainda aparece "2/14"; mostrar "2 (14)", com o que precisa em destaque e o que tem pequeno, em verde quando dá e vermelho quando falta (mochila e construir).
-  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
+  - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, sem aquecer; chamadas de desenho medidas como alerta — regra de 29/11, item 11 da seção 0).
 
 
 ### M4 — Robustez, Save/Load, Segundo Plano e Origem Flutuante
@@ -332,7 +339,7 @@
 - **Trabalho em paralelo (pedido do Arthur: "abra mais janelas"):** 3 janelas do Codex e 5 do Antigravity, cada uma com uma lista fechada de arquivos e um contrato comum (`ferramentas/externas/pedidos/bloco-a-contrato.txt`). O Claude junta, compila, testa, fotografa, mede e faz os commits.
 - **Prova do bloco:** prints antes e depois de jogo-10, jogo-11, das 4 ilhas (de fora e de dentro), dos navios e da Caverna com a tocha na mão + catálogo `Arte/Fontes/Pacotes/USO-DOS-MODELOS.md` + uma prancha por pacote + 60 fps no S24 FE no fim.
 
-- [ ] **A0 — LOD de detalhes nas 4 ilhas** (Claude): `CombinadorIlha` com LOD de 60 m na Savana, Caverna e Vulcão, como na Pirata. **Prova:** pior ângulo ≤ 220 chamadas no `fotografar-ilha`.
+- [ ] **A0 — LOD de detalhes nas 4 ilhas** (Claude): `CombinadorIlha` com LOD de 60 m na Savana, Caverna e Vulcão, como na Pirata. **Prova:** 60 fps e GPU ≤ 11,5 ms no S24 FE nas 4 ilhas (as chamadas no pior ângulo ficam registradas como alerta; regra de 29/11, item 11 da seção 0).
 - [ ] **A1 — Paletas e rochas.**
   - **Causa provada:** o importador gerava cópias "calibradas" da paleta do KayKit por ilha que desbotavam tudo (madeira, laranja e vermelho viravam cinza-azulado), e os materiais puxavam a sombra para o azul.
   - **A1a** (Codex 1): atlas com as paletas originais, material `Rocha_<Bioma>` por ilha, normais suavizadas nas formas orgânicas.

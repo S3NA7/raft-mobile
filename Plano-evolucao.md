@@ -11,7 +11,8 @@
 
 ## 0. Regras de sempre (valem em todas as fases)
 
-- **Desempenho:** 60 fps e GPU ≤ 11,5 ms no S24 FE, ≤ 220 chamadas de desenho no pior ângulo, 0 travadas acima de 100 ms.
+- **Desempenho:** 60 fps e GPU ≤ 11,5 ms no S24 FE, 0 travadas acima de 100 ms e sem aquecer em 20 min. As chamadas de desenho são **alerta, não limite** (decisão do Arthur, 29/11/2026).
+- **Tamanho do jogo:** pode chegar a GBs, porque só o que está na tela pesa no desempenho. Acima de ~200 MB na Google Play entra o Play Asset Delivery (fase 6; conferir os limites na época).
 - **`Ondas.AlturaEm` e `OndasComum.hlsl` intocáveis.** Tudo que boia usa a fórmula, ninguém a altera.
 - **0 alocação no `Update`** (`medir-lixo.ps1`: 0 B/quadro no código do jogo).
 - **`OrigemFlutuante`:** tudo que guarda posição do mundo se ajusta no `Recentrou`.
