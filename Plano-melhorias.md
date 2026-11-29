@@ -300,7 +300,7 @@
   - **Risco para os 60 fps:** Positivo (reduz picos de GPU em cenas de chuva/fumaça e zera travadas de GC).
   - **Quem faz e arquivos:** Claude Code — Editor/MontarEfeitos.cs, Scripts/Qualidade/MedidorLixo.cs, Scripts/Qualidade/GerenciadorQualidade.cs.
 
-- [ ] **M5-03 — Bateria completa no S24 FE + Teste Térmico de 20 Minutos**
+- [x] **M5-03 — Bateria completa no S24 FE + Teste Térmico de 20 Minutos**
   - **Problema provável / o que olhar:** Medições curtas de 1–2 minutos escondem thermal throttling do Exynos no S24 FE após 10–15 minutos jogando, além de possíveis travadas no momento em que o GerenciadorQualidade troca de perfil de renderização.
   - **Melhoria técnica:** Rodar bateria completa de teste-celular.ps1 nas 4 ilhas, Navio Tier 2 e cena do Final, seguida de uma captura contínua de 20 minutos com desempenho.ps1 -Minutos 20 simulando uso intenso (tempestade + ilha/navio); calibrar histerese de degraus de resolução/perfil em DecisorQualidade para privilegiar escala de resolução antes de trocar o asset URP (que causou as únicas 2 travadas no protótipo E1c).
   - **Critério de pronto (medível):** CSV e resumo do desempenho.ps1 -Minutos 20 no S24 FE com FPS médio ≥ 59,5, 1% pior ≥ 52 fps, 0 travadas > 100 ms por código do jogo, GPU ≤ 11,5 ms nas cenas de estresse em Alto e memória estável (variação < 15 MB em 20 min).
