@@ -14,6 +14,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
+using static Jogo.Ferramentas.ImportarPacotesKayKit;
 
 namespace Jogo.Ferramentas
 {
@@ -53,21 +54,19 @@ namespace Jogo.Ferramentas
         private const string PastaReceitas = Raiz + "/Resources/Receitas";
         private const string PastaBiomas = Raiz + "/Resources/Biomas";
 
-        private const string CaminhoMatCorVertice = Raiz + "/Materiais/CorDeVertice.mat";
         private const string CaminhoMatTerreno = PastaMateriais + "/TerrenoCaverna.mat";
         private const string CaminhoMatEmissivoCristal = PastaMateriais + "/EmissivoCristal.mat";
         private const string CaminhoMatEmissivoCogumelo = PastaMateriais + "/EmissivoCogumelo.mat";
-        private const string CaminhoMatEmissivoChama = PastaMateriais + "/EmissivoChama.mat";
         private const string CaminhoMatBrilho = PastaMateriais + "/BrilhoCaverna.mat";
-        private const string CaminhoMatHaloTocha = PastaMateriais + "/HaloTochaCaverna.mat";
-        private const string CaminhoTexHaloTocha = PastaTexturas + "/HaloTochaCaverna.png";
         private const string CaminhoMatAguaPoca = PastaMateriais + "/AguaPocaCaverna.mat";
+        private const string CaminhoMatParticulaBraseiro = PastaMateriais + "/ParticulaChamaBraseiro.mat";
+        private const string CaminhoTexParticulaBraseiro = PastaTexturas + "/ParticulaChamaBraseiro.png";
+        private const string CaminhoPrefabTochaEquipada = Raiz + "/Resources/Modelos/Tochas/TochaEquipada.prefab";
+        private const string CaminhoPrefabTochaParede = Raiz + "/Resources/Modelos/Tochas/TochaParede.prefab";
         private const string CaminhoBioma = PastaBiomas + "/caverna.asset";
 
         private const string CaminhoMalhaTerreno = PastaModelosFbx + "/TerrenoCaverna.asset";
         private const string CaminhoMalhaAbobada = PastaModelosFbx + "/AbobadaCaverna.asset";
-        private const string CaminhoMalhaChama = PastaModelosFbx + "/ChamaCaverna.asset";
-        private const string CaminhoMalhaHaloTocha = PastaModelosFbx + "/HaloTochaCaverna.asset";
         private const string CaminhoMalhaAguaPoca = PastaModelosFbx + "/AguaPocaCaverna.asset";
         private const string CaminhoMalhaAguaFenda = PastaModelosFbx + "/AguaFendaCaverna.asset";
         private const string CaminhoMalhaCarvao = PastaModelosFbx + "/CarvaoCaverna.asset";
@@ -78,8 +77,6 @@ namespace Jogo.Ferramentas
 
         private const float AlturaPisoSalao = 1.65f;
         private const int LimiteTriangulos = 60000;
-        private const float RaioLuzTochaAssada = 5.4f;
-        private static readonly Vector3 OffsetLocalChamaTochaKayKit = new Vector3(0f, 0.56f, 0.35f);
 
         private enum TipoColisorPrefab
         {
@@ -98,8 +95,7 @@ namespace Jogo.Ferramentas
         {
             Nenhum,
             Cristal,
-            Cogumelo,
-            Chama
+            Cogumelo
         }
 
         private readonly struct SpecFbx
@@ -142,7 +138,6 @@ namespace Jogo.Ferramentas
             new SpecFbx("Portao", TipoColisorPrefab.FolhaPortao),
             new SpecFbx("Portao_Moldura", TipoColisorPrefab.MolduraPortao),
             new SpecFbx("PonteLevadica", TipoColisorPrefab.PisoPonte),
-            new SpecFbx("TochaParede", TipoColisorPrefab.Nenhum, TipoEmissivoPrefab.Chama, sombra: false),
         };
 
         private static readonly (string nome, byte r, byte g, byte b)[] CoresSimbolos =
@@ -163,8 +158,10 @@ namespace Jogo.Ferramentas
         /// <summary>Monta prefabs, itens, receitas, terreno, cena Ilha_Caverna.unity, bioma e Build Settings.</summary>
         public static void Montar()
         {
-            // M1-07: garante que os FBX escolhidos (KayKit/Quaternius) e o material Jogo/Toon do bioma estejam importados.
+            // Bloco A (A1 + A7 + Tochas): garante pacotes CC0/KayKit e prefabs de tochas com chama de partículas.
             ImportarPacotesCC0.GarantirImportados();
+            ImportarPacotesKayKit.GarantirImportados();
+            MontarTochas.GarantirPrefabs();
 
             Shader shaderToon = Shader.Find("Jogo/Toon")
                 ?? AssetDatabase.LoadAssetAtPath<Shader>(Raiz + "/Shaders/Toon.shader");
@@ -185,12 +182,15 @@ namespace Jogo.Ferramentas
             GarantirPasta(PastaReceitas);
             GarantirPasta(PastaBiomas);
 
-            // 1. Materiais compartilhados (<= 4 materiais Jogo/Toon na ilha: Terreno, CorDeVertice, KayKit_Caverna, AguaPoca)
-            Material matCorVertice = ObterMaterialCorDeVertice(shaderToon);
+            // 1. Materiais compartilhados (exatamente 4 materiais Jogo/Toon na ilha:
+            //    TerrenoCaverna, KayKit_Caverna, Rocha_Caverna e AguaPocaCaverna).
             Material matTerreno = ObterMaterialTerreno(shaderToon);
             Material matKayKit = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesCC0.CaminhoMatKayKitCaverna);
             if (matKayKit == null)
                 throw new InvalidOperationException($"{Marca} Material KayKit da Caverna não encontrado: {ImportarPacotesCC0.CaminhoMatKayKitCaverna}");
+            Material matRocha = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesCC0.CaminhoMatRochaCaverna);
+            if (matRocha == null)
+                throw new InvalidOperationException($"{Marca} Material Rocha da Caverna não encontrado: {ImportarPacotesCC0.CaminhoMatRochaCaverna}");
 
             Material matCristal = ObterMaterialEmissivo(
                 CaminhoMatEmissivoCristal, shaderEmissivo, "EmissivoCristal",
@@ -202,29 +202,22 @@ namespace Jogo.Ferramentas
                 new Color(0.82f, 1.00f, 0.94f, 1f), new Color(0.98f, 1.00f, 1.00f, 1f),
                 intensidade: 1.85f, rolagem: new Vector4(0.03f, 0.06f, 1.8f, 1.8f),
                 ruidoForca: 0.35f, ruidoEscala: 2.8f, pulsoVel: 1.0f, pulsoAmp: 0.08f, borda: 0.38f);
-            Material matChama = ObterMaterialEmissivo(
-                CaminhoMatEmissivoChama, shaderEmissivo, "EmissivoChama",
-                new Color(1.00f, 0.88f, 0.72f, 1f), new Color(1.00f, 0.99f, 0.90f, 1f),
-                intensidade: 2.30f, rolagem: new Vector4(0.06f, 0.62f, 2.2f, 2.2f),
-                ruidoForca: 0.62f, ruidoEscala: 4.0f, pulsoVel: 4.0f, pulsoAmp: 0.18f, borda: 0.35f);
             Material matBrilho = ObterMaterialEmissivo(
                 CaminhoMatBrilho, shaderEmissivo, "BrilhoCaverna",
                 new Color(0.28f, 0.86f, 0.98f, 1f), new Color(0.86f, 0.98f, 1.00f, 1f),
                 intensidade: 1.75f, rolagem: new Vector4(0.05f, 0.10f, 1.8f, 1.8f),
                 ruidoForca: 0.45f, ruidoEscala: 3.0f, pulsoVel: 1.8f, pulsoAmp: 0.14f, borda: 0.48f);
-            Material matHaloTocha = ObterMaterialHaloTocha();
             Material matAguaPoca = ObterMaterialAguaPoca(shaderToon);
 
-            // 2. Prefabs auxiliares (inclui ChamaBraseiro e HaloTocha) + prefabs CC0/base + TochaEquipada KayKit
-            CriarPrefabsAuxiliares(matCorVertice, matCristal, matChama, matHaloTocha, matAguaPoca);
-            int prefabsFeitos = MontarPrefabsCaverna(matCorVertice, matKayKit, matCristal, matCogumelo, matChama, matHaloTocha);
-            int prefabsCC0 = CriarPrefabsCC0Caverna(matKayKit, matCorVertice);
-            CriarPrefabTochaEquipada(matKayKit, matChama);
+            // 2. Prefabs auxiliares (ChamaBraseiro por partículas, sem losango) + prefabs base + prefabs CC0/KayKit A1/A7
+            CriarPrefabsAuxiliares(matTerreno, matCristal, matAguaPoca);
+            int prefabsFeitos = MontarPrefabsCaverna(matTerreno, matKayKit, matRocha, matCristal, matCogumelo);
+            int prefabsCC0 = CriarPrefabsCC0Caverna(matKayKit, matRocha, matTerreno);
 
             // 3. Itens (ItemDefinicao v2), Blueprints e Receitas da Caverna
             CriarItensEReceitasCaverna();
 
-            // 4. Malha do terreno da Caverna (praia, rocha costeira, musgo/capim, cascalho)
+            // 4. Malha do terreno da Caverna (praia, rocha costeira, musgo/capim, cascalho/terra)
             GerarTerrenoCaverna.GerarTerreno(CaminhoMalhaTerreno);
 
             // 5. BiomaDefinicao "caverna"
@@ -232,33 +225,33 @@ namespace Jogo.Ferramentas
 
             AssetDatabase.SaveAssets();
 
-            // 6. Cena aditiva Ilha_Caverna.unity (inclui assamento de luz quente das tochas em cor de vértice)
+            // 6. Cena aditiva Ilha_Caverna.unity (usa MontarTochas.AquecerVizinhos antes do CombinadorIlha)
             MontarCenaAditiva(matTerreno, matBrilho);
 
             // 7. Build Settings (preservando as cenas já existentes)
             AdicionarCenaNaBuild(CaminhoCena);
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"{Marca} Concluído: {prefabsFeitos} prefabs base + {prefabsCC0} prefabs CC0 em {PastaPrefabs}, itens/receitas, bioma {CaminhoBioma} e cena {CaminhoCena}.");
+            Debug.Log($"{Marca} Concluído: {prefabsFeitos} prefabs base + {prefabsCC0} prefabs CC0/KayKit em {PastaPrefabs}, itens/receitas, bioma {CaminhoBioma} e cena {CaminhoCena}.");
         }
 
-        // ==================== 1. Prefabs dos FBX + CC0 (KayKit e Quaternius) ====================
+        // ==================== 1. Prefabs dos FBX + CC0 / KayKit (A1 + A7) ====================
 
-        private static int MontarPrefabsCaverna(Material matCorVertice, Material matKayKit, Material matCristal,
-            Material matCogumelo, Material matChama, Material matHaloTocha)
+        private static int MontarPrefabsCaverna(Material matTerreno, Material matKayKit, Material matRocha,
+            Material matCristal, Material matCogumelo)
         {
             int feitos = 0;
 
-            // Paleta cinza-ardósia legível da Caverna (M1-01: sem rochas pretas na entrada nem no perfil Baixo)
-            Color ardosiaSombra = CorLinear(0x44, 0x50, 0x62);
-            Color ardosiaBase = CorLinear(0x6C, 0x7C, 0x90);
-            Color ardosiaLuz = CorLinear(0x96, 0xA6, 0xB8);
+            // A1: paleta cinza-ardósia neutra (sem tom azulado chapado) para estalactites/estalagmites.
+            Color ardosiaSombra = CorLinear(0x3B, 0x40, 0x47);
+            Color ardosiaBase = CorLinear(0x5B, 0x61, 0x69);
+            Color ardosiaLuz = CorLinear(0x82, 0x88, 0x90);
 
             for (int i = 0; i < ModelosCaverna.Length; i++)
             {
                 SpecFbx spec = ModelosCaverna[i];
 
-                // M1-07 + M1-01: peças do exterior e do INTERIOR trocadas por modelos CC0 mantendo nome, pivô e colisores.
+                // A1 + A7: modelos CC0/KayKit mantendo nomes, pivôs e colisores dos puzzles e do interior.
                 switch (spec.Nome)
                 {
                     case "Braseiro":
@@ -266,43 +259,35 @@ namespace Jogo.Ferramentas
                         feitos++;
                         continue;
 
-                    case "TochaParede":
-                        CriarPrefabTochaParedeKayKit(matKayKit, matChama, matHaloTocha);
-                        feitos++;
-                        continue;
-
                     case "RochaCaverna_A":
-                        CriarPrefabMalhaAssadaCaverna(ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_1"),
-                            "RochaCaverna_A", tamanhoAlvo: 3.8f, ardosiaSombra, ardosiaBase, ardosiaLuz,
-                            semente: 811, matCorVertice, spec.Colisor, sombra: true);
+                        CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_1_A_Color1",
+                            "RochaCaverna_A", tamanhoAlvo: 3.9f, matRocha, spec.Colisor, sombra: true);
                         feitos++;
                         continue;
 
                     case "RochaCaverna_B":
-                        CriarPrefabMalhaAssadaCaverna(ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_2"),
-                            "RochaCaverna_B", tamanhoAlvo: 3.6f, ardosiaSombra, ardosiaBase, ardosiaLuz,
-                            semente: 823, matCorVertice, spec.Colisor, sombra: true);
+                        CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_2_A_Color1",
+                            "RochaCaverna_B", tamanhoAlvo: 3.6f, matRocha, spec.Colisor, sombra: true);
                         feitos++;
                         continue;
 
                     case "RochaCaverna_C":
-                        CriarPrefabMalhaAssadaCaverna(ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_3"),
-                            "RochaCaverna_C", tamanhoAlvo: 3.1f, ardosiaSombra, ardosiaBase, ardosiaLuz,
-                            semente: 829, matCorVertice, spec.Colisor, sombra: true);
+                        CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_3_A_Color1",
+                            "RochaCaverna_C", tamanhoAlvo: 3.2f, matRocha, spec.Colisor, sombra: true);
                         feitos++;
                         continue;
 
                     case "Estalagmite":
                         CriarPrefabMalhaAssadaCaverna(ImportarPacotesCC0.CaminhoFbxKenneyNature("rock_tallA"),
                             "Estalagmite", tamanhoAlvo: 2.15f, ardosiaSombra, ardosiaBase, ardosiaLuz,
-                            semente: 839, matCorVertice, spec.Colisor, sombra: true);
+                            semente: 839, matTerreno, spec.Colisor, sombra: true);
                         feitos++;
                         continue;
 
                     case "Estalactite":
                         CriarPrefabEstalactiteCC0(ImportarPacotesCC0.CaminhoFbxKenneyNature("rock_tallB"),
                             "Estalactite", tamanhoAlvo: 2.05f, ardosiaSombra, ardosiaBase, ardosiaLuz,
-                            semente: 853, matCorVertice);
+                            semente: 853, matTerreno);
                         feitos++;
                         continue;
 
@@ -311,7 +296,7 @@ namespace Jogo.Ferramentas
                             "Cogumelo_A", tamanhoAlvo: 0.72f,
                             cauleBase: CorLinear(0x74, 0x8A, 0x94), cauleLuz: CorLinear(0xA4, 0xBC, 0xC6),
                             chapeuBase: CorLinear(0x2A, 0xD8, 0xD6), chapeuLuz: CorLinear(0x7C, 0xFF, 0xF6),
-                            semente: 857, matCorVertice, matCogumelo);
+                            semente: 857, matTerreno, matCogumelo);
                         feitos++;
                         continue;
 
@@ -320,7 +305,7 @@ namespace Jogo.Ferramentas
                             "Cogumelo_B", tamanhoAlvo: 0.68f,
                             cauleBase: CorLinear(0x6E, 0x88, 0x8C), cauleLuz: CorLinear(0x9C, 0xBA, 0xB8),
                             chapeuBase: CorLinear(0x36, 0xE2, 0xA8), chapeuLuz: CorLinear(0x8A, 0xFF, 0xD6),
-                            semente: 863, matCorVertice, matCogumelo);
+                            semente: 863, matTerreno, matCogumelo);
                         feitos++;
                         continue;
 
@@ -328,7 +313,7 @@ namespace Jogo.Ferramentas
                         CriarPrefabMalhaAssadaCaverna(ImportarPacotesCC0.CaminhoFbxResourceBits("Iron_Nugget_Large"),
                             "MinerioFerro", tamanhoAlvo: 0.92f,
                             CorLinear(0x46, 0x4E, 0x58), CorLinear(0x7A, 0x84, 0x90), CorLinear(0xB4, 0xBE, 0xCA),
-                            semente: 877, matCorVertice, TipoColisorPrefab.Nenhum, sombra: false);
+                            semente: 877, matTerreno, TipoColisorPrefab.Nenhum, sombra: false);
                         feitos++;
                         continue;
 
@@ -336,7 +321,7 @@ namespace Jogo.Ferramentas
                         CriarPrefabMalhaAssadaCaverna(ImportarPacotesCC0.CaminhoFbxResourceBits("Copper_Nugget_Large"),
                             "MinerioCobre", tamanhoAlvo: 0.92f,
                             CorLinear(0x6C, 0x3A, 0x20), CorLinear(0xBE, 0x6A, 0x36), CorLinear(0xEC, 0x9C, 0x5C),
-                            semente: 881, matCorVertice, TipoColisorPrefab.Nenhum, sombra: false);
+                            semente: 881, matTerreno, TipoColisorPrefab.Nenhum, sombra: false);
                         feitos++;
                         continue;
 
@@ -344,21 +329,21 @@ namespace Jogo.Ferramentas
                         CriarPrefabMalhaAssadaCaverna(ImportarPacotesCC0.CaminhoFbxResourceBits("Stone_Chunks_Small"),
                             "PedraSalitre", tamanhoAlvo: 0.85f,
                             CorLinear(0x9C, 0x95, 0x7A), CorLinear(0xD8, 0xD2, 0xB4), CorLinear(0xF5, 0xF2, 0xDC),
-                            semente: 883, matCorVertice, TipoColisorPrefab.Nenhum, sombra: false);
+                            semente: 883, matTerreno, TipoColisorPrefab.Nenhum, sombra: false);
                         feitos++;
                         continue;
 
                     case "Engrenagem_Grande":
                         CriarPrefabEngrenagemCC0("Engrenagem_Grande", diametroAlvo: 0.78f,
                             CorLinear(0x4A, 0x50, 0x5A), CorLinear(0x7C, 0x84, 0x90), CorLinear(0xAE, 0xB6, 0xC2),
-                            semente: 887, matCorVertice);
+                            semente: 887, matTerreno);
                         feitos++;
                         continue;
 
                     case "Engrenagem_Pequena":
                         CriarPrefabEngrenagemCC0("Engrenagem_Pequena", diametroAlvo: 0.48f,
                             CorLinear(0x64, 0x50, 0x32), CorLinear(0xA8, 0x86, 0x4C), CorLinear(0xDC, 0xBA, 0x74),
-                            semente: 907, matCorVertice);
+                            semente: 907, matTerreno);
                         feitos++;
                         continue;
 
@@ -389,11 +374,10 @@ namespace Jogo.Ferramentas
                 {
                     TipoEmissivoPrefab.Cristal => matCristal,
                     TipoEmissivoPrefab.Cogumelo => matCogumelo,
-                    TipoEmissivoPrefab.Chama => matChama,
                     _ => null,
                 };
 
-                // M1-07: remove os blocos verdes quadrados de musgo da EntradaCaverna (sob as tochas).
+                // M1-07 + A1: remove placas verdes quadradas e neutraliza o tom azulado da EntradaCaverna.
                 bool limparPlacasVerdes = spec.Nome == "EntradaCaverna";
                 Mesh malhaLimpa = limparPlacasVerdes
                     ? ExtrairMalhaSemPlacasVerdes(caminhoFbx, spec.Nome)
@@ -421,9 +405,9 @@ namespace Jogo.Ferramentas
                             ? filtro.sharedMesh.subMeshCount
                             : Math.Max(1, desenho.sharedMaterials.Length);
                         var mats = new Material[slots];
-                        mats[0] = matCorVertice;
+                        mats[0] = matTerreno;
                         for (int m = 1; m < slots; m++)
-                            mats[m] = matEmissivo != null ? matEmissivo : matCorVertice;
+                            mats[m] = matEmissivo != null ? matEmissivo : matTerreno;
                         desenho.sharedMaterials = mats;
                         desenho.shadowCastingMode = spec.Sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
                         desenho.receiveShadows = true;
@@ -486,46 +470,149 @@ namespace Jogo.Ferramentas
         }
 
         /// <summary>
-        /// M1-07: monta o prefab TochaParede com torch_mounted.fbx do KayKit + chama emissiva (Jogo/Emissivo)
-        /// + billboard aditivo suave pulsando (HaloTochaBillboard, zero Point Light e zero alocação).
+        /// Bloco A (A1 + A7): monta todos os prefabs KayKit (Dungeon, ForestNature, MedievalHexagon, HalloweenBits)
+        /// e Quaternius usados na Caverna, mantendo <= 4 materiais Jogo/Toon (KayKit_Caverna, Rocha_Caverna, TerrenoCaverna).
         /// </summary>
-        private static void CriarPrefabTochaParedeKayKit(Material matKayKit, Material matChama, Material matHaloTocha)
+        private static int CriarPrefabsCC0Caverna(Material matKayKit, Material matRocha, Material matTerreno)
         {
-            GameObject fbxTocha = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("torch_mounted"));
-            GameObject prefabChama = CarregarPrefabCaverna("ChamaBraseiro");
-            Mesh malhaHalo = AssetDatabase.LoadAssetAtPath<Mesh>(CaminhoMalhaHaloTocha);
-            if (malhaHalo == null)
-                throw new InvalidOperationException($"{Marca} Malha do halo não encontrada: {CaminhoMalhaHaloTocha}");
+            int feitos = 0;
 
-            var raiz = new GameObject("TochaParede");
+            // 1. Pórtico e estruturas de madeira da mina (KayKit Dungeon + MedievalHexagon, material KayKit_Caverna)
+            CriarPrefabPorticoMinaKayKit(matKayKit);
+            CriarPrefabSimplesKayKit("CoberturaMina_KayKit", "floor_wood_small", matKayKit, comColisor: false, sombra: true);
+            CriarPrefabSimplesKayKit("VigaMina_KayKit", "wall_scaffold", matKayKit, comColisor: false, sombra: true);
+            CriarPrefabSimplesKayKit("PassarelaMina_KayKit", "floor_wood_large", matKayKit, comColisor: false, sombra: false);
+            CriarPrefabSimplesKayKit("BarrilMina_KayKit", "barrel_small", matKayKit, comColisor: true, sombra: true);
+            CriarPrefabSimplesKayKit("CaixoteMina_KayKit", "box_small", matKayKit, comColisor: true, sombra: true);
+            CriarPrefabSimplesKayKit("CaixotesEmpilhados_KayKit", "crates_stacked", matKayKit, comColisor: true, sombra: true);
+            CriarPrefabSimplesKayKit("BauOuro_KayKit", "chest_gold", matKayKit, comColisor: true, sombra: true);
+            feitos += 8;
+
+            // 2. Entulho e rochedos da Caverna (material Rocha_Caverna — cinza-ardósia combinando com o morro)
+            CriarPrefabSimplesKayKit("EntulhoGrande_KayKit", "rubble_large", matRocha, comColisor: true, sombra: true);
+            CriarPrefabSimplesKayKit("EntulhoMedio_KayKit", "rubble_half", matRocha, comColisor: true, sombra: true);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_1_B_Color1", "RochedoCaverna_1", 4.6f, matRocha, TipoColisorPrefab.CaixaAjustada, sombra: true);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_1_C_Color1", "RochedoCaverna_2", 4.2f, matRocha, TipoColisorPrefab.CaixaAjustada, sombra: true);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_2_B_Color1", "RochedoCaverna_3", 3.9f, matRocha, TipoColisorPrefab.CaixaAjustada, sombra: true);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_3_B_Color1", "RochedoCaverna_4", 3.5f, matRocha, TipoColisorPrefab.CaixaAjustada, sombra: true);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_1_D_Color1", "RochedoCaverna_5", 4.9f, matRocha, TipoColisorPrefab.CaixaAjustada, sombra: true);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_3_C_Color1", "PedrinhaCaverna_1", 1.15f, matRocha, TipoColisorPrefab.Nenhum, sombra: false);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_2_C_Color1", "PedrinhaCaverna_2", 0.92f, matRocha, TipoColisorPrefab.Nenhum, sombra: false);
+            feitos += 9;
+
+            // 3. A7 — MedievalHexagon: entrada de mina (building_mine), carrinho de mão (wheelbarrow), barril, saco, palete e lenha
+            CriarPrefabKayKitNormalizado(PacoteKayKit.MedievalHexagon, "building_mine", "EntradaMina_Hex", 4.5f, matKayKit, TipoColisorPrefab.CaixaAjustada, sombra: true);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.MedievalHexagon, "wheelbarrow", "CarrinhoMao_Hex", 1.50f, matKayKit, TipoColisorPrefab.CaixaAjustada, sombra: true);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.MedievalHexagon, "barrel", "BarrilHex_KayKit", 0.96f, matKayKit, TipoColisorPrefab.CaixaAjustada, sombra: true);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.MedievalHexagon, "sack", "SacoMina_Hex", 0.72f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.MedievalHexagon, "pallet", "PaleteMina_Hex", 1.48f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.MedievalHexagon, "resource_lumber", "MadeiraMina_Hex", 1.55f, matKayKit, TipoColisorPrefab.CaixaAjustada, sombra: true);
+            feitos += 6;
+
+            // 4. A7 — HalloweenBits: velas, lanternas (sem luz real), ossos e caveiras (pequenos -> camada 8 sem sombra)
+            CriarPrefabKayKitNormalizado(PacoteKayKit.HalloweenBits, "candle", "Vela_Simples", 0.34f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.HalloweenBits, "candle_melted", "Vela_Derretida", 0.28f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.HalloweenBits, "candle_triple", "Vela_Tripla", 0.44f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.HalloweenBits, "lantern_standing", "Lanterna_Chao", 0.58f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.HalloweenBits, "lantern_hanging", "Lanterna_Pendurada", 0.62f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.HalloweenBits, "skull", "Caveira_Caverna", 0.34f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.HalloweenBits, "bone_A", "Osso_A", 0.48f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.HalloweenBits, "bone_B", "Osso_B", 0.42f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false);
+            CriarPrefabKayKitNormalizado(PacoteKayKit.HalloweenBits, "bone_C", "Osso_C", 0.38f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false);
+            feitos += 9;
+
+            // 5. A1 — Vegetação externa para dar escala (ForestNature em KayKit_Caverna + Quaternius em TerrenoCaverna)
+            CriarPrefabArvoreKayKit("ArvoreCaverna_1", matKayKit, alturaAlvo: 5.2f, "Tree_1_A_Color1", "Tree_2_A_Color1", "Tree_Bare_1_A_Color1");
+            CriarPrefabArvoreKayKit("ArvoreCaverna_2", matKayKit, alturaAlvo: 4.5f, "Tree_2_A_Color1", "Tree_1_A_Color1", "Tree_Bare_1_A_Color1");
+            CriarPrefabArvoreKayKit("ArvoreSecaCaverna_1", matKayKit, alturaAlvo: 4.2f, "Tree_Bare_1_A_Color1", "Tree_Bare_2_A_Color1");
+            CriarPrefabKayKitComFallback(PacoteKayKit.ForestNature, "ArbustoForest_1", 1.35f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false,
+                "Bush_2_C_Color1", "Bush_1_A_Color1", "Bush_3_A_Color1");
+            CriarPrefabKayKitComFallback(PacoteKayKit.ForestNature, "ArbustoForest_2", 1.12f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false,
+                "Bush_1_A_Color1", "Bush_3_A_Color1", "Bush_2_C_Color1");
+            CriarPrefabKayKitComFallback(PacoteKayKit.ForestNature, "GramaForest_1", 0.85f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false,
+                "Grass_1_A_SingleSided_Color1", "Grass_1_A_Color1", "Grass_1_B_Color1");
+            CriarPrefabKayKitComFallback(PacoteKayKit.ForestNature, "GramaForest_2", 0.75f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false,
+                "Grass_2_A_SingleSided_Color1", "Grass_2_A_Color1", "Grass_1_A_Color1");
+
+            // Quaternius já importado: árvore seca costeira e arbusto verde-oliva (assados em TerrenoCaverna -> 0 material extra)
+            CriarPrefabArvoreSecaQuaternius(matTerreno);
+            CriarPrefabMalhaAssadaCaverna(ImportarPacotesCC0.CaminhoFbxQuaternius("Bush"),
+                "ArbustoQuaternius", tamanhoAlvo: 1.38f,
+                CorLinear(0x28, 0x42, 0x26), CorLinear(0x3F, 0x62, 0x35), CorLinear(0x66, 0x84, 0x46),
+                semente: 941, matTerreno, TipoColisorPrefab.Nenhum, sombra: false);
+            feitos += 9;
+
+            return feitos;
+        }
+
+        private static void CriarPrefabKayKitNormalizado(PacoteKayKit pacote, string nomeFbx, string nomePrefab,
+            float tamanhoAlvo, Material mat, TipoColisorPrefab colisor, bool sombra)
+        {
+            GameObject fbx = ImportarPacotesKayKit.CarregarFbx(pacote, nomeFbx);
+            SalvarPrefabDeFbxKayKitNormalizado(fbx, nomePrefab, tamanhoAlvo, mat, colisor, sombra, capsulaTronco: false);
+        }
+
+        private static void CriarPrefabKayKitComFallback(PacoteKayKit pacote, string nomePrefab,
+            float tamanhoAlvo, Material mat, TipoColisorPrefab colisor, bool sombra, params string[] candidatos)
+        {
+            GameObject fbx = CarregarFbxKayKitComFallback(pacote, candidatos);
+            SalvarPrefabDeFbxKayKitNormalizado(fbx, nomePrefab, tamanhoAlvo, mat, colisor, sombra, capsulaTronco: false);
+        }
+
+        private static void CriarPrefabArvoreKayKit(string nomePrefab, Material matKayKit, float alturaAlvo, params string[] candidatos)
+        {
+            GameObject fbx = CarregarFbxKayKitComFallback(PacoteKayKit.ForestNature, candidatos);
+            SalvarPrefabDeFbxKayKitNormalizado(fbx, nomePrefab, alturaAlvo, matKayKit, TipoColisorPrefab.Nenhum, sombra: true, capsulaTronco: true);
+        }
+
+        private static GameObject CarregarFbxKayKitComFallback(PacoteKayKit pacote, params string[] candidatos)
+        {
+            for (int i = 0; i < candidatos.Length; i++)
+            {
+                string caminho = ImportarPacotesKayKit.CaminhoFbx(pacote, candidatos[i]);
+                GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(caminho);
+                if (fbx != null) return fbx;
+            }
+            return ImportarPacotesKayKit.CarregarFbx(pacote, candidatos[0]);
+        }
+
+        private static void SalvarPrefabDeFbxKayKitNormalizado(GameObject fbx, string nomePrefab, float tamanhoAlvo,
+            Material mat, TipoColisorPrefab colisor, bool sombra, bool capsulaTronco)
+        {
+            var raiz = new GameObject(nomePrefab);
             try
             {
-                GameObject corpo = Object.Instantiate(fbxTocha, raiz.transform, false);
+                GameObject corpo = Object.Instantiate(fbx, raiz.transform, false);
                 corpo.name = "Malha_KayKit";
                 corpo.transform.localPosition = Vector3.zero;
                 corpo.transform.localRotation = Quaternion.identity;
                 corpo.transform.localScale = Vector3.one;
-                AplicarMaterialKayKitEmFilhos(corpo, matKayKit, sombra: false);
+                AplicarMaterialKayKitEmFilhos(corpo, mat, sombra);
 
-                GameObject chama = (GameObject)PrefabUtility.InstantiatePrefab(prefabChama, raiz.transform);
-                chama.name = "ChamaTocha";
-                chama.transform.localPosition = OffsetLocalChamaTochaKayKit;
-                chama.transform.localRotation = Quaternion.identity;
-                chama.transform.localScale = Vector3.one * 0.52f;
-                foreach (MeshRenderer r in chama.GetComponentsInChildren<MeshRenderer>(true))
+                Bounds b = LimitesLocais(raiz);
+                float refDim = capsulaTronco
+                    ? b.size.y
+                    : Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+                float escala = refDim > 1e-4f ? tamanhoAlvo / refDim : 1f;
+                corpo.transform.localScale = Vector3.one * escala;
+
+                Bounds b2 = LimitesLocais(raiz);
+                corpo.transform.localPosition = new Vector3(-b2.center.x, -b2.min.y, -b2.center.z);
+
+                if (capsulaTronco)
                 {
-                    r.sharedMaterial = matChama;
-                    r.shadowCastingMode = ShadowCastingMode.Off;
-                    r.receiveShadows = false;
+                    var cap = raiz.AddComponent<CapsuleCollider>();
+                    cap.radius = 0.34f;
+                    cap.height = Mathf.Clamp(tamanhoAlvo * 0.65f, 1.8f, 3.6f);
+                    cap.center = new Vector3(0f, cap.height * 0.5f, 0f);
+                }
+                else
+                {
+                    AplicarColisorSimples(raiz, colisor);
                 }
 
-                CriarObjetoHaloBillboard(raiz.transform, "HaloTocha",
-                    OffsetLocalChamaTochaKayKit + new Vector3(0f, 0.08f, 0.02f),
-                    tamanho: 1.75f, malhaHalo, matHaloTocha, fase: 0f);
-
                 LimparFlagsStatic(raiz);
-
-                string destino = PastaPrefabs + "/TochaParede.prefab";
+                string destino = PastaPrefabs + "/" + nomePrefab + ".prefab";
                 PrefabUtility.SaveAsPrefabAsset(raiz, destino, out bool ok);
                 if (!ok) throw new InvalidOperationException($"{Marca} Falha ao salvar {destino}");
             }
@@ -535,41 +622,37 @@ namespace Jogo.Ferramentas
             }
         }
 
-        /// <summary>
-        /// M1-07: monta os prefabs CC0 (KayKit Dungeon + Quaternius Nature) usados na entrada da Caverna:
-        /// vigas de mina (wall_doorway_scaffold sem a porta, floor_wood_small), entulho/rochas, barris/caixotes
-        /// e 5 rochedos Quaternius normalizados para 4 m na paleta cinza-ardósia da Caverna.
-        /// </summary>
-        private static int CriarPrefabsCC0Caverna(Material matKayKit, Material matCorVertice)
+        private static void CriarPrefabArvoreSecaQuaternius(Material matTerreno)
         {
-            int feitos = 0;
+            Mesh malha = CriarMalhaAssadaNormalizada(ImportarPacotesCC0.CaminhoFbxQuaternius("DeadTree_5"),
+                "ArvoreSecaQuaternius", tamanhoAlvo: 4.5f,
+                CorLinear(0x3D, 0x35, 0x2E), CorLinear(0x63, 0x56, 0x48), CorLinear(0x88, 0x7A, 0x68),
+                semente: 937, inverterEmY: false, centralizarXYZ: false);
+            Mesh malhaAsset = SalvarMalhaAsset(PastaModelosAssados + "/ArvoreSecaQuaternius.asset", malha);
 
-            // 1. Pórtico de vigas de mina (wall_doorway_scaffold do KayKit SEM a folha de porta no meio!)
-            CriarPrefabPorticoMinaKayKit(matKayKit);
-            feitos++;
-
-            // 2. Cobertura de tábuas de madeira de mina (floor_wood_small do KayKit)
-            CriarPrefabSimplesKayKit("CoberturaMina_KayKit", "floor_wood_small", matKayKit,
-                comColisor: false, sombra: true);
-            feitos++;
-
-            // 3. Entulho e rochas estilizadas KayKit + props de mina/tesouro (barris, caixotes, vigas e baú de ouro)
-            CriarPrefabSimplesKayKit("EntulhoGrande_KayKit", "rubble_large", matKayKit, comColisor: true, sombra: true);
-            CriarPrefabSimplesKayKit("EntulhoMedio_KayKit", "rubble_half", matKayKit, comColisor: true, sombra: true);
-            CriarPrefabSimplesKayKit("BarrilMina_KayKit", "barrel_small", matKayKit, comColisor: true, sombra: true);
-            CriarPrefabSimplesKayKit("CaixoteMina_KayKit", "box_small", matKayKit, comColisor: true, sombra: true);
-            CriarPrefabSimplesKayKit("VigaMina_KayKit", "wall_scaffold", matKayKit, comColisor: false, sombra: true);
-            CriarPrefabSimplesKayKit("BauOuro_KayKit", "chest_gold", matKayKit, comColisor: true, sombra: true);
-            feitos += 6;
-
-            // 4. Rochedos estilizados do Quaternius normalizados para 4 m, com cor de vértice da paleta da Caverna.
-            for (int idx = 1; idx <= 5; idx++)
+            var raiz = new GameObject("ArvoreSecaQuaternius");
+            try
             {
-                CriarPrefabRochedoQuaternius(idx, matCorVertice);
-                feitos++;
-            }
+                raiz.AddComponent<MeshFilter>().sharedMesh = malhaAsset;
+                var r = raiz.AddComponent<MeshRenderer>();
+                r.sharedMaterial = matTerreno;
+                r.shadowCastingMode = ShadowCastingMode.On;
+                r.receiveShadows = true;
 
-            return feitos;
+                var cap = raiz.AddComponent<CapsuleCollider>();
+                cap.radius = 0.32f;
+                cap.height = 2.6f;
+                cap.center = new Vector3(0f, 1.3f, 0f);
+                LimparFlagsStatic(raiz);
+
+                string destino = PastaPrefabs + "/ArvoreSecaQuaternius.prefab";
+                PrefabUtility.SaveAsPrefabAsset(raiz, destino, out bool ok);
+                if (!ok) throw new InvalidOperationException($"{Marca} Falha ao salvar {destino}");
+            }
+            finally
+            {
+                Object.DestroyImmediate(raiz);
+            }
         }
 
         private static void CriarPrefabPorticoMinaKayKit(Material matKayKit)
@@ -639,43 +722,6 @@ namespace Jogo.Ferramentas
                 }
 
                 LimparFlagsStatic(raiz);
-                string destino = PastaPrefabs + "/" + nomePrefab + ".prefab";
-                PrefabUtility.SaveAsPrefabAsset(raiz, destino, out bool ok);
-                if (!ok) throw new InvalidOperationException($"{Marca} Falha ao salvar {destino}");
-            }
-            finally
-            {
-                Object.DestroyImmediate(raiz);
-            }
-        }
-
-        /// <summary>
-        /// Normaliza o rochedo Quaternius para maior dimensão = 4,0 m, base em y = 0 e cor de vértice
-        /// cinza-ardósia da Caverna (usa o mesmo CorDeVertice.mat / Jogo/Toon, zero material extra).
-        /// </summary>
-        private static void CriarPrefabRochedoQuaternius(int indice, Material matCorVertice)
-        {
-            string nomeFbx = "Rock_" + indice;
-            string caminhoFbx = ImportarPacotesCC0.CaminhoFbxQuaternius(nomeFbx);
-            string nomePrefab = "RochedoQuaternius_" + indice;
-            string caminhoMalha = PastaModelosAssados + "/" + nomePrefab + ".asset";
-
-            Mesh malhaNormalizada = CriarMalhaRochedoQuaterniusNormalizada(caminhoFbx, nomePrefab, tamanhoAlvo: 4.0f, semente: indice * 97 + 13);
-            Mesh malhaAsset = SalvarMalhaAsset(caminhoMalha, malhaNormalizada);
-
-            var raiz = new GameObject(nomePrefab);
-            try
-            {
-                raiz.AddComponent<MeshFilter>().sharedMesh = malhaAsset;
-                var r = raiz.AddComponent<MeshRenderer>();
-                r.sharedMaterial = matCorVertice;
-                r.shadowCastingMode = ShadowCastingMode.On;
-                r.receiveShadows = true;
-
-                Bounds b = malhaAsset.bounds;
-                AdicionarCaixaColisor(raiz, b.center, b.size * 0.80f);
-                LimparFlagsStatic(raiz);
-
                 string destino = PastaPrefabs + "/" + nomePrefab + ".prefab";
                 PrefabUtility.SaveAsPrefabAsset(raiz, destino, out bool ok);
                 if (!ok) throw new InvalidOperationException($"{Marca} Falha ao salvar {destino}");
@@ -1131,32 +1177,6 @@ namespace Jogo.Ferramentas
             }
         }
 
-        private static GameObject CriarObjetoHaloBillboard(Transform pai, string nome, Vector3 posLocal,
-            float tamanho, Mesh malhaHalo, Material matHalo, float fase)
-        {
-            var obj = new GameObject(nome);
-            obj.transform.SetParent(pai, false);
-            obj.transform.localPosition = posLocal;
-            obj.transform.localRotation = Quaternion.identity;
-            obj.transform.localScale = Vector3.one * tamanho;
-
-            obj.AddComponent<MeshFilter>().sharedMesh = malhaHalo;
-            var r = obj.AddComponent<MeshRenderer>();
-            r.sharedMaterial = matHalo;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            r.lightProbeUsage = LightProbeUsage.Off;
-            r.reflectionProbeUsage = ReflectionProbeUsage.Off;
-
-            var comp = obj.AddComponent<HaloTochaBillboard>();
-            var so = new SerializedObject(comp);
-            so.FindProperty("amplitudeEscala").floatValue = 0.085f;
-            so.FindProperty("velocidadePulso").floatValue = 4.6f;
-            so.FindProperty("fase").floatValue = fase;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return obj;
-        }
-
         private static void ConfigurarImportadorFbx(string caminhoFbx)
         {
             var importador = AssetImporter.GetAtPath(caminhoFbx) as ModelImporter;
@@ -1247,21 +1267,17 @@ namespace Jogo.Ferramentas
 
         /// <summary>
         /// Cria assets low-poly complementares salvos em disco (zero primitivas em tempo de execução):
-        /// abóbada fechada da caverna, chama dos braseiros/tocha, água da poça e da fenda,
+        /// abóbada fechada da caverna, chama de partículas dos braseiros (sem losango), água da poça e da fenda,
         /// 4 símbolos coloridos emissivos + traço romano, e modelos dos itens novos (carvão, pólvora, oxigênio, nadadeiras).
         /// </summary>
-        private static void CriarPrefabsAuxiliares(Material matCorVertice, Material matCristal,
-            Material matChama, Material matHaloTocha, Material matAguaPoca)
+        private static void CriarPrefabsAuxiliares(Material matTerreno, Material matCristal, Material matAguaPoca)
         {
             Mesh malhaAbobada = GerarTerrenoCaverna.GerarMorroCaverna(CaminhoMalhaAbobada);
-            SalvarPrefabDeMalha("AbobadaCaverna", malhaAbobada, matCorVertice,
+            SalvarPrefabDeMalha("AbobadaCaverna", malhaAbobada, matTerreno,
                 sombra: true, recebeSombra: true, adicionarMeshCollider: true);
 
-            Mesh malhaChama = SalvarMalhaAsset(CaminhoMalhaChama, ConstruirMalhaChama());
-            SalvarPrefabDeMalha("ChamaBraseiro", malhaChama, matChama, sombra: false, recebeSombra: false);
-
-            Mesh malhaHalo = SalvarMalhaAsset(CaminhoMalhaHaloTocha, ConstruirMalhaHaloTocha());
-            SalvarPrefabDeMalha("HaloTochaCaverna", malhaHalo, matHaloTocha, sombra: false, recebeSombra: false);
+            // A2: chama dos 4 braseiros do puzzle usa partículas de fogo (zero malha em losango).
+            CriarPrefabChamaBraseiroParticulas();
 
             Mesh malhaPoca = SalvarMalhaAsset(CaminhoMalhaAguaPoca, ConstruirMalhaDiscoAgua("AguaPocaCaverna", 2.05f, 14));
             SalvarPrefabDeMalha("AguaPoca", malhaPoca, matAguaPoca, sombra: false, recebeSombra: false);
@@ -1286,59 +1302,133 @@ namespace Jogo.Ferramentas
                     "CarvaoCaverna", tamanhoAlvo: 0.58f,
                     CorLinear(0x28, 0x2A, 0x30), CorLinear(0x40, 0x42, 0x4A), CorLinear(0x66, 0x56, 0x50),
                     semente: 919, inverterEmY: false, centralizarXYZ: false));
-            SalvarPrefabDeMalha("Carvao", malhaCarvao, matCorVertice, sombra: true, recebeSombra: true);
+            SalvarPrefabDeMalha("Carvao", malhaCarvao, matTerreno, sombra: true, recebeSombra: true);
 
             Mesh malhaPolvora = SalvarMalhaAsset(CaminhoMalhaPolvora, ConstruirMalhaPolvora());
-            SalvarPrefabDeMalha("Polvora", malhaPolvora, matCorVertice, sombra: true, recebeSombra: true);
+            SalvarPrefabDeMalha("Polvora", malhaPolvora, matTerreno, sombra: true, recebeSombra: true);
 
             Mesh malhaOxigenio = SalvarMalhaAsset(CaminhoMalhaOxigenio, ConstruirMalhaTanqueOxigenio());
-            SalvarPrefabDeMalha("TanqueOxigenio", malhaOxigenio, matCorVertice, sombra: true, recebeSombra: true);
+            SalvarPrefabDeMalha("TanqueOxigenio", malhaOxigenio, matTerreno, sombra: true, recebeSombra: true);
 
             Mesh malhaNadadeiras = SalvarMalhaAsset(CaminhoMalhaNadadeiras, ConstruirMalhaNadadeiras());
-            SalvarPrefabDeMalha("Nadadeiras", malhaNadadeiras, matCorVertice, sombra: true, recebeSombra: true);
+            SalvarPrefabDeMalha("Nadadeiras", malhaNadadeiras, matTerreno, sombra: true, recebeSombra: true);
         }
 
         /// <summary>
-        /// Monta o prefab TochaEquipada (M1-01: <c>torch.fbx</c> KayKit + chama emissiva + LuzTocha + ControladorTochaMao)
-        /// para que segurar a tocha na mão ilumine automaticamente a caverna pelo shader Jogo/Toon.
+        /// A2: monta ChamaBraseiro.prefab para os 4 braseiros do puzzle usando partículas de fogo (zero malha em losango).
+        /// Reaproveita os sistemas de partículas/halo da TochaParede gerada por MontarTochas quando presentes,
+        /// com fallback leve em URP/Particles/Unlit aditivo (10 partículas, 0 Point Light).
         /// </summary>
-        private static void CriarPrefabTochaEquipada(Material matKayKit, Material matChama)
+        private static void CriarPrefabChamaBraseiroParticulas()
         {
-            GameObject fbxTocha = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("torch"));
-            GameObject prefabChama = CarregarPrefabCaverna("ChamaBraseiro");
-
-            var raiz = new GameObject("TochaEquipada");
+            var raiz = new GameObject("ChamaBraseiro");
             try
             {
-                InstanciarNormalizadoKayKit(fbxTocha, raiz.transform, "Malha", matKayKit,
-                    larguraAlvo: 0.16f, alturaAlvo: 0.62f, profundidadeAlvo: 0.16f,
-                    posLocal: Vector3.zero, removerPortas: false, sombra: false);
+                bool copiouDaTocha = false;
+                GameObject prefabTocha = AssetDatabase.LoadAssetAtPath<GameObject>(CaminhoPrefabTochaParede);
+                if (prefabTocha != null)
+                {
+                    GameObject tempTocha = Object.Instantiate(prefabTocha);
+                    try
+                    {
+                        ParticleSystem[] psLista = tempTocha.GetComponentsInChildren<ParticleSystem>(true);
+                        if (psLista != null && psLista.Length > 0)
+                        {
+                            // Copia os sistemas de partículas (chama + faíscas) centralizados em (0, 0, 0) da taça.
+                            Vector3 origemPs = psLista[0].transform.position;
+                            for (int i = 0; i < psLista.Length; i++)
+                            {
+                                Transform tPs = psLista[i].transform;
+                                if (tPs.parent != null && tPs.parent.GetComponent<ParticleSystem>() != null) continue;
+                                GameObject copia = Object.Instantiate(tPs.gameObject, raiz.transform, false);
+                                copia.name = tPs.name;
+                                copia.transform.localPosition = tPs.position - origemPs;
+                                copia.transform.localRotation = tPs.rotation;
+                                copia.transform.localScale = tPs.lossyScale * 1.30f;
+                                copia.SetActive(true);
+                                copiouDaTocha = true;
+                            }
 
-                GameObject chama = (GameObject)PrefabUtility.InstantiatePrefab(prefabChama, raiz.transform);
-                chama.name = "ChamaTocha";
-                chama.transform.localPosition = new Vector3(0f, 0.56f, 0f);
-                chama.transform.localScale = Vector3.one * 0.42f;
-                foreach (MeshRenderer r in chama.GetComponentsInChildren<MeshRenderer>(true))
-                    r.sharedMaterial = matChama;
+                            HaloTochaBillboard[] halos = tempTocha.GetComponentsInChildren<HaloTochaBillboard>(true);
+                            for (int i = 0; i < halos.Length; i++)
+                            {
+                                GameObject copiaHalo = Object.Instantiate(halos[i].gameObject, raiz.transform, false);
+                                copiaHalo.name = "HaloBraseiro";
+                                copiaHalo.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+                                copiaHalo.transform.localRotation = Quaternion.identity;
+                                copiaHalo.transform.localScale = halos[i].transform.lossyScale * 1.10f;
+                                copiaHalo.SetActive(true);
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        Object.DestroyImmediate(tempTocha);
+                    }
+                }
 
-                var luz = raiz.AddComponent<LuzTocha>();
-                var soLuz = new SerializedObject(luz);
-                soLuz.FindProperty("cor").colorValue = new Color(1.00f, 0.70f, 0.34f, 1f);
-                soLuz.FindProperty("intensidade").floatValue = 2.0f;
-                soLuz.FindProperty("raio").floatValue = 16f;
-                soLuz.FindProperty("deslocamentoLocal").vector3Value = new Vector3(0f, 0.56f, 0.12f);
-                soLuz.FindProperty("amplitudeCintilacao").floatValue = 0.09f;
-                soLuz.FindProperty("velocidadeCintilacao").floatValue = 7.5f;
-                soLuz.ApplyModifiedPropertiesWithoutUndo();
+                if (!copiouDaTocha)
+                {
+                    Material matParticula = ObterMaterialParticulaBraseiro();
+                    var fogoObj = new GameObject("ParticulasChama");
+                    fogoObj.transform.SetParent(raiz.transform, false);
+                    fogoObj.transform.localPosition = Vector3.zero;
+                    fogoObj.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
 
-                var ctrl = raiz.AddComponent<ControladorTochaMao>();
-                var soCtrl = new SerializedObject(ctrl);
-                soCtrl.FindProperty("luzTocha").objectReferenceValue = luz;
-                soCtrl.FindProperty("visualChama").objectReferenceValue = chama;
-                soCtrl.ApplyModifiedPropertiesWithoutUndo();
+                    var ps = fogoObj.AddComponent<ParticleSystem>();
+                    var main = ps.main;
+                    main.loop = true;
+                    main.playOnAwake = true;
+                    main.maxParticles = 12;
+                    main.simulationSpace = ParticleSystemSimulationSpace.Local;
+                    main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.72f);
+                    main.startSpeed = new ParticleSystem.MinMaxCurve(0.45f, 0.85f);
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.28f, 0.44f);
+                    main.startColor = Color.white;
+
+                    var emission = ps.emission;
+                    emission.rateOverTime = 14f;
+
+                    var shape = ps.shape;
+                    shape.shapeType = ParticleSystemShapeType.Cone;
+                    shape.angle = 12f;
+                    shape.radius = 0.12f;
+
+                    var colLifetime = ps.colorOverLifetime;
+                    colLifetime.enabled = true;
+                    var grad = new Gradient();
+                    grad.SetKeys(
+                        new[]
+                        {
+                            new GradientColorKey(new Color(1.00f, 0.96f, 0.72f), 0.00f),
+                            new GradientColorKey(new Color(1.00f, 0.56f, 0.14f), 0.45f),
+                            new GradientColorKey(new Color(0.86f, 0.16f, 0.04f), 1.00f),
+                        },
+                        new[]
+                        {
+                            new GradientAlphaKey(0.0f, 0.00f),
+                            new GradientAlphaKey(0.95f, 0.15f),
+                            new GradientAlphaKey(0.75f, 0.60f),
+                            new GradientAlphaKey(0.0f, 1.00f),
+                        });
+                    colLifetime.color = new ParticleSystem.MinMaxGradient(grad);
+
+                    var sizeLifetime = ps.sizeOverLifetime;
+                    sizeLifetime.enabled = true;
+                    sizeLifetime.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                        new Keyframe(0f, 0.65f),
+                        new Keyframe(0.25f, 1.0f),
+                        new Keyframe(1f, 0.15f)));
+
+                    var pr = fogoObj.GetComponent<ParticleSystemRenderer>();
+                    pr.sharedMaterial = matParticula;
+                    pr.shadowCastingMode = ShadowCastingMode.Off;
+                    pr.receiveShadows = false;
+                }
 
                 LimparFlagsStatic(raiz);
-                PrefabUtility.SaveAsPrefabAsset(raiz, PastaPrefabs + "/TochaEquipada.prefab");
+                PrefabUtility.SaveAsPrefabAsset(raiz, PastaPrefabs + "/ChamaBraseiro.prefab", out bool ok);
+                if (!ok) throw new InvalidOperationException($"{Marca} Falha ao salvar ChamaBraseiro.prefab");
             }
             finally
             {
@@ -1382,7 +1472,7 @@ namespace Jogo.Ferramentas
             GameObject pEngPequena = CarregarPrefabCaverna("Engrenagem_Pequena");
             GameObject pOxigenio = CarregarPrefabCaverna("TanqueOxigenio");
             GameObject pNadadeiras = CarregarPrefabCaverna("Nadadeiras");
-            GameObject pTochaEquipada = CarregarPrefabCaverna("TochaEquipada");
+            GameObject pTochaEquipada = AssetDatabase.LoadAssetAtPath<GameObject>(CaminhoPrefabTochaEquipada);
 
             Sprite icPedra = AssetDatabase.LoadAssetAtPath<Sprite>(Raiz + "/UI/Icones/ic_pedra.png");
             Sprite icSinalizador = AssetDatabase.LoadAssetAtPath<Sprite>(Raiz + "/UI/Icones/ic_sinalizador.png");
@@ -1626,8 +1716,6 @@ namespace Jogo.Ferramentas
             Mesh malhaTerreno = AssetDatabase.LoadAssetAtPath<Mesh>(CaminhoMalhaTerreno);
             matTerreno = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatTerreno);
             matBrilho = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatBrilho);
-            Material matHaloTocha = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatHaloTocha);
-            Mesh malhaHaloTocha = AssetDatabase.LoadAssetAtPath<Mesh>(CaminhoMalhaHaloTocha);
 
             var raizObj = new GameObject("Raiz IlhaCaverna");
             var raizIlha = raizObj.AddComponent<RaizIlha>();
@@ -1650,26 +1738,27 @@ namespace Jogo.Ferramentas
             Transform loteChavesColecionaveis = CriarLote(raiz, "Lote_11_Chaves_Colecionaveis");
             Transform loteRecursos = CriarLote(raiz, "Lote_12_Recursos");
 
-            var pontosLuzTochas = new List<Vector3>(8);
-
             MontarTerrenoEEscuridao(loteTerreno, malhaTerreno, matTerreno);
-            MontarEntradaEAbobada(loteEntrada, pontosLuzTochas);
+            MontarEntradaEAbobada(loteEntrada);
             MontarParedesSalao(loteParedesSalao);
             MontarParedesGaleriaEPenhascos(loteParedesGaleria);
             MontarEstalactitesEEstalagmites(loteFormacoes);
             MontarCristaisEmissivos(loteCristaisA, loteCristaisB);
             MontarCogumelosDecorativos(loteCogumelos);
-            MontarPuzzleBraseiros(lotePuzzleBraseiros, malhaHaloTocha, matHaloTocha);
+            MontarPuzzleBraseiros(lotePuzzleBraseiros);
             MontarPuzzleEngrenagens(lotePuzzleEngrenagens);
             MontarChavesEColecionaveis(loteChavesColecionaveis, matBrilho);
             MontarRecursos(loteRecursos);
 
-            // M1-07: assa luz quente âmbar com queda suave (4,3 m) na cor de vértice das rochas, pórtico e chão perto de cada tocha.
-            int malhasIluminadas = AssarLuzQuenteTochasNaCena(raiz, pontosLuzTochas);
+            // Bloco A: ponto de foto "de dentro" na raiz da ilha (altura de jogador, enquadrando entrada da mina + tochas + props).
+            CriarPontoFotoDentro(raiz);
 
-            // M5-01: combina malhas estáticas não-interativas (já com luz quente assada) por setor 40×40 m e material
-            // (detalhes na camada 8 sem sombra; tochas, halos, puzzles e coletáveis permanecem separados).
-            CombinadorIlha.CombinarIlha(raizObj, PastaModelosCombinados, "Caverna", tamanhoSetor: 40f);
+            // Bloco A (contrato seção 2): aquece as pedras vizinhas das tochas acesas ANTES do CombinadorIlha.
+            MontarTochas.AquecerVizinhos(raiz);
+
+            // M5-01: combina malhas estáticas não-interativas por setor 40×40 m e material
+            // (detalhes na camada 8 sem sombra com LOD 60 m; tochas, halos, puzzles e coletáveis permanecem separados).
+            CombinadorIlha.CombinarIlha(raizObj, PastaModelosCombinados, "Caverna", tamanhoSetor: 40f, usarLodNosDetalhes: true, distanciaLodDetalhes: 60f);
             CombinadorIlha.DesligarSombraEmPropsPequenosFora(raizObj, limiteTamanho: 1.6f);
 
             // Validação: zero Static, zero Light, 1 MeshCollider de terreno (+ MeshCollider próprio do morro) e orçamento ≤ 60.000 triângulos.
@@ -1684,7 +1773,17 @@ namespace Jogo.Ferramentas
             EditorSceneManager.SaveScene(cena, CaminhoCena);
             Debug.Log($"{Marca} Cena salva em {CaminhoCena}: {triangulosTotais} triângulos (limite {LimiteTriangulos}), " +
                       $"{raiz.childCount} lotes, {meshCollidersTerreno} MeshCollider de terreno + {meshCollidersMorro} do morro, " +
-                      $"0 Static, 0 Light, {materiaisToon} materiais Jogo/Toon ({materiaisTotais} no total), {malhasIluminadas} malhas com luz quente assada.");
+                      $"0 Static, 0 Light, {materiaisToon} materiais Jogo/Toon ({materiaisTotais} no total).");
+        }
+
+        private static void CriarPontoFotoDentro(Transform raiz)
+        {
+            var ponto = new GameObject("PontoFotoDentro");
+            ponto.transform.SetParent(raiz, false);
+            Vector3 pos = new Vector3(2.4f, AlturaPisoSalao + 1.65f, -8.4f);
+            Vector3 alvo = new Vector3(-0.3f, AlturaPisoSalao + 1.55f, 1.5f);
+            ponto.transform.localPosition = pos;
+            ponto.transform.localRotation = Quaternion.LookRotation((alvo - pos).normalized, Vector3.up);
         }
 
         private static void MontarTerrenoEEscuridao(Transform pai, Mesh malhaTerreno, Material matTerreno)
@@ -1724,16 +1823,16 @@ namespace Jogo.Ferramentas
             InstanciarPrefab(pai, "AguaFenda", "Agua_FendaPonte", new Vector3(0f, 0.08f, 17.1f), Vector3.zero, 1f);
         }
 
-        private static void MontarEntradaEAbobada(Transform pai, List<Vector3> pontosLuzTochas)
+        private static void MontarEntradaEAbobada(Transform pai)
         {
-            // Boca da caverna virada para o Sul (-Z), encaixada na face Sul do morro rochoso (já sem blocos verdes).
+            // Boca da caverna virada para o Sul (-Z), encaixada na face Sul do morro rochoso (sem placas verdes e sem excesso de azul).
             InstanciarPrefab(pai, "EntradaCaverna", "EntradaCaverna",
                 new Vector3(0f, AlturaPisoSalao - 0.08f, -1.0f), new Vector3(0f, 180f, 0f), 1.0f);
 
-            // Morro rochoso esculpido (10–16 m) + casca interna estanque, com seu próprio MeshCollider.
+            // Morro rochoso esculpido suavizado (10–14 m) + casca interna estanque, com seu próprio MeshCollider.
             InstanciarPrefab(pai, "AbobadaCaverna", "AbobadaCaverna", Vector3.zero, Vector3.zero, 1.0f);
 
-            // M1-07: emoldura a boca da caverna com pórtico de vigas de mina (KayKit) com vão amplo e transitável.
+            // Pórtico de vigas de mina (KayKit Dungeon com paleta original preservada) emoldurando o vão livre.
             InstanciarPrefabEscala(pai, "PorticoMina_KayKit", "PorticoMina_Interno",
                 new Vector3(0f, AlturaPisoSalao - 0.06f, -2.10f), Vector3.zero,
                 new Vector3(1.32f, 1.26f, 1.05f));
@@ -1744,42 +1843,76 @@ namespace Jogo.Ferramentas
                 new Vector3(0f, AlturaPisoSalao + 3.62f, -2.55f), new Vector3(5f, 0f, 0f),
                 new Vector3(2.25f, 1.60f, 0.72f));
 
-            // M1-07: fecha a fresta à esquerda do arco da entrada com rochedos estilizados (Quaternius + KayKit)
-            // e ancora o ombro direito mantendo livre a passagem e a câmera do FotografoIlha em (4, 3.2, -6).
-            InstanciarPrefabEscala(pai, "RochedoQuaternius_1", "RochedoEntrada_Fresta_1",
-                new Vector3(-5.15f, 1.35f, -1.65f), new Vector3(6f, 28f, -8f),
-                new Vector3(1.42f, 1.88f, 1.38f));
-            InstanciarPrefabEscala(pai, "RochedoQuaternius_3", "RochedoEntrada_Fresta_2",
-                new Vector3(-7.05f, 1.50f, -0.35f), new Vector3(-4f, 74f, 5f),
-                new Vector3(1.62f, 2.12f, 1.50f));
-            InstanciarPrefabEscala(pai, "RochedoQuaternius_4", "RochedoEntrada_Fresta_3",
-                new Vector3(-9.35f, 1.20f, -2.25f), new Vector3(4f, 122f, -5f),
-                new Vector3(1.78f, 2.02f, 1.58f));
-            InstanciarPrefabEscala(pai, "RochedoQuaternius_2", "RochedoEntrada_BaseEsq",
-                PosBaseMorro(-5.45f, -3.75f, 0.12f), new Vector3(0f, 152f, 0f),
-                new Vector3(0.82f, 0.74f, 0.82f));
+            // A7: entrada de mina auxiliar (MedievalHexagon building_mine) encostada na encosta direita da boca
+            // (dá referência de escala humana do mar e compõe o pátio sem bloquear a passagem principal).
+            InstanciarPrefab(pai, "EntradaMina_Hex", "EntradaMina_AuxiliarSul",
+                PosBaseMorro(6.15f, -2.15f, 0.24f), new Vector3(0f, 198f, 0f), 0.96f);
+            InstanciarPrefab(pai, "EntradaMina_Hex", "EntradaMina_EncostaLeste",
+                PosBaseMorro(13.6f, 4.4f, 0.42f), new Vector3(0f, 92f, 0f), 0.82f);
+
+            // A1: fecha 100% a fresta superior esquerda do arco da entrada (vista 20) com rochedos ForestNature
+            // em Rocha_Caverna.mat, com bases enterradas 38–42% no terreno.
+            InstanciarRochaEnterrada(pai, "RochedoCaverna_5", "RochedoEntrada_Fresta_1",
+                -5.35f, -1.55f, new Vector3(4f, 26f, -6f), new Vector3(1.24f, 1.48f, 1.22f), 0.36f);
+            InstanciarRochaEnterrada(pai, "RochedoCaverna_1", "RochedoEntrada_Fresta_2",
+                -7.75f, -0.45f, new Vector3(-3f, 78f, 4f), new Vector3(1.34f, 1.54f, 1.28f), 0.38f);
+            InstanciarRochaEnterrada(pai, "RochedoCaverna_2", "RochedoEntrada_Fresta_3",
+                -10.10f, -2.15f, new Vector3(3f, 126f, -4f), new Vector3(1.26f, 1.32f, 1.18f), 0.40f);
+            InstanciarRochaEnterrada(pai, "RochedoCaverna_4", "RochedoEntrada_BaseEsq",
+                -6.15f, -4.15f, new Vector3(0f, 152f, 0f), new Vector3(0.95f, 0.88f, 0.95f), 0.42f);
             InstanciarPrefab(pai, "EntulhoGrande_KayKit", "EntulhoEntrada_Esq",
-                PosBaseMorro(-6.55f, -4.55f, 0.16f), new Vector3(0f, 34f, 0f), 0.58f);
+                PosBaseMorro(-6.85f, -5.05f, 0.22f), new Vector3(0f, 34f, 0f), 0.62f);
 
-            // M1-01: afasta e reduz o ombro direito para liberar totalmente o enquadramento da câmera em (4, 3.2, -6)
-            // e evitar o bloco escuro à direita visto na foto ilha-caverna-20.
-            InstanciarPrefabEscala(pai, "RochedoQuaternius_5", "RochedoEntrada_OmbroDir",
-                new Vector3(7.10f, 1.25f, -0.35f), new Vector3(-4f, -38f, 6f),
-                new Vector3(1.04f, 1.18f, 1.00f));
+            // Ombro direito ancorando a EntradaMina_AuxiliarSul sem bloquear a vista de dentro.
+            InstanciarRochaEnterrada(pai, "RochedoCaverna_3", "RochedoEntrada_OmbroDir",
+                9.35f, -1.15f, new Vector3(-3f, -42f, 5f), new Vector3(1.14f, 1.22f, 1.08f), 0.40f);
             InstanciarPrefab(pai, "EntulhoMedio_KayKit", "EntulhoEntrada_Dir",
-                PosBaseMorro(5.35f, -2.85f, 0.12f), new Vector3(0f, -142f, 0f), 0.58f);
+                PosBaseMorro(4.85f, -3.55f, 0.16f), new Vector3(0f, -142f, 0f), 0.56f);
 
-            // Props de mina (barris e caixotes KayKit) dando referência de escala humana junto à boca.
-            InstanciarPrefab(pai, "BarrilMina_KayKit", "BarrilMina_Esq_1",
-                PosBaseMorro(-4.05f, -4.05f, 0.03f), new Vector3(0f, 22f, 0f), 0.85f);
-            InstanciarPrefab(pai, "CaixoteMina_KayKit", "CaixoteMina_Esq_1",
-                PosBaseMorro(-4.65f, -3.35f, 0.03f), new Vector3(0f, -18f, 0f), 0.78f);
-            InstanciarPrefab(pai, "BarrilMina_KayKit", "BarrilMina_Esq_2",
-                PosBaseMorro(-4.40f, -4.75f, 0.03f), new Vector3(0f, 74f, 0f), 0.74f);
-            InstanciarPrefab(pai, "CaixoteMina_KayKit", "CaixoteMina_Dir_1",
-                PosBaseMorro(3.95f, -2.55f, 0.03f), new Vector3(0f, 14f, 0f), 0.82f);
-            InstanciarPrefab(pai, "BarrilMina_KayKit", "BarrilMina_Dir_1",
-                PosBaseMorro(4.35f, -3.30f, 0.03f), new Vector3(0f, -32f, 0f), 0.78f);
+            // A7: carrinho de mão, caixotes, barris, lenha e sacos no pátio da mina (madeira quente quebrando o cinza).
+            InstanciarPrefab(pai, "CarrinhoMao_Hex", "CarrinhoMao_Entrada",
+                PosBaseMorro(-3.35f, -4.85f, 0.03f), new Vector3(0f, 38f, 0f), 1.00f);
+            InstanciarPrefab(pai, "MadeiraMina_Hex", "MadeiraMina_EntradaDir",
+                PosBaseMorro(4.30f, -4.25f, 0.03f), new Vector3(0f, -26f, 0f), 0.92f);
+            InstanciarPrefab(pai, "CaixotesEmpilhados_KayKit", "CaixotesEntrada_Esq",
+                PosBaseMorro(-4.65f, -3.45f, 0.04f), new Vector3(0f, -16f, 0f), 0.78f);
+            InstanciarPrefab(pai, "BarrilHex_KayKit", "BarrilEntrada_Esq_1",
+                PosBaseMorro(-4.15f, -4.45f, 0.03f), new Vector3(0f, 24f, 0f), 0.92f);
+            InstanciarPrefab(pai, "CaixoteMina_KayKit", "CaixoteEntrada_Dir_1",
+                PosBaseMorro(3.65f, -2.85f, 0.03f), new Vector3(0f, 14f, 0f), 0.84f);
+            InstanciarPrefab(pai, "BarrilMina_KayKit", "BarrilEntrada_Dir_1",
+                PosBaseMorro(4.25f, -3.45f, 0.03f), new Vector3(0f, -32f, 0f), 0.80f);
+            InstanciarDetalhe(pai, "PaleteMina_Hex", "PaleteEntrada_Esq",
+                PosBaseMorro(-2.90f, -3.70f, 0.02f), new Vector3(0f, 12f, 0f), 0.85f);
+            InstanciarDetalhe(pai, "SacoMina_Hex", "SacoEntrada_1",
+                PosBaseMorro(-3.95f, -5.25f, 0.02f), new Vector3(0f, 48f, 0f), 0.95f);
+            InstanciarDetalhe(pai, "SacoMina_Hex", "SacoEntrada_2",
+                PosBaseMorro(3.55f, -3.75f, 0.02f), new Vector3(0f, -40f, 0f), 0.90f);
+
+            // A7: lanternas (penduradas e de chão, sem Point Light) e velas na entrada (camada 8).
+            InstanciarDetalhe(pai, "Lanterna_Pendurada", "LanternaEntrada_Pend_Esq",
+                new Vector3(-1.58f, AlturaPisoSalao + 2.86f, -2.95f), new Vector3(0f, 15f, 0f), 0.92f);
+            InstanciarDetalhe(pai, "Lanterna_Pendurada", "LanternaEntrada_Pend_Dir",
+                new Vector3(1.58f, AlturaPisoSalao + 2.86f, -2.95f), new Vector3(0f, -18f, 0f), 0.92f);
+            InstanciarDetalhe(pai, "Lanterna_Chao", "LanternaEntrada_Chao_Esq",
+                PosBaseMorro(-3.55f, -3.20f, 0.01f), new Vector3(0f, 22f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Lanterna_Chao", "LanternaEntrada_Chao_Dir",
+                PosBaseMorro(4.80f, -2.65f, 0.01f), new Vector3(0f, -35f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Vela_Tripla", "VelaEntrada_Esq",
+                new Vector3(-2.35f, AlturaPisoSalao - 0.02f, -3.10f), new Vector3(0f, 25f, 0f), 1.05f);
+            InstanciarDetalhe(pai, "Vela_Derretida", "VelaEntrada_Dir",
+                new Vector3(2.38f, AlturaPisoSalao - 0.02f, -3.05f), new Vector3(0f, -45f, 0f), 1.05f);
+            float topoCaixoteDir = LimitesLocais(CarregarPrefabCaverna("CaixoteMina_KayKit")).size.y * 0.84f - 0.04f;
+            InstanciarDetalhe(pai, "Vela_Simples", "VelaEntrada_Caixote",
+                PosBaseMorro(3.65f, -2.85f, -topoCaixoteDir), new Vector3(0f, 10f, 0f), 1.00f);
+
+            // A7: ossos e caveira perto dos barris ("alguém passou antes", camada 8).
+            InstanciarDetalhe(pai, "Caveira_Caverna", "Caveira_Entrada",
+                PosBaseMorro(-4.95f, -4.95f, 0.01f), new Vector3(0f, 128f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Osso_A", "Osso_Entrada_1",
+                PosBaseMorro(-4.60f, -5.35f, 0.01f), new Vector3(0f, 42f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Osso_B", "Osso_Entrada_2",
+                PosBaseMorro(-5.25f, -5.20f, 0.01f), new Vector3(0f, -64f, 0f), 1.00f);
 
             // Guarda-corpos laterais da fenda da ponte (impede o jogador de cair de lado na fenda).
             var limites = new GameObject("Limites_Caverna");
@@ -1787,34 +1920,43 @@ namespace Jogo.Ferramentas
             AdicionarLimite(limites.transform, "Borda_Fenda_Oeste", new Vector3(-4.2f, 2.8f, 17.1f), new Vector3(5.6f, 4.0f, 4.2f));
             AdicionarLimite(limites.transform, "Borda_Fenda_Leste", new Vector3(4.2f, 2.8f, 17.1f), new Vector3(5.6f, 4.0f, 4.2f));
 
-            // 6 Tochas de parede KayKit (com chama emissiva + halo aditivo suave) marcando a entrada, o portão e o mecanismo.
-            (string nome, Vector3 pos, float giroY)[] tochas =
+            // Bloco A (contrato seção 2): Tochas de parede via MontarTochas (acesas + apagadas acendíveis com a tocha da mão).
+            (string nome, Vector3 pos, float giroY, bool acesa)[] tochasParede =
             {
-                ("TochaParede_Entrada_Esq", new Vector3(-2.02f, AlturaPisoSalao + 2.02f, -3.35f), 188f),
-                ("TochaParede_Entrada_Dir", new Vector3(2.02f,  AlturaPisoSalao + 2.02f, -3.35f), 172f),
-                ("TochaParede_Portao_Esq",  new Vector3(-1.85f, AlturaPisoSalao + 2.15f, 10.15f), 180f),
-                ("TochaParede_Portao_Dir",  new Vector3(1.85f,  AlturaPisoSalao + 2.15f, 10.15f), 180f),
-                ("TochaParede_Mecanismo",   new Vector3(-5.80f, AlturaPisoSalao + 2.05f, 13.80f), 90f),
-                ("TochaParede_Tesouro",     new Vector3(0.00f,  AlturaPisoSalao + 2.20f, 22.85f), 180f),
+                ("TochaParede_Entrada_Esq", new Vector3(-2.02f, AlturaPisoSalao + 2.02f, -3.35f), 188f, true),
+                ("TochaParede_Entrada_Dir", new Vector3(2.02f,  AlturaPisoSalao + 2.02f, -3.35f), 172f, true),
+                ("TochaParede_Portao_Esq",  new Vector3(-1.85f, AlturaPisoSalao + 2.15f, 10.15f), 180f, true),
+                ("TochaParede_Portao_Dir",  new Vector3(1.85f,  AlturaPisoSalao + 2.15f, 10.15f), 180f, false),
+                ("TochaParede_Salao_Oeste", new Vector3(-10.45f, AlturaPisoSalao + 2.05f, 5.20f), 92f,  false),
+                ("TochaParede_Salao_Leste", new Vector3(10.45f,  AlturaPisoSalao + 2.05f, 5.40f), -92f, false),
+                ("TochaParede_Mecanismo",   new Vector3(-5.80f, AlturaPisoSalao + 2.05f, 13.80f), 90f,  true),
+                ("TochaParede_Galeria_Dir", new Vector3(5.65f,  AlturaPisoSalao + 2.05f, 13.60f), -90f, false),
+                ("TochaParede_Tesouro",     new Vector3(0.00f,  AlturaPisoSalao + 2.20f, 22.85f), 180f, true),
             };
-            const float escalaTocha = 1.05f;
-            for (int i = 0; i < tochas.Length; i++)
+            for (int i = 0; i < tochasParede.Length; i++)
             {
-                Quaternion rot = Quaternion.Euler(0f, tochas[i].giroY, 0f);
-                GameObject tochaObj = InstanciarPrefab(pai, "TochaParede", tochas[i].nome,
-                    tochas[i].pos, new Vector3(0f, tochas[i].giroY, 0f), escalaTocha);
+                var t = tochasParede[i];
+                MontarTochas.InstanciarTochaParede(pai, t.pos, Quaternion.Euler(0f, t.giroY, 0f), t.acesa, t.nome);
+            }
 
-                var halo = tochaObj.GetComponentInChildren<HaloTochaBillboard>(true);
-                if (halo != null)
-                {
-                    var soHalo = new SerializedObject(halo);
-                    soHalo.FindProperty("fase").floatValue = i * 1.37f;
-                    soHalo.ApplyModifiedPropertiesWithoutUndo();
-                }
-
-                // Registra a posição exata da chama no espaço local da ilha para assar a luz âmbar nas rochas e no chão.
-                Vector3 posChamaLocalIlha = tochas[i].pos + rot * (OffsetLocalChamaTochaKayKit * escalaTocha);
-                pontosLuzTochas.Add(posChamaLocalIlha);
+            // Bloco A: tochas queimadas (torch_burnt) largadas no chão ("alguém passou antes"), na camada 8 sem sombra.
+            (string nome, float x, float z, float giroY)[] tochasChao =
+            {
+                ("TochaApagadaChao_Entrada",  -2.25f, -4.60f,  34f),
+                ("TochaApagadaChao_Boca",      1.85f,  0.95f, 148f),
+                ("TochaApagadaChao_Poca",     -2.85f,  3.85f, -52f),
+                ("TochaApagadaChao_Oeste",    -8.80f,  6.20f,  76f),
+                ("TochaApagadaChao_Leste",     8.55f,  5.40f, 212f),
+                ("TochaApagadaChao_Galeria",   2.65f, 12.60f, -18f),
+                ("TochaApagadaChao_Tesouro",  -2.10f, 20.80f, 115f),
+            };
+            for (int i = 0; i < tochasChao.Length; i++)
+            {
+                var tc = tochasChao[i];
+                Vector3 posChao = PosBaseMorro(tc.x, tc.z, 0.00f);
+                GameObject objChao = MontarTochas.InstanciarTochaApagadaChao(
+                    pai, posChao, Quaternion.Euler(0f, tc.giroY, 0f), tc.nome);
+                if (objChao != null) ConfigurarObjetoComoDetalhe(objChao);
             }
         }
 
@@ -1829,28 +1971,28 @@ namespace Jogo.Ferramentas
 
         private static void MontarParedesSalao(Transform pai)
         {
-            // Blocos orgânicos RochaCaverna_A/B/C revestindo o interior do Salão Principal e Alcovas.
+            // Rochas ForestNature (Rocha_Caverna.mat) revestindo o interior do Salão Principal e Alcovas, com bases enterradas.
             (string modelo, Vector3 pos, float giro, float escala)[] rochas =
             {
                 // Parede sul interna (flanqueando a entrada por dentro)
-                ("RochaCaverna_A", new Vector3(-5.2f, 1.50f, 0.2f), 15f, 1.15f),
-                ("RochaCaverna_B", new Vector3(-9.6f, 1.45f, 1.4f), 52f, 1.10f),
-                ("RochaCaverna_A", new Vector3(5.2f, 1.50f, 0.2f), -18f, 1.15f),
-                ("RochaCaverna_B", new Vector3(9.6f, 1.45f, 1.4f), -50f, 1.10f),
+                ("RochaCaverna_A", new Vector3(-5.2f, 1.15f, 0.2f), 15f, 1.18f),
+                ("RochaCaverna_B", new Vector3(-9.6f, 1.10f, 1.4f), 52f, 1.15f),
+                ("RochaCaverna_A", new Vector3(5.2f, 1.15f, 0.2f), -18f, 1.18f),
+                ("RochaCaverna_B", new Vector3(9.6f, 1.10f, 1.4f), -50f, 1.15f),
 
                 // Alcova Oeste (parede externa da alcova dos cristais lilás)
-                ("RochaCaverna_B", new Vector3(-12.6f, 1.45f, 4.6f), 85f, 1.15f),
-                ("RochaCaverna_A", new Vector3(-12.8f, 1.45f, 8.2f), 102f, 1.15f),
-                ("RochaCaverna_C", new Vector3(-9.6f, 1.50f, 10.4f), 155f, 1.10f),
+                ("RochaCaverna_B", new Vector3(-12.6f, 1.10f, 4.6f), 85f, 1.20f),
+                ("RochaCaverna_A", new Vector3(-12.8f, 1.10f, 8.2f), 102f, 1.20f),
+                ("RochaCaverna_C", new Vector3(-9.6f, 1.15f, 10.4f), 155f, 1.15f),
 
                 // Alcova Leste (parede da alcova dos cogumelos e cobre)
-                ("RochaCaverna_B", new Vector3(12.6f, 1.45f, 4.6f), -82f, 1.15f),
-                ("RochaCaverna_A", new Vector3(12.8f, 1.45f, 8.2f), -98f, 1.15f),
-                ("RochaCaverna_C", new Vector3(9.6f, 1.50f, 10.4f), -155f, 1.10f),
+                ("RochaCaverna_B", new Vector3(12.6f, 1.10f, 4.6f), -82f, 1.20f),
+                ("RochaCaverna_A", new Vector3(12.8f, 1.10f, 8.2f), -98f, 1.20f),
+                ("RochaCaverna_C", new Vector3(9.6f, 1.15f, 10.4f), -155f, 1.15f),
 
                 // Paredes divisórias encostadas na moldura do Portão
-                ("RochaCaverna_B", new Vector3(-4.6f, 1.50f, 10.5f), 174f, 1.18f),
-                ("RochaCaverna_B", new Vector3(4.6f, 1.50f, 10.5f), 186f, 1.18f),
+                ("RochaCaverna_B", new Vector3(-4.6f, 1.15f, 10.5f), 174f, 1.22f),
+                ("RochaCaverna_B", new Vector3(4.6f, 1.15f, 10.5f), 186f, 1.22f),
             };
 
             for (int i = 0; i < rochas.Length; i++)
@@ -1859,86 +2001,298 @@ namespace Jogo.Ferramentas
                 InstanciarPrefab(pai, r.modelo, $"ParedeSalao_{i + 1}", r.pos, new Vector3(0f, r.giro, 0f), r.escala);
             }
 
-            // M1-01: escoras de madeira e props de mina CC0 dentro do Salão Principal (zero material extra).
+            // A1 + A7: madeira da mina (escoras, tábuas no chão, carrinho de mão, caixotes e barris) quebrando o azul por dentro.
             InstanciarPrefabEscala(pai, "VigaMina_KayKit", "VigaMina_Salao_Oeste",
                 new Vector3(-7.4f, AlturaPisoSalao - 0.04f, 2.4f), new Vector3(0f, 75f, 0f), new Vector3(1.10f, 1.18f, 1.00f));
             InstanciarPrefabEscala(pai, "VigaMina_KayKit", "VigaMina_Salao_Leste",
                 new Vector3(7.4f, AlturaPisoSalao - 0.04f, 2.4f), new Vector3(0f, -75f, 0f), new Vector3(1.10f, 1.18f, 1.00f));
-            InstanciarPrefab(pai, "BarrilMina_KayKit", "BarrilInterno_Salao1",
-                new Vector3(-6.2f, AlturaPisoSalao - 0.02f, 2.0f), new Vector3(0f, 32f, 0f), 0.85f);
-            InstanciarPrefab(pai, "CaixoteMina_KayKit", "CaixoteInterno_Salao1",
-                new Vector3(6.1f, AlturaPisoSalao - 0.02f, 1.9f), new Vector3(0f, -24f, 0f), 0.82f);
+            InstanciarPrefabEscala(pai, "PassarelaMina_KayKit", "TabuasPiso_Entrada",
+                new Vector3(0.0f, AlturaPisoSalao - 0.05f, 0.95f), new Vector3(0f, 3f, 0f), new Vector3(0.88f, 0.35f, 0.72f));
+            InstanciarPrefabEscala(pai, "PassarelaMina_KayKit", "TabuasPiso_Portao",
+                new Vector3(0.0f, AlturaPisoSalao - 0.05f, 8.20f), new Vector3(0f, -4f, 0f), new Vector3(0.86f, 0.35f, 0.72f));
+
+            InstanciarPrefab(pai, "CarrinhoMao_Hex", "CarrinhoMao_Salao",
+                new Vector3(-5.95f, AlturaPisoSalao - 0.02f, 2.75f), new Vector3(0f, 118f, 0f), 0.95f);
+            InstanciarPrefab(pai, "MadeiraMina_Hex", "MadeiraMina_SalaoLeste",
+                new Vector3(6.45f, AlturaPisoSalao - 0.02f, 2.85f), new Vector3(0f, -44f, 0f), 0.92f);
+            InstanciarPrefab(pai, "BarrilHex_KayKit", "BarrilInterno_Salao1",
+                new Vector3(-6.2f, AlturaPisoSalao - 0.02f, 1.8f), new Vector3(0f, 32f, 0f), 0.88f);
+            InstanciarPrefab(pai, "CaixotesEmpilhados_KayKit", "CaixoteInterno_Salao1",
+                new Vector3(6.1f, AlturaPisoSalao - 0.02f, 1.8f), new Vector3(0f, -24f, 0f), 0.78f);
+            InstanciarDetalhe(pai, "PaleteMina_Hex", "PaleteInterno_Salao",
+                new Vector3(4.8f, AlturaPisoSalao - 0.01f, 6.2f), new Vector3(0f, 18f, 0f), 0.88f);
+            InstanciarDetalhe(pai, "SacoMina_Hex", "SacoInterno_Salao1",
+                new Vector3(-5.3f, AlturaPisoSalao - 0.01f, 2.0f), new Vector3(0f, 52f, 0f), 0.92f);
             InstanciarPrefab(pai, "EntulhoMedio_KayKit", "EntulhoInterno_Salao1",
-                new Vector3(-3.8f, AlturaPisoSalao - 0.05f, 9.2f), new Vector3(0f, 40f, 0f), 0.62f);
+                new Vector3(-3.8f, AlturaPisoSalao - 0.10f, 9.2f), new Vector3(0f, 40f, 0f), 0.62f);
             InstanciarPrefab(pai, "EntulhoMedio_KayKit", "EntulhoInterno_Salao2",
-                new Vector3(3.8f, AlturaPisoSalao - 0.05f, 9.2f), new Vector3(0f, -120f, 0f), 0.62f);
+                new Vector3(3.8f, AlturaPisoSalao - 0.10f, 9.2f), new Vector3(0f, -120f, 0f), 0.62f);
+
+            // A7: velas, lanternas (sem luz real) e ossos/caveira dentro do Salão e Alcovas (camada 8).
+            InstanciarDetalhe(pai, "Lanterna_Pendurada", "LanternaSalao_Oeste",
+                new Vector3(-7.05f, AlturaPisoSalao + 2.55f, 2.45f), new Vector3(0f, 75f, 0f), 0.90f);
+            InstanciarDetalhe(pai, "Lanterna_Pendurada", "LanternaSalao_Leste",
+                new Vector3(7.05f, AlturaPisoSalao + 2.55f, 2.45f), new Vector3(0f, -75f, 0f), 0.90f);
+            InstanciarDetalhe(pai, "Lanterna_Chao", "LanternaAlcova_Oeste",
+                new Vector3(-9.4f, AlturaPisoSalao - 0.01f, 5.2f), new Vector3(0f, 40f, 0f), 0.95f);
+            InstanciarDetalhe(pai, "Lanterna_Chao", "LanternaAlcova_Leste",
+                new Vector3(9.1f, AlturaPisoSalao - 0.01f, 5.0f), new Vector3(0f, -30f, 0f), 0.95f);
+
+            InstanciarDetalhe(pai, "Vela_Tripla", "VelaSalao_PocaEsq",
+                new Vector3(-2.15f, AlturaPisoSalao - 0.01f, 2.85f), new Vector3(0f, 18f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Vela_Derretida", "VelaSalao_PocaDir",
+                new Vector3(2.15f, AlturaPisoSalao - 0.01f, 2.90f), new Vector3(0f, -42f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Vela_Simples", "VelaSalao_Braseiro1",
+                new Vector3(-4.55f, AlturaPisoSalao - 0.01f, 3.85f), new Vector3(0f, 65f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Vela_Derretida", "VelaSalao_Braseiro2",
+                new Vector3(4.55f, AlturaPisoSalao - 0.01f, 7.95f), new Vector3(0f, -15f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Vela_Tripla", "VelaSalao_PortaoEsq",
+                new Vector3(-2.40f, AlturaPisoSalao - 0.01f, 9.85f), new Vector3(0f, 32f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Vela_Simples", "VelaSalao_PortaoDir",
+                new Vector3(2.40f, AlturaPisoSalao - 0.01f, 9.85f), new Vector3(0f, -22f, 0f), 1.00f);
+
+            InstanciarDetalhe(pai, "Caveira_Caverna", "Caveira_AlcovaOeste",
+                new Vector3(-9.6f, AlturaPisoSalao - 0.01f, 6.4f), new Vector3(0f, 82f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Osso_A", "Osso_AlcovaOeste_1",
+                new Vector3(-9.2f, AlturaPisoSalao - 0.01f, 6.8f), new Vector3(0f, 24f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Osso_C", "Osso_AlcovaOeste_2",
+                new Vector3(-9.9f, AlturaPisoSalao - 0.01f, 6.0f), new Vector3(0f, -58f, 0f), 1.00f);
         }
 
         private static void MontarParedesGaleriaEPenhascos(Transform pai)
         {
-            // Galeria Norte, paredes da fenda, Câmara do Tesouro e anel de rochas na base do morro
-            // quebrando a silhueta em 360° (mantendo livres a entrada Sul e a câmera do FotografoIlha em (4, 3.2, -6)).
-            (string modelo, Vector3 pos, Vector3 rot, float escala)[] rochas =
+            // 1. Rochas internas da Galeria Norte, margens da fenda e fundo da Câmara do Tesouro (Rocha_Caverna.mat).
+            (string modelo, Vector3 pos, Vector3 rot, float escala)[] rochasInternas =
             {
-                // Galeria Norte, margens da fenda e fundo da Câmara do Tesouro (internas)
-                ("RochaCaverna_A", new Vector3(-6.4f, 1.45f, 13.4f), new Vector3(0f, 86f, 0f), 1.12f),
-                ("RochaCaverna_A", new Vector3(6.4f, 1.45f, 13.4f), new Vector3(0f, -86f, 0f), 1.12f),
-                ("RochaCaverna_B", new Vector3(-3.8f, 0.20f, 17.1f), new Vector3(0f, 92f, 0f), 1.25f),
-                ("RochaCaverna_B", new Vector3(3.8f, 0.20f, 17.1f), new Vector3(0f, -92f, 0f), 1.25f),
-                ("RochaCaverna_A", new Vector3(-5.8f, 1.45f, 21.2f), new Vector3(0f, 115f, 0f), 1.12f),
-                ("RochaCaverna_A", new Vector3(5.8f, 1.45f, 21.2f), new Vector3(0f, -115f, 0f), 1.12f),
-                ("RochaCaverna_B", new Vector3(0.0f, 1.40f, 23.4f), new Vector3(0f, 180f, 0f), 1.32f),
-
-                // Face Sul: rochas abraçando os ombros da encosta Sul (M1-01: removida a duplicata em (6.1, -2.2)
-                // que criava o bloco escuro à direita da câmera 20_ilha_de_dentro!)
-                ("RochaCaverna_A", PosBaseMorro(-9.8f, -3.8f, 0.50f), new Vector3(-3f, 44f, 4f), 1.38f),
-                ("RochaCaverna_C", PosBaseMorro(-14.2f, -1.8f, 0.55f), new Vector3(5f, 68f, -4f), 1.48f),
-                ("RochaCaverna_A", PosBaseMorro(10.6f, -3.2f, 0.50f), new Vector3(-4f, -48f, -4f), 1.36f),
-                ("RochaCaverna_C", PosBaseMorro(14.6f, -1.2f, 0.55f), new Vector3(4f, -72f, 5f), 1.48f),
-
-                // Flanco Oeste (base oeste do morro rochoso)
-                ("RochaCaverna_B", PosBaseMorro(-17.8f, 2.8f, 0.55f), new Vector3(-4f, 84f, 6f), 1.65f),
-                ("RochaCaverna_A", PosBaseMorro(-18.8f, 7.8f, 0.60f), new Vector3(5f, 102f, -5f), 1.72f),
-                ("RochaCaverna_C", PosBaseMorro(-17.2f, 12.8f, 0.55f), new Vector3(-3f, 124f, 4f), 1.60f),
-                ("RochaCaverna_B", PosBaseMorro(-13.4f, 17.6f, 0.55f), new Vector3(4f, 142f, -5f), 1.55f),
-
-                // Flanco Leste (base leste do morro rochoso)
-                ("RochaCaverna_B", PosBaseMorro(17.8f, 3.2f, 0.55f), new Vector3(4f, -86f, -6f), 1.65f),
-                ("RochaCaverna_A", PosBaseMorro(18.6f, 8.2f, 0.60f), new Vector3(-5f, -104f, 5f), 1.72f),
-                ("RochaCaverna_C", PosBaseMorro(17.0f, 13.0f, 0.55f), new Vector3(3f, -126f, -4f), 1.60f),
-                ("RochaCaverna_B", PosBaseMorro(13.2f, 17.8f, 0.55f), new Vector3(-4f, -144f, 5f), 1.55f),
-
-                // Península Norte (base norte do morro e costão da Câmara do Tesouro)
-                ("RochaCaverna_A", PosBaseMorro(-9.8f, 22.0f, 0.55f), new Vector3(3f, 158f, 4f), 1.54f),
-                ("RochaCaverna_A", PosBaseMorro(9.8f, 22.2f, 0.55f), new Vector3(-3f, -158f, -4f), 1.54f),
-                ("RochaCaverna_B", PosBaseMorro(-5.2f, 25.4f, 0.55f), new Vector3(5f, 172f, -5f), 1.50f),
-                ("RochaCaverna_C", PosBaseMorro(5.4f, 25.2f, 0.55f), new Vector3(-4f, -170f, 5f), 1.48f),
-                ("RochaCaverna_B", PosBaseMorro(0.2f, 26.4f, 0.60f), new Vector3(4f, 184f, 3f), 1.58f),
-
-                // Afloramentos baixos na transição da praia Sul / costões laterais
-                ("RochaCaverna_C", PosBaseMorro(-11.8f, -9.8f, 0.35f), new Vector3(0f, 32f, 0f), 1.18f),
-                ("RochaCaverna_C", PosBaseMorro(12.4f, -9.2f, 0.35f), new Vector3(0f, -38f, 0f), 1.16f),
-                ("RochaCaverna_C", PosBaseMorro(-8.4f, -14.6f, 0.30f), new Vector3(0f, 18f, 0f), 0.92f),
-                ("RochaCaverna_C", PosBaseMorro(9.8f, -14.0f, 0.30f), new Vector3(0f, -28f, 0f), 0.90f),
+                ("RochaCaverna_A", new Vector3(-6.4f, 1.10f, 13.4f), new Vector3(0f, 86f, 0f), 1.15f),
+                ("RochaCaverna_A", new Vector3(6.4f, 1.10f, 13.4f), new Vector3(0f, -86f, 0f), 1.15f),
+                ("RochaCaverna_B", new Vector3(-3.8f, -0.10f, 17.1f), new Vector3(0f, 92f, 0f), 1.25f),
+                ("RochaCaverna_B", new Vector3(3.8f, -0.10f, 17.1f), new Vector3(0f, -92f, 0f), 1.25f),
+                ("RochaCaverna_A", new Vector3(-5.8f, 1.10f, 21.2f), new Vector3(0f, 115f, 0f), 1.15f),
+                ("RochaCaverna_A", new Vector3(5.8f, 1.10f, 21.2f), new Vector3(0f, -115f, 0f), 1.15f),
+                ("RochaCaverna_B", new Vector3(0.0f, 1.05f, 23.4f), new Vector3(0f, 180f, 0f), 1.32f),
             };
-
-            for (int i = 0; i < rochas.Length; i++)
+            for (int i = 0; i < rochasInternas.Length; i++)
             {
-                var r = rochas[i];
-                InstanciarPrefab(pai, r.modelo, $"RochaCaverna_{i + 1}", r.pos, r.rot, r.escala);
+                var r = rochasInternas[i];
+                InstanciarPrefab(pai, r.modelo, $"RochaInterna_{i + 1}", r.pos, r.rot, r.escala);
             }
 
-            // M1-01: composição CC0 na Galeria do Mecanismo e na Câmara do Tesouro (baú dourado, caixotes e vigas).
-            InstanciarPrefab(pai, "CaixoteMina_KayKit", "CaixoteGaleria_1",
-                new Vector3(-4.6f, AlturaPisoSalao - 0.02f, 13.8f), new Vector3(0f, 18f, 0f), 0.85f);
-            InstanciarPrefab(pai, "BarrilMina_KayKit", "BarrilGaleria_1",
-                new Vector3(4.2f, AlturaPisoSalao - 0.02f, 14.0f), new Vector3(0f, -40f, 0f), 0.82f);
+            // 2. A1: QUEBRA DO ANEL SIMÉTRICO — paredões atrás (Norte) e nos lados (assimétricos),
+            //    frente Sul 100% aberta em enseada e algumas pedras para dentro da ilha, todas com Rocha_Caverna.mat
+            //    e bases enterradas 38–44% no terreno (nada equilibrado na ponta sobre a areia!).
+            (string modelo, float x, float z, Vector3 rot, Vector3 escala, float afundarFrac)[] paredoesExternos =
+            {
+                // Paredão Norte-Oeste (maciço alto e dramático atrás do morro)
+                ("RochedoCaverna_5", -11.2f, 19.6f, new Vector3(3f, 148f, -4f), new Vector3(1.55f, 1.62f, 1.40f), 0.40f),
+                ("RochedoCaverna_1", -6.4f,  23.6f, new Vector3(-3f, 174f, 4f), new Vector3(1.42f, 1.48f, 1.32f), 0.40f),
+                ("RochedoCaverna_2", -14.8f, 14.8f, new Vector3(4f, 124f, -3f), new Vector3(1.38f, 1.42f, 1.28f), 0.42f),
+                ("RochedoCaverna_3", -1.4f,  25.2f, new Vector3(2f, 190f, 3f),  new Vector3(1.32f, 1.26f, 1.24f), 0.42f),
+
+                // Paredão Norte-Leste (mais baixo e escalonado, quebrando simetria)
+                ("RochedoCaverna_2", 6.2f,  23.2f, new Vector3(-3f, -162f, 3f), new Vector3(1.34f, 1.30f, 1.25f), 0.42f),
+                ("RochedoCaverna_4", 11.4f, 19.4f, new Vector3(3f, -138f, -4f), new Vector3(1.24f, 1.18f, 1.18f), 0.42f),
+                ("RochedoCaverna_3", 14.4f, 14.2f, new Vector3(-2f, -118f, 4f), new Vector3(1.28f, 1.22f, 1.20f), 0.42f),
+
+                // Paredão Flanco Oeste (mais forte, descendo para os contrafortes do morro)
+                ("RochedoCaverna_5", -17.4f, 7.6f,  new Vector3(4f, 96f, -4f),  new Vector3(1.48f, 1.54f, 1.36f), 0.40f),
+                ("RochedoCaverna_1", -16.8f, 2.2f,  new Vector3(-3f, 76f, 4f),  new Vector3(1.36f, 1.32f, 1.26f), 0.42f),
+                ("RochedoCaverna_4", -14.2f, -3.4f, new Vector3(2f, 52f, -3f),  new Vector3(1.16f, 1.05f, 1.12f), 0.44f),
+
+                // Flanco Leste (aberto no sul para o platô verde; maciço concentrado no centro-leste)
+                ("RochedoCaverna_1", 16.8f, 8.8f,  new Vector3(-4f, -96f, 4f), new Vector3(1.44f, 1.46f, 1.34f), 0.40f),
+                ("RochedoCaverna_3", 15.8f, 3.6f,  new Vector3(3f, -72f, -3f), new Vector3(1.18f, 1.08f, 1.14f), 0.44f),
+
+                // Pedras para dentro da ilha (ancoradas nos contrafortes do morro, não em anel na praia)
+                ("RochaCaverna_C",   -11.8f, -6.2f, new Vector3(0f, 36f, 0f),  new Vector3(1.02f, 0.92f, 1.02f), 0.42f),
+                ("RochaCaverna_B",   -13.2f, 4.4f,  new Vector3(2f, 88f, -2f), new Vector3(1.12f, 1.08f, 1.08f), 0.42f),
+                ("RochaCaverna_C",    11.6f, 1.2f,  new Vector3(0f, -58f, 0f), new Vector3(1.06f, 0.96f, 1.04f), 0.42f),
+                ("RochaCaverna_A",    10.4f, -5.0f, new Vector3(0f, -34f, 0f), new Vector3(0.94f, 0.86f, 0.94f), 0.44f),
+            };
+            for (int i = 0; i < paredoesExternos.Length; i++)
+            {
+                var p = paredoesExternos[i];
+                InstanciarRochaEnterrada(pai, p.modelo, $"RochaCaverna_{i + 1}", p.x, p.z, p.rot, p.escala, p.afundarFrac);
+            }
+
+            // 3. A1: Pedrinhas pequenas de detalhe (ForestNature Rock_* em Rocha_Caverna.mat, camada 8, enterradas 42%)
+            (string modelo, float x, float z, float giro, float escala)[] pedrinhas =
+            {
+                ("PedrinhaCaverna_1", -7.8f,  -8.4f,  25f, 1.05f),
+                ("PedrinhaCaverna_2", -10.4f, -9.2f, 118f, 1.15f),
+                ("PedrinhaCaverna_1",  8.6f,  -7.8f, -40f, 0.98f),
+                ("PedrinhaCaverna_2",  12.2f, -6.8f,  72f, 1.12f),
+                ("PedrinhaCaverna_1", -15.4f, -6.4f, 165f, 1.20f),
+                ("PedrinhaCaverna_2",  14.8f, -1.6f, -88f, 1.10f),
+                ("PedrinhaCaverna_1",  17.4f,  6.2f,  44f, 1.25f),
+                ("PedrinhaCaverna_2", -18.2f, 11.2f, 210f, 1.20f),
+                ("PedrinhaCaverna_1", -9.2f,  22.6f, 140f, 1.18f),
+                ("PedrinhaCaverna_2",  3.4f,  25.4f, -25f, 1.15f),
+                ("PedrinhaCaverna_1",  12.8f, 17.6f,  95f, 1.12f),
+                ("PedrinhaCaverna_2", -5.2f,  -7.6f,  15f, 0.85f),
+                ("PedrinhaCaverna_2",  5.4f,  -7.2f, -55f, 0.85f),
+                ("PedrinhaCaverna_1", -13.6f, 17.8f, 185f, 1.15f),
+            };
+            for (int i = 0; i < pedrinhas.Length; i++)
+            {
+                var pd = pedrinhas[i];
+                GameObject obj = InstanciarRochaEnterrada(pai, pd.modelo, $"PedrinhaDetalhe_{i + 1:00}",
+                    pd.x, pd.z, new Vector3(0f, pd.giro, 0f), Vector3.one * pd.escala, 0.42f);
+                ConfigurarObjetoComoDetalhe(obj);
+            }
+
+            // 4. A1: Vegetação externa dando escala humana à ilha (árvores visíveis do mar + arbustos/grama na camada 8 com LOD).
+            MontarVegetacaoExterna(pai);
+
+            // 5. A7: Composição interna na Galeria do Mecanismo e Câmara do Tesouro (vigas, caixotes, barris, velas, lanternas, ossos).
+            InstanciarPrefabEscala(pai, "VigaMina_KayKit", "VigaMina_Galeria_Oeste",
+                new Vector3(-5.45f, AlturaPisoSalao - 0.04f, 12.6f), new Vector3(0f, 88f, 0f), new Vector3(1.02f, 1.12f, 0.95f));
+            InstanciarPrefabEscala(pai, "VigaMina_KayKit", "VigaMina_Galeria_Leste",
+                new Vector3(5.45f, AlturaPisoSalao - 0.04f, 12.6f), new Vector3(0f, -88f, 0f), new Vector3(1.02f, 1.12f, 0.95f));
+            InstanciarPrefab(pai, "CaixotesEmpilhados_KayKit", "CaixoteGaleria_1",
+                new Vector3(-4.6f, AlturaPisoSalao - 0.02f, 13.8f), new Vector3(0f, 18f, 0f), 0.82f);
+            InstanciarPrefab(pai, "BarrilHex_KayKit", "BarrilGaleria_1",
+                new Vector3(4.2f, AlturaPisoSalao - 0.02f, 14.0f), new Vector3(0f, -40f, 0f), 0.88f);
+            InstanciarDetalhe(pai, "SacoMina_Hex", "SacoGaleria_1",
+                new Vector3(-3.8f, AlturaPisoSalao - 0.01f, 14.3f), new Vector3(0f, 64f, 0f), 0.90f);
+            InstanciarDetalhe(pai, "Lanterna_Chao", "LanternaGaleria_Mecanismo",
+                new Vector3(-1.35f, AlturaPisoSalao - 0.01f, 13.55f), new Vector3(0f, 22f, 0f), 0.95f);
+            InstanciarDetalhe(pai, "Vela_Tripla", "VelaGaleria_1",
+                new Vector3(3.45f, AlturaPisoSalao - 0.01f, 14.55f), new Vector3(0f, -20f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Vela_Derretida", "VelaGaleria_2",
+                new Vector3(-3.20f, AlturaPisoSalao - 0.01f, 14.70f), new Vector3(0f, 50f, 0f), 1.00f);
+
+            // Câmara do Tesouro (além da ponte levadiça)
             InstanciarPrefab(pai, "BauOuro_KayKit", "BauTesouro_Decor",
                 new Vector3(0.0f, AlturaPisoSalao - 0.02f, 22.35f), new Vector3(0f, 180f, 0f), 0.92f);
             InstanciarPrefab(pai, "BarrilMina_KayKit", "BarrilTesouro_1",
-                new Vector3(-2.6f, AlturaPisoSalao - 0.02f, 21.8f), new Vector3(0f, 35f, 0f), 0.80f);
+                new Vector3(-2.6f, AlturaPisoSalao - 0.02f, 21.8f), new Vector3(0f, 35f, 0f), 0.82f);
             InstanciarPrefab(pai, "CaixoteMina_KayKit", "CaixoteTesouro_1",
-                new Vector3(2.6f, AlturaPisoSalao - 0.02f, 21.8f), new Vector3(0f, -25f, 0f), 0.80f);
+                new Vector3(2.6f, AlturaPisoSalao - 0.02f, 21.8f), new Vector3(0f, -25f, 0f), 0.82f);
+            InstanciarDetalhe(pai, "Lanterna_Chao", "LanternaTesouro_1",
+                new Vector3(1.45f, AlturaPisoSalao - 0.01f, 22.10f), new Vector3(0f, -15f, 0f), 0.98f);
+            InstanciarDetalhe(pai, "Vela_Tripla", "VelaTesouro_1",
+                new Vector3(-1.45f, AlturaPisoSalao - 0.01f, 22.15f), new Vector3(0f, 28f, 0f), 1.05f);
+            InstanciarDetalhe(pai, "Vela_Simples", "VelaTesouro_2",
+                new Vector3(2.20f, AlturaPisoSalao - 0.01f, 20.60f), new Vector3(0f, -45f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Caveira_Caverna", "Caveira_Tesouro",
+                new Vector3(-3.45f, AlturaPisoSalao - 0.01f, 20.75f), new Vector3(0f, 140f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Osso_A", "Osso_Tesouro_1",
+                new Vector3(-3.10f, AlturaPisoSalao - 0.01f, 20.35f), new Vector3(0f, 18f, 0f), 1.00f);
+            InstanciarDetalhe(pai, "Osso_B", "Osso_Tesouro_2",
+                new Vector3(-3.75f, AlturaPisoSalao - 0.01f, 21.10f), new Vector3(0f, -72f, 0f), 1.00f);
+        }
+
+        private static void MontarVegetacaoExterna(Transform pai)
+        {
+            // 6 árvores nos platôs verdes externos (camada 0 para dar escala humana vista do mar; combinadas pelo CombinadorIlha).
+            (string prefab, float x, float z, float giro, float escala)[] arvores =
+            {
+                ("ArvoreCaverna_1",      11.6f, -8.8f,  24f, 1.04f),
+                ("ArvoreCaverna_2",     -12.8f, -5.8f, 132f, 0.96f),
+                ("ArvoreCaverna_2",      16.4f,  0.8f, -48f, 0.92f),
+                ("ArvoreSecaCaverna_1", -16.2f, -2.8f,  86f, 0.98f),
+                ("ArvoreSecaQuaternius", 14.8f, -5.2f, 210f, 0.94f),
+                ("ArvoreSecaCaverna_1",  13.2f, 17.8f, -125f, 0.90f),
+            };
+            for (int i = 0; i < arvores.Length; i++)
+            {
+                var a = arvores[i];
+                InstanciarPrefab(pai, a.prefab, $"ArvoreExterna_{i + 1:00}",
+                    PosBaseMorro(a.x, a.z, 0.14f), new Vector3(0f, a.giro, 0f), a.escala);
+            }
+
+            // 18 arbustos (Quaternius + ForestNature) em grupos naturais na camada 8 com LOD 60 m (zero sombra).
+            (string prefab, float x, float z, float giro, float escala)[] arbustos =
+            {
+                ("ArbustoForest_1",    -7.4f,  -6.8f,  15f, 1.05f),
+                ("ArbustoQuaternius",  -8.8f,  -7.8f,  95f, 0.95f),
+                ("ArbustoForest_2",   -11.4f,  -8.4f, 175f, 1.10f),
+                ("ArbustoForest_1",     7.8f,  -6.6f, -35f, 1.00f),
+                ("ArbustoQuaternius",   9.6f,  -8.2f,  60f, 1.05f),
+                ("ArbustoForest_2",    12.8f,  -9.6f, 210f, 1.12f),
+                ("ArbustoForest_1",    14.2f,  -3.6f, -80f, 1.15f),
+                ("ArbustoQuaternius",  15.8f,  -1.2f,  42f, 1.00f),
+                ("ArbustoForest_2",    17.2f,   3.4f, 148f, 0.95f),
+                ("ArbustoForest_1",   -14.6f,  -5.4f, 118f, 1.12f),
+                ("ArbustoQuaternius", -16.8f,  -0.6f, -22f, 1.05f),
+                ("ArbustoForest_2",   -18.0f,   5.2f,  74f, 0.98f),
+                ("ArbustoForest_1",   -16.4f,  12.6f, 192f, 1.05f),
+                ("ArbustoQuaternius",  -9.8f,  21.4f, -64f, 1.00f),
+                ("ArbustoForest_2",     4.8f,  24.2f,  28f, 0.95f),
+                ("ArbustoForest_1",    12.6f,  16.4f, 134f, 1.08f),
+                ("ArbustoQuaternius",  15.6f,  11.6f, -110f, 1.02f),
+                ("ArbustoForest_2",   -13.2f,  -9.8f,  52f, 0.92f),
+            };
+            for (int i = 0; i < arbustos.Length; i++)
+            {
+                var ab = arbustos[i];
+                InstanciarDetalhe(pai, ab.prefab, $"ArbustoExterno_{i + 1:00}",
+                    PosBaseMorro(ab.x, ab.z, 0.12f), new Vector3(0f, ab.giro, 0f), ab.escala);
+            }
+
+            // 26 tufos de grama (ForestNature Grass_*) nos trechos verdes e bordas da trilha (camada 8 com LOD 60 m).
+            (string prefab, float x, float z, float giro, float escala)[] gramas =
+            {
+                ("GramaForest_1",  -5.8f,  -8.2f,  12f, 1.00f),
+                ("GramaForest_2",  -6.9f,  -9.5f,  84f, 1.10f),
+                ("GramaForest_1",  -9.4f, -10.8f, 156f, 1.05f),
+                ("GramaForest_2", -12.0f,  -7.4f, 224f, 1.15f),
+                ("GramaForest_1", -14.2f,  -7.8f,  42f, 1.00f),
+                ("GramaForest_2",   5.6f,  -8.0f, -28f, 1.00f),
+                ("GramaForest_1",   7.2f,  -9.2f,  68f, 1.12f),
+                ("GramaForest_2",   9.8f, -10.4f, 138f, 1.08f),
+                ("GramaForest_1",  11.4f,  -6.8f, -72f, 1.05f),
+                ("GramaForest_2",  13.4f,  -7.4f,  18f, 1.15f),
+                ("GramaForest_1",  15.4f,  -6.8f, 192f, 1.00f),
+                ("GramaForest_2",  16.8f,  -2.8f,  54f, 1.10f),
+                ("GramaForest_1",  17.4f,   1.8f, -45f, 1.05f),
+                ("GramaForest_2",  18.0f,   6.4f, 112f, 1.00f),
+                ("GramaForest_1",  16.2f,  12.4f, 240f, 1.08f),
+                ("GramaForest_2",  13.8f,  16.8f,  32f, 1.05f),
+                ("GramaForest_1",   8.6f,  21.4f, -88f, 1.10f),
+                ("GramaForest_2",   1.8f,  25.8f,  76f, 1.00f),
+                ("GramaForest_1",  -4.8f,  24.6f, 162f, 1.05f),
+                ("GramaForest_2", -12.6f,  18.2f, -34f, 1.12f),
+                ("GramaForest_1", -16.8f,  10.2f,  94f, 1.05f),
+                ("GramaForest_2", -17.6f,   3.8f, 206f, 1.00f),
+                ("GramaForest_1", -15.8f,  -1.4f, -18f, 1.10f),
+                ("GramaForest_2",  -4.4f,  -6.4f,  62f, 0.90f),
+                ("GramaForest_1",   4.6f,  -6.2f, -52f, 0.90f),
+                ("GramaForest_2",   8.8f,  -4.2f, 128f, 1.00f),
+            };
+            for (int i = 0; i < gramas.Length; i++)
+            {
+                var g = gramas[i];
+                InstanciarDetalhe(pai, g.prefab, $"GramaExterna_{i + 1:00}",
+                    PosBaseMorro(g.x, g.z, 0.06f), new Vector3(0f, g.giro, 0f), g.escala);
+            }
+        }
+
+        private static GameObject InstanciarRochaEnterrada(Transform pai, string nomePrefab, string nomeObjeto,
+            float x, float z, Vector3 rotEuler, Vector3 escala, float fracaoEnterrada)
+        {
+            GameObject prefab = CarregarPrefabCaverna(nomePrefab);
+            float alturaBase = Mathf.Max(0.8f, LimitesLocais(prefab).size.y);
+            float afundar = alturaBase * escala.y * Mathf.Clamp(fracaoEnterrada, 0.35f, 0.45f);
+            Vector3 pos = new Vector3(x, GerarTerrenoCaverna.Altura(x, z) - afundar, z);
+            return InstanciarPrefabEscala(pai, nomePrefab, nomeObjeto, pos, rotEuler, escala);
+        }
+
+        private static GameObject InstanciarDetalhe(Transform pai, string nomePrefab, string nomeObjeto,
+            Vector3 posLocal, Vector3 rotEuler, float escala)
+        {
+            GameObject obj = InstanciarPrefab(pai, nomePrefab, nomeObjeto, posLocal, rotEuler, escala);
+            ConfigurarObjetoComoDetalhe(obj);
+            return obj;
+        }
+
+        private static void ConfigurarObjetoComoDetalhe(GameObject raiz)
+        {
+            foreach (Transform t in raiz.GetComponentsInChildren<Transform>(true))
+                t.gameObject.layer = RaizIlha.CamadaDetalhe;
+            foreach (MeshRenderer mr in raiz.GetComponentsInChildren<MeshRenderer>(true))
+                mr.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         private static Vector3 PosBaseMorro(float x, float z, float afundar)
@@ -2085,7 +2439,7 @@ namespace Jogo.Ferramentas
 
         // ---------- Puzzle 1: "Braseiros" (Sequência: Ciano -> Âmbar -> Lilás -> Verde => abre Portão + blueprint cartucho) ----------
 
-        private static void MontarPuzzleBraseiros(Transform pai, Mesh malhaHaloTocha, Material matHaloTocha)
+        private static void MontarPuzzleBraseiros(Transform pai)
         {
             var setor = new GameObject("Puzzle_Braseiros");
             setor.transform.SetParent(pai, false);
@@ -2140,14 +2494,12 @@ namespace Jogo.Ferramentas
                 GameObject obj = InstanciarPrefab(setor.transform, "Braseiro", b.nome, b.pos, new Vector3(0f, b.giroY, 0f), 1.0f);
 
                 // Encaixe exato na taça do Braseiro KayKit (pedestal column + taça torch): y = 1.14 m.
-                // O halo aditivo é filho de Chama para acender/apagar automaticamente junto com o GatilhoBraseiro.
+                // A chama de partículas (+ halo) é filha de Chama para acender/apagar junto com o GatilhoBraseiro.
                 GameObject chama = (GameObject)PrefabUtility.InstantiatePrefab(prefabChama, obj.transform);
                 chama.name = "Chama";
                 chama.transform.localPosition = new Vector3(0f, 1.14f, 0f);
                 chama.transform.localRotation = Quaternion.identity;
-                chama.transform.localScale = Vector3.one * 0.95f;
-                CriarObjetoHaloBillboard(chama.transform, "HaloBraseiro", new Vector3(0f, 0.16f, 0f),
-                    tamanho: 1.75f, malhaHaloTocha, matHaloTocha, fase: 2.1f + i * 1.43f);
+                chama.transform.localScale = Vector3.one;
                 chama.SetActive(false);
 
                 // Pedra-cor emissiva no pedestal do braseiro identificando qual cor ele representa (mesmo no escuro!).
@@ -2374,7 +2726,7 @@ namespace Jogo.Ferramentas
             Vector2[] posSalitre =
             {
                 new Vector2(-3.8f, -5.8f),
-                new Vector2(3.8f,  -4.8f),
+                new Vector2(4.6f,  -5.6f),
                 new Vector2(-7.8f, 7.6f),
                 new Vector2(8.0f,  4.4f),
                 new Vector2(0.0f,  19.8f),
@@ -2698,24 +3050,6 @@ namespace Jogo.Ferramentas
 
         // ==================== Materiais ====================
 
-        private static Material ObterMaterialCorDeVertice(Shader shaderToon)
-        {
-            Material mat = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatCorVertice);
-            if (mat == null)
-            {
-                GarantirPasta(Raiz + "/Materiais");
-                mat = new Material(shaderToon) { name = "CorDeVertice" };
-                AssetDatabase.CreateAsset(mat, CaminhoMatCorVertice);
-            }
-            mat.shader = shaderToon;
-            mat.SetTexture("_BaseMap", null);
-            mat.SetColor("_BaseColor", Color.white);
-            mat.SetFloat("_Suavidade", 0.12f);
-            mat.enableInstancing = true;
-            EditorUtility.SetDirty(mat);
-            return mat;
-        }
-
         private static Material ObterMaterialTerreno(Shader shaderToon)
         {
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatTerreno);
@@ -2776,30 +3110,29 @@ namespace Jogo.Ferramentas
         }
 
         /// <summary>
-        /// M1-07: material aditivo suave único compartilhado por todos os billboards de halo das tochas e braseiros.
-        /// Usa URP/Particles/Unlit em modo Additive (sem depender de Point Light nem de bloom, legível no Alto e no Baixo).
+        /// Fallback leve de partícula aditiva suave para ChamaBraseiro caso TochaParede não exponha ParticleSystem.
         /// </summary>
-        private static Material ObterMaterialHaloTocha()
+        private static Material ObterMaterialParticulaBraseiro()
         {
-            Texture2D texHalo = GerarTexturaHaloTocha();
+            Texture2D tex = GerarTexturaParticulaBraseiro();
             Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             if (shader == null)
                 throw new InvalidOperationException($"{Marca} Shader 'Universal Render Pipeline/Particles/Unlit' não encontrado.");
 
-            Material mat = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatHaloTocha);
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(CaminhoMatParticulaBraseiro);
             if (mat == null)
             {
-                mat = new Material(shader) { name = "HaloTochaCaverna" };
-                AssetDatabase.CreateAsset(mat, CaminhoMatHaloTocha);
+                mat = new Material(shader) { name = "ParticulaChamaBraseiro" };
+                AssetDatabase.CreateAsset(mat, CaminhoMatParticulaBraseiro);
             }
             else if (mat.shader != shader)
             {
                 mat.shader = shader;
             }
 
-            mat.SetFloat("_Surface", 1f); // Transparent
-            mat.SetFloat("_Blend", 2f);   // Additive
-            mat.SetFloat("_ColorMode", 0f); // Multiply (BaseColor * BaseMap * VertexColor)
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 2f);
+            mat.SetFloat("_ColorMode", 0f);
             mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             mat.SetFloat("_DstBlend", (float)BlendMode.One);
             mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
@@ -2813,13 +3146,13 @@ namespace Jogo.Ferramentas
             mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
             mat.DisableKeyword("_ALPHAMODULATE_ON");
             mat.renderQueue = (int)RenderQueue.Transparent;
-            mat.SetTexture("_BaseMap", texHalo);
-            mat.SetColor("_BaseColor", new Color(1.00f, 0.62f, 0.22f, 0.56f));
+            mat.SetTexture("_BaseMap", tex);
+            mat.SetColor("_BaseColor", Color.white);
             EditorUtility.SetDirty(mat);
             return mat;
         }
 
-        private static Texture2D GerarTexturaHaloTocha()
+        private static Texture2D GerarTexturaParticulaBraseiro()
         {
             const int tam = 64;
             var pixels = new Color32[tam * tam];
@@ -2834,23 +3167,12 @@ namespace Jogo.Ferramentas
                     float nx = (x + 0.5f) * invMeia - 1f;
                     float r = Mathf.Sqrt(nx * nx + ny * ny);
                     float borda = Mathf.Clamp01(1f - r);
-                    float nucleo = Mathf.Exp(-r * r * 14f) * borda;
-                    float aura = Mathf.Pow(borda, 2.5f);
-                    float alfa = Mathf.Clamp01(nucleo * 0.55f + aura * 0.45f);
-
-                    // Centro amarelo-dourado quente -> aura âmbar-laranja zerando totalmente antes da borda do quad.
-                    float cr = Mathf.Lerp(1.00f, 1.00f, nucleo);
-                    float cg = Mathf.Lerp(0.46f, 0.88f, nucleo);
-                    float cb = Mathf.Lerp(0.10f, 0.48f, nucleo);
-                    pixels[linha + x] = new Color32(
-                        (byte)Mathf.RoundToInt(cr * 255f),
-                        (byte)Mathf.RoundToInt(cg * 255f),
-                        (byte)Mathf.RoundToInt(cb * 255f),
-                        (byte)Mathf.RoundToInt(alfa * 255f));
+                    float alfa = Mathf.Pow(borda, 1.85f);
+                    pixels[linha + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alfa * 255f));
                 }
             }
 
-            string rel = CaminhoTexHaloTocha.Substring("Assets/".Length);
+            string rel = CaminhoTexParticulaBraseiro.Substring("Assets/".Length);
             string disco = Path.Combine(Application.dataPath, rel);
             string dir = Path.GetDirectoryName(disco);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
@@ -2867,10 +3189,10 @@ namespace Jogo.Ferramentas
                 Object.DestroyImmediate(tex);
             }
 
-            AssetDatabase.ImportAsset(CaminhoTexHaloTocha,
+            AssetDatabase.ImportAsset(CaminhoTexParticulaBraseiro,
                 ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
 
-            var imp = AssetImporter.GetAtPath(CaminhoTexHaloTocha) as TextureImporter;
+            var imp = AssetImporter.GetAtPath(CaminhoTexParticulaBraseiro) as TextureImporter;
             if (imp != null)
             {
                 imp.textureType = TextureImporterType.Default;
@@ -2891,37 +3213,13 @@ namespace Jogo.Ferramentas
                 imp.SaveAndReimport();
             }
 
-            Texture2D carregada = AssetDatabase.LoadAssetAtPath<Texture2D>(CaminhoTexHaloTocha);
+            Texture2D carregada = AssetDatabase.LoadAssetAtPath<Texture2D>(CaminhoTexParticulaBraseiro);
             if (carregada == null)
-                throw new InvalidOperationException($"{Marca} Falha ao carregar {CaminhoTexHaloTocha}");
+                throw new InvalidOperationException($"{Marca} Falha ao carregar {CaminhoTexParticulaBraseiro}");
             return carregada;
         }
 
-        private static Mesh ConstruirMalhaHaloTocha()
-        {
-            var malha = new Mesh { name = "HaloTochaCaverna" };
-            malha.vertices = new[]
-            {
-                new Vector3(-0.5f, -0.5f, 0f),
-                new Vector3( 0.5f, -0.5f, 0f),
-                new Vector3( 0.5f,  0.5f, 0f),
-                new Vector3(-0.5f,  0.5f, 0f),
-            };
-            malha.normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
-            malha.uv = new[]
-            {
-                new Vector2(0f, 0f),
-                new Vector2(1f, 0f),
-                new Vector2(1f, 1f),
-                new Vector2(0f, 1f),
-            };
-            malha.colors = new[] { Color.white, Color.white, Color.white, Color.white };
-            malha.triangles = new[] { 0, 2, 1, 0, 3, 2 };
-            malha.RecalculateBounds();
-            return malha;
-        }
-
-        // ==================== M1-07: Limpeza de placas verdes, Rochedos Quaternius e Luz Quente Assada ====================
+        // ==================== Limpeza de placas verdes e Malhas Assadas ====================
 
         /// <summary>
         /// Remove da malha do FBX as sub-peças de musgo verde quadrado (cor verde g > r*1.15 && g > b*1.15),
@@ -3011,22 +3309,15 @@ namespace Jogo.Ferramentas
             novosVerts.Add(verts[idx]);
             novosNorms.Add(temNorms ? norms[idx] : Vector3.up);
             novosUvs.Add(temUvs ? uvs[idx] : Vector2.zero);
-            novasCores.Add(cores[idx]);
+            // A1: neutraliza o excesso de azul da EntradaCaverna para combinar com o morro e Rocha_Caverna.mat.
+            Color cOrig = cores[idx];
+            float lum = cOrig.r * 0.30f + cOrig.g * 0.59f + cOrig.b * 0.11f;
+            novasCores.Add(new Color(
+                Mathf.Lerp(cOrig.r, lum * 1.03f, 0.45f),
+                Mathf.Lerp(cOrig.g, lum * 1.01f, 0.45f),
+                Mathf.Lerp(cOrig.b, lum * 0.96f, 0.55f),
+                1f));
             return novo;
-        }
-
-        /// <summary>
-        /// Lê um FBX de rochedo do Quaternius e aplica cor de vértice cinza-ardósia legível da paleta da Caverna
-        /// (M1-01: clareada para nunca virar bloco preto na entrada nem no perfil Baixo).
-        /// </summary>
-        private static Mesh CriarMalhaRochedoQuaterniusNormalizada(string caminhoFbx, string nomeDestino,
-            float tamanhoAlvo, int semente)
-        {
-            return CriarMalhaAssadaNormalizada(caminhoFbx, nomeDestino, tamanhoAlvo,
-                corSombra: CorLinear(0x44, 0x50, 0x62),
-                corBase: CorLinear(0x6C, 0x7C, 0x90),
-                corLuz: CorLinear(0x96, 0xA6, 0xB8),
-                semente: semente, inverterEmY: false, centralizarXYZ: false);
         }
 
         private static Mesh CriarMalhaAssadaNormalizada(string caminhoFbx, string nomeDestino, float tamanhoAlvo,
@@ -3179,237 +3470,6 @@ namespace Jogo.Ferramentas
             }
         }
 
-        /// <summary>
-        /// M1-07: assa luz quente âmbar com queda suave (4,3 m) na cor de vértice do terreno, abóbada,
-        /// entrada, pórtico de vigas e rochas perto de cada tocha — zero Point Light e zero custo em runtime.
-        /// </summary>
-        private static int AssarLuzQuenteTochasNaCena(Transform raiz, List<Vector3> pontosLuz)
-        {
-            if (pontosLuz == null || pontosLuz.Count == 0) return 0;
-
-            Color luzAmbarLinear = CorLinear(0xFF, 0xB0, 0x48);
-            Color baseTexturaFria = PlayerSettings.colorSpace == ColorSpace.Linear
-                ? new Color(0.76f, 0.78f, 0.84f, 1f).linear
-                : new Color(0.76f, 0.78f, 0.84f, 1f);
-            Color quenteTextura = PlayerSettings.colorSpace == ColorSpace.Linear
-                ? new Color(1.00f, 0.86f, 0.56f, 1f).linear
-                : new Color(1.00f, 0.86f, 0.56f, 1f);
-
-            int malhasModificadas = 0;
-            var contadorPorNome = new Dictionary<string, int>(StringComparer.Ordinal);
-            MeshFilter[] filtros = raiz.GetComponentsInChildren<MeshFilter>(true);
-
-            for (int f = 0; f < filtros.Length; f++)
-            {
-                MeshFilter mf = filtros[f];
-                if (mf == null || mf.sharedMesh == null) continue;
-
-                Transform dono = ObterDonoIluminavel(mf.transform, raiz);
-                if (dono == null) continue;
-
-                var mr = mf.GetComponent<MeshRenderer>();
-                if (mr == null || mr.sharedMaterial == null || mr.sharedMaterial.shader == null) continue;
-                if (mr.sharedMaterial.shader.name != "Jogo/Toon") continue;
-
-                // Calcula AABB no espaço da ilha direto da malha + matriz (100% confiável em batchmode).
-                Bounds limitesIlha = TransformarLimites(mf.sharedMesh.bounds, mf.transform.localToWorldMatrix);
-                if (!EstaNoRaioDeAlgumaTocha(limitesIlha, pontosLuz, RaioLuzTochaAssada + 0.5f))
-                    continue;
-
-                string nomeDono = dono.name;
-                bool ehTerreno = nomeDono == "Terreno_Caverna";
-                bool ehAbobada = nomeDono == "AbobadaCaverna";
-                bool ehTexturizadoKayKit = mr.sharedMaterial.GetTexture("_BaseMap") != null;
-
-                Mesh malhaOrig = mf.sharedMesh;
-                string caminhoAssetOrig = AssetDatabase.GetAssetPath(malhaOrig);
-                var imp = !string.IsNullOrEmpty(caminhoAssetOrig)
-                    ? AssetImporter.GetAtPath(caminhoAssetOrig) as ModelImporter
-                    : null;
-                bool eraLegivel = imp == null || imp.isReadable;
-
-                Vector3[] verts;
-                Vector3[] norms;
-                Vector2[] uvs;
-                Color[] coresOrig;
-                int subMeshCount;
-                int[][] subTris;
-
-                if (imp != null && !eraLegivel)
-                {
-                    imp.isReadable = true;
-                    imp.SaveAndReimport();
-                    malhaOrig = mf.sharedMesh;
-                }
-
-                if (malhaOrig == null) continue;
-
-                try
-                {
-                    verts = malhaOrig.vertices;
-                    norms = malhaOrig.normals;
-                    uvs = malhaOrig.uv;
-                    coresOrig = malhaOrig.colors;
-                    subMeshCount = Math.Max(1, malhaOrig.subMeshCount);
-                    subTris = new int[subMeshCount][];
-                    for (int s = 0; s < subMeshCount; s++)
-                        subTris[s] = malhaOrig.GetTriangles(s);
-                }
-                finally
-                {
-                    if (imp != null && !eraLegivel)
-                    {
-                        imp.isReadable = false;
-                        imp.SaveAndReimport();
-                    }
-                }
-
-                if (verts == null || verts.Length == 0) continue;
-
-                Matrix4x4 localParaIlha = mf.transform.localToWorldMatrix;
-                Matrix4x4 normalParaIlha = localParaIlha.inverse.transpose;
-                bool temNorms = norms != null && norms.Length == verts.Length;
-                bool temCores = coresOrig != null && coresOrig.Length == verts.Length;
-
-                var coresNovas = new Color[verts.Length];
-                bool algumVerticeIluminado = false;
-                float intensidade = ehTerreno ? 0.82f : 0.72f;
-
-                for (int i = 0; i < verts.Length; i++)
-                {
-                    Vector3 pIlha = localParaIlha.MultiplyPoint3x4(verts[i]);
-                    Vector3 nIlha = temNorms
-                        ? normalParaIlha.MultiplyVector(norms[i]).normalized
-                        : Vector3.up;
-
-                    float somaLuz = 0f;
-                    for (int t = 0; t < pontosLuz.Count; t++)
-                    {
-                        Vector3 paraLuz = pontosLuz[t] - pIlha;
-                        float dist = paraLuz.magnitude;
-                        if (dist >= RaioLuzTochaAssada) continue;
-
-                        float frac = 1f - dist / RaioLuzTochaAssada;
-                        float queda = Mathf.Pow(frac, 1.55f);
-                        Vector3 dir = dist > 1e-4f ? paraLuz / dist : Vector3.up;
-                        float ndl = Mathf.Clamp01(Vector3.Dot(nIlha, dir) * 0.65f + 0.35f);
-                        somaLuz += queda * ndl;
-                    }
-
-                    if (ehTexturizadoKayKit)
-                    {
-                        float peso = Mathf.Clamp01(somaLuz * 1.15f);
-                        if (peso > 0.005f) algumVerticeIluminado = true;
-                        Color c = Color.Lerp(baseTexturaFria, quenteTextura, peso);
-                        c.a = 1f;
-                        coresNovas[i] = c;
-                    }
-                    else
-                    {
-                        Color baseCor = temCores ? coresOrig[i] : Color.white;
-                        if (somaLuz > 0.002f)
-                        {
-                            algumVerticeIluminado = true;
-                            float peso = Mathf.Clamp01(somaLuz * intensidade);
-                            float r = Mathf.Clamp01(baseCor.r + luzAmbarLinear.r * peso * 0.92f);
-                            float g = Mathf.Clamp01(baseCor.g + luzAmbarLinear.g * peso * 0.85f);
-                            float b = Mathf.Clamp01(baseCor.b * (1f - peso * 0.45f) + luzAmbarLinear.b * peso * 0.65f);
-                            coresNovas[i] = new Color(r, g, b, 1f);
-                        }
-                        else
-                        {
-                            coresNovas[i] = baseCor;
-                        }
-                    }
-                }
-
-                if (!algumVerticeIluminado) continue;
-
-                if (ehTerreno || ehAbobada)
-                {
-                    // Atualiza diretamente os assets gerados nesta própria montagem (TerrenoCaverna / AbobadaCaverna).
-                    malhaOrig.colors = coresNovas;
-                    EditorUtility.SetDirty(malhaOrig);
-                    malhasModificadas++;
-                }
-                else
-                {
-                    contadorPorNome.TryGetValue(nomeDono, out int subIdx);
-                    contadorPorNome[nomeDono] = subIdx + 1;
-                    string sufixo = subIdx == 0 ? "" : "_" + subIdx;
-
-                    var copia = new Mesh { name = "Iluminada_" + nomeDono + sufixo };
-                    copia.indexFormat = verts.Length > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-                    copia.vertices = verts;
-                    if (temNorms) copia.normals = norms;
-                    if (uvs != null && uvs.Length == verts.Length) copia.uv = uvs;
-                    copia.colors = coresNovas;
-                    copia.subMeshCount = subMeshCount;
-                    for (int s = 0; s < subMeshCount; s++)
-                        copia.SetTriangles(subTris[s], s);
-                    copia.RecalculateBounds();
-
-                    string caminhoAssado = PastaModelosAssados + "/Iluminada_" + nomeDono + sufixo + ".asset";
-                    Mesh assetAssado = SalvarMalhaAssetMultiSubmesh(caminhoAssado, copia);
-                    mf.sharedMesh = assetAssado;
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(mf);
-                    malhasModificadas++;
-                }
-            }
-
-            return malhasModificadas;
-        }
-
-        private static Bounds TransformarLimites(Bounds b, Matrix4x4 m)
-        {
-            Vector3 centro = m.MultiplyPoint3x4(b.center);
-            Vector3 e = new Vector3(
-                Mathf.Abs(m.m00) * b.extents.x + Mathf.Abs(m.m01) * b.extents.y + Mathf.Abs(m.m02) * b.extents.z,
-                Mathf.Abs(m.m10) * b.extents.x + Mathf.Abs(m.m11) * b.extents.y + Mathf.Abs(m.m12) * b.extents.z,
-                Mathf.Abs(m.m20) * b.extents.x + Mathf.Abs(m.m21) * b.extents.y + Mathf.Abs(m.m22) * b.extents.z);
-            return new Bounds(centro, e * 2f);
-        }
-
-        private static Transform ObterDonoIluminavel(Transform t, Transform raiz)
-        {
-            Transform atual = t;
-            while (atual != null && atual.parent != null && atual.parent != raiz)
-            {
-                if (atual.parent.parent == raiz)
-                {
-                    string n = atual.name;
-                    if (n == "Terreno_Caverna"
-                        || n == "AbobadaCaverna"
-                        || n == "EntradaCaverna"
-                        || n == "Portao_Moldura"
-                        || n.StartsWith("PorticoMina_", StringComparison.Ordinal)
-                        || n.StartsWith("CoberturaMina_", StringComparison.Ordinal)
-                        || n.StartsWith("VigaMina_", StringComparison.Ordinal)
-                        || n.StartsWith("RochedoEntrada_", StringComparison.Ordinal)
-                        || n.StartsWith("EntulhoEntrada_", StringComparison.Ordinal)
-                        || n.StartsWith("ParedeSalao_", StringComparison.Ordinal)
-                        || n.StartsWith("RochaCaverna_", StringComparison.Ordinal))
-                    {
-                        return atual;
-                    }
-                    return null;
-                }
-                atual = atual.parent;
-            }
-            return null;
-        }
-
-        private static bool EstaNoRaioDeAlgumaTocha(Bounds limites, List<Vector3> pontosLuz, float raio)
-        {
-            float raioQuad = raio * raio;
-            for (int i = 0; i < pontosLuz.Count; i++)
-            {
-                if (limites.SqrDistance(pontosLuz[i]) <= raioQuad)
-                    return true;
-            }
-            return false;
-        }
-
         private static Mesh SalvarMalhaAssetMultiSubmesh(string caminho, Mesh origem)
         {
             Mesh malha = AssetDatabase.LoadAssetAtPath<Mesh>(caminho);
@@ -3460,23 +3520,6 @@ namespace Jogo.Ferramentas
             return malha;
         }
 
-        /// <summary>Chama facetada em duas línguas com cor de vértice laranja->amarelo para Jogo/Emissivo.</summary>
-        private static Mesh ConstruirMalhaChama()
-        {
-            var c = new ConstrutorMalhaCor("ChamaCaverna");
-            Color baseFogo = CorLinear(0xFF, 0x56, 0x16);
-            Color meioFogo = CorLinear(0xFF, 0xA4, 0x24);
-            Color pontaFogo = CorLinear(0xFF, 0xF2, 0x9C);
-
-            // Língua central alta
-            c.AdicionarPiramide(new Vector3(0f, 0f, 0f), 0.16f, 0.22f, baseFogo, meioFogo, invertida: true);
-            c.AdicionarPiramide(new Vector3(0f, 0.18f, 0f), 0.17f, 0.42f, meioFogo, pontaFogo, invertida: false);
-            // Duas línguas menores laterais dando volume orgânico
-            c.AdicionarPiramide(new Vector3(0.09f, 0.12f, 0.05f), 0.09f, 0.26f, baseFogo, meioFogo, invertida: false);
-            c.AdicionarPiramide(new Vector3(-0.08f, 0.10f, -0.06f), 0.08f, 0.24f, baseFogo, pontaFogo, invertida: false);
-            return c.Finalizar();
-        }
-
         private static Mesh ConstruirMalhaDiscoAgua(string nome, float raio, int lados)
         {
             var c = new ConstrutorMalhaCor(nome);
@@ -3522,18 +3565,6 @@ namespace Jogo.Ferramentas
             var c = new ConstrutorMalhaCor("TracoRomanoCaverna");
             Color cor = CorLinear(0xC8, 0xEC, 0xFA);
             c.AdicionarCaixa(Vector3.zero, new Vector3(0.04f, 0.03f, 0.22f), cor, Vector3.zero);
-            return c.Finalizar();
-        }
-
-        private static Mesh ConstruirMalhaCarvao()
-        {
-            var c = new ConstrutorMalhaCor("CarvaoCaverna");
-            Color esc = CorLinear(0x1E, 0x20, 0x26);
-            Color cinza = CorLinear(0x32, 0x35, 0x3E);
-            Color brasa = CorLinear(0x5A, 0x2B, 0x1D);
-            c.AdicionarCaixa(new Vector3(-0.08f, 0.06f, 0.02f), new Vector3(0.18f, 0.12f, 0.16f), esc, new Vector3(8f, 22f, 6f));
-            c.AdicionarCaixa(new Vector3(0.10f, 0.05f, -0.05f), new Vector3(0.16f, 0.10f, 0.14f), cinza, new Vector3(-6f, -35f, 10f));
-            c.AdicionarCaixa(new Vector3(0.02f, 0.12f, 0.06f), new Vector3(0.13f, 0.09f, 0.13f), brasa, new Vector3(14f, 48f, -8f));
             return c.Finalizar();
         }
 

@@ -47,36 +47,42 @@ namespace Jogo.Ferramentas
         private static readonly Color CorAreiaPraia = CorHex(0xC6, 0xBD, 0xA6);
         private static readonly Color CorAreiaPraiaClara = CorHex(0xD8, 0xD0, 0xBA);
 
-        // Rocha escura perto da água e afloramentos costeiros
-        private static readonly Color CorRochaAguaEscura = CorHex(0x31, 0x3A, 0x45);
-        private static readonly Color CorRochaAguaMedia = CorHex(0x44, 0x4F, 0x5C);
+        // Rocha costeira cinza-ardósia perto da água e afloramentos costeiros (A1: menos azulada)
+        private static readonly Color CorRochaAguaEscura = CorHex(0x36, 0x3B, 0x41);
+        private static readonly Color CorRochaAguaMedia = CorHex(0x4A, 0x51, 0x58);
 
-        // Cascalho perto da entrada da caverna
-        private static readonly Color CorCascalhoClaro = CorHex(0xA4, 0x9C, 0x8D);
-        private static readonly Color CorCascalhoMedio = CorHex(0x7D, 0x79, 0x72);
-        private static readonly Color CorCascalhoEscuro = CorHex(0x5A, 0x5D, 0x62);
+        // Cascalho e terra batida perto da entrada da caverna (A1: aquece o acesso à mina)
+        private static readonly Color CorCascalhoClaro = CorHex(0xAC, 0x9E, 0x89);
+        private static readonly Color CorCascalhoMedio = CorHex(0x84, 0x7A, 0x6C);
+        private static readonly Color CorCascalhoEscuro = CorHex(0x5E, 0x5A, 0x56);
+        private static readonly Color CorTerraMina = CorHex(0x6D, 0x56, 0x3E);
 
-        // Partes altas: rocha cinza-ardósia + manchas de musgo verde-escuro + capim ralo
-        private static readonly Color CorRochaAlta = CorHex(0x58, 0x64, 0x70);
-        private static readonly Color CorRochaAltaLuz = CorHex(0x70, 0x7B, 0x85);
-        private static readonly Color CorRochaAltaSombra = CorHex(0x3B, 0x46, 0x52);
-        private static readonly Color CorMusgoEscuro = CorHex(0x2E, 0x49, 0x30);
-        private static readonly Color CorMusgoMedio = CorHex(0x42, 0x61, 0x3D);
-        private static readonly Color CorCapimRalo = CorHex(0x63, 0x75, 0x44);
-        private static readonly Color CorCapimSeco = CorHex(0x7B, 0x82, 0x52);
+        // Partes altas: rocha cinza-ardósia combinando com Rocha_Caverna + manchas de musgo e capim
+        private static readonly Color CorRochaAlta = CorHex(0x5C, 0x62, 0x6A);
+        private static readonly Color CorRochaAltaLuz = CorHex(0x74, 0x7A, 0x80);
+        private static readonly Color CorRochaAltaSombra = CorHex(0x40, 0x46, 0x4E);
+        private static readonly Color CorMusgoEscuro = CorHex(0x2F, 0x4B, 0x2F);
+        private static readonly Color CorMusgoMedio = CorHex(0x45, 0x65, 0x3C);
+        private static readonly Color CorCapimRalo = CorHex(0x68, 0x7A, 0x44);
+        private static readonly Color CorCapimSeco = CorHex(0x80, 0x85, 0x50);
 
-        // Piso interno da caverna (frio e escuro para destacar cristais e tocha)
-        private static readonly Color CorPisoSalao = CorHex(0x26, 0x31, 0x3E);
-        private static readonly Color CorPisoSalaoEscuro = CorHex(0x1C, 0x24, 0x30);
+        // Piso interno da caverna (A1: quebra o azul-marinho com ardósia neutra, terra úmida de mina e musgo)
+        private static readonly Color CorPisoSalao = CorHex(0x37, 0x34, 0x31);
+        private static readonly Color CorPisoSalaoEscuro = CorHex(0x25, 0x24, 0x25);
+        private static readonly Color CorPisoTerraInterna = CorHex(0x4E, 0x3D, 0x2E);
+        private static readonly Color CorPisoMusgoInterno = CorHex(0x2A, 0x3E, 0x2B);
 
         // ==================== Paleta do Morro Rochoso (sRGB -> Linear) ====================
-        private static readonly Color CorMorroBase = CorHex(0x38, 0x44, 0x52);
-        private static readonly Color CorMorroMeio = CorHex(0x52, 0x61, 0x72);
-        private static readonly Color CorMorroEstrato = CorHex(0x43, 0x50, 0x60);
-        private static readonly Color CorMorroCume = CorHex(0x76, 0x83, 0x90);
-        private static readonly Color CorMorroTopoClaro = CorHex(0x8A, 0x94, 0x9C);
-        private static readonly Color CorInternoParede = CorHex(0x24, 0x2D, 0x3A);
-        private static readonly Color CorInternoTeto = CorHex(0x18, 0x20, 0x2B);
+        // A1: cinza-ardósia natural sem excesso de azul, harmonizado com Rocha_Caverna.mat
+        private static readonly Color CorMorroBase = CorHex(0x3D, 0x43, 0x4B);
+        private static readonly Color CorMorroMeio = CorHex(0x58, 0x60, 0x68);
+        private static readonly Color CorMorroEstrato = CorHex(0x48, 0x4F, 0x56);
+        private static readonly Color CorMorroCume = CorHex(0x76, 0x7D, 0x84);
+        private static readonly Color CorMorroTopoClaro = CorHex(0x8C, 0x91, 0x96);
+        private static readonly Color CorInternoParede = CorHex(0x2D, 0x2F, 0x34);
+        private static readonly Color CorInternoParedeTerra = CorHex(0x3E, 0x33, 0x2A);
+        private static readonly Color CorInternoParedeMusgo = CorHex(0x26, 0x38, 0x29);
+        private static readonly Color CorInternoTeto = CorHex(0x1E, 0x20, 0x25);
 
         // Centro e dimensões do morro rochoso (espaço local da ilha)
         private const float CentroMorroZ = 10.6f;
@@ -412,76 +418,18 @@ namespace Jogo.Ferramentas
         {
             bool converterLinear = PlayerSettings.colorSpace == ColorSpace.Linear;
             int qtdBase = posicoesBase.Length;
-            var mapaCompartilhado = new int[qtdBase];
-            for (int i = 0; i < qtdBase; i++) mapaCompartilhado[i] = -1;
-
-            var listaVertices = new List<Vector3>(qtdBase + 1200);
-            var listaNormais = new List<Vector3>(qtdBase + 1200);
-            var listaCores = new List<Color>(qtdBase + 1200);
-            triangulosFinais = new int[indicesBase.Length];
-
-            for (int i = 0; i < indicesBase.Length; i += 3)
+            // A1: normais suaves em todo o terreno (sem facetas com cara de papel amassado).
+            verticesFinais = new Vector3[qtdBase];
+            normaisFinais = new Vector3[qtdBase];
+            coresFinais = new Color[qtdBase];
+            for (int i = 0; i < qtdBase; i++)
             {
-                int a = indicesBase[i];
-                int b = indicesBase[i + 1];
-                int c = indicesBase[i + 2];
-
-                Vector3 pa = posicoesBase[a];
-                Vector3 pb = posicoesBase[b];
-                Vector3 pc = posicoesBase[c];
-
-                Vector3 nFace = Vector3.Cross(pb - pa, pc - pa);
-                nFace = nFace.sqrMagnitude > 1e-8f ? nFace.normalized : Vector3.up;
-                float alturaMedia = (pa.y + pb.y + pc.y) * (1f / 3f);
-
-                // Praia e piso plano suaves; costões inclinados levemente facetados como pedra.
-                float facetaInclinacao = SuavizarCubica(Mathf.Clamp01((0.90f - nFace.y) / 0.14f))
-                                       * SuavizarCubica(Mathf.Clamp01((alturaMedia - 0.65f) / 0.60f));
-                float pesoFaceta = facetaInclinacao * 0.62f;
-
-                if (pesoFaceta > 0.06f)
-                {
-                    triangulosFinais[i] = AdicionarVerticeTerrenoFacetado(listaVertices, listaNormais, listaCores, pa, normaisSuaves[a], nFace, pesoFaceta, converterLinear);
-                    triangulosFinais[i + 1] = AdicionarVerticeTerrenoFacetado(listaVertices, listaNormais, listaCores, pb, normaisSuaves[b], nFace, pesoFaceta, converterLinear);
-                    triangulosFinais[i + 2] = AdicionarVerticeTerrenoFacetado(listaVertices, listaNormais, listaCores, pc, normaisSuaves[c], nFace, pesoFaceta, converterLinear);
-                }
-                else
-                {
-                    triangulosFinais[i] = ObterOuCriarVerticeTerrenoSuave(a, mapaCompartilhado, listaVertices, listaNormais, listaCores, pa, normaisSuaves[a], converterLinear);
-                    triangulosFinais[i + 1] = ObterOuCriarVerticeTerrenoSuave(b, mapaCompartilhado, listaVertices, listaNormais, listaCores, pb, normaisSuaves[b], converterLinear);
-                    triangulosFinais[i + 2] = ObterOuCriarVerticeTerrenoSuave(c, mapaCompartilhado, listaVertices, listaNormais, listaCores, pc, normaisSuaves[c], converterLinear);
-                }
+                verticesFinais[i] = posicoesBase[i];
+                normaisFinais[i] = normaisSuaves[i];
+                coresFinais[i] = CalcularCorVerticeTerreno(posicoesBase[i], normaisSuaves[i], normaisSuaves[i], converterLinear);
             }
-
-            verticesFinais = listaVertices.ToArray();
-            normaisFinais = listaNormais.ToArray();
-            coresFinais = listaCores.ToArray();
-        }
-
-        private static int ObterOuCriarVerticeTerrenoSuave(int indiceBase, int[] mapa,
-            List<Vector3> vertices, List<Vector3> normais, List<Color> cores,
-            Vector3 posicao, Vector3 normalSuave, bool converterLinear)
-        {
-            int existente = mapa[indiceBase];
-            if (existente >= 0) return existente;
-            int novo = vertices.Count;
-            mapa[indiceBase] = novo;
-            vertices.Add(posicao);
-            normais.Add(normalSuave);
-            cores.Add(CalcularCorVerticeTerreno(posicao, normalSuave, normalSuave, converterLinear));
-            return novo;
-        }
-
-        private static int AdicionarVerticeTerrenoFacetado(
-            List<Vector3> vertices, List<Vector3> normais, List<Color> cores,
-            Vector3 posicao, Vector3 normalSuave, Vector3 normalFace, float pesoFaceta, bool converterLinear)
-        {
-            int novo = vertices.Count;
-            Vector3 normalFinal = Vector3.Lerp(normalSuave, normalFace, pesoFaceta).normalized;
-            vertices.Add(posicao);
-            normais.Add(normalFinal);
-            cores.Add(CalcularCorVerticeTerreno(posicao, normalSuave, normalFinal, converterLinear));
-            return novo;
+            triangulosFinais = new int[indicesBase.Length];
+            System.Array.Copy(indicesBase, triangulosFinais, indicesBase.Length);
         }
 
         private static Color CalcularCorVerticeTerreno(Vector3 pos, Vector3 normalSuave, Vector3 normalFinal, bool converterLinear)
@@ -550,9 +498,9 @@ namespace Jogo.Ferramentas
 
             cor = Color.Lerp(cor, corAlta, pesoAlta);
 
-            // 4. Cascalho perto da entrada e trilha descendo até a praia Sul.
+            // 4. Cascalho e terra batida perto da entrada e trilha descendo até a praia Sul (A1: aquece o acesso).
             float pesoPatio = PesoRetanguloSuave(x, z, -6.2f, 6.2f, -10.8f, 0.4f, 4.4f);
-            float pesoTrilha = PesoRetanguloSuave(x, z, -2.6f, 2.6f, -15.5f, -6.0f, 3.2f) * 0.72f;
+            float pesoTrilha = PesoRetanguloSuave(x, z, -2.8f, 2.8f, -15.5f, -5.0f, 3.4f) * 0.78f;
             float pesoCascalho = Mathf.Clamp01(Mathf.Max(pesoPatio, pesoTrilha)
                                * SuavizarCubica(Mathf.Clamp01((y - 0.42f) / 0.45f)));
             if (pesoCascalho > 0.001f)
@@ -561,16 +509,34 @@ namespace Jogo.Ferramentas
                 Color corCascalho = sinalPedra < 0.5f
                     ? Color.Lerp(CorCascalhoEscuro, CorCascalhoMedio, sinalPedra * 2f)
                     : Color.Lerp(CorCascalhoMedio, CorCascalhoClaro, (sinalPedra - 0.5f) * 2f);
-                cor = Color.Lerp(cor, corCascalho, pesoCascalho * 0.86f);
+                // Miolo da trilha e pátio em frente à mina tem terra batida quente de mineração.
+                float pesoTerraCentro = PesoRetanguloSuave(x, z, -3.4f, 3.4f, -12.0f, 0.2f, 3.2f)
+                                      * (0.45f + 0.55f * ruidoGrande);
+                corCascalho = Color.Lerp(corCascalho, CorTerraMina, pesoTerraCentro * 0.58f);
+                cor = Color.Lerp(cor, corCascalho, pesoCascalho * 0.88f);
             }
 
-            // 5. Interior da caverna (logo depois da boca): piso rochoso frio e escuro.
+            // 5. Interior da caverna (A1): ardósia neutra escura + trilha de terra de mina + musgo úmido (sem azul chapado).
             float dentroSalao = PesoRetanguloSuave(x, z, -13.6f, 13.6f, 0.2f, 11.2f, 1.8f);
             float dentroGaleria = PesoRetanguloSuave(x, z, -7.5f, 7.5f, 10.6f, 23.6f, 1.5f);
             float dentroCaverna = Mathf.Max(dentroSalao, dentroGaleria);
             if (dentroCaverna > 0.001f)
             {
-                Color pisoInterno = Color.Lerp(CorPisoSalaoEscuro, CorPisoSalao, ruidoMedio * 0.7f + ruidoFino * 0.3f);
+                Color pisoInterno = Color.Lerp(CorPisoSalaoEscuro, CorPisoSalao, ruidoMedio * 0.65f + ruidoFino * 0.35f);
+
+                // Trilha central de terra pisada da entrada até o Portão e na galeria do mecanismo.
+                float trilhaMinaSalao = PesoRetanguloSuave(x, z, -2.6f, 2.6f, -0.5f, 10.6f, 2.4f);
+                float trilhaMinaGaleria = PesoRetanguloSuave(x, z, -3.0f, 3.0f, 10.6f, 15.2f, 1.8f);
+                float pesoTerraInt = Mathf.Max(trilhaMinaSalao, trilhaMinaGaleria) * (0.48f + 0.52f * ruidoGrande);
+                pisoInterno = Color.Lerp(pisoInterno, CorPisoTerraInterna, pesoTerraInt * 0.68f);
+
+                // Manchas discretas de musgo úmido nas bordas das alcovas e perto da Poça do Reflexo.
+                float distPoca = Mathf.Sqrt(x * x + (z - 4.5f) * (z - 4.5f));
+                float bordaPoca = SuavizarCubica(Mathf.Clamp01(1f - Mathf.Abs(distPoca - 2.3f) / 1.6f));
+                float pesoMusgoInt = Mathf.Clamp01(
+                    SuavizarCubica(Mathf.Clamp01((ruidoMusgo - 0.52f) / 0.24f)) * 0.55f + bordaPoca * 0.65f);
+                pisoInterno = Color.Lerp(pisoInterno, CorPisoMusgoInterno, pesoMusgoInt * 0.62f);
+
                 cor = Color.Lerp(cor, pisoInterno, dentroCaverna * 0.92f);
             }
 
@@ -603,11 +569,18 @@ namespace Jogo.Ferramentas
             ConstruirCascaExternaMorro(construtor, converterLinear);
             ConstruirCascaInternaEstanque(construtor, converterLinear);
 
+            // A1 (Bloco A): normais suavizadas por ângulo (52°) no morro inteiro, tirando o aspecto de papel
+            // amassado sem mudar posições, triângulos nem colisor; só dobras agudas continuam marcadas.
+            Vector3[] verticesMorro = construtor.Vertices.ToArray();
+            int[] indicesMorro = construtor.Indices.ToArray();
+            Vector3[] normaisMorro = GerarTerrenoIlha.SuavizarNormaisMalhaDesindexada(
+                verticesMorro, indicesMorro, GerarTerrenoIlha.AnguloSuavizacaoTerrenoPadrao);
+
             Mesh malha = SalvarAssetMalha(
                 caminhoAsset,
                 "AbobadaCaverna",
-                construtor.Vertices.ToArray(),
-                construtor.Normais.ToArray(),
+                verticesMorro,
+                normaisMorro,
                 construtor.Uvs.ToArray(),
                 construtor.Cores.ToArray(),
                 construtor.Indices.ToArray());
@@ -623,79 +596,96 @@ namespace Jogo.Ferramentas
             const int aneis = 18;
             float passoAng = (Mathf.PI * 2f) / setores;
 
-            // Vértice do cume central deslocado sobre o salão (pico principal ~14.6 m).
-            Vector3 picoCentral = AvaliarVerticeMorroExterno(0f, -1f, 0f);
+            // A1: vértices compartilhados + normais suavizadas para tirar a cara de papel amassado do morro.
+            int totalVerts = 1 + aneis * setores;
+            var posicoes = new Vector3[totalVerts];
+            posicoes[0] = AvaliarVerticeMorroExterno(0f, -1f, 0f);
 
-            var grade = new Vector3[aneis, setores];
             for (int a = 0; a < aneis; a++)
             {
                 float u = (a + 1) / (float)aneis; // 1/18 até 1.0 (base enterrada em y = -0.65)
+                int baseAnel = 1 + a * setores;
                 for (int s = 0; s < setores; s++)
                 {
                     float ang = s * passoAng;
                     float dirX = Mathf.Cos(ang);
                     float dirZ = Mathf.Sin(ang);
-                    grade[a, s] = AvaliarVerticeMorroExterno(dirX, dirZ, u);
+                    posicoes[baseAnel + s] = AvaliarVerticeMorroExterno(dirX, dirZ, u);
                 }
             }
+
+            var tris = new List<int>(aneis * setores * 6);
 
             // Coroa do topo (triângulos ao redor do pico central)
             for (int s = 0; s < setores; s++)
             {
                 int prox = (s + 1) % setores;
-                AdicionarTrianguloExternoMorro(m, picoCentral, grade[0, prox], grade[0, s], converterLinear);
+                AdicionarIndiceTrianguloExternoMorro(tris, posicoes, 0, 1 + prox, 1 + s);
             }
 
             // Faixas do topo até a saia enterrada
             for (int a = 0; a < aneis - 1; a++)
             {
+                int bAtual = 1 + a * setores;
+                int bProx = 1 + (a + 1) * setores;
                 for (int s = 0; s < setores; s++)
                 {
                     int prox = (s + 1) % setores;
-                    Vector3 i0 = grade[a, s];
-                    Vector3 i1 = grade[a, prox];
-                    Vector3 e0 = grade[a + 1, s];
-                    Vector3 e1 = grade[a + 1, prox];
+                    int i0 = bAtual + s;
+                    int i1 = bAtual + prox;
+                    int e0 = bProx + s;
+                    int e1 = bProx + prox;
 
-                    // Alterna diagonal para evitar listras artificiais e melhorar o aspecto facetado low-poly.
                     bool diagA = ((a + s) & 1) == 0;
                     if (diagA)
                     {
-                        AdicionarTrianguloExternoMorro(m, i0, i1, e0, converterLinear);
-                        AdicionarTrianguloExternoMorro(m, i1, e1, e0, converterLinear);
+                        AdicionarIndiceTrianguloExternoMorro(tris, posicoes, i0, i1, e0);
+                        AdicionarIndiceTrianguloExternoMorro(tris, posicoes, i1, e1, e0);
                     }
                     else
                     {
-                        AdicionarTrianguloExternoMorro(m, i0, i1, e1, converterLinear);
-                        AdicionarTrianguloExternoMorro(m, i0, e1, e0, converterLinear);
+                        AdicionarIndiceTrianguloExternoMorro(tris, posicoes, i0, i1, e1);
+                        AdicionarIndiceTrianguloExternoMorro(tris, posicoes, i0, e1, e0);
                     }
                 }
             }
+
+            int[] indicesArr = tris.ToArray();
+            Vector3[] normaisSuaves = CalcularNormaisSuaves(posicoes, indicesArr);
+            var cores = new Color[totalVerts];
+            for (int i = 0; i < totalVerts; i++)
+                cores[i] = CalcularCorFaceMorroExterno(posicoes[i], normaisSuaves[i], converterLinear);
+
+            m.AdicionarSubMalhaSuave(posicoes, normaisSuaves, cores, indicesArr);
         }
 
-        private static void AdicionarTrianguloExternoMorro(ConstrutorMalhaFacetada m,
-            Vector3 a, Vector3 b, Vector3 c, bool converterLinear)
+        private static void AdicionarIndiceTrianguloExternoMorro(List<int> tris, Vector3[] posicoes, int ia, int ib, int ic)
         {
+            Vector3 a = posicoes[ia];
+            Vector3 b = posicoes[ib];
+            Vector3 c = posicoes[ic];
+
             // Descarta apenas os triângulos que cruzam a boca da EntradaCaverna na face Sul.
-            // Como a EntradaCaverna tem pilares maciços até |x| = 4.45 e teto sólido até y = 7.45,
-            // toda borda desse recorte fica 100% embutida na rocha da EntradaCaverna (zero fendas).
             if (CruzaAberturaEntrada(a, b, c)) return;
 
             // Garante orientação voltada para FORA/CIMA do morro (winding consistente sem faces invertidas).
             Vector3 centro = (a + b + c) * (1f / 3f);
             Vector3 refFora = new Vector3(centro.x, Mathf.Max(2.0f, centro.y) + 4.0f, centro.z - CentroMorroZ);
             Vector3 n = Vector3.Cross(b - a, c - a);
+            if (n.sqrMagnitude < 1e-8f) return;
+
             if (Vector3.Dot(n, refFora) < 0f)
             {
-                Vector3 tmp = b;
-                b = c;
-                c = tmp;
-                n = -n;
+                tris.Add(ia);
+                tris.Add(ic);
+                tris.Add(ib);
             }
-
-            Vector3 normalFace = n.sqrMagnitude > 1e-8f ? n.normalized : Vector3.up;
-            Color corFace = CalcularCorFaceMorroExterno(centro, normalFace, converterLinear);
-            m.AdicionarTriangulo(a, b, c, normalFace, corFace);
+            else
+            {
+                tris.Add(ia);
+                tris.Add(ib);
+                tris.Add(ic);
+            }
         }
 
         private static bool CruzaAberturaEntrada(Vector3 a, Vector3 b, Vector3 c)
@@ -769,35 +759,35 @@ namespace Jogo.Ferramentas
             float mascaraInterna = Mathf.Sin(u * Mathf.PI); // 0 no ápice e na base, 1 na encosta
             float mascaraEntrada = 1f - PesoRetanguloSuave(x, z, -3.2f, 3.2f, -2.8f, 0.8f, 2.4f);
 
-            // Perfil vertical com 2 picos assimétricos + contrafortes laterais (altura 10–15.5 m).
-            float perfilBase = 1f - SuavizarCubica(Mathf.Pow(u, 1.42f));
+            // Perfil vertical com 2 picos assimétricos + contrafortes laterais (A1: ombros cheios, menos cara de cone).
+            float perfilBase = 1f - SuavizarCubica(Mathf.Pow(u, 1.56f));
 
-            // Pico principal sobre o Salão (deslocado a Oeste-Sul para silhueta natural, ~14.8 m)
-            float hPicoSul = 14.4f * Gaussiana2D(x + 2.2f, z - 7.6f, 13.5f, 10.5f);
-            // Pico secundário sobre a Galeria Norte (deslocado a Leste, ~12.4 m)
-            float hPicoNorte = 12.2f * Gaussiana2D(x - 1.8f, z - 17.8f, 10.2f, 9.2f);
+            // Pico principal sobre o Salão (deslocado a Oeste-Sul para silhueta natural, ~13.8 m)
+            float hPicoSul = 13.8f * Gaussiana2D(x + 2.6f, z - 7.4f, 14.2f, 11.2f);
+            // Pico secundário sobre a Galeria Norte (deslocado a Leste, ~12.0 m)
+            float hPicoNorte = 12.0f * Gaussiana2D(x - 2.4f, z - 17.6f, 10.8f, 9.6f);
             // Contraforte Oeste (~10.8 m) e Contraforte Leste (~10.2 m)
-            float hOmbroOeste = 10.6f * Gaussiana2D(x + 11.4f, z - 5.2f, 8.2f, 7.6f);
-            float hOmbroLeste = 10.0f * Gaussiana2D(x - 11.2f, z - 4.4f, 8.2f, 7.4f);
+            float hOmbroOeste = 10.8f * Gaussiana2D(x + 11.4f, z - 5.2f, 8.8f, 8.0f);
+            float hOmbroLeste = 10.2f * Gaussiana2D(x - 11.2f, z - 4.4f, 8.8f, 7.8f);
 
             float hMassa = Mathf.Max(Mathf.Max(hPicoSul, hPicoNorte), Mathf.Max(hOmbroOeste, hOmbroLeste));
-            // Mistura a massa dos picos com uma base firme de 11.2 m para o morro ter corpo contínuo.
-            float hBruta = Mathf.Lerp(10.8f, hMassa, 0.72f) * perfilBase;
-            // Sobe a ponta dos picos acima da base para criar cristas esculpidas marcantes (12–15.6 m).
-            hBruta += Mathf.Max(0f, hMassa - 10.2f) * 0.58f * Mathf.Clamp01(1.15f - u);
+            // Mistura a massa dos picos com uma base firme de 11.0 m para o morro ter corpo contínuo.
+            float hBruta = Mathf.Lerp(11.0f, hMassa, 0.72f) * perfilBase;
+            // Sobe suavemente a crista sem criar ponta cônica dura.
+            hBruta += Mathf.Max(0f, hMassa - 10.2f) * 0.36f * Mathf.Clamp01(1.12f - u);
 
-            // Ruído multi-oitava dando irregularidade e saliências rochosas (sem cara de cone ou caixa).
-            float ruidoGrande = (Perlin2D(x * 0.09f + 7.4f, z * 0.09f + 13.8f, SementeMorro + 37u) - 0.5f) * 2.40f;
-            float ruidoMedio = (Perlin2D(x * 0.22f + 23.1f, z * 0.22f + 5.7f, SementeMorro + 109u) - 0.5f) * 0.95f;
+            // Ruído suave multi-oitava (A1: relevo orgânico de rocha sem aspecto de papel amassado).
+            float ruidoGrande = (Perlin2D(x * 0.085f + 7.4f, z * 0.085f + 13.8f, SementeMorro + 37u) - 0.5f) * 1.80f;
+            float ruidoMedio = (Perlin2D(x * 0.19f + 23.1f, z * 0.19f + 5.7f, SementeMorro + 109u) - 0.5f) * 0.42f;
             float h = hBruta + (ruidoGrande + ruidoMedio) * (0.35f + 0.65f * mascaraInterna) * (1f - u * 0.75f);
 
-            // Degraus / estratos rochosos horizontais irregulares (marca registrada de rocha esculpida low-poly).
-            float faseEstrato = h * 0.88f + (Perlin2D(x * 0.12f + 41.0f, z * 0.12f + 19.0f, SementeMorro + 211u) - 0.5f) * 2.4f;
+            // Estratos rochosos horizontais sutis.
+            float faseEstrato = h * 0.82f + (Perlin2D(x * 0.11f + 41.0f, z * 0.11f + 19.0f, SementeMorro + 211u) - 0.5f) * 2.2f;
             float ondaEstrato = Mathf.Sin(faseEstrato);
-            h += ondaEstrato * 0.44f * mascaraInterna * mascaraEntrada;
+            h += ondaEstrato * 0.24f * mascaraInterna * mascaraEntrada;
 
-            // Saliências radiais acompanhando os estratos (cria ressaltos e encostas quebradas).
-            float deslRadial = (ondaEstrato * 0.58f + ruidoMedio * 0.65f) * mascaraInterna * mascaraEntrada;
+            // Saliências radiais contidas acompanhando os estratos.
+            float deslRadial = (ondaEstrato * 0.34f + ruidoMedio * 0.36f) * mascaraInterna * mascaraEntrada;
             x += dirX * deslRadial;
             z += dirZ * deslRadial;
 
@@ -881,21 +871,21 @@ namespace Jogo.Ferramentas
             cor = Color.Lerp(cor, CorMorroEstrato, faixaEstrato * 0.34f);
 
             // Manchas de musgo verde-escuro e capim ralo nos platôs/degraus voltados para cima.
-            if (normal.y > 0.58f && pos.y > 1.8f)
+            if (normal.y > 0.52f && pos.y > 1.6f)
             {
-                float plano = SuavizarCubica(Mathf.Clamp01((normal.y - 0.58f) / 0.26f));
-                float pesoMusgo = SuavizarCubica(Mathf.Clamp01((ruidoMusgo - 0.36f) / 0.28f)) * plano;
+                float plano = SuavizarCubica(Mathf.Clamp01((normal.y - 0.52f) / 0.28f));
+                float pesoMusgo = SuavizarCubica(Mathf.Clamp01((ruidoMusgo - 0.34f) / 0.28f)) * plano;
                 Color tomMusgo = Color.Lerp(CorMusgoEscuro, CorMusgoMedio, ruidoEstrato);
-                cor = Color.Lerp(cor, tomMusgo, pesoMusgo * 0.82f);
+                cor = Color.Lerp(cor, tomMusgo, pesoMusgo * 0.84f);
 
-                float pesoCapim = SuavizarCubica(Mathf.Clamp01((ruidoCapim - 0.54f) / 0.24f)) * plano;
+                float pesoCapim = SuavizarCubica(Mathf.Clamp01((ruidoCapim - 0.52f) / 0.24f)) * plano;
                 Color tomCapim = Color.Lerp(CorCapimRalo, CorCapimSeco, ruidoGrande);
-                cor = Color.Lerp(cor, tomCapim, pesoCapim * 0.62f);
+                cor = Color.Lerp(cor, tomCapim, pesoCapim * 0.64f);
             }
 
-            // Leve variação por faceta para realçar o estilo low-poly esculpido.
-            float varFace = 0.90f + ruidoEstrato * 0.20f;
-            cor = new Color(cor.r * varFace, cor.g * varFace, cor.b * varFace, 1f);
+            // Variação suave contínua de rocha (sem pulo brusco entre triângulos vizinhos).
+            float varSuave = 0.94f + ruidoEstrato * 0.12f;
+            cor = new Color(cor.r * varSuave, cor.g * varSuave, cor.b * varSuave, 1f);
 
             Color finalCor = converterLinear ? cor.linear : cor;
             finalCor.a = 1f;
@@ -995,22 +985,58 @@ namespace Jogo.Ferramentas
                 }
             }
 
+            // A1: túnel interno com vértices compartilhados e normais suaves (tira aspecto de papel amassado por dentro).
+            int cols = segmentosArco + 1;
+            int totalVerts = (passosZ + 1) * cols;
+            var posicoes = new Vector3[totalVerts];
+            for (int iz = 0; iz <= passosZ; iz++)
+                for (int ia = 0; ia <= segmentosArco; ia++)
+                    posicoes[iz * cols + ia] = grade[iz, ia];
+
+            var tris = new List<int>(passosZ * segmentosArco * 6);
             for (int iz = 0; iz < passosZ; iz++)
             {
                 for (int ia = 0; ia < segmentosArco; ia++)
                 {
-                    Vector3 p00 = grade[iz, ia];
-                    Vector3 p10 = grade[iz + 1, ia];
-                    Vector3 p11 = grade[iz + 1, ia + 1];
-                    Vector3 p01 = grade[iz, ia + 1];
+                    int i00 = iz * cols + ia;
+                    int i10 = (iz + 1) * cols + ia;
+                    int i11 = (iz + 1) * cols + (ia + 1);
+                    int i01 = iz * cols + (ia + 1);
 
-                    Vector3 centro = (p00 + p10 + p11 + p01) * 0.25f;
+                    Vector3 centro = (posicoes[i00] + posicoes[i10] + posicoes[i11] + posicoes[i01]) * 0.25f;
                     Vector3 paraDentro = new Vector3(-centro.x, 1.5f - centro.y, 0f);
-                    AdicionarQuadOrientado(m, p00, p10, p11, p01, paraDentro, converterLinear, interno: true);
+                    AdicionarIndiceTrianguloOrientado(tris, posicoes, i00, i10, i11, paraDentro);
+                    AdicionarIndiceTrianguloOrientado(tris, posicoes, i00, i11, i01, paraDentro);
                 }
             }
 
+            int[] indicesArr = tris.ToArray();
+            Vector3[] normaisSuaves = CalcularNormaisSuaves(posicoes, indicesArr);
+            var cores = new Color[totalVerts];
+            for (int i = 0; i < totalVerts; i++)
+                cores[i] = CalcularCorFaceInterna(posicoes[i], converterLinear);
+
+            m.AdicionarSubMalhaSuave(posicoes, normaisSuaves, cores, indicesArr);
             return grade;
+        }
+
+        private static void AdicionarIndiceTrianguloOrientado(List<int> tris, Vector3[] posicoes,
+            int ia, int ib, int ic, Vector3 direcaoNormal)
+        {
+            Vector3 n = Vector3.Cross(posicoes[ib] - posicoes[ia], posicoes[ic] - posicoes[ia]);
+            if (n.sqrMagnitude < 1e-8f) return;
+            if (Vector3.Dot(n, direcaoNormal) < 0f)
+            {
+                tris.Add(ia);
+                tris.Add(ic);
+                tris.Add(ib);
+            }
+            else
+            {
+                tris.Add(ia);
+                tris.Add(ib);
+                tris.Add(ic);
+            }
         }
 
         private static Vector3[] ExtrairAnel(Vector3[,] grade, int iz)
@@ -1135,9 +1161,20 @@ namespace Jogo.Ferramentas
         private static Color CalcularCorFaceInterna(Vector3 pos, bool converterLinear)
         {
             float tTopo = Mathf.Clamp01((pos.y - 1.5f) / 5.5f);
-            float ruido = Perlin2D(pos.x * 0.25f + 6.4f, pos.z * 0.25f + pos.y * 0.2f, SementeMorroCor + 401u);
+            float ruido = Perlin2D(pos.x * 0.22f + 6.4f, pos.z * 0.22f + pos.y * 0.18f, SementeMorroCor + 401u);
+            float ruidoMusgo = Perlin2D(pos.x * 0.16f + 29.2f, pos.z * 0.16f + pos.y * 0.25f, SementeMorroCor + 509u);
+
             Color cor = Color.Lerp(CorInternoParede, CorInternoTeto, tTopo);
-            float var = 0.88f + ruido * 0.24f;
+
+            // A1: quebra o azul interno com veios quentes de terra/argila na base das paredes e musgo úmido.
+            float faixaBaixa = 1f - SuavizarCubica(Mathf.Clamp01((pos.y - 1.4f) / 2.6f));
+            float pesoTerra = faixaBaixa * SuavizarCubica(Mathf.Clamp01((ruido - 0.30f) / 0.42f));
+            cor = Color.Lerp(cor, CorInternoParedeTerra, pesoTerra * 0.65f);
+
+            float pesoMusgo = (0.35f + 0.65f * faixaBaixa) * SuavizarCubica(Mathf.Clamp01((ruidoMusgo - 0.56f) / 0.26f));
+            cor = Color.Lerp(cor, CorInternoParedeMusgo, pesoMusgo * 0.55f);
+
+            float var = 0.90f + ruido * 0.20f;
             cor = new Color(cor.r * var, cor.g * var, cor.b * var, 1f);
             Color finalCor = converterLinear ? cor.linear : cor;
             finalCor.a = 1f;
@@ -1295,6 +1332,30 @@ namespace Jogo.Ferramentas
                 Indices.Add(i);
                 Indices.Add(i + 1);
                 Indices.Add(i + 2);
+            }
+
+            public void AdicionarSubMalhaSuave(Vector3[] posicoes, Vector3[] normais, Color[] cores, int[] indices)
+            {
+                if (indices == null || indices.Length == 0) return;
+                var mapa = new int[posicoes.Length];
+                for (int i = 0; i < mapa.Length; i++) mapa[i] = -1;
+
+                for (int i = 0; i < indices.Length; i++)
+                {
+                    int orig = indices[i];
+                    int dst = mapa[orig];
+                    if (dst < 0)
+                    {
+                        dst = Vertices.Count;
+                        mapa[orig] = dst;
+                        Vector3 p = posicoes[orig];
+                        Vertices.Add(p);
+                        Normais.Add(normais[orig]);
+                        Uvs.Add(new Vector2(p.x * 0.12f, p.z * 0.12f + p.y * 0.12f));
+                        Cores.Add(cores[orig]);
+                    }
+                    Indices.Add(dst);
+                }
             }
         }
     }
