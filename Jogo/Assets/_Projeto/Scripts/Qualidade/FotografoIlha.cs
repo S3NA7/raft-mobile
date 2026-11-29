@@ -109,11 +109,42 @@ namespace Jogo.Qualidade
                 }
                 // Vista de dentro, na clareira (altura de jogador).
                 partida.Estado.horaDoDia = 0.45f;
-                camera.transform.position = centro + new Vector3(4f, 3.2f, -6f);
-                camera.transform.LookAt(centro + new Vector3(0f, 2f, 4f));
+                // Bloco A: a ilha pode trazer um filho vazio "PontoFotoDentro" com o enquadramento certo
+                // (ex.: no Vulcão, a subida e a cratera); sem ele, vale a clareira perto do centro.
+                GameObject pontoDentro = GameObject.Find("PontoFotoDentro");
+                if (pontoDentro != null)
+                {
+                    camera.transform.SetPositionAndRotation(pontoDentro.transform.position, pontoDentro.transform.rotation);
+                }
+                else
+                {
+                    camera.transform.position = centro + new Vector3(4f, 3.2f, -6f);
+                    camera.transform.LookAt(centro + new Vector3(0f, 2f, 4f));
+                }
                 for (int q = 0; q < 4; q++) yield return null;
                 Fotografar(camera, textura, leitura, Path.Combine(pasta, "20_ilha_de_dentro.png"));
                 fotos++;
+
+                // Bloco A (portão): na Caverna, a mesma vista com a tocha da mão (prefab TochaEquipada + LuzTocha,
+                // a única luz de verdade da Caverna), para conferir chama, halo e alcance da luz.
+                if (string.Equals(biomaAlvo, "caverna", StringComparison.OrdinalIgnoreCase))
+                {
+                    GameObject modeloTocha = Resources.Load<GameObject>("Modelos/Tochas/TochaEquipada");
+                    GameObject tocha = modeloTocha != null ? Instantiate(modeloTocha, camera.transform, false) : null;
+                    LuzTocha luz = null;
+                    if (tocha != null)
+                    {
+                        tocha.transform.localPosition = new Vector3(0.32f, -0.36f, 0.62f);
+                        tocha.transform.localRotation = Quaternion.Euler(-12f, -8f, 6f);
+                        if (tocha.GetComponentInChildren<LuzTocha>() == null) luz = camera.gameObject.AddComponent<LuzTocha>();
+                    }
+                    for (int q = 0; q < 12; q++) yield return null; // partículas da chama nascendo
+                    Fotografar(camera, textura, leitura, Path.Combine(pasta, "21_caverna_tocha_na_mao.png"));
+                    fotos++;
+                    if (luz != null) Destroy(luz);
+                    if (tocha != null) Destroy(tocha);
+                    if (modeloTocha == null) Debug.LogWarning("[FotografoIlha] sem Resources/Modelos/Tochas/TochaEquipada: rode MontarTochas.Montar");
+                }
             }
             finally
             {

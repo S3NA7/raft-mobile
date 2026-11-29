@@ -21,6 +21,7 @@ Escreva tudo em **português**: o dono do projeto (Arthur) não entende inglês 
 - **Sem revisão cruzada, com prova obrigatória:** a tarefa só fecha quando o critério de pronto foi provado com a ferramenta indicada, com o número medido anotado no NOTAS.md. Se a prova falhar, a tarefa continua aberta.
 - **Commits:** um por tarefa, com o código (ex.: `M0-01: Ilha Vulcão montada`), e `[x]` no Plano-melhorias.md.
 - **Portões:** parar em cada um e mostrar ao Arthur os prints antes e depois lado a lado e os números medidos. Medições no S24 FE: juntar tudo numa ida só e chamar o Arthur.
+- **Bloco A pós-Portão 1 (29/11/2026, `Pedido-pos-portao-1.md`):** correções visuais A0–A7 (seção 2B do Plano-melhorias.md), com várias janelas do Codex e do Antigravity em paralelo, cada uma com lista fechada de arquivos e um contrato comum. O **Bloco B** virou o **Plano-evolucao.md** (sem código até o Arthur aprovar).
 
 ## Fase anterior: POLIMENTO (decisão do Arthur, 22/11/2026)
 
