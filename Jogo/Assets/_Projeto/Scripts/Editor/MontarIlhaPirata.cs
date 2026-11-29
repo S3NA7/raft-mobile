@@ -1347,7 +1347,8 @@ namespace Jogo.Ferramentas
 
             // M5-01: combina malhas estáticas não-interativas por setor 40×40 m e material (detalhes na camada 8 sem sombra;
             // algas com _ONDULAR, puzzles, diário, baú submerso, colecionáveis e recursos permanecem separados).
-            CombinadorIlha.CombinarIlha(raizObj, PastaModelosCombinados, "Pirata", tamanhoSetor: 40f);
+            // M5-01: no S24 FE a Pirata deu 234 chamadas (meta 220): setores maiores e detalhes só até 60 m.
+            CombinadorIlha.CombinarIlha(raizObj, PastaModelosCombinados, "Pirata", tamanhoSetor: 60f, usarLodNosDetalhes: true, distanciaLodDetalhes: 60f);
             CombinadorIlha.DesligarSombraEmPropsPequenosFora(raizObj, limiteTamanho: 1.6f);
 
             // Validação: zero Static, exatamente 1 MeshCollider (só Terreno_Pirata) e ≤ 60.000 triângulos.

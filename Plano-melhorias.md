@@ -102,28 +102,28 @@
 
 ### M1 — Qualidade Visual das 4 Ilhas, Navios e Legibilidade Mobile
 
-- [ ] **M1-01 — Troca de modelos procedurais feios nas 4 ilhas por pacotes CC0 unificados**
+- [x] **M1-01 — Troca de modelos procedurais feios nas 4 ilhas por pacotes CC0 unificados**
   - **Problema provável / o que olhar:** Modelos gerados por script no Blender (árvores, pedras, ruínas, navio encalhado, baús, minérios, flora) com silhuetas geométricas repetitivas ou proporções desiguais frente à altura da câmera em 1ª pessoa (1,7 m).
   - **Melhoria técnica:** Substituir ativos orgânicos e de cenário pelos pacotes CC0 listados na Seção 4; padronizar pivô na base, escala real, colisores primitivos (Box/Capsule/Sphere, evitando MeshCollider pesado em props) e remapeamento obrigatório para materiais Jogo/Toon com Enable GPU Instancing ligado; registrar licenças no CREDITOS.md.
   - **Critério de pronto (medível):** fotografar-ilha.ps1 -Bioma savana|caverna|pirata|vulcao + comparar-prints.ps1 mostrando salto claro de composição/silhueta; testar.ps1 100% verde; CREDITOS.md atualizado com 100% dos pacotes novos.
   - **Risco para os 60 fps:** Alto se houver muitos materiais distintos ou alta contagem de vértices por prop (mitigar mantendo ≤ 4 materiais por ilha e props < 800 triângulos).
   - **Quem faz e arquivos:** Antigravity — Arte/Fontes/Pacotes/, Editor/ImportarModelos*.cs, Editor/MontarIlhaSavana.cs, MontarIlhaCaverna.cs, MontarIlhaPirata.cs, MontarIlhaVulcao.cs, CREDITOS.md.
 
-- [ ] **M1-02 — Polimento visual dos Navios Piratas Tier 1 e Tier 2**
+- [x] **M1-02 — Polimento visual dos Navios Piratas Tier 1 e Tier 2**
   - **Problema provável / o que olhar:** Casco, mastros, velas, tombadilho e canhões feitos por script podem parecer blocos retos à distância ou no embarque; atiradores do Tier 2 precisam de leitura clara de postura (abaixado vs. exposto).
   - **Melhoria técnica:** Combinar peças do Kenney Pirate Kit já existente no projeto (canhões, velas, mastros, barris, baús, amuradas, prancha) sobre a estrutura do casco, mantendo intactas as caixas de piso do PlataformaNavio e os PontoDeSubida; diferenciar visualmente Tier 1 (vela clara/remendada, 1 mastro) de Tier 2 (velas escuras com emblema, 2 mastros, tombadilho destacado); aplicar material Jogo/Toon unificado.
   - **Critério de pronto (medível):** provar-navio.ps1 -Tier 1 e -Tier 2 passando sem erro de embarque/escorregamento + prints comparativos de aproximação e convés via fotografar.ps1 / comparar-prints.ps1.
   - **Risco para os 60 fps:** Médio (evitar múltiplas luzes ou transparências nas velas; usar recorte alpha-clip se houver vela rasgada).
   - **Quem faz e arquivos:** Antigravity — Editor/MontarNavio.cs, Editor/MontarNavio.Tier2.cs, Modelos/Navio/.
 
-- [ ] **M1-03 — Paleta por bioma, transição de atmosfera, praia/espuma e fallback Médio/Baixo**
+- [x] **M1-03 — Paleta por bioma, transição de atmosfera, praia/espuma e fallback Médio/Baixo**
   - **Problema provável / o que olhar:** Transição brusca de neblina ao se aproximar da ilha; contraste baixo na Caverna ou Vulcão quando o jogo cai para URP Médio/Baixo (sem HDR/bloom/luzes extras); praia sem transição úmida/espuma convincente.
   - **Melhoria técnica:** Calibrar cores lineares (respeitando conversão sRGB→Linear já corrigida no CicloDia) nos BiomaDefinicao (Savana quente dourada, Caverna frio-rochoso, Pirata tropical saturado, Vulcão cinza-âmbar); adicionar tintura de areia molhada perto de y = 0 no terreno das ilhas e calibrar raio de espuma costeira em AguaGlobais; garantir que Jogo/Emissivo, Lava.shader e a tocha global no Jogo/Toon continuem perfeitamente legíveis sem bloom e sem luzes extras nos perfis URP_Medio e URP_Baixo.
   - **Critério de pronto (medível):** fotografar-ilha.ps1 nas 4 ilhas nos perfis Alto e Baixo + medição no S24 FE (gerar-apk.ps1 -EstresseIlha para as 4 ilhas) mantendo GPU ≤ 11,5 ms antes de avançar para o M2.
   - **Risco para os 60 fps:** Baixo a médio (neblina e cores globais são gratuitas; cuidado apenas com instruções de fragmento no Lava.shader).
   - **Quem faz e arquivos:** Claude Code — Scripts/Mundo/BiomaDefinicao.cs, Scripts/Mundo/SistemaIlhas.cs, Scripts/Mundo/CicloDia.cs, Scripts/Mundo/AguaGlobais.cs, Shaders/Lava.shader (revisão de fallback).
 
-- [ ] **M1-04 — Legibilidade de puzzles e colecionáveis à distância + exceção da Camada 8**
+- [x] **M1-04 — Legibilidade de puzzles e colecionáveis à distância + exceção da Camada 8**
   - **Problema provável / o que olhar:** RaizIlha pode jogar peças interativas ≤ 2,5 m na camada 8 (sumindo a 45–60 m nos perfis mais baixos); colecionáveis e gatilhos se misturam com pedras/arbustos em telas pequenas de celular.
   - **Melhoria técnica:** Em RaizIlha, excluir explicitamente da camada 8 qualquer hierarquia contendo Colecionavel, ControladorPuzzle, InteragivelPuzzle ou contêiner de saque; padronizar código visual legível a 30–40 m (base/pedestal contrastante, brilho pulsante leve no Jogo/Emissivo sem depender de bloom, e cor de estado "inativo vs. ativado" distinta para daltonismo — forma + brilho, não só cor).
   - **Critério de pronto (medível):** Novo teste EditMode em testar.ps1 garantindo que 0 objetos de puzzle/colecionável das 4 cenas aditivas estão na camada 8 + prints das 4 ilhas confirmando identificação clara de gatilhos a média distância.
@@ -137,14 +137,14 @@
 >
 > **Pacotes CC0** (além do Kenney Nature Kit e Survival Kit em `Arte/Fontes/Pacotes`): KayKit Dungeon Remastered, KayKit Resource Bits, Quaternius Ultimate Stylized Nature Pack. Confirmar CC0 na página e registrar no CREDITOS.md; se o itch.io não deixar baixar pelo terminal, o Arthur baixa.
 
-- [ ] **M1-05 — Costa de todas as ilhas (base)**
+- [x] **M1-05 — Costa de todas as ilhas (base)**
   - **Problema:** o anel de espuma flutua descolado da areia e a beira da praia tem pontas triangulares duras.
   - **Montagem (GerarTerreno\*):** suavizar o ruído da borda (sem bicos); assar por ilha uma máscara 128×128 R8 (linear, clamp, bilinear) com a altura do terreno perto do nível do mar (y de −4 a +2 m → 0..1); pintar areia molhada (cor de vértice mais escura) entre y −0,3 e +0,6 m.
   - **Oceano.shader + AguaGlobais:** enviar a máscara da ilha mais próxima (`_MascaraIlhaTex` + `_MascaraIlhaBounds`, respeitando a OrigemFlutuante) e usar 1 leitura dela para a água rasa (turquesa → mar fundo) e para a faixa de espuma seguindo o contorno real. Sem textura de profundidade. Fallback limpo para ilha sem máscara.
   - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
   - **Quem faz:** Antigravity (GerarTerreno\*, Oceano.shader) + Claude Code (AguaGlobais).
 
-- [ ] **M1-06 — Ilhas planas e vazias** (pranchas e `ilha-*-20_ilha_de_dentro`)
+- [x] **M1-06 — Ilhas planas e vazias** (pranchas e `ilha-*-20_ilha_de_dentro`)
   - **Problema:** por fora são "panquecas" de areia de uma cor; por dentro parecem cena de teste.
   - **Relevo:** dunas e desníveis na Savana, falésias e rochas na beira da Pirata, encosta irregular no Vulcão; na Caverna, quebrar o anel simétrico de pedras iguais em volta do cone (paredões mais altos atrás e dos lados, frente aberta em enseada, corredor livre de 12–15 m da água até a boca).
   - **Chão variado:** areia → cascalho úmido → terra (cor de vértice), manchas de grama, trilhas. Nada de chão liso de uma cor.
@@ -153,29 +153,29 @@
   - **Topo da troca por CC0** (tudo no Jogo/Toon, 3–4 materiais por ilha, colisores primitivos, folhas sólidas ou alpha-clip): ruínas da Pirata (muros cinza lisos), totens da Savana (parecem lixeiras), pilares de basalto e escadaria do Vulcão (caixas), rochas da Caverna (bolhas escuras iguais).
   - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
 
-- [ ] **M1-07 — Entrada da Caverna** (`ilha-caverna-20`)
+- [x] **M1-07 — Entrada da Caverna** (`ilha-caverna-20`)
   - Fechar a fresta à esquerda do arco com rochedos e emoldurar a boca com vigas de mina.
   - Remover os cones escuros e os blocos verdes quadrados sob as tochas; usar tochas e braseiros do KayKit.
   - Luz quente barata, sem Point Light nem bloom: cor de vértice âmbar com queda em 3,5–4,5 m nas rochas e no chão perto de cada tocha + billboard aditivo suave pulsando, sem alocação.
   - Manter os cristais e cogumelos emissivos.
   - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
 
-- [ ] **M1-08 — Luz do entardecer e sombras**
+- [x] **M1-08 — Luz do entardecer e sombras**
   - No contra-luz a ilha vira uma massa quase preta: levantar a cor ambiente (equador e chão) do entardecer em espaço linear, para um roxo-azulado suave; se couber, rim light sutil no Jogo/Toon com a cor do sol.
   - Água rasa do entardecer mais dessaturada e quente, não turquesa.
   - Sombras serrilhadas na areia: URP_Alto com 2 cascatas (a 1ª nos primeiros 18–22 m), depth bias ~1,0, normal bias ~1,5–2,0, soft shadows; decoração pequena sem sombra. Conferir Médio e Baixo.
   - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
 
-- [ ] **M1-09 — Fumaça do Vulcão:** hoje são cubos pretos flutuando sobre a cratera. Trocar por fumaça de partículas macias (pool, poucas partículas). Rios de lava mais largos e brilhantes, legíveis sem bloom.
+- [x] **M1-09 — Fumaça do Vulcão:** hoje são cubos pretos flutuando sobre a cratera. Trocar por fumaça de partículas macias (pool, poucas partículas). Rios de lava mais largos e brilhantes, legíveis sem bloom.
   - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
 
-- [ ] **M1-10 — Embaixo da jangada** (`jogo-04`): ainda parece ferro-velho. No máximo 1 flutuador a cada 2 células, perto das bordas e quinas, em 2 materiais apagados (madeira e plástico desbotado).
+- [x] **M1-10 — Embaixo da jangada** (`jogo-04`): ainda parece ferro-velho. No máximo 1 flutuador a cada 2 células, perto das bordas e quinas, em 2 materiais apagados (madeira e plástico desbotado).
   - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
 
-- [ ] **M1-11 — Tempestade** (`jogo-05`): faixa escura dura logo acima do horizonte. Suavizar céu, neblina e horizonte (mesma cor da neblina no horizonte).
+- [x] **M1-11 — Tempestade** (`jogo-05`): faixa escura dura logo acima do horizonte. Suavizar céu, neblina e horizonte (mesma cor da neblina no horizonte).
   - **Prova:** prints antes e depois das vistas citadas (`fotografar.ps1` / `fotografar-ilha.ps1 -Bioma`, no perfil Alto e conferindo no Baixo) + checagem no S24 FE no portão do bloco (60 fps, GPU ≤ 11,5 ms, chamadas ≤ 220 nas ilhas).
 
-- [ ] **M1-12 — Água nova no estilo da referência** (`Arte/Referencias/delta-force-agua/README.md` + os 6 quadros). Hoje é ciano de piscina, uniforme e opaca (`jogo-01`, `06` e `07`). Estilizada, pelo caminho barato:
+- [x] **M1-12 — Água nova no estilo da referência** (`Arte/Referencias/delta-force-agua/README.md` + os 6 quadros). Hoje é ciano de piscina, uniforme e opaca (`jogo-01`, `06` e `07`). Estilizada, pelo caminho barato:
   - cor funda (azul-petróleo) na média e longa distância; turquesa só no raso (máscara do M1-05) e bem perto;
   - transparência perto da câmera SEM textura de profundidade: água semitransparente perto (alpha por distância e ângulo) + no Jogo/Toon os objetos abaixo da superfície recebem tinta de absorção pela profundidade sob a onda (mesma fórmula das ondas num include compartilhado; o vermelho some primeiro), assim flutuadores, peixes e tubarão aparecem por baixo e vão ficando azuis com a profundidade; refração com a textura opaca da câmera só no perfil Alto, em meia resolução, se couber;
   - reflexos: céu + sonda de reflexo (cubemap) da jangada e da ilha; reflexo planar só no Alto, em meia resolução, se couber;
@@ -222,7 +222,7 @@
   - **Quem faz e arquivos:** Claude Code — Scripts/Audio/SistemaAudio.cs, Resources/Audio/, CREDITOS.md.
 
 
-- [ ] **M2-05 — Braços e nado em primeira pessoa** (braçadas do vídeo de referência)
+- [x] **M2-05 — Braços e nado em primeira pessoa** (braçadas do vídeo de referência)
   - Braços com modelo e animação de verdade (ossos + clipes de nado, ou procedural com curvas bem feitas), alternando estica e puxa, com a câmera balançando no ritmo e afundando um pouco a cada puxada.
   - A mão atual parece de brinquedo (dedos em bloco): melhorar o braço e a mão.
   - Na `jogo-09`, uma forma laranja enorme tampa o canto esquerdo: descobrir o que é (mão ou martelo perto demais da câmera?) e corrigir.
@@ -286,7 +286,7 @@
 
 ### M5 — Desempenho, Overdraw e Teste Térmico no S24 FE
 
-- [ ] **M5-01 — LOD, GPU Instancing e orçamento de chamadas nas 4 ilhas e Navios**
+- [x] **M5-01 — LOD, GPU Instancing e orçamento de chamadas nas 4 ilhas e Navios**
   - **Problema provável / o que olhar:** Após a troca de modelos no M1, a Caverna já batia 385 chamadas de desenho e a Pirata 275; o Vulcão e o Navio Tier 2 junto à jangada 10×10 podem estourar o teto de ~11,5 ms de GPU no S24 FE.
   - **Melhoria técnica:** Ativar GPU Instancing nos materiais Jogo/Toon repetidos (árvores, pedras, arbustos, tábuas); adicionar LODGroup (ou troca para malha simplificada + cull a 120 m) nos props mais densos das ilhas; combinar malhas estáticas não-interativas de cada ilha por setor/material no momento da montagem (MontarIlha*, preservando objetos interativos/puzzles fora da malha combinada); calibrar distâncias da camada 8 em GerenciadorQualidade.AjustarCamera por perfil.
   - **Critério de pronto (medível):** gerar-apk.ps1 -EstresseIlha savana|caverna|pirata|vulcao e estresse de Navio Tier 2 no S24 FE com chamadas de desenho ≤ 220 em todas as ilhas, 60 fps estáveis e GPU ≤ 11,5 ms.
