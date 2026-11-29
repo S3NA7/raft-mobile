@@ -110,5 +110,5 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.8482316, y: 2.906973, z: 3.04}
+  m_Size: {x: 2.990643, y: 3.0523214, z: 3.192}
   m_Center: {x: 0, y: 1.816858, z: 0}

@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &6323934399609285930
+--- !u!1 &7279484954828597603
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,46 +8,47 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 6816044549186392305}
-  - component: {fileID: 4752780069649997219}
-  - component: {fileID: 2799618190800083035}
+  - component: {fileID: 3023391829835338031}
+  - component: {fileID: 2748557510215810058}
+  - component: {fileID: 8439267887334927924}
+  - component: {fileID: 580752699553795859}
   m_Layer: 0
-  m_Name: Malha
+  m_Name: Rocha_C
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &6816044549186392305
+--- !u!4 &3023391829835338031
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6323934399609285930}
+  m_GameObject: {fileID: 7279484954828597603}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 3023391829835338031}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &4752780069649997219
+--- !u!33 &2748557510215810058
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6323934399609285930}
-  m_Mesh: {fileID: -3107984908661510486, guid: 08e43ed46b5e9b0428f84981745a849b, type: 3}
---- !u!23 &2799618190800083035
+  m_GameObject: {fileID: 7279484954828597603}
+  m_Mesh: {fileID: 4300000, guid: 700fec546b43aa243af9a952d36298e5, type: 2}
+--- !u!23 &8439267887334927924
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6323934399609285930}
+  m_GameObject: {fileID: 7279484954828597603}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -90,39 +91,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &7279484954828597603
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 3023391829835338031}
-  - component: {fileID: 580752699553795859}
-  m_Layer: 0
-  m_Name: Rocha_C
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &3023391829835338031
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7279484954828597603}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 6816044549186392305}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &580752699553795859
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -142,5 +110,5 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.0688963, y: 0.7225891, z: 1.7007519}
-  m_Center: {x: -0.09700173, y: 0.430075, z: 0.06754112}
+  m_Size: {x: 1.1333139, y: 1.2052609, z: 1.7639998}
+  m_Center: {x: 0, y: 0.71741724, z: 0}

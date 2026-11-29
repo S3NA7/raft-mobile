@@ -221,10 +221,10 @@ namespace Jogo.Ferramentas
                 ruidoForca: 0.45f, ruidoEscala: 3.2f, pulsoVel: 2.1f, pulsoAmp: 0.16f, borda: 0.50f);
             Material matParticulaSuave = ObterMaterialParticulaSuave();
 
-            // 2. Prefabs dos 25 FBX (RochaVulcanica e escadaria da Cratera renovadas com CC0) + prefabs CC0 + auxiliares
-            int prefabsFbx = MontarPrefabsVulcao(matCorVertice, matRioLava, matLavaCratera, matLavaVeio, matRuna, out int placeholders);
+            // 2. Prefabs da Ilha Vulcão (M1-06 + M1-01: rochas, minérios, obsidiana, arbusto, ponte, selos, moldura e altar em CC0)
+            int prefabsFbx = MontarPrefabsVulcao(matCorVertice, matKayKit, matRioLava, matLavaCratera, matLavaVeio, matRuna, out int placeholders);
             int prefabsCC0 = CriarPrefabsCC0Vulcao(matCorVertice, matKayKit, matBrilho);
-            CriarPrefabsAuxiliares(matCorVertice, matParticulaSuave, matBrilho, matRuna);
+            CriarPrefabsAuxiliares(matCorVertice, matKayKit, matParticulaSuave, matBrilho, matRuna);
 
             // 3. Terreno vulcânico
             GerarTerrenoVulcao.Gerar();
@@ -264,7 +264,7 @@ namespace Jogo.Ferramentas
 
         // ==================== 1. Prefabs dos 25 FBX + CC0 (M1-06) ====================
 
-        private static int MontarPrefabsVulcao(Material matCorVertice, Material matRioLava,
+        private static int MontarPrefabsVulcao(Material matCorVertice, Material matKayKit, Material matRioLava,
             Material matLavaCratera, Material matLavaVeio, Material matRuna, out int placeholders)
         {
             int feitos = 0;
@@ -274,12 +274,64 @@ namespace Jogo.Ferramentas
             {
                 SpecFbx spec = ModelosVulcao[i];
 
-                // M1-06: substitui os antigos pilares de basalto em caixa por rochedos vulcânicos orgânicos Quaternius.
-                if (spec.Nome == "RochaVulcanica_A" || spec.Nome == "RochaVulcanica_B" || spec.Nome == "RochaVulcanica_C")
+                // M1-06 + M1-01: substitui peças procedurais por modelos CC0 mantendo nome, encaixes e colisores.
+                switch (spec.Nome)
                 {
-                    CriarPrefabRochaVulcanicaCC0(spec.Nome, matCorVertice);
-                    feitos++;
-                    continue;
+                    case "RochaVulcanica_A":
+                    case "RochaVulcanica_B":
+                    case "RochaVulcanica_C":
+                        CriarPrefabRochaVulcanicaCC0(spec.Nome, matCorVertice);
+                        feitos++;
+                        continue;
+
+                    case "Obsidiana_A":
+                        CriarPrefabRecursoCC0Vulcao(ImportarPacotesCC0.CaminhoFbxResourceBits("Stone_Chunks_Large"),
+                            "Obsidiana_A", tamanhoAlvo: 1.15f,
+                            CorLinear(0x28, 0x24, 0x3A), CorLinear(0x46, 0x3E, 0x62), CorLinear(0x7E, 0x72, 0xA8),
+                            semente: 1103, matCorVertice, sombra: true);
+                        feitos++;
+                        continue;
+
+                    case "Obsidiana_B":
+                        CriarPrefabRecursoCC0Vulcao(ImportarPacotesCC0.CaminhoFbxResourceBits("Stone_Chunks_Small"),
+                            "Obsidiana_B", tamanhoAlvo: 0.92f,
+                            CorLinear(0x26, 0x22, 0x38), CorLinear(0x44, 0x3C, 0x5E), CorLinear(0x7A, 0x6E, 0xA4),
+                            semente: 1109, matCorVertice, sombra: true);
+                        feitos++;
+                        continue;
+
+                    case "MinerioTitanio":
+                        CriarPrefabRecursoCC0Vulcao(ImportarPacotesCC0.CaminhoFbxResourceBits("Silver_Nugget_Large"),
+                            "MinerioTitanio", tamanhoAlvo: 0.98f,
+                            CorLinear(0x5E, 0x6A, 0x78), CorLinear(0x9E, 0xAE, 0xC0), CorLinear(0xD8, 0xE6, 0xF4),
+                            semente: 1117, matCorVertice, sombra: true);
+                        feitos++;
+                        continue;
+
+                    case "ArbustoQueimado":
+                        CriarPrefabRecursoCC0Vulcao(ImportarPacotesCC0.CaminhoFbxQuaternius("DeadTree_5"),
+                            "ArbustoQueimado", tamanhoAlvo: 1.65f,
+                            CorLinear(0x36, 0x32, 0x34), CorLinear(0x54, 0x4E, 0x50), CorLinear(0x8A, 0x82, 0x80),
+                            semente: 1123, matCorVertice, sombra: false);
+                        feitos++;
+                        continue;
+
+                    case "PonteBasalto":
+                        CriarPrefabPonteBasaltoCC0(matCorVertice);
+                        feitos++;
+                        continue;
+
+                    case "Selo_A":
+                    case "Selo_B":
+                    case "Selo_C":
+                        CriarPrefabSeloCC0(spec.Nome, matKayKit, matRuna);
+                        feitos++;
+                        continue;
+
+                    case "PortaSelos_Moldura":
+                        CriarPrefabPortaSelosMolduraCC0(matKayKit, matRuna);
+                        feitos++;
+                        continue;
                 }
 
                 string caminhoFbx = PastaModelosFbx + "/" + spec.Nome + ".fbx";
@@ -423,6 +475,171 @@ namespace Jogo.Ferramentas
                 AplicarColisorPrefab(raiz, TipoColisorPrefab.CaixaAjustada);
                 LimparFlagsStatic(raiz);
                 SalvarPrefabVulcao(raiz, nomePrefab);
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        // ==================== M1-01: Construtores CC0 da Ilha Vulcão ====================
+
+        private static void CriarPrefabRecursoCC0Vulcao(string caminhoFbx, string nomePrefab, float tamanhoAlvo,
+            Color corSombra, Color corBase, Color corLuz, int semente, Material matCorVertice, bool sombra)
+        {
+            Mesh malha = SalvarMalhaAsset(
+                PastaModelosAssados + "/" + nomePrefab + ".asset",
+                CriarMalhaAssadaComCores(caminhoFbx, nomePrefab, tamanhoAlvo,
+                    corSombra, corBase, corLuz, semente, calorBase: false));
+
+            var raiz = new GameObject(nomePrefab);
+            try
+            {
+                raiz.AddComponent<MeshFilter>().sharedMesh = malha;
+                var r = raiz.AddComponent<MeshRenderer>();
+                r.sharedMaterial = matCorVertice;
+                r.shadowCastingMode = sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                r.receiveShadows = true;
+                LimparFlagsStatic(raiz);
+                SalvarPrefabVulcao(raiz, nomePrefab);
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        /// <summary>
+        /// M1-01: PonteBasalto usando <c>bridge_wood.fbx</c> (Kenney Nature) assada em basalto cinza-escuro
+        /// com cinzas no topo e reflexo quente da lava na base, alinhada ao eixo Z (z = -3..+3 m) para acompanhar
+        /// os 5 colisores de <see cref="TipoColisorPrefab.PonteBasalto"/>.
+        /// </summary>
+        private static void CriarPrefabPonteBasaltoCC0(Material matCorVertice)
+        {
+            string caminhoFbx = ImportarPacotesCC0.CaminhoFbxKenneyNature("bridge_wood");
+            Mesh malha = SalvarMalhaAsset(
+                PastaModelosAssados + "/PonteBasalto_CC0.asset",
+                CriarMalhaPonteBasaltoNormalizada(caminhoFbx, "PonteBasalto_CC0",
+                    larguraAlvo: 2.86f, alturaAlvo: 1.60f, comprimentoZAlvo: 6.12f, semente: 1151));
+
+            var raiz = new GameObject("PonteBasalto");
+            try
+            {
+                raiz.AddComponent<MeshFilter>().sharedMesh = malha;
+                var r = raiz.AddComponent<MeshRenderer>();
+                r.sharedMaterial = matCorVertice;
+                r.shadowCastingMode = ShadowCastingMode.On;
+                r.receiveShadows = true;
+                AplicarColisorPrefab(raiz, TipoColisorPrefab.PonteBasalto);
+                LimparFlagsStatic(raiz);
+                SalvarPrefabVulcao(raiz, "PonteBasalto");
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        /// <summary>
+        /// M1-01: pedestal dos Selos Antigos (<c>Selo_A/B/C</c>) montado com <c>column</c> + <c>pillar_decorated</c>
+        /// (KayKit Dungeon, <c>KayKit_Vulcao</c>) + runa emissiva no topo/frente, preservando topo exato em y = 1,32 m
+        /// para <see cref="EncaixeSeloArtefato"/> e colisor <see cref="TipoColisorPrefab.CaixaSelo"/>.
+        /// </summary>
+        private static void CriarPrefabSeloCC0(string nomePrefab, Material matKayKit, Material matRuna)
+        {
+            GameObject fbxColuna = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("column"));
+            GameObject fbxPilar = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("pillar_decorated"));
+            Mesh malhaRuna = SalvarMalhaAsset(
+                PastaModelosAssados + "/RunaSelo_" + nomePrefab + ".asset",
+                ConstruirMalhaOctaedro("RunaSelo_" + nomePrefab, 0.22f));
+
+            var raiz = new GameObject(nomePrefab);
+            try
+            {
+                InstanciarNormalizadoBox(fbxColuna, raiz.transform, "Base_KayKit", matKayKit,
+                    new Vector3(1.18f, 0.44f, 1.18f), Vector3.zero, Vector3.zero, sombra: true);
+                InstanciarNormalizadoBox(fbxPilar, raiz.transform, "Pedestal_KayKit", matKayKit,
+                    new Vector3(0.92f, 0.96f, 0.92f), new Vector3(0f, 0.34f, 0f), Vector3.zero, sombra: true);
+
+                // Runa emissiva na face frontal (+Z) e anel brilhante no encaixe (y = 1.30 m)
+                var runaFrente = new GameObject("RunaFrontal");
+                runaFrente.transform.SetParent(raiz.transform, false);
+                runaFrente.transform.localPosition = new Vector3(0f, 0.86f, 0.47f);
+                runaFrente.transform.localScale = new Vector3(1.25f, 1.45f, 0.35f);
+                runaFrente.AddComponent<MeshFilter>().sharedMesh = malhaRuna;
+                var rf = runaFrente.AddComponent<MeshRenderer>();
+                rf.sharedMaterial = matRuna;
+                rf.shadowCastingMode = ShadowCastingMode.Off;
+                rf.receiveShadows = false;
+
+                var runaTopo = new GameObject("RunaEncaixe");
+                runaTopo.transform.SetParent(raiz.transform, false);
+                runaTopo.transform.localPosition = new Vector3(0f, 1.31f, 0f);
+                runaTopo.transform.localScale = new Vector3(1.55f, 0.22f, 1.55f);
+                runaTopo.AddComponent<MeshFilter>().sharedMesh = malhaRuna;
+                var rt = runaTopo.AddComponent<MeshRenderer>();
+                rt.sharedMaterial = matRuna;
+                rt.shadowCastingMode = ShadowCastingMode.Off;
+                rt.receiveShadows = false;
+
+                AplicarColisorPrefab(raiz, TipoColisorPrefab.CaixaSelo);
+                LimparFlagsStatic(raiz);
+                SalvarPrefabVulcao(raiz, nomePrefab);
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        /// <summary>
+        /// M1-01: moldura da Porta dos Selos com <c>wall_arched</c> (sem porta) + 2 <c>pillar_decorated</c> KayKit
+        /// + 3 pedras-runa emissivas no lintel, respeitando exatamente o vão x in [-1.50, +1.50], y in [0, 3.20].
+        /// </summary>
+        private static void CriarPrefabPortaSelosMolduraCC0(Material matKayKit, Material matRuna)
+        {
+            GameObject fbxArco = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("wall_arched"));
+            GameObject fbxPilar = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("pillar_decorated"));
+            Mesh malhaRuna = SalvarMalhaAsset(
+                PastaModelosAssados + "/RunaLintelPortaSelos.asset",
+                ConstruirMalhaOctaedro("RunaLintelPortaSelos", 0.22f));
+
+            var raiz = new GameObject("PortaSelos_Moldura");
+            try
+            {
+                InstanciarNormalizadoBox(fbxArco, raiz.transform, "ArcoSelos_KayKit", matKayKit,
+                    new Vector3(5.04f, 4.50f, 1.12f), Vector3.zero, Vector3.zero, sombra: true, removerPortas: true);
+                InstanciarNormalizadoBox(fbxPilar, raiz.transform, "PilarSelosEsq_KayKit", matKayKit,
+                    new Vector3(1.08f, 4.55f, 1.24f), new Vector3(-2.02f, 0f, 0f), Vector3.zero, sombra: true);
+                InstanciarNormalizadoBox(fbxPilar, raiz.transform, "PilarSelosDir_KayKit", matKayKit,
+                    new Vector3(1.08f, 4.55f, 1.24f), new Vector3( 2.02f, 0f, 0f), Vector3.zero, sombra: true);
+
+                // 3 runas emissivas no topo do portal representando os 3 Selos Antigos
+                float[] xs = { -0.95f, 0f, 0.95f };
+                for (int i = 0; i < xs.Length; i++)
+                {
+                    var runa = new GameObject($"RunaPortal_{i + 1}");
+                    runa.transform.SetParent(raiz.transform, false);
+                    runa.transform.localPosition = new Vector3(xs[i], 3.82f, -0.58f);
+                    runa.transform.localScale = new Vector3(1.15f, 1.35f, 0.40f);
+                    runa.AddComponent<MeshFilter>().sharedMesh = malhaRuna;
+                    var rr = runa.AddComponent<MeshRenderer>();
+                    rr.sharedMaterial = matRuna;
+                    rr.shadowCastingMode = ShadowCastingMode.Off;
+                    rr.receiveShadows = false;
+                }
+
+                AplicarColisorPrefab(raiz, TipoColisorPrefab.MolduraPortaSelos);
+                LimparFlagsStatic(raiz);
+                SalvarPrefabVulcao(raiz, "PortaSelos_Moldura");
+            }
+            finally { Object.DestroyImmediate(raiz); }
+        }
+
+        private static void CriarPrefabAltarNucleoCC0(Material matKayKit)
+        {
+            GameObject fbxPiso = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("floor_tile_large"));
+            GameObject fbxColuna = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxDungeon("column"));
+
+            var raiz = new GameObject("AltarNucleoVulcao");
+            try
+            {
+                InstanciarNormalizadoBox(fbxPiso, raiz.transform, "DegrauBase_KayKit", matKayKit,
+                    new Vector3(2.30f, 0.24f, 2.30f), Vector3.zero, Vector3.zero, sombra: true);
+                InstanciarNormalizadoBox(fbxColuna, raiz.transform, "PedestalAltar_KayKit", matKayKit,
+                    new Vector3(1.24f, 0.84f, 1.24f), new Vector3(0f, 0.21f, 0f), Vector3.zero, sombra: true);
+
+                AdicionarCaixaColisor(raiz, new Vector3(0f, 0.52f, 0f), new Vector3(1.40f, 1.04f, 1.40f));
+                LimparFlagsStatic(raiz);
+                SalvarPrefabVulcao(raiz, "AltarNucleoVulcao");
             }
             finally { Object.DestroyImmediate(raiz); }
         }
@@ -835,6 +1052,18 @@ namespace Jogo.Ferramentas
         private static Mesh CriarMalhaVulcanicaQuaternius(string caminhoFbx, string nomeDestino, float tamanhoAlvo,
             int semente, bool calorBase = true)
         {
+            // M1-01: basalto cinza-escuro legível com variação e cinza clara no topo (nunca preto, mesmo no perfil Baixo!).
+            return CriarMalhaAssadaComCores(caminhoFbx, nomeDestino, tamanhoAlvo,
+                corSombra: CorLinear(0x3E, 0x3D, 0x46),
+                corBase: CorLinear(0x5E, 0x61, 0x6D),
+                corLuz: CorLinear(0x90, 0x92, 0x9B),
+                semente: semente,
+                calorBase: calorBase);
+        }
+
+        private static Mesh CriarMalhaAssadaComCores(string caminhoFbx, string nomeDestino, float tamanhoAlvo,
+            Color corSombra, Color corBase, Color corLuz, int semente, bool calorBase)
+        {
             var imp = AssetImporter.GetAtPath(caminhoFbx) as ModelImporter;
             bool eraLegivel = imp != null && imp.isReadable;
             if (imp != null && !eraLegivel)
@@ -891,10 +1120,7 @@ namespace Jogo.Ferramentas
                 Vector3 centroBase = new Vector3((min.x + max.x) * 0.5f, min.y, (min.z + max.z) * 0.5f);
                 float alturaFinal = Mathf.Max(0.25f, dim.y * escala);
 
-                Color corSombra = CorLinear(0x19, 0x1D, 0x25);
-                Color corBase = CorLinear(0x34, 0x3C, 0x4B);
-                Color corCinza = CorLinear(0x70, 0x76, 0x82);
-                Color corCalor = CorLinear(0x64, 0x29, 0x1C);
+                Color corCalor = CorLinear(0xB4, 0x4E, 0x24);
 
                 var cores = new Color[verts.Count];
                 for (int i = 0; i < verts.Count; i++)
@@ -903,20 +1129,128 @@ namespace Jogo.Ferramentas
                     verts[i] = p;
 
                     float hNorm = Mathf.Clamp01(p.y / alturaFinal);
-                    float tAo = Mathf.Clamp01(1f - p.y / (alturaFinal * 0.38f)) * 0.58f;
-                    float tTopo = Mathf.Clamp01(hNorm * 0.65f + Mathf.Max(0f, norms[i].y) * 0.35f) * 0.52f;
+                    float tAo = Mathf.Clamp01(1f - p.y / (alturaFinal * 0.36f)) * 0.38f;
+                    float tTopo = Mathf.Clamp01(hNorm * 0.65f + Mathf.Max(0f, norms[i].y) * 0.35f) * 0.54f;
 
-                    Color c = Color.Lerp(corBase, corCinza, tTopo);
+                    Color c = Color.Lerp(corBase, corLuz, tTopo);
                     c = Color.Lerp(c, corSombra, tAo);
 
                     if (calorBase)
                     {
-                        float tCal = Mathf.Clamp01(1f - p.y / (alturaFinal * 0.30f)) * 0.32f;
+                        float tCal = Mathf.Clamp01(1f - p.y / (alturaFinal * 0.36f)) * 0.42f;
                         c = Color.Lerp(c, corCalor, tCal);
                     }
 
                     float h = Mathf.Sin(p.x * 12.9898f + p.y * 78.233f + p.z * 37.719f + semente) * 43758.5453f;
                     float variacao = 0.92f + (h - Mathf.Floor(h)) * 0.16f;
+                    cores[i] = new Color(Mathf.Clamp01(c.r * variacao), Mathf.Clamp01(c.g * variacao), Mathf.Clamp01(c.b * variacao), 1f);
+                }
+
+                var malha = new Mesh { name = nomeDestino };
+                malha.SetVertices(verts);
+                malha.SetNormals(norms);
+                malha.SetColors(cores);
+                malha.SetTriangles(tris, 0);
+                malha.RecalculateBounds();
+                return malha;
+            }
+            finally
+            {
+                if (imp != null && !eraLegivel)
+                {
+                    imp.isReadable = false;
+                    imp.SaveAndReimport();
+                }
+            }
+        }
+
+        private static Mesh CriarMalhaPonteBasaltoNormalizada(string caminhoFbx, string nomeDestino,
+            float larguraAlvo, float alturaAlvo, float comprimentoZAlvo, int semente)
+        {
+            var imp = AssetImporter.GetAtPath(caminhoFbx) as ModelImporter;
+            bool eraLegivel = imp != null && imp.isReadable;
+            if (imp != null && !eraLegivel)
+            {
+                imp.isReadable = true;
+                imp.SaveAndReimport();
+            }
+
+            try
+            {
+                GameObject fbx = CarregarFbxObrigatorio(caminhoFbx);
+                MeshFilter[] filtros = fbx.GetComponentsInChildren<MeshFilter>(true);
+                var verts = new List<Vector3>(256);
+                var norms = new List<Vector3>(256);
+                var tris = new List<int>(512);
+
+                Matrix4x4 invRaiz = fbx.transform.worldToLocalMatrix;
+                for (int f = 0; f < filtros.Length; f++)
+                {
+                    Mesh m = filtros[f].sharedMesh;
+                    if (m == null) continue;
+                    Matrix4x4 mat = invRaiz * filtros[f].transform.localToWorldMatrix;
+                    Matrix4x4 matNorm = mat.inverse.transpose;
+                    Vector3[] mv = m.vertices;
+                    Vector3[] mn = m.normals;
+                    int[] mt = m.triangles;
+                    int baseIdx = verts.Count;
+                    bool temN = mn != null && mn.Length == mv.Length;
+
+                    for (int i = 0; i < mv.Length; i++)
+                    {
+                        verts.Add(mat.MultiplyPoint3x4(mv[i]));
+                        Vector3 n = temN ? matNorm.MultiplyVector(mn[i]) : Vector3.up;
+                        norms.Add(n.sqrMagnitude > 1e-8f ? n.normalized : Vector3.up);
+                    }
+                    for (int i = 0; i < mt.Length; i++)
+                        tris.Add(baseIdx + mt[i]);
+                }
+
+                if (verts.Count == 0)
+                    throw new InvalidOperationException($"{Marca} FBX de ponte sem vértices: {caminhoFbx}");
+
+                // Garante que o vão mais longo da ponte cruze ao longo do eixo Z (como os colisores de PonteBasalto).
+                Vector3 min = verts[0], max = verts[0];
+                for (int i = 1; i < verts.Count; i++) { min = Vector3.Min(min, verts[i]); max = Vector3.Max(max, verts[i]); }
+                if ((max.x - min.x) > (max.z - min.z))
+                {
+                    Quaternion rot = Quaternion.Euler(0f, 90f, 0f);
+                    for (int i = 0; i < verts.Count; i++)
+                    {
+                        verts[i] = rot * verts[i];
+                        norms[i] = (rot * norms[i]).normalized;
+                    }
+                    min = verts[0]; max = verts[0];
+                    for (int i = 1; i < verts.Count; i++) { min = Vector3.Min(min, verts[i]); max = Vector3.Max(max, verts[i]); }
+                }
+
+                Vector3 dim = max - min;
+                float sx = dim.x > 1e-4f ? larguraAlvo / dim.x : 1f;
+                float sy = dim.y > 1e-4f ? alturaAlvo / dim.y : 1f;
+                float sz = dim.z > 1e-4f ? comprimentoZAlvo / dim.z : 1f;
+                Vector3 centroBase = new Vector3((min.x + max.x) * 0.5f, min.y, (min.z + max.z) * 0.5f);
+
+                Color corSombra = CorLinear(0x3E, 0x3D, 0x46);
+                Color corBase = CorLinear(0x62, 0x64, 0x70);
+                Color corCinza = CorLinear(0x92, 0x94, 0x9E);
+                Color corCalor = CorLinear(0xBE, 0x52, 0x24);
+
+                var cores = new Color[verts.Count];
+                for (int i = 0; i < verts.Count; i++)
+                {
+                    Vector3 d = verts[i] - centroBase;
+                    Vector3 p = new Vector3(d.x * sx, d.y * sy, d.z * sz);
+                    verts[i] = p;
+
+                    float hNorm = Mathf.Clamp01(p.y / Mathf.Max(0.25f, alturaAlvo));
+                    float tTopo = Mathf.Clamp01(hNorm * 0.58f + Mathf.Max(0f, norms[i].y) * 0.42f) * 0.58f;
+                    float tCal = Mathf.Clamp01(1f - hNorm * 1.4f) * 0.46f;
+                    Color c = Color.Lerp(corBase, corCinza, tTopo);
+                    c = Color.Lerp(c, corSombra, (1f - hNorm) * 0.25f);
+                    c = Color.Lerp(c, corCalor, tCal);
+
+                    float h = Mathf.Sin(p.x * 12.9898f + p.y * 78.233f + p.z * 37.719f + semente) * 43758.5453f;
+                    float variacao = 0.93f + (h - Mathf.Floor(h)) * 0.14f;
                     cores[i] = new Color(Mathf.Clamp01(c.r * variacao), Mathf.Clamp01(c.g * variacao), Mathf.Clamp01(c.b * variacao), 1f);
                 }
 
@@ -1139,7 +1473,7 @@ namespace Jogo.Ferramentas
         /// da cratera e jatos de vapor, ≤ 12 partículas por emissor com quad suave e limite de overdraw),
         /// brasas vulcânicas, brilho dos colecionáveis e as 3 relíquias encaixadas nos selos.
         /// </summary>
-        private static void CriarPrefabsAuxiliares(Material matCorVertice, Material matParticulaSuave,
+        private static void CriarPrefabsAuxiliares(Material matCorVertice, Material matKayKit, Material matParticulaSuave,
             Material matBrilho, Material matRuna)
         {
             CriarPrefabFumacaCratera(matParticulaSuave);
@@ -1164,9 +1498,8 @@ namespace Jogo.Ferramentas
                 SalvarMalhaAsset(PastaModelosFbx + "/ArtefatoEncaixado_Pirata.asset", ConstruirMalhaReliquiaPirata()),
                 matRuna, sombra: false, recebeSombra: false);
 
-            SalvarPrefabDeMalha("AltarNucleoVulcao",
-                SalvarMalhaAsset(PastaModelosFbx + "/AltarNucleoVulcao.asset", ConstruirMalhaAltarNucleo()),
-                matCorVertice, sombra: true, recebeSombra: true);
+            // M1-01: Altar do Núcleo do Farol montado com peças KayKit Dungeon (topo em y = 1,05 m).
+            CriarPrefabAltarNucleoCC0(matKayKit);
         }
 
         private static void SalvarPrefabDeMalha(string nome, Mesh malha, Material mat, bool sombra, bool recebeSombra)
@@ -2153,6 +2486,7 @@ namespace Jogo.Ferramentas
             triangulos = 0;
             meshCollidersTerreno = 0;
             meshCollidersCratera = 0;
+            var materiaisToon = new HashSet<Material>();
 
             foreach (Transform t in raiz.GetComponentsInChildren<Transform>(true))
             {
@@ -2163,6 +2497,16 @@ namespace Jogo.Ferramentas
                 var filtro = go.GetComponent<MeshFilter>();
                 if (filtro != null && filtro.sharedMesh != null)
                     triangulos += filtro.sharedMesh.triangles.Length / 3;
+
+                var renderer = go.GetComponent<MeshRenderer>();
+                if (renderer != null && renderer.sharedMaterials != null)
+                {
+                    foreach (Material m in renderer.sharedMaterials)
+                    {
+                        if (m != null && m.shader != null && m.shader.name == "Jogo/Toon")
+                            materiaisToon.Add(m);
+                    }
+                }
 
                 var mc = go.GetComponent<MeshCollider>();
                 if (mc != null)
@@ -2182,6 +2526,11 @@ namespace Jogo.Ferramentas
                     }
                 }
             }
+
+            if (materiaisToon.Count > 4)
+                Debug.LogWarning($"{Marca} Atenção: cena usa {materiaisToon.Count} materiais Jogo/Toon (limite 4).");
+            else
+                Debug.Log($"{Marca} Materiais Jogo/Toon na cena: {materiaisToon.Count}/4.");
 
             if (triangulos > LimiteTriangulos)
                 Debug.LogWarning($"{Marca} Atenção: cena passou do orçamento de {LimiteTriangulos} triângulos ({triangulos}).");

@@ -21,7 +21,7 @@ MonoBehaviour:
   nomeCena: Ilha_Pirata
   raioPraia: 25
   sobrescreverAmbiente: 1
-  corNeblina: {r: 0.92, g: 0.85, b: 0.69, a: 1}
+  corNeblina: {r: 0.66, g: 0.9, b: 0.86, a: 1}
   forcaAmbiente: 0.42
   calorBase: 0
   recursos:

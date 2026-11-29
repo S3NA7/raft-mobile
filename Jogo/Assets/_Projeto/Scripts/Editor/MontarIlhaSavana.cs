@@ -148,8 +148,8 @@ namespace Jogo.Ferramentas
             if (matSurvival == null)
                 throw new InvalidOperationException($"{Marca} Material ausente: {ImportarPacotesCC0.CaminhoMatKenneySurvival}");
 
-            // 2. Prefabs dos FBX da Savana (Totem substituído por KayKit CC0) + prefabs CC0 + auxiliares + pistola/cartucho
-            int prefabsFeitos = MontarPrefabsSavana(matCorVertice, matKayKit);
+            // 2. Prefabs da Savana (M1-01: árvores, capins, rochas, pá, tocha e totem todos em CC0) + prefabs CC0 + auxiliares
+            int prefabsFeitos = MontarPrefabsSavana(matCorVertice, matKayKit, matSurvival);
             int prefabsCC0 = CriarPrefabsCC0Savana(matCorVertice, matKayKit, matSurvival);
             CriarPrefabsAuxiliares(matCorVertice);
             MontarPrefabOpcionalCeu("PistolaSinalizadora", matCorVertice);
@@ -178,19 +178,137 @@ namespace Jogo.Ferramentas
 
         // ==================== 1. Prefabs dos FBX + CC0 (M1-06) ====================
 
-        private static int MontarPrefabsSavana(Material matCorVertice, Material matKayKit)
+        private static int MontarPrefabsSavana(Material matCorVertice, Material matKayKit, Material matSurvival)
         {
             int feitos = 0;
+
+            // Paletas CC0 assadas em CorDeVertice.mat (0 material extra!)
+            Color copaSombraA = CorLinear(0x3F, 0x52, 0x22);
+            Color copaBaseA = CorLinear(0x6E, 0x82, 0x34);
+            Color copaLuzA = CorLinear(0xA6, 0xB2, 0x4C);
+            Color copaSombraB = CorLinear(0x4A, 0x54, 0x24);
+            Color copaBaseB = CorLinear(0x7C, 0x84, 0x36);
+            Color copaLuzB = CorLinear(0xB8, 0xB2, 0x54);
+            Color troncoSombra = CorLinear(0x4E, 0x3D, 0x30);
+            Color troncoBase = CorLinear(0x7C, 0x64, 0x4E);
+            Color troncoLuz = CorLinear(0xA2, 0x8A, 0x70);
+
+            Color secaSombra = CorLinear(0x48, 0x3E, 0x34);
+            Color secaBase = CorLinear(0x76, 0x67, 0x56);
+            Color secaLuz = CorLinear(0x9E, 0x8E, 0x7A);
+
+            Color arenitoSombra = CorLinear(0x6D, 0x36, 0x24);
+            Color arenitoBase = CorLinear(0xB4, 0x61, 0x40);
+            Color arenitoLuz = CorLinear(0xD8, 0x89, 0x5E);
+
             for (int i = 0; i < ModelosSavana.Length; i++)
             {
                 SpecFbx spec = ModelosSavana[i];
 
-                // M1-06: substitui o Totem antigo (parecia lixeira) por um monólito esculpido KayKit Dungeon.
-                if (spec.Nome == "Totem")
+                // M1-06 + M1-01: peças substituídas por modelos CC0 mantendo o nome exato do prefab e colisores.
+                switch (spec.Nome)
                 {
-                    CriarPrefabTotemCC0(matKayKit);
-                    feitos++;
-                    continue;
+                    case "Totem":
+                        CriarPrefabTotemCC0(matKayKit);
+                        feitos++;
+                        continue;
+
+                    case "Baoba_A":
+                        CriarPrefabArvoreSubmeshAssada(
+                            ImportarPacotesCC0.CaminhoFbxKenneyNature("tree_plateau"),
+                            "Baoba_A", alturaAlvo: 7.4f, escalaLarguraExtra: 1.18f,
+                            copaSombraA, copaBaseA, copaLuzA,
+                            troncoSombra, troncoBase, troncoLuz,
+                            semente: 701, matCorVertice, spec.Colisor, sombra: true);
+                        feitos++;
+                        continue;
+
+                    case "Baoba_B":
+                        CriarPrefabArvoreSubmeshAssada(
+                            ImportarPacotesCC0.CaminhoFbxKenneyNature("tree_plateau_dark"),
+                            "Baoba_B", alturaAlvo: 6.9f, escalaLarguraExtra: 1.15f,
+                            copaSombraB, copaBaseB, copaLuzB,
+                            troncoSombra, troncoBase, troncoLuz,
+                            semente: 709, matCorVertice, spec.Colisor, sombra: true);
+                        feitos++;
+                        continue;
+
+                    case "ArvoreSeca_A":
+                        CriarPrefabMalhaAssadaComTipoColisor(
+                            ImportarPacotesCC0.CaminhoFbxQuaternius("DeadTree_5"),
+                            "ArvoreSeca_A", tamanhoAlvo: 4.9f,
+                            secaSombra, secaBase, secaLuz,
+                            semente: 719, matCorVertice, spec.Colisor, sombra: true);
+                        feitos++;
+                        continue;
+
+                    case "ArvoreSeca_B":
+                        CriarPrefabMalhaAssadaComTipoColisor(
+                            ImportarPacotesCC0.CaminhoFbxQuaternius("DeadTree_5"),
+                            "ArvoreSeca_B", tamanhoAlvo: 4.35f,
+                            CorLinear(0x52, 0x42, 0x34), CorLinear(0x82, 0x6E, 0x5A), CorLinear(0xA8, 0x94, 0x7E),
+                            semente: 727, matCorVertice, spec.Colisor, sombra: true);
+                        feitos++;
+                        continue;
+
+                    case "CapimSeco_A":
+                        CriarPrefabMalhaAssadaComTipoColisor(
+                            ImportarPacotesCC0.CaminhoFbxKenneyNature("grass_leafsLarge"),
+                            "CapimSeco_A", tamanhoAlvo: 1.05f,
+                            CorLinear(0x80, 0x66, 0x2C), CorLinear(0xBC, 0x9C, 0x4A), CorLinear(0xE2, 0xC6, 0x72),
+                            semente: 733, matCorVertice, TipoColisorPrefab.Nenhum, sombra: false);
+                        feitos++;
+                        continue;
+
+                    case "CapimSeco_B":
+                        CriarPrefabMalhaAssadaComTipoColisor(
+                            ImportarPacotesCC0.CaminhoFbxKenneyNature("grass_large"),
+                            "CapimSeco_B", tamanhoAlvo: 0.92f,
+                            CorLinear(0x56, 0x64, 0x2B), CorLinear(0x8A, 0x94, 0x42), CorLinear(0xBE, 0xBC, 0x62),
+                            semente: 739, matCorVertice, TipoColisorPrefab.Nenhum, sombra: false);
+                        feitos++;
+                        continue;
+
+                    case "Rocha_A":
+                        CriarPrefabMalhaAssadaComTipoColisor(
+                            ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_1"),
+                            "Rocha_A", tamanhoAlvo: 2.6f,
+                            arenitoSombra, arenitoBase, arenitoLuz,
+                            semente: 743, matCorVertice, spec.Colisor, sombra: true);
+                        feitos++;
+                        continue;
+
+                    case "Rocha_B":
+                        CriarPrefabMalhaAssadaComTipoColisor(
+                            ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_2"),
+                            "Rocha_B", tamanhoAlvo: 2.4f,
+                            arenitoSombra, arenitoBase, arenitoLuz,
+                            semente: 751, matCorVertice, spec.Colisor, sombra: true);
+                        feitos++;
+                        continue;
+
+                    case "Rocha_C":
+                        CriarPrefabMalhaAssadaComTipoColisor(
+                            ImportarPacotesCC0.CaminhoFbxQuaternius("Rock_3"),
+                            "Rocha_C", tamanhoAlvo: 2.1f,
+                            arenitoSombra, arenitoBase, arenitoLuz,
+                            semente: 757, matCorVertice, spec.Colisor, sombra: true);
+                        feitos++;
+                        continue;
+
+                    case "Pa":
+                        CriarPrefabCC0ComMaterial(
+                            ImportarPacotesCC0.CaminhoFbxKenneySurvival("tool-shovel"),
+                            "Pa", matSurvival, maiorDimensaoAlvo: 1.15f, comColisor: false, sombra: true);
+                        feitos++;
+                        continue;
+
+                    case "Tocha":
+                        CriarPrefabCC0ComMaterial(
+                            ImportarPacotesCC0.CaminhoFbxDungeon("torch"),
+                            "Tocha", matKayKit, maiorDimensaoAlvo: 0.72f, comColisor: false, sombra: true);
+                        feitos++;
+                        continue;
                 }
 
                 string caminhoFbx = PastaModelosFbx + "/" + spec.Nome + ".fbx";
@@ -456,6 +574,15 @@ namespace Jogo.Ferramentas
             Color corSombra, Color corBase, Color corLuz, int semente, Material matCorVertice,
             bool comColisor, bool sombra)
         {
+            CriarPrefabMalhaAssadaComTipoColisor(caminhoFbx, nomePrefab, tamanhoAlvo,
+                corSombra, corBase, corLuz, semente, matCorVertice,
+                comColisor ? TipoColisorPrefab.CaixaAjustada : TipoColisorPrefab.Nenhum, sombra);
+        }
+
+        private static void CriarPrefabMalhaAssadaComTipoColisor(string caminhoFbx, string nomePrefab, float tamanhoAlvo,
+            Color corSombra, Color corBase, Color corLuz, int semente, Material matCorVertice,
+            TipoColisorPrefab tipoColisor, bool sombra)
+        {
             Mesh malha = ExtrairMalhaNormalizadaComCor(caminhoFbx, nomePrefab, tamanhoAlvo, corSombra, corBase, corLuz, semente);
             Mesh malhaAsset = SalvarMalhaAsset(PastaModelosAssados + "/" + nomePrefab + ".asset", malha);
 
@@ -468,13 +595,7 @@ namespace Jogo.Ferramentas
                 r.shadowCastingMode = sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
                 r.receiveShadows = true;
 
-                if (comColisor)
-                {
-                    Bounds b = malhaAsset.bounds;
-                    var box = raiz.AddComponent<BoxCollider>();
-                    box.center = b.center;
-                    box.size = b.size * 0.80f;
-                }
+                AplicarColisorSimples(raiz, tipoColisor);
 
                 LimparFlagsStatic(raiz);
                 string destino = PastaPrefabs + "/" + nomePrefab + ".prefab";
@@ -484,6 +605,169 @@ namespace Jogo.Ferramentas
             finally
             {
                 Object.DestroyImmediate(raiz);
+            }
+        }
+
+        /// <summary>
+        /// M1-01: assa árvore CC0 (Kenney Nature <c>tree_plateau*</c>) pintando submesh 0 como copa
+        /// e submesh 1 como tronco/casca (com fallback por altura se houver 1 submesh), em 1 único mesh com CorDeVertice.mat.
+        /// </summary>
+        private static void CriarPrefabArvoreSubmeshAssada(string caminhoFbx, string nomePrefab,
+            float alturaAlvo, float escalaLarguraExtra,
+            Color copaSombra, Color copaBase, Color copaLuz,
+            Color troncoSombra, Color troncoBase, Color troncoLuz,
+            int semente, Material matCorVertice, TipoColisorPrefab tipoColisor, bool sombra)
+        {
+            Mesh malha = ExtrairMalhaArvorePorSubmesh(caminhoFbx, nomePrefab, alturaAlvo, escalaLarguraExtra,
+                copaSombra, copaBase, copaLuz, troncoSombra, troncoBase, troncoLuz, semente);
+            Mesh malhaAsset = SalvarMalhaAsset(PastaModelosAssados + "/" + nomePrefab + ".asset", malha);
+
+            var raiz = new GameObject(nomePrefab);
+            try
+            {
+                raiz.AddComponent<MeshFilter>().sharedMesh = malhaAsset;
+                var r = raiz.AddComponent<MeshRenderer>();
+                r.sharedMaterial = matCorVertice;
+                r.shadowCastingMode = sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                r.receiveShadows = true;
+
+                AplicarColisorSimples(raiz, tipoColisor);
+
+                LimparFlagsStatic(raiz);
+                string destino = PastaPrefabs + "/" + nomePrefab + ".prefab";
+                PrefabUtility.SaveAsPrefabAsset(raiz, destino, out bool ok);
+                if (!ok) throw new InvalidOperationException($"{Marca} Falha ao salvar {destino}");
+            }
+            finally
+            {
+                Object.DestroyImmediate(raiz);
+            }
+        }
+
+        private static Mesh ExtrairMalhaArvorePorSubmesh(string caminhoFbx, string nomeDestino,
+            float alturaAlvo, float escalaLarguraExtra,
+            Color copaSombra, Color copaBase, Color copaLuz,
+            Color troncoSombra, Color troncoBase, Color troncoLuz, int semente)
+        {
+            var imp = AssetImporter.GetAtPath(caminhoFbx) as ModelImporter;
+            bool eraLegivel = imp != null && imp.isReadable;
+            if (imp != null && !eraLegivel)
+            {
+                imp.isReadable = true;
+                imp.SaveAndReimport();
+            }
+
+            try
+            {
+                GameObject fbx = CarregarFbxObrigatorio(caminhoFbx);
+                MeshFilter[] filtros = fbx.GetComponentsInChildren<MeshFilter>(true);
+                var verts = new List<Vector3>(384);
+                var norms = new List<Vector3>(384);
+                var ehCopa = new List<bool>(384);
+                var tris = new List<int>(768);
+
+                Matrix4x4 invRaiz = fbx.transform.worldToLocalMatrix;
+                bool separouPorSubmesh = false;
+
+                for (int f = 0; f < filtros.Length; f++)
+                {
+                    Mesh m = filtros[f].sharedMesh;
+                    if (m == null) continue;
+                    Matrix4x4 mat = invRaiz * filtros[f].transform.localToWorldMatrix;
+                    Matrix4x4 matNorm = mat.inverse.transpose;
+                    Vector3[] mv = m.vertices;
+                    Vector3[] mn = m.normals;
+                    bool temN = mn != null && mn.Length == mv.Length;
+                    int subCount = Math.Max(1, m.subMeshCount);
+                    if (subCount > 1) separouPorSubmesh = true;
+
+                    // Duplica vértices por submesh para que a fronteira copa/tronco fique limpa sem sangrar cor.
+                    for (int s = 0; s < subCount; s++)
+                    {
+                        int[] mt = m.GetTriangles(s);
+                        if (mt == null || mt.Length == 0) continue;
+                        bool copa = (s == 0);
+                        var mapa = new Dictionary<int, int>(mt.Length / 2);
+                        for (int i = 0; i < mt.Length; i++)
+                        {
+                            int orig = mt[i];
+                            if (!mapa.TryGetValue(orig, out int novoIdx))
+                            {
+                                novoIdx = verts.Count;
+                                mapa[orig] = novoIdx;
+                                verts.Add(mat.MultiplyPoint3x4(mv[orig]));
+                                Vector3 n = temN ? matNorm.MultiplyVector(mn[orig]) : Vector3.up;
+                                norms.Add(n.sqrMagnitude > 1e-8f ? n.normalized : Vector3.up);
+                                ehCopa.Add(copa);
+                            }
+                            tris.Add(novoIdx);
+                        }
+                    }
+                }
+
+                if (verts.Count == 0)
+                    throw new InvalidOperationException($"{Marca} FBX de árvore sem vértices: {caminhoFbx}");
+
+                Vector3 min = verts[0];
+                Vector3 max = verts[0];
+                for (int i = 1; i < verts.Count; i++)
+                {
+                    min = Vector3.Min(min, verts[i]);
+                    max = Vector3.Max(max, verts[i]);
+                }
+
+                Vector3 dim = max - min;
+                float escalaY = dim.y > 1e-5f ? alturaAlvo / dim.y : 1f;
+                float escalaXZ = escalaY * escalaLarguraExtra;
+                Vector3 centroBase = new Vector3((min.x + max.x) * 0.5f, min.y, (min.z + max.z) * 0.5f);
+                float alturaFinal = Mathf.Max(0.5f, dim.y * escalaY);
+
+                var cores = new Color[verts.Count];
+                for (int i = 0; i < verts.Count; i++)
+                {
+                    Vector3 d = verts[i] - centroBase;
+                    Vector3 p = new Vector3(d.x * escalaXZ, d.y * escalaY, d.z * escalaXZ);
+                    verts[i] = p;
+
+                    float hNorm = Mathf.Clamp01(p.y / alturaFinal);
+                    bool usarCopa = separouPorSubmesh ? ehCopa[i] : (hNorm > 0.48f);
+
+                    Color c;
+                    if (usarCopa)
+                    {
+                        float tLuz = Mathf.Clamp01(hNorm * 0.55f + Mathf.Max(0f, norms[i].y) * 0.45f);
+                        float tSombra = Mathf.Clamp01((0.55f - norms[i].y) * 0.65f);
+                        c = Color.Lerp(copaBase, copaLuz, tLuz * 0.65f);
+                        c = Color.Lerp(c, copaSombra, tSombra * 0.55f);
+                    }
+                    else
+                    {
+                        float tAo = Mathf.Clamp01(1f - p.y / (alturaFinal * 0.34f)) * 0.55f;
+                        float tLuz = Mathf.Clamp01(hNorm * 0.60f + Mathf.Max(0f, norms[i].y) * 0.40f) * 0.45f;
+                        c = Color.Lerp(troncoBase, troncoLuz, tLuz);
+                        c = Color.Lerp(c, troncoSombra, tAo);
+                    }
+
+                    float h = Mathf.Sin(p.x * 12.9898f + p.y * 78.233f + p.z * 37.719f + semente) * 43758.5453f;
+                    float variacao = 0.93f + (h - Mathf.Floor(h)) * 0.14f;
+                    cores[i] = new Color(Mathf.Clamp01(c.r * variacao), Mathf.Clamp01(c.g * variacao), Mathf.Clamp01(c.b * variacao), 1f);
+                }
+
+                var malha = new Mesh { name = nomeDestino };
+                malha.SetVertices(verts);
+                malha.SetNormals(norms);
+                malha.SetColors(cores);
+                malha.SetTriangles(tris, 0);
+                malha.RecalculateBounds();
+                return malha;
+            }
+            finally
+            {
+                if (imp != null && !eraLegivel)
+                {
+                    imp.isReadable = false;
+                    imp.SaveAndReimport();
+                }
             }
         }
 
@@ -702,18 +986,29 @@ namespace Jogo.Ferramentas
         }
 
         /// <summary>
-        /// Cria pequenos assets low-poly complementares com cor de vértice (salvos em disco, sem primitivas em runtime):
-        /// marca de árvore da trilha do tesouro, feixe de madeira seca, feixe de fibra e tracinho de ordem (I/II/III).
+        /// Cria pequenos assets complementares com cor de vértice (salvos em disco, sem primitivas em runtime):
+        /// marca de árvore da trilha do tesouro e tracinho de ordem (I/II/III), além de MadeiraSeca e Fibra em CC0 (M1-01).
         /// </summary>
         private static void CriarPrefabsAuxiliares(Material matCorVertice)
         {
             Mesh malhaMarca = SalvarMalhaAsset(CaminhoMalhaMarca, ConstruirMalhaMarcaArvore());
             SalvarPrefabDeMalha("MarcaArvore", malhaMarca, matCorVertice, sombra: false);
 
-            Mesh malhaMadeira = SalvarMalhaAsset(CaminhoMalhaMadeiraSeca, ConstruirMalhaMadeiraSeca());
+            // M1-01: substitui caixas procedurais por modelos CC0 (Kenney Nature log_stack e grass_large) assados em CorDeVertice.
+            Mesh malhaMadeira = SalvarMalhaAsset(CaminhoMalhaMadeiraSeca,
+                ExtrairMalhaNormalizadaComCor(
+                    ImportarPacotesCC0.CaminhoFbxKenneyNature("log_stack"),
+                    "MadeiraSecaSavana", tamanhoAlvo: 0.78f,
+                    CorLinear(0x52, 0x45, 0x39), CorLinear(0x7E, 0x6F, 0x5E), CorLinear(0xA6, 0x95, 0x82),
+                    semente: 761));
             SalvarPrefabDeMalha("MadeiraSeca", malhaMadeira, matCorVertice, sombra: true);
 
-            Mesh malhaFibra = SalvarMalhaAsset(CaminhoMalhaFibra, ConstruirMalhaFibra());
+            Mesh malhaFibra = SalvarMalhaAsset(CaminhoMalhaFibra,
+                ExtrairMalhaNormalizadaComCor(
+                    ImportarPacotesCC0.CaminhoFbxKenneyNature("grass_large"),
+                    "FibraSavana", tamanhoAlvo: 0.62f,
+                    CorLinear(0x98, 0x72, 0x32), CorLinear(0xD2, 0xAC, 0x5A), CorLinear(0xEC, 0xD0, 0x80),
+                    semente: 769));
             SalvarPrefabDeMalha("Fibra", malhaFibra, matCorVertice, sombra: false);
 
             Mesh malhaTraco = SalvarMalhaAsset(CaminhoMalhaTracoOrdem, ConstruirMalhaTracoOrdem());
@@ -1417,10 +1712,10 @@ namespace Jogo.Ferramentas
 
         private static void MontarChavesEPa(Transform pai, Material matBrilho)
         {
-            // Pá cravada no chão perto da 1ª árvore marcada na chegada sul (fácil de encontrar).
+            // Pá cravada levemente inclinada no chão perto da 1ª árvore marcada na chegada sul (fácil de encontrar).
             CriarColetavelIlha(pai, "Pa_Ilha", "savana/pa_inicial", "pa", 1, "Pa",
-                new Vector2(-3.2f, -12.0f), alturaExtra: 0.48f, rotacao: new Vector3(12f, 35f, -162f),
-                escala: 1.0f, matBrilho: matBrilho, alturaBrilho: 0.25f);
+                new Vector2(-3.2f, -12.0f), alturaExtra: -0.06f, rotacao: new Vector3(16f, 35f, 12f),
+                escala: 1.0f, matBrilho: matBrilho, alturaBrilho: 0.48f);
 
             // 3 Pedras-símbolo escondidas em pontos distintos e temáticos da ilha (brilho sutil a até 6 m).
             CriarColetavelIlha(pai, "Chave_PedraSol", "savana/chave_sol", "pedra_sol", 1, "PedraSimbolo_Sol",
@@ -1604,6 +1899,7 @@ namespace Jogo.Ferramentas
         {
             triangulos = 0;
             meshColliders = 0;
+            var materiaisToon = new HashSet<Material>();
 
             foreach (Transform t in raiz.GetComponentsInChildren<Transform>(true))
             {
@@ -1614,6 +1910,16 @@ namespace Jogo.Ferramentas
                 var filtro = go.GetComponent<MeshFilter>();
                 if (filtro != null && filtro.sharedMesh != null)
                     triangulos += filtro.sharedMesh.triangles.Length / 3;
+
+                var renderer = go.GetComponent<MeshRenderer>();
+                if (renderer != null && renderer.sharedMaterials != null)
+                {
+                    foreach (Material m in renderer.sharedMaterials)
+                    {
+                        if (m != null && m.shader != null && m.shader.name == "Jogo/Toon")
+                            materiaisToon.Add(m);
+                    }
+                }
 
                 var mc = go.GetComponent<MeshCollider>();
                 if (mc != null)
@@ -1629,6 +1935,11 @@ namespace Jogo.Ferramentas
                     }
                 }
             }
+
+            if (materiaisToon.Count > 4)
+                Debug.LogWarning($"{Marca} Atenção: cena usa {materiaisToon.Count} materiais Jogo/Toon (limite 4).");
+            else
+                Debug.Log($"{Marca} Materiais Jogo/Toon na cena: {materiaisToon.Count}/4.");
 
             if (triangulos > LimiteTriangulos)
                 Debug.LogWarning($"{Marca} Atenção: cena passou do orçamento de {LimiteTriangulos} triângulos ({triangulos}).");
@@ -1852,36 +2163,6 @@ namespace Jogo.Ferramentas
             construtor.AdicionarCaixa(new Vector3(0f, 0f, 0.48f), new Vector3(0.11f, 0.09f, 0.44f), ocreClaro, Vector3.zero);
             construtor.AdicionarCaixa(new Vector3(-0.09f, 0f, 0.62f), new Vector3(0.08f, 0.09f, 0.24f), ocreClaro, new Vector3(0f, 38f, 0f));
             construtor.AdicionarCaixa(new Vector3(0.09f, 0f, 0.62f), new Vector3(0.08f, 0.09f, 0.24f), ocreClaro, new Vector3(0f, -38f, 0f));
-            return construtor.Finalizar();
-        }
-
-        /// <summary>Feixe de 3 galhos de madeira seca amarrados (recurso madeira_seca).</summary>
-        private static Mesh ConstruirMalhaMadeiraSeca()
-        {
-            var construtor = new ConstrutorMalhaCor("MadeiraSecaSavana");
-            Color madBase = CorLinear(0x7D, 0x6F, 0x61);
-            Color madClara = CorLinear(0x9E, 0x90, 0x7F);
-            Color madEsc = CorLinear(0x5B, 0x4D, 0x41);
-            Color corda = CorLinear(0xD8, 0xBA, 0x84);
-
-            construtor.AdicionarCaixa(new Vector3(-0.07f, 0.05f, 0f), new Vector3(0.09f, 0.09f, 0.72f), madBase, new Vector3(0f, 4f, 0f));
-            construtor.AdicionarCaixa(new Vector3(0.07f, 0.05f, 0.02f), new Vector3(0.09f, 0.08f, 0.68f), madEsc, new Vector3(0f, -5f, 0f));
-            construtor.AdicionarCaixa(new Vector3(0f, 0.12f, -0.02f), new Vector3(0.09f, 0.08f, 0.76f), madClara, new Vector3(2f, 2f, 12f));
-            construtor.AdicionarCaixa(Vector3.up * 0.08f, new Vector3(0.24f, 0.18f, 0.08f), corda, Vector3.zero);
-            return construtor.Finalizar();
-        }
-
-        /// <summary>Feixe dourado de fibra seca amarrada (recurso fibra).</summary>
-        private static Mesh ConstruirMalhaFibra()
-        {
-            var construtor = new ConstrutorMalhaCor("FibraSavana");
-            Color palha = CorLinear(0xCF, 0xA8, 0x58);
-            Color palhaClara = CorLinear(0xE8, 0xCA, 0x7B);
-            Color palhaBase = CorLinear(0x9F, 0x78, 0x37);
-
-            construtor.AdicionarCaixa(new Vector3(0f, 0.07f, 0f), new Vector3(0.24f, 0.12f, 0.50f), palha, new Vector3(0f, 8f, 0f));
-            construtor.AdicionarCaixa(new Vector3(-0.04f, 0.10f, 0.02f), new Vector3(0.18f, 0.10f, 0.56f), palhaClara, new Vector3(4f, -12f, 6f));
-            construtor.AdicionarCaixa(new Vector3(0f, 0.08f, 0f), new Vector3(0.27f, 0.14f, 0.07f), palhaBase, Vector3.zero);
             return construtor.Finalizar();
         }
 
