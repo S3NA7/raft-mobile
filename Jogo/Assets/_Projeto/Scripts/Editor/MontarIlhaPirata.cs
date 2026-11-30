@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Jogo.Core;
+using Jogo.Interacao;
 using Jogo.Itens;
 using Jogo.Mundo;
 using Jogo.Mundo.Caverna;
@@ -45,6 +46,7 @@ namespace Jogo.Ferramentas
         public const string CaminhoCena = Raiz + "/Cenas/Ilha_Pirata.unity";
         private const string PastaModelosFbx = Raiz + "/Modelos/IlhaPirata";
         private const string PastaModelosAssados = PastaModelosFbx + "/Assados";
+        private const string PastaModelosTingidos = PastaModelosFbx + "/Tingidas";
         private const string PastaModelosCombinados = PastaModelosFbx + "/Combinados";
         private const string PastaPrefabs = Raiz + "/Resources/Modelos/IlhaPirata";
         private const string PastaMateriais = Raiz + "/Materiais/IlhaPirata";
@@ -60,6 +62,28 @@ namespace Jogo.Ferramentas
         private const string CaminhoBioma = PastaBiomas + "/pirata.asset";
 
         private const int LimiteTriangulos = 60000;
+        private const float DistanciaMinimaArbustoGrande = 3.0f;
+
+        private enum ModoTingimento
+        {
+            Nenhum,
+            Folhagem,
+            MadeiraSeca
+        }
+
+        private readonly struct AlvoCamera
+        {
+            public readonly string Nome;
+            public readonly Vector3 Ponto;
+            public readonly Transform RaizAlvo;
+
+            public AlvoCamera(string nome, Vector3 ponto, Transform raizAlvo)
+            {
+                Nome = nome;
+                Ponto = ponto;
+                RaizAlvo = raizAlvo;
+            }
+        }
 
         // Posições de encaixe exatas de ferramentas/blender/modelar_ilha_pirata.py (espaço local Unity).
         private static readonly Vector3 EncaixeCofrePorta = new Vector3(-0.40f, 0.52f, 0.365f);
@@ -173,6 +197,7 @@ namespace Jogo.Ferramentas
             GarantirPasta(Raiz + "/Cenas");
             GarantirPasta(PastaModelosFbx);
             GarantirPasta(PastaModelosAssados);
+            GarantirPasta(PastaModelosTingidos);
             GarantirPasta(PastaPrefabs);
             GarantirPasta(PastaMateriais);
             GarantirPasta(PastaItens);
@@ -609,22 +634,27 @@ namespace Jogo.Ferramentas
                 "PedrinhaPirata_2", matRocha, 0.85f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
             feitos += 2;
 
-            // 2. Bloco A1 + A7: Folhagem real (ForestNature Bush_*/Grass_* na camada 8, no lugar dos triângulos pontudos)
+            // 2. Bloco A1 + A7 + A8-04: Folhagem real (ForestNature Bush_*/Grass_* tingidos em verde tropical fundo via TingidorBioma, camada 8, KayKit_Pirata.mat)
             CriarPrefabKayKitComTipoColisor(
                 CarregarFbxKayKit(PacoteKayKit.ForestNature, "Bush_2_C_Color1", "Bush_2_A_Color1", "Bush_1_A_Color1"),
-                "ArbustoPirata_P", matKayKit, 1.35f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
+                "ArbustoPirata_P", matKayKit, 1.35f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true,
+                tingimento: ModoTingimento.Folhagem, sementeTingimento: 301);
             CriarPrefabKayKitComTipoColisor(
                 CarregarFbxKayKit(PacoteKayKit.ForestNature, "Bush_3_A_Color1", "Bush_1_A_Color1", "Bush_2_B_Color1"),
-                "ArbustoPirata_M", matKayKit, 1.70f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
+                "ArbustoPirata_M", matKayKit, 1.70f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true,
+                tingimento: ModoTingimento.Folhagem, sementeTingimento: 302);
             CriarPrefabKayKitComTipoColisor(
                 CarregarFbxKayKit(PacoteKayKit.ForestNature, "Bush_4_A_Color1", "Bush_1_B_Color1", "Bush_2_C_Color1"),
-                "ArbustoPirata_G", matKayKit, 2.15f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
+                "ArbustoPirata_G", matKayKit, 2.15f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true,
+                tingimento: ModoTingimento.Folhagem, sementeTingimento: 303);
             CriarPrefabKayKitComTipoColisor(
                 CarregarFbxKayKit(PacoteKayKit.ForestNature, "Grass_1_A_Color1", "Grass_1_B_Color1"),
-                "CapimPirata_CC0", matKayKit, 0.90f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
+                "CapimPirata_CC0", matKayKit, 0.90f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true,
+                tingimento: ModoTingimento.Folhagem, sementeTingimento: 311);
             CriarPrefabKayKitComTipoColisor(
                 CarregarFbxKayKit(PacoteKayKit.ForestNature, "Grass_2_A_Color1", "Grass_2_B_Color1", "Grass_1_C_Color1"),
-                "CapimPirata_B", matKayKit, 0.85f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true);
+                "CapimPirata_B", matKayKit, 0.85f, TipoColisorPrefab.Nenhum, sombra: false, camadaDetalhe: true,
+                tingimento: ModoTingimento.Folhagem, sementeTingimento: 312);
             feitos += 5;
 
             // 3. Bloco A7: Ruínas extras do Forte (MedievalHexagon + HalloweenBits)
@@ -757,12 +787,14 @@ namespace Jogo.Ferramentas
         }
 
         private static void CriarPrefabKayKitComTipoColisor(GameObject fbx, string nomePrefab, Material mat,
-            float maiorDimensaoAlvo, TipoColisorPrefab tipoColisor, bool sombra, bool camadaDetalhe = false)
+            float maiorDimensaoAlvo, TipoColisorPrefab tipoColisor, bool sombra, bool camadaDetalhe = false,
+            ModoTingimento tingimento = ModoTingimento.Nenhum, int sementeTingimento = 0)
         {
             var raiz = new GameObject(nomePrefab);
             try
             {
-                InstanciarNormalizadoUniforme(fbx, raiz.transform, "Malha_KayKit", mat, maiorDimensaoAlvo, sombra);
+                InstanciarNormalizadoUniforme(fbx, raiz.transform, "Malha_KayKit", mat, maiorDimensaoAlvo, sombra,
+                    tingimento, nomePrefab, sementeTingimento);
                 AplicarColisorSimples(raiz, tipoColisor);
                 if (camadaDetalhe)
                     MarcarCamadaDetalhe(raiz);
@@ -882,13 +914,32 @@ namespace Jogo.Ferramentas
         }
 
         private static void InstanciarNormalizadoUniforme(GameObject fbx, Transform pai, string nome, Material mat,
-            float maiorDimensaoAlvo, bool sombra)
+            float maiorDimensaoAlvo, bool sombra,
+            ModoTingimento tingimento = ModoTingimento.Nenhum, string nomePrefabTingido = null, int sementeTingimento = 0)
         {
             GameObject corpo = Object.Instantiate(fbx, pai, false);
             corpo.name = nome;
             corpo.transform.localPosition = Vector3.zero;
             corpo.transform.localRotation = Quaternion.identity;
             corpo.transform.localScale = Vector3.one;
+
+            if (tingimento != ModoTingimento.Nenhum)
+            {
+                MeshRenderer[] renderers = corpo.GetComponentsInChildren<MeshRenderer>(true);
+                string baseNome = string.IsNullOrEmpty(nomePrefabTingido) ? nome : nomePrefabTingido;
+                int idxMalha = 0;
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    if (!renderers[i].TryGetComponent(out MeshFilter mf) || mf.sharedMesh == null) continue;
+                    string sufixo = renderers.Length > 1 ? $"_{idxMalha}" : string.Empty;
+                    string caminhoAsset = $"{PastaModelosTingidos}/{baseNome}{sufixo}.asset";
+                    mf.sharedMesh = tingimento == ModoTingimento.Folhagem
+                        ? TingidorBioma.AssarFolhagem(mf.sharedMesh, TingidorBioma.Bioma.Pirata, caminhoAsset, sementeTingimento + idxMalha * 17)
+                        : TingidorBioma.AssarMadeiraSeca(mf.sharedMesh, TingidorBioma.Bioma.Pirata, caminhoAsset, sementeTingimento + idxMalha * 17);
+                    idxMalha++;
+                }
+            }
+
             AplicarMaterialCC0EmFilhos(corpo, mat, sombra);
 
             Bounds b = LimitesLocais(pai.gameObject);
@@ -1289,19 +1340,23 @@ namespace Jogo.Ferramentas
 
             SalvarItem("diario_capitao", "Diário do capitão", new Color(0.56f, 0.34f, 0.20f),
                 CategoriaItem.Material, pilha: 1, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
-                prefab: pDiario, icone: icDiario != null ? icDiario : icFolha);
+                prefab: MontarItensMao.VisualOu("diario_capitao", pDiario),
+                icone: MontarItensMao.IconeOu("diario_capitao", icDiario != null ? icDiario : icFolha));
 
             SalvarItem("pedaco_mapa_a", "Pedaço do mapa (oeste)", new Color(0.88f, 0.78f, 0.56f),
                 CategoriaItem.Material, pilha: 1, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
-                prefab: pMapaA, icone: icDiario != null ? icDiario : icFolha);
+                prefab: pMapaA,
+                icone: MontarItensMao.IconeOu("pedaco_mapa_a", icDiario != null ? icDiario : icFolha));
 
             SalvarItem("pedaco_mapa_b", "Pedaço do mapa (centro)", new Color(0.86f, 0.76f, 0.54f),
                 CategoriaItem.Material, pilha: 1, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
-                prefab: pMapaB, icone: icDiario != null ? icDiario : icFolha);
+                prefab: pMapaB,
+                icone: MontarItensMao.IconeOu("pedaco_mapa_b", icDiario != null ? icDiario : icFolha));
 
             SalvarItem("pedaco_mapa_c", "Pedaço do mapa (submerso)", new Color(0.84f, 0.74f, 0.52f),
                 CategoriaItem.Material, pilha: 1, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
-                prefab: pMapaC, icone: icDiario != null ? icDiario : icFolha);
+                prefab: pMapaC,
+                icone: MontarItensMao.IconeOu("pedaco_mapa_c", icDiario != null ? icDiario : icFolha));
 
             // Roupa térmica (protege contra o calor nível 3 da Ilha Vulcão; ProtecaoCalor.RoupaTermica).
             SalvarItem("roupa_termica", "Roupa térmica", new Color(0.92f, 0.44f, 0.18f),
@@ -1502,12 +1557,15 @@ namespace Jogo.Ferramentas
 
             Transform raiz = raizObj.transform;
 
-            // Bloco A: ponto da câmera de dentro (altura de jogador) enquadrando o forte (arco com tochas,
-            // muralhas e torre de vigia), a MesaMapa, suprimentos, palmeiras e a árvore seca/cemitério à esquerda.
+            // A8-04: ponto da câmera de dentro (altura de jogador: chão + 1,65 m via GerarTerrenoPirata.Altura)
+            // enquadrando o forte (arco com tochas, muralhas e torre principal), a MesaMapa e o entorno sem nada a < 4 m na frente.
             var pontoFotoDentro = new GameObject("PontoFotoDentro");
             pontoFotoDentro.transform.SetParent(raiz, false);
-            Vector3 posFoto = new Vector3(3.6f, GerarTerrenoPirata.Altura(3.6f, -1.8f) + 1.75f, -1.8f);
-            Vector3 alvoFoto = new Vector3(3.6f, GerarTerrenoPirata.AlturaPatioForte + 1.85f, 13.5f);
+            // Dentro da ilha, adiante do cais: quem sai do lugar para a foto é a câmera, nunca o cenário.
+            // Ponto de partida: o definitivo sai da grade de EscolherPontoFotoDentro, com a ilha já montada.
+            Vector2 posFotoXZ = new Vector2(2.6f, -4.6f);
+            Vector3 posFoto = new Vector3(posFotoXZ.x, GerarTerrenoPirata.Altura(posFotoXZ.x, posFotoXZ.y) + 1.65f, posFotoXZ.y);
+            Vector3 alvoFoto = new Vector3(3.6f, GerarTerrenoPirata.AlturaPatioForte + 1.45f, 12.6f);
             pontoFotoDentro.transform.localPosition = posFoto;
             pontoFotoDentro.transform.localRotation = Quaternion.LookRotation((alvoFoto - posFoto).normalized, Vector3.up);
 
@@ -1525,18 +1583,20 @@ namespace Jogo.Ferramentas
             Transform loteColecionaveis = CriarLote(raiz, "Lote_11_Colecionaveis_7");
             Transform loteRecursos = CriarLote(raiz, "Lote_12_Recursos");
 
+            var arbustosGrandes = new List<Vector2>(48);
+
             MontarTerrenoEPontoEstresse(loteTerreno, malhaTerreno, matTerreno);
             MontarNavioNaufragadoEDiario(loteNaufragio, matBrilho);
             MontarRuinasDoForte(loteForte);
             MontarTochasForte(loteForte);
             MontarCaisQuebrado(loteDecorPraia);
-            MontarFalesiasERochasCosta(loteForte, loteDecorPraia);
+            MontarFalesiasERochasCosta(loteForte, loteDecorPraia, arbustosGrandes);
             MontarDestrocosEBauSubmerso(loteDestrocosBaia, matBrilho);
             MontarCorais(loteCorais);
             MontarAlgas(loteAlgas);
-            MontarPalmeirasEBandeiras(lotePalmeiras);
+            MontarPalmeirasEBandeiras(lotePalmeiras, arbustosGrandes);
             MontarMarcoArvoreETumulos(loteDecorPraia);
-            MontarDecoracaoPraiaEForte(loteDecorPraia);
+            MontarDecoracaoPraiaEForte(loteDecorPraia, posFotoXZ, arbustosGrandes);
 
             // Monta o Cofre + 3 Alavancas primeiro para entregar as 3 marcas luminosas ao puzzle do Mapa Rasgado.
             GameObject[] marcasAlavancas = MontarPuzzleCofreCapitao(lotePuzzleCofre, matBrilho);
@@ -1544,6 +1604,10 @@ namespace Jogo.Ferramentas
 
             MontarColecionaveis(loteColecionaveis, matBrilho);
             MontarRecursos(loteRecursos);
+
+            // A8-04: confere enquadramento do PontoFotoDentro (60° vertical / 2,17:1, 0 objetos a < 4 m no quadro,
+            // forte e mesa do mapa visíveis) removendo enfeites bloqueantes ANTES de aquecer tochas e combinar malhas.
+            ConferirELimparPontoFotoDentro(raizObj, pontoFotoDentro.transform, loteForte, lotePuzzleMapa);
 
             // Bloco A2: aquece os vértices das pedras vizinhas às tochas acesas ANTES de combinar as malhas estáticas.
             MontarTochas.AquecerVizinhos(raiz);
@@ -1827,7 +1891,7 @@ namespace Jogo.Ferramentas
         /// <summary>
         /// M1-06: falésias e rochedos costeiros nos promontórios da meia-lua em grupos (1 principal + 1-2 médios + arbustos).
         /// </summary>
-        private static void MontarFalesiasERochasCosta(Transform paiForte, Transform paiDecor)
+        private static void MontarFalesiasERochasCosta(Transform paiForte, Transform paiDecor, List<Vector2> arbustosGrandes)
         {
             // M1-01: tamanhos variados (0,74..1,18) para enquadrar as pontas da meia-lua sem competir com o Forte no topo.
             (int rockIdx, Vector2 pos, float giro, float escala, bool comGrupo)[] falesias =
@@ -1866,8 +1930,12 @@ namespace Jogo.Ferramentas
                     int sub = (f.rockIdx % 5) + 1;
                     ColocarRochaEnterrada(pai, $"RochedoPirata_{sub}", $"FalesiaPedra_{i + 1:00}",
                         f.pos + dir * (2.15f * f.escala), f.giro + 85f, f.escala * 0.46f, fracaoEnterrada: 0.40f);
-                    MarcarCamadaDetalhe(ColocarNoChao(pai, (i & 1) == 0 ? "ArbustoPirata_G" : "ArbustoPirata_M", $"FalesiaArbusto_{i + 1:00}",
-                        f.pos + perp * (1.85f * f.escala), f.giro + 160f, 1.02f, afundar: 0.08f));
+                    Vector2 posArb = f.pos + perp * (1.85f * f.escala);
+                    string prefArb = (i & 1) == 0 ? "ArbustoPirata_G" : "ArbustoPirata_M";
+                    if (PodeColocarArbustoGrande(posArb, arbustosGrandes)) arbustosGrandes.Add(posArb);
+                    else prefArb = "ArbustoPirata_P";
+                    ColocarVegetacaoEnterrada(pai, prefArb, $"FalesiaArbusto_{i + 1:00}", posArb,
+                        f.giro + 160f, EscalaVegetacaoDeterministica(200 + i * 11), FracaoEnterradaDeterministica(200 + i * 7));
                 }
             }
         }
@@ -1986,10 +2054,10 @@ namespace Jogo.Ferramentas
             }
         }
 
-        private static void MontarPalmeirasEBandeiras(Transform pai)
+        private static void MontarPalmeirasEBandeiras(Transform pai, List<Vector2> arbustosGrandes)
         {
             // M1-06: 13 palmeiras CC0 detalhadas em grupos naturais de 2-3 árvores (alturas variadas),
-            // deixando o corredor da câmera 20_ilha_de_dentro (4, 3.2, -6) -> (0, 2, 4) desobstruído!
+            // deixando o corredor da câmera PontoFotoDentro rumo ao forte desobstruído!
             (string prefab, Vector2 pos, float giro, float escala, bool comGrupoBase)[] palmeiras =
             {
                 // Grupo ponta oeste da baía
@@ -2021,8 +2089,14 @@ namespace Jogo.Ferramentas
                     float a = i * 1.1f + 0.4f;
                     Vector2 offA = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 1.65f;
                     Vector2 offB = new Vector2(Mathf.Cos(a + 2.2f), Mathf.Sin(a + 2.2f)) * 1.85f;
-                    MarcarCamadaDetalhe(ColocarNoChao(pai, "ArbustoPirata_G", $"ArbustoPalmeira_{i + 1:00}_A", p.pos + offA, p.giro + 50f, 0.92f, afundar: 0.07f));
-                    MarcarCamadaDetalhe(ColocarNoChao(pai, "ArbustoPirata_P", $"ArbustoPalmeira_{i + 1:00}_B", p.pos + offB, p.giro + 185f, 1.05f, afundar: 0.06f));
+                    Vector2 posArbA = p.pos + offA;
+                    Vector2 posArbB = p.pos + offB;
+                    string prefA = PodeColocarArbustoGrande(posArbA, arbustosGrandes) ? "ArbustoPirata_G" : "ArbustoPirata_P";
+                    if (EhArbustoGrande(prefA)) arbustosGrandes.Add(posArbA);
+                    ColocarVegetacaoEnterrada(pai, prefA, $"ArbustoPalmeira_{i + 1:00}_A", posArbA,
+                        p.giro + 50f, EscalaVegetacaoDeterministica(400 + i * 13), FracaoEnterradaDeterministica(400 + i * 5));
+                    ColocarVegetacaoEnterrada(pai, "ArbustoPirata_P", $"ArbustoPalmeira_{i + 1:00}_B", posArbB,
+                        p.giro + 185f, EscalaVegetacaoDeterministica(450 + i * 17), FracaoEnterradaDeterministica(450 + i * 7));
                     ColocarRochaEnterrada(pai, $"PedrinhaPirata_{(i % 2) + 1}", $"PedraPalmeira_{i + 1:00}",
                         p.pos - offA * 0.95f, p.giro + 120f, 0.95f, fracaoEnterrada: 0.40f, camadaDetalhe: true);
                 }
@@ -2037,7 +2111,7 @@ namespace Jogo.Ferramentas
                 new Vector3(6.4f, GerarTerrenoPirata.AlturaPatioForte - 0.08f, 16.8f), new Vector3(0f, 215f, 0f), 1.10f);
         }
 
-        private static void MontarDecoracaoPraiaEForte(Transform pai)
+        private static void MontarDecoracaoPraiaEForte(Transform pai, Vector2 posFotoXZ, List<Vector2> arbustosGrandes)
         {
             // Bloco A7: barris, caixotes e sacos (MedievalHexagon barrel, crate_*, sack), cordas, caveiras e conchas.
             (Vector2 pos, float giro, float escala)[] barris =
@@ -2101,11 +2175,11 @@ namespace Jogo.Ferramentas
             for (int i = 0; i < conchas.Length; i++)
                 MarcarCamadaDetalhe(ColocarNoChao(pai, "Concha", $"Concha_{i + 1}", conchas[i].pos, conchas[i].giro, conchas[i].escala, afundar: 0.01f));
 
-            // Bloco A1 + A7: folhagem real (ForestNature Bush_*/Grass_* na camada 8) e pedrinhas calcárias enterradas na restinga/encosta.
+            // Bloco A1 + A7 + A8-04: folhagem tingida (verde tropical fundo, camada 8, enterrada 20-30%, tamanho 0,75-1,25, sem amontoar).
             Vector2[] pontosRestinga =
             {
-                new Vector2( 0.2f, -3.4f),
-                new Vector2( 5.8f, -1.2f),
+                new Vector2(-1.8f, -5.2f), // afastado do corredor frontal do PontoFotoDentro
+                new Vector2( 6.6f, -1.0f),
                 new Vector2( 7.6f,  2.4f),
                 new Vector2( 9.4f,  4.8f),
                 new Vector2(12.2f,  5.2f),
@@ -2116,23 +2190,47 @@ namespace Jogo.Ferramentas
                 new Vector2(-12.4f, 4.2f),
                 new Vector2(-13.8f, -2.2f),
                 new Vector2( 11.2f, -0.4f),
-                new Vector2( 4.6f,  7.4f),
+                new Vector2( 5.4f,  7.4f),
                 new Vector2( 8.2f,  8.0f),
             };
             for (int i = 0; i < pontosRestinga.Length; i++)
             {
                 Vector2 p = pontosRestinga[i];
+                if ((p - posFotoXZ).sqrMagnitude < 20.25f) continue; // mantém 4,5 m livres em torno do PontoFotoDentro
+
                 float g = i * 53f + 18f;
                 string modeloArb = (i % 3) == 0 ? "ArbustoPirata_G" : ((i % 3) == 1 ? "ArbustoPirata_M" : "ArbustoPirata_P");
-                MarcarCamadaDetalhe(ColocarNoChao(pai, modeloArb,
-                    $"RestingaArbusto_{i + 1:00}", p, g, 0.82f + (i % 3) * 0.12f, afundar: 0.07f));
-                MarcarCamadaDetalhe(ColocarNoChao(pai, "CapimPirata_CC0", $"RestingaCapim_{i + 1:00}_A",
-                    p + new Vector2(0.85f, 0.55f), g + 70f, 0.95f, afundar: 0.05f));
-                MarcarCamadaDetalhe(ColocarNoChao(pai, "CapimPirata_B", $"RestingaCapim_{i + 1:00}_B",
-                    p + new Vector2(-0.75f, 0.45f), g + 190f, 0.86f, afundar: 0.05f));
+                if (EhArbustoGrande(modeloArb))
+                {
+                    if (PodeColocarArbustoGrande(p, arbustosGrandes)) arbustosGrandes.Add(p);
+                    else modeloArb = "ArbustoPirata_P";
+                }
+                ColocarVegetacaoEnterrada(pai, modeloArb, $"RestingaArbusto_{i + 1:00}", p,
+                    g, EscalaVegetacaoDeterministica(600 + i * 19), FracaoEnterradaDeterministica(600 + i * 7));
+
+                Vector2 posCapA = p + new Vector2(0.85f, 0.55f);
+                if ((posCapA - posFotoXZ).sqrMagnitude >= 20.25f)
+                {
+                    ColocarVegetacaoEnterrada(pai, "CapimPirata_CC0", $"RestingaCapim_{i + 1:00}_A", posCapA,
+                        g + 70f, EscalaVegetacaoDeterministica(650 + i * 11), FracaoEnterradaDeterministica(650 + i * 3));
+                }
+
+                Vector2 posCapB = p + new Vector2(-0.75f, 0.45f);
+                if ((posCapB - posFotoXZ).sqrMagnitude >= 20.25f)
+                {
+                    ColocarVegetacaoEnterrada(pai, "CapimPirata_B", $"RestingaCapim_{i + 1:00}_B", posCapB,
+                        g + 190f, EscalaVegetacaoDeterministica(700 + i * 13), FracaoEnterradaDeterministica(700 + i * 5));
+                }
+
                 if ((i & 1) == 0)
-                    ColocarRochaEnterrada(pai, $"PedrinhaPirata_{(i % 2) + 1}", $"RestingaPedra_{i + 1:00}",
-                        p + new Vector2(-0.6f, -0.7f), g + 120f, 0.88f, fracaoEnterrada: 0.40f, camadaDetalhe: true);
+                {
+                    Vector2 posPedra = p + new Vector2(-0.6f, -0.7f);
+                    if ((posPedra - posFotoXZ).sqrMagnitude >= 20.25f)
+                    {
+                        ColocarRochaEnterrada(pai, $"PedrinhaPirata_{(i % 2) + 1}", $"RestingaPedra_{i + 1:00}",
+                            posPedra, g + 120f, 0.88f, fracaoEnterrada: 0.40f, camadaDetalhe: true);
+                    }
+                }
             }
         }
 
@@ -2509,6 +2607,433 @@ namespace Jogo.Ferramentas
             if (camadaDetalhe)
                 MarcarCamadaDetalhe(obj);
             return obj;
+        }
+
+        /// <summary>
+        /// A8-04: posiciona arbusto/capim na camada 8 enterrando 20–30% da altura real e variando tamanho (0,75–1,25).
+        /// </summary>
+        private static GameObject ColocarVegetacaoEnterrada(Transform pai, string nomePrefab, string nomeObjeto,
+            Vector2 pos, float giroY, float escala, float fracaoEnterrada = 0.25f)
+        {
+            float escalaSegura = Mathf.Clamp(escala, 0.75f, 1.25f);
+            GameObject prefab = CarregarPrefabPirata(nomePrefab);
+            Bounds b = LimitesLocais(prefab);
+            float alturaReal = Mathf.Max(0.25f, b.size.y * escalaSegura);
+            float afundar = alturaReal * Mathf.Clamp(fracaoEnterrada, 0.20f, 0.30f);
+            GameObject obj = ColocarNoChao(pai, nomePrefab, nomeObjeto, pos, giroY, escalaSegura, afundar);
+            MarcarCamadaDetalhe(obj);
+            return obj;
+        }
+
+        private static bool EhArbustoGrande(string nomePrefab) =>
+            nomePrefab == "ArbustoPirata_G" || nomePrefab == "ArbustoPirata_M";
+
+        private static bool PodeColocarArbustoGrande(Vector2 pos, List<Vector2> existentes)
+        {
+            float minSq = DistanciaMinimaArbustoGrande * DistanciaMinimaArbustoGrande;
+            for (int i = 0; i < existentes.Count; i++)
+            {
+                if ((pos - existentes[i]).sqrMagnitude < minSq)
+                    return false;
+            }
+            return true;
+        }
+
+        private static float EscalaVegetacaoDeterministica(int indice)
+        {
+            uint h = (uint)(indice * 747796405 + 2891336453);
+            h = ((h >> ((int)(h >> 28) + 4)) ^ h) * 277803737u;
+            float t = ((h ^ (h >> 22)) & 0x00FFFFFFu) / 16777216f;
+            return 0.75f + t * 0.50f;
+        }
+
+        private static float FracaoEnterradaDeterministica(int indice)
+        {
+            uint h = (uint)(indice * 1664525 + 1013904223);
+            h = (h ^ (h >> 15)) * 2246822519u;
+            float t = ((h ^ (h >> 13)) & 0x00FFFFFFu) / 16777216f;
+            return 0.20f + t * 0.10f;
+        }
+
+        /// <summary>
+        /// A8-04: valida geometricamente o enquadramento do PontoFotoDentro (FOV 60° vertical / 2,17:1),
+        /// garantindo que nenhum renderizador fique a menos de 4 m dentro do quadro e que o Forte e a MesaMapa
+        /// estejam visíveis sem obstrução. Remove enfeites bloqueantes automaticamente (nunca puzzles/colecionáveis/saques).
+        /// </summary>
+        private static void ConferirELimparPontoFotoDentro(GameObject raizObj, Transform pontoFotoDentro,
+            Transform loteForte, Transform lotePuzzleMapa)
+        {
+            const float FovVertical = 60f;
+            const float Aspecto = 2340f / 1080f;
+            const float DistanciaMinima = 4.0f;
+
+            Transform raiz = raizObj.transform;
+            Transform arcoForte = loteForte.Find("Forte_ArcoEntrada");
+            Transform torreForte = loteForte.Find("Forte_TorrePrincipal");
+            Transform mesaMapa = lotePuzzleMapa.Find("Puzzle_MapaRasgado/MesaMapa");
+
+            if (arcoForte == null || torreForte == null || mesaMapa == null)
+                throw new InvalidOperationException($"{Marca} Alvos obrigatórios do PontoFotoDentro ausentes na cena.");
+
+            Bounds bArco = BoundsHierarquiaMundo(arcoForte);
+            Bounds bTorre = BoundsHierarquiaMundo(torreForte);
+            Bounds bMesa = BoundsHierarquiaMundo(mesaMapa);
+
+            var alvos = new[]
+            {
+                new AlvoCamera("Forte_ArcoEntrada", bArco.center, arcoForte),
+                new AlvoCamera("Forte_TorrePrincipal", new Vector3(bTorre.center.x, Mathf.Lerp(bTorre.min.y, bTorre.max.y, 0.85f), bTorre.center.z), torreForte),
+                new AlvoCamera("MesaMapa", bMesa.center, mesaMapa),
+            };
+
+            var alvosProtegidos = new HashSet<Transform> { arcoForte, torreForte, mesaMapa };
+
+            EscolherPontoFotoDentro(raizObj, pontoFotoDentro, alvos, alvosProtegidos, FovVertical, Aspecto, DistanciaMinima);
+
+            Vector3 olho = pontoFotoDentro.position;
+            Vector3 frente = pontoFotoDentro.forward;
+            Vector3 direita = pontoFotoDentro.right;
+            Vector3 cima = pontoFotoDentro.up;
+            float tanMeioV = Mathf.Tan(FovVertical * 0.5f * Mathf.Deg2Rad);
+            float tanMeioH = tanMeioV * Aspecto;
+
+            Plane[] planosProximos = CriarPlanosFrustum(olho, frente, direita, cima, tanMeioH * 1.02f, tanMeioV * 1.02f, 0.05f, DistanciaMinima);
+
+            // Passe 1: remove enfeites (nunca puzzles, colecionáveis, saques ou peças do forte) que estejam a < 4 m no quadro ou bloqueando alvos.
+            var enfeitesRemover = new HashSet<GameObject>();
+            MeshRenderer[] renderers = raizObj.GetComponentsInChildren<MeshRenderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                MeshRenderer r = renderers[i];
+                if (!EhRendererVerificavel(r, out MeshFilter mf)) continue;
+
+                Bounds b = BoundsMundo(mf);
+                bool obstaculo = (Mathf.Sqrt(b.SqrDistance(olho)) < DistanciaMinima && BoundsCruzaPlanos(b, planosProximos));
+                if (!obstaculo)
+                {
+                    for (int a = 0; a < alvos.Length; a++)
+                    {
+                        if (alvos[a].RaizAlvo != null && r.transform.IsChildOf(alvos[a].RaizAlvo)) continue;
+                        if (SegmentoCruzaBounds(olho, alvos[a].Ponto, b))
+                        {
+                            obstaculo = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (obstaculo && !EhProtegidoDeRemocao(r.transform, raiz, alvosProtegidos))
+                {
+                    GameObject instancia = ObterInstanciaEnfeite(r.transform, raiz);
+                    if (instancia != null) enfeitesRemover.Add(instancia);
+                }
+            }
+
+            foreach (GameObject enfeite in enfeitesRemover)
+            {
+                if (enfeite == null) continue;
+                Debug.Log($"{Marca} PontoFotoDentro: removendo enfeite bloqueante '{enfeite.name}'.");
+                Object.DestroyImmediate(enfeite);
+            }
+
+            // Passe 2: conferência final obrigatória.
+            renderers = raizObj.GetComponentsInChildren<MeshRenderer>(true);
+            var obstaculos = new List<string>();
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                MeshRenderer r = renderers[i];
+                if (!EhRendererVerificavel(r, out MeshFilter mf)) continue;
+
+                Bounds b = BoundsMundo(mf);
+                float dist = Mathf.Sqrt(b.SqrDistance(olho));
+                if (dist < DistanciaMinima && BoundsCruzaPlanos(b, planosProximos))
+                    obstaculos.Add($"objeto a <4m no quadro: {ObterNomeCaminho(r.transform, raiz)} ({dist:0.00}m)");
+            }
+
+            int alvosVisiveis = 0;
+            for (int a = 0; a < alvos.Length; a++)
+            {
+                AlvoCamera alvo = alvos[a];
+                if (!PontoNoQuadro(olho, direita, cima, frente, tanMeioH, tanMeioV, alvo.Ponto, margem: 0.96f))
+                {
+                    obstaculos.Add($"alvo fora do cone 60°/2,17:1: {alvo.Nome}");
+                    continue;
+                }
+
+                bool bloqueado = false;
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    MeshRenderer r = renderers[i];
+                    if (!EhRendererVerificavel(r, out MeshFilter mf)) continue;
+                    if (alvo.RaizAlvo != null && r.transform.IsChildOf(alvo.RaizAlvo)) continue;
+
+                    if (SegmentoCruzaBounds(olho, alvo.Ponto, BoundsMundo(mf)))
+                    {
+                        obstaculos.Add($"bloqueia {alvo.Nome}: {ObterNomeCaminho(r.transform, raiz)}");
+                        bloqueado = true;
+                        break;
+                    }
+                }
+                if (!bloqueado) alvosVisiveis++;
+            }
+
+            Debug.Log($"{Marca} PontoFotoDentro: alvos visíveis {alvosVisiveis}/{alvos.Length}, obstáculos {obstaculos.Count}");
+            if (alvosVisiveis < alvos.Length || obstaculos.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    $"{Marca} PontoFotoDentro reprovado ({alvosVisiveis}/{alvos.Length} alvos visíveis, {obstaculos.Count} obstáculos): " +
+                    string.Join(" | ", obstaculos));
+            }
+        }
+
+        /// <summary>
+        /// A8-04: escolhe por conta onde fica a câmera de dentro, numa grade de 0,5 m em volta do ponto de partida.
+        /// Vale a posição que enquadra os 3 alvos SEM peça fixa (cais, puzzle, forte, saque...) a menos de 4 m no
+        /// quadro nem na linha de visão; entre elas, a que obriga a tirar menos enfeites e, no empate, a mais perto
+        /// do ponto de partida. O cenário não sai do lugar por causa da foto: quem anda é a câmera.
+        /// </summary>
+        private static void EscolherPontoFotoDentro(GameObject raizObj, Transform pontoFotoDentro, AlvoCamera[] alvos,
+            HashSet<Transform> alvosProtegidos, float fovVertical, float aspecto, float distanciaMinima)
+        {
+            Transform raiz = raizObj.transform;
+            float tanV = Mathf.Tan(fovVertical * 0.5f * Mathf.Deg2Rad), tanH = tanV * aspecto;
+            Vector3 inicial = pontoFotoDentro.localPosition;
+            Vector3 miraForte = raiz.TransformPoint(new Vector3(3.6f, GerarTerrenoPirata.AlturaPatioForte + 1.45f, 12.6f));
+
+            var caixas = new List<Bounds>();
+            var fixas = new List<bool>();
+            var donos = new List<Transform>();
+            foreach (MeshRenderer r in raizObj.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!EhRendererVerificavel(r, out MeshFilter mf)) continue;
+                caixas.Add(BoundsMundo(mf));
+                fixas.Add(EhProtegidoDeRemocao(r.transform, raiz, alvosProtegidos));
+                donos.Add(r.transform);
+            }
+
+            float melhorNota = float.PositiveInfinity;
+            Vector3 melhorPosicao = default;
+            Quaternion melhorGiro = default;
+            int melhorEnfeites = 0, aprovadas = 0;
+            for (float x = -5f; x <= 5.01f; x += 0.5f)
+                for (float z = -8f; z <= 0.01f; z += 0.5f)
+                {
+                    float chao = GerarTerrenoPirata.Altura(x, z);
+                    if (chao < 0.35f) continue; // só em terra firme
+                    Vector3 olho = raiz.TransformPoint(new Vector3(x, chao + 1.65f, z));
+                    // Mira no forte ou no meio do caminho entre o forte e a mesa do mapa (que fica mais perto da câmera).
+                    foreach (float peso in new[] { 0f, 0.25f, 0.5f })
+                    {
+                        Vector3 mira = Vector3.Lerp(miraForte, alvos[alvos.Length - 1].Ponto, peso);
+                        Quaternion giro = Quaternion.LookRotation((mira - olho).normalized, Vector3.up);
+                        Vector3 frente = giro * Vector3.forward, direita = giro * Vector3.right, cima = giro * Vector3.up;
+                        bool enquadra = true;
+                        foreach (AlvoCamera alvo in alvos)
+                            if (!PontoNoQuadro(olho, direita, cima, frente, tanH, tanV, alvo.Ponto, margem: 0.94f)) { enquadra = false; break; }
+                        if (!enquadra) continue;
+
+                        Plane[] perto = CriarPlanosFrustum(olho, frente, direita, cima, tanH * 1.02f, tanV * 1.02f, 0.05f, distanciaMinima);
+                        bool tampado = false;
+                        var enfeites = new HashSet<GameObject>();
+                        for (int i = 0; i < caixas.Count && !tampado; i++)
+                        {
+                            bool atrapalha = Mathf.Sqrt(caixas[i].SqrDistance(olho)) < distanciaMinima && BoundsCruzaPlanos(caixas[i], perto);
+                            for (int a = 0; a < alvos.Length && !atrapalha; a++)
+                            {
+                                if (alvos[a].RaizAlvo != null && donos[i].IsChildOf(alvos[a].RaizAlvo)) continue;
+                                atrapalha = SegmentoCruzaBounds(olho, alvos[a].Ponto, caixas[i]);
+                            }
+                            if (!atrapalha) continue;
+                            if (fixas[i]) tampado = true;
+                            else enfeites.Add(ObterInstanciaEnfeite(donos[i], raiz));
+                        }
+                        if (tampado) continue;
+
+                        aprovadas++;
+                        float afastamento = Vector2.Distance(new Vector2(x, z), new Vector2(inicial.x, inicial.z));
+                        float nota = enfeites.Count * 10f + afastamento + peso;
+                        if (nota >= melhorNota) continue;
+                        melhorNota = nota;
+                        melhorPosicao = olho;
+                        melhorGiro = giro;
+                        melhorEnfeites = enfeites.Count;
+                    }
+                }
+
+            if (aprovadas == 0)
+                throw new InvalidOperationException($"{Marca} PontoFotoDentro: nenhuma posição vê os {alvos.Length} alvos sem peça fixa na frente.");
+            pontoFotoDentro.SetPositionAndRotation(melhorPosicao, melhorGiro);
+            Debug.Log($"{Marca} PontoFotoDentro: escolhido {pontoFotoDentro.localPosition:0.0} entre {aprovadas} posições que servem " +
+                      $"({melhorEnfeites} enfeite(s) a tirar).");
+        }
+
+        private static bool EhRendererVerificavel(MeshRenderer r, out MeshFilter mf)
+        {
+            mf = null;
+            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) return false;
+            if (r.gameObject.name.StartsWith("Terreno_", StringComparison.Ordinal)) return false;
+            return r.TryGetComponent(out mf) && mf.sharedMesh != null;
+        }
+
+        private static bool EhProtegidoDeRemocao(Transform t, Transform raiz, HashSet<Transform> alvosProtegidos)
+        {
+            Transform cur = t;
+            while (cur != null && cur != raiz)
+            {
+                if (alvosProtegidos.Contains(cur)) return true;
+                GameObject go = cur.gameObject;
+                string nome = go.name;
+                if (nome.StartsWith("Terreno_", StringComparison.Ordinal)
+                    || nome == "PontoFotoDentro"
+                    || nome == "PontoEstresse"
+                    || nome.IndexOf("Puzzle", StringComparison.OrdinalIgnoreCase) >= 0
+                    || nome.IndexOf("Colecionave", StringComparison.OrdinalIgnoreCase) >= 0
+                    || nome.IndexOf("Recursos", StringComparison.OrdinalIgnoreCase) >= 0
+                    || nome.IndexOf("Forte_", StringComparison.OrdinalIgnoreCase) >= 0
+                    || nome.IndexOf("Cais", StringComparison.OrdinalIgnoreCase) >= 0 // píer, abrigo, barco e carga
+                    || nome.IndexOf("Tocha", StringComparison.OrdinalIgnoreCase) >= 0
+                    || nome.IndexOf("NavioNaufragado", StringComparison.OrdinalIgnoreCase) >= 0
+                    || nome.IndexOf("Diario", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+                if (go.TryGetComponent<ControladorPuzzle>(out _)
+                    || go.TryGetComponent<Gatilho>(out _)
+                    || go.TryGetComponent<RecompensaPuzzle>(out _)
+                    || go.TryGetComponent<IInteragivel>(out _)
+                    || go.TryGetComponent<Colecionavel>(out _)
+                    || go.TryGetComponent<ColetavelIlha>(out _)
+                    || go.TryGetComponent<BauSubmersoInteragivel>(out _)
+                    || go.TryGetComponent<InteragivelDiarioCapitao>(out _)
+                    || go.TryGetComponent<SincronizarDiscosCofre>(out _))
+                {
+                    return true;
+                }
+                cur = cur.parent;
+            }
+            return false;
+        }
+
+        private static GameObject ObterInstanciaEnfeite(Transform t, Transform raiz)
+        {
+            Transform cur = t;
+            while (cur != null && cur.parent != null && cur.parent != raiz)
+            {
+                string nomePai = cur.parent.name;
+                if (nomePai.StartsWith("Lote_", StringComparison.Ordinal)
+                    || nomePai == "CaisQuebrado_Pirata"
+                    || nomePai == "Marco_ArvoreSeca_Tumulos")
+                {
+                    return cur.gameObject;
+                }
+                cur = cur.parent;
+            }
+            return null;
+        }
+
+        private static string ObterNomeCaminho(Transform t, Transform raiz)
+        {
+            GameObject inst = ObterInstanciaEnfeite(t, raiz);
+            return inst != null ? inst.name : t.name;
+        }
+
+        private static Bounds BoundsMundo(MeshFilter mf)
+        {
+            Bounds lb = mf.sharedMesh.bounds;
+            Matrix4x4 m = mf.transform.localToWorldMatrix;
+            Vector3 c = m.MultiplyPoint3x4(lb.center);
+            Vector3 e = new Vector3(
+                Mathf.Abs(m.m00) * lb.extents.x + Mathf.Abs(m.m01) * lb.extents.y + Mathf.Abs(m.m02) * lb.extents.z,
+                Mathf.Abs(m.m10) * lb.extents.x + Mathf.Abs(m.m11) * lb.extents.y + Mathf.Abs(m.m12) * lb.extents.z,
+                Mathf.Abs(m.m20) * lb.extents.x + Mathf.Abs(m.m21) * lb.extents.y + Mathf.Abs(m.m22) * lb.extents.z);
+            return new Bounds(c, e * 2f);
+        }
+
+        private static Bounds BoundsHierarquiaMundo(Transform raizAlvo)
+        {
+            Bounds limites = new Bounds(raizAlvo.position, Vector3.zero);
+            bool primeiro = true;
+            foreach (MeshRenderer r in raizAlvo.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (!r.TryGetComponent(out MeshFilter mf) || mf.sharedMesh == null) continue;
+                Bounds b = BoundsMundo(mf);
+                if (primeiro) { limites = b; primeiro = false; }
+                else limites.Encapsulate(b);
+            }
+            return limites;
+        }
+
+        private static Plane[] CriarPlanosFrustum(Vector3 olho, Vector3 frente, Vector3 direita, Vector3 cima,
+            float tanMeioH, float tanMeioV, float nearDist, float farDist)
+        {
+            return new[]
+            {
+                new Plane(frente, olho + frente * nearDist),
+                new Plane(-frente, olho + frente * farDist),
+                new Plane((frente * tanMeioH + direita).normalized, olho),
+                new Plane((frente * tanMeioH - direita).normalized, olho),
+                new Plane((frente * tanMeioV + cima).normalized, olho),
+                new Plane((frente * tanMeioV - cima).normalized, olho),
+            };
+        }
+
+        private static bool BoundsCruzaPlanos(Bounds b, Plane[] planos)
+        {
+            Vector3 c = b.center;
+            Vector3 e = b.extents;
+            for (int i = 0; i < planos.Length; i++)
+            {
+                Vector3 n = planos[i].normal;
+                Vector3 pMax = new Vector3(
+                    c.x + (n.x >= 0f ? e.x : -e.x),
+                    c.y + (n.y >= 0f ? e.y : -e.y),
+                    c.z + (n.z >= 0f ? e.z : -e.z));
+                if (planos[i].GetDistanceToPoint(pMax) < 0f)
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool PontoNoQuadro(Vector3 olho, Vector3 direita, Vector3 cima, Vector3 frente,
+            float tanMeioH, float tanMeioV, Vector3 ponto, float margem)
+        {
+            Vector3 d = ponto - olho;
+            float z = Vector3.Dot(d, frente);
+            if (z <= 0.1f) return false;
+            float x = Vector3.Dot(d, direita);
+            float y = Vector3.Dot(d, cima);
+            return Mathf.Abs(x) <= z * tanMeioH * margem && Mathf.Abs(y) <= z * tanMeioV * margem;
+        }
+
+        private static bool SegmentoCruzaBounds(Vector3 inicio, Vector3 fim, Bounds caixa)
+        {
+            Vector3 dir = fim - inicio;
+            float tMin = 0.01f;
+            float tMax = 0.96f;
+            Vector3 bMin = caixa.min;
+            Vector3 bMax = caixa.max;
+
+            for (int eixo = 0; eixo < 3; eixo++)
+            {
+                float o = inicio[eixo];
+                float d = dir[eixo];
+                if (Mathf.Abs(d) < 1e-6f)
+                {
+                    if (o < bMin[eixo] || o > bMax[eixo]) return false;
+                }
+                else
+                {
+                    float inv = 1f / d;
+                    float t1 = (bMin[eixo] - o) * inv;
+                    float t2 = (bMax[eixo] - o) * inv;
+                    if (t1 > t2) { float tmp = t1; t1 = t2; t2 = tmp; }
+                    if (t1 > tMin) tMin = t1;
+                    if (t2 < tMax) tMax = t2;
+                    if (tMin > tMax) return false;
+                }
+            }
+            return tMin <= tMax;
         }
 
         private static GameObject InstanciarPrefab(Transform pai, string nomePrefab, string nomeObjeto,
