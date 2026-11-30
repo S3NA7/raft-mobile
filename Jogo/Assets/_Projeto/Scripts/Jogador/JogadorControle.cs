@@ -158,10 +158,16 @@ namespace Jogo.Jogador
 
             // Pulo (altura acima do piso).
             if (Entrada.Pular && posicaoLocal.y <= pisoAtual) velocidadeVertical = Mathf.Sqrt(2f * alturaPulo * -gravidade);
+            float alturaAntes = posicaoLocal.y;
             velocidadeVertical += gravidade * dt;
             posicaoLocal.y += velocidadeVertical * dt;
 
-            bool temPiso = plataforma.PisoEm(posicaoLocal, out float piso);
+            // Procura o piso a partir da MAIOR altura do quadro. Num quadro longo (travada, volta do segundo plano) a
+            // queda passa de um degrau (0,45 m a partir de ~0,158 s) e, procurando já de baixo, o convés "sumia" e o
+            // jogador atravessava o piso (ConvesQuadroLongoTestes).
+            Vector3 consulta = posicaoLocal;
+            consulta.y = Mathf.Max(alturaAntes, posicaoLocal.y);
+            bool temPiso = plataforma.PisoEm(consulta, out float piso);
             float chao = temPiso ? piso : pisoAtual;
             if (posicaoLocal.y <= chao)
             {
