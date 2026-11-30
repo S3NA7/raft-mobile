@@ -122,7 +122,7 @@ Transform:
   - {fileID: 3012051093246452296}
   m_Father: {fileID: 7293049971414307759}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2024469866769268284
+--- !u!1 &3537242024126354975
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -130,9 +130,41 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 7188252243386482819}
-  - component: {fileID: 5536756756825925399}
-  - component: {fileID: 2277888360596407501}
+  - component: {fileID: 2524075531674672245}
+  m_Layer: 0
+  m_Name: RochedoSecundario
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2524075531674672245
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3537242024126354975}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.05767489, y: 0.95426637, z: 0.009702521, w: -0.29318118}
+  m_LocalPosition: {x: -1.75, y: -0.15, z: 1.25}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 7814363800109012289}
+  m_Father: {fileID: 7293049971414307759}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &5619340294346462808
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7814363800109012289}
+  - component: {fileID: 4720833702871983811}
+  - component: {fileID: 7132697598811746031}
   m_Layer: 0
   m_Name: Malha
   m_TagString: Untagged
@@ -140,13 +172,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &7188252243386482819
+--- !u!4 &7814363800109012289
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2024469866769268284}
+  m_GameObject: {fileID: 5619340294346462808}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -0.14504227, y: 1.0835209, z: 0.033170793}
@@ -155,21 +187,21 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2524075531674672245}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &5536756756825925399
+--- !u!33 &4720833702871983811
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2024469866769268284}
+  m_GameObject: {fileID: 5619340294346462808}
   m_Mesh: {fileID: 7935441844259841402, guid: a8367a5cfd3cf1046abbcb70e6dfd117, type: 3}
---- !u!23 &2277888360596407501
+--- !u!23 &7132697598811746031
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2024469866769268284}
+  m_GameObject: {fileID: 5619340294346462808}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -212,38 +244,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &3537242024126354975
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2524075531674672245}
-  m_Layer: 0
-  m_Name: RochedoSecundario
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &2524075531674672245
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3537242024126354975}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.05767489, y: 0.95426637, z: 0.009702521, w: -0.29318118}
-  m_LocalPosition: {x: -1.75, y: -0.15, z: 1.25}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 7188252243386482819}
-  m_Father: {fileID: 7293049971414307759}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6310057393443985439
 GameObject:
   m_ObjectHideFlags: 0

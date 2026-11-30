@@ -33,6 +33,8 @@ MonoBehaviour:
   pilhaMaxima: 1
   equipavel: 1
   sempreDisponivel: 0
+  itemChave: 0
+  usosAteQuebrar: 0
   ordemBarra: 40
   acaoPrincipal: 5
   efeitos:

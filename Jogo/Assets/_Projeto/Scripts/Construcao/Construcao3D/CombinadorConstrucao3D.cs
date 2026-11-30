@@ -200,10 +200,27 @@ namespace Jogo.Construcao
             malhasAvisadas.Clear();
         }
 
-        /// <summary>Calcula o índice do setor (4×4 células por andar) usando divisão por piso para células negativas.</summary>
-        public static Vector3Int SetorDe(int x, int andar, int z)
+        /// <summary>
+        /// Setor de uma peça (4×4 células por andar). A grade é centrada no começo da jangada (divisas em −6, −2, 2 e 6),
+        /// então a jangada 12×12 cabe em 3 colunas. O que conta é onde a peça fica: a parede de fora do lado negativo é
+        /// guardada na célula vizinha (−7), e pela célula ela criaria uma 4ª coluna sozinha. Bem na divisa, vai para o
+        /// lado do centro. O telhado do topo fica no setor do último andar.
+        /// </summary>
+        public static Vector3Int SetorDe(string tipo, int x, int andar, int z, int lado)
         {
-            return new Vector3Int(DividirPiso(x, TamanhoSetor), andar, DividirPiso(z, TamanhoSetor));
+            float cx = x + 0.5f, cz = z + 0.5f;
+            if (TiposPeca.EhBorda(tipo) || tipo == TiposPeca.Pilar)
+            {
+                if (lado == 0 || lado == 2) cz += 0.5f;
+                if (lado == 1 || lado == 2) cx += 0.5f;
+            }
+            return new Vector3Int(Coluna(cx), Mathf.Min(andar, MedidasJangada.MaximoAndares - 1), Coluna(cz));
+        }
+
+        private static int Coluna(float coordenada)
+        {
+            coordenada += coordenada > 0f ? -0.01f : 0.01f; // na divisa, para o lado do centro
+            return Mathf.FloorToInt((coordenada + TamanhoSetor * 0.5f) / TamanhoSetor);
         }
 
         /// <summary>Registra (ou atualiza) uma peça e marca seu setor como sujo para reconstrução.</summary>
@@ -873,15 +890,8 @@ namespace Jogo.Construcao
 
         private static ChaveSetor ChaveDe(PecaConstruida p)
         {
-            return new ChaveSetor(DividirPiso(p.x, TamanhoSetor), p.andar, DividirPiso(p.z, TamanhoSetor));
-        }
-
-        private static int DividirPiso(int valor, int divisor)
-        {
-            int quociente = valor / divisor;
-            int resto = valor % divisor;
-            if (resto != 0 && ((resto < 0) ^ (divisor < 0))) quociente--;
-            return quociente;
+            Vector3Int setor = SetorDe(p.tipo, p.x, p.andar, p.z, p.lado);
+            return new ChaveSetor(setor.x, setor.y, setor.z);
         }
 
         private static void DestruirObjeto(UnityEngine.Object obj)

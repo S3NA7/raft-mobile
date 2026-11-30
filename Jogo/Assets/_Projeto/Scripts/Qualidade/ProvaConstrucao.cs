@@ -24,6 +24,7 @@ namespace Jogo.Qualidade
         private readonly StringBuilder relatorio = new StringBuilder();
         private bool tudo = true;
         private Vector2 mover;
+        private bool pular;
         private Jangada jangada;
         private JogadorControle jogador;
         private Camera cameraFoto;
@@ -33,6 +34,7 @@ namespace Jogo.Qualidade
         private void Update()
         {
             if (mover != Vector2.zero) Entrada.Mover = mover;
+            if (pular) Entrada.Pular = true; // depois da EntradaJogador, que limpa o botão todo quadro
         }
 
         private void Conferir(bool ok, string linha)
@@ -87,15 +89,20 @@ namespace Jogo.Qualidade
             Conferir(jogador.NaJangada && jogador.PosicaoLocalNaPlataforma.y < 0.1f, $"desceu a escada: altura {jogador.PosicaoLocalNaPlataforma.y:0.00} m");
 
             // Pular embaixo do piso: a cabeça não passa do teto.
-            yield return Colocar(Centro(-2, 0, 3), 0f);
+            // Só vale se o pulo aconteceu: ele tem que subir e parar no teto (o pulo livre chega a ~1 m).
             float maiorPulo = 0f;
-            Entrada.Pular = true;
-            for (float t = 0f; t < 1.2f; t += Time.deltaTime)
-            {
-                yield return null;
-                maiorPulo = Mathf.Max(maiorPulo, jogador.PosicaoLocalNaPlataforma.y);
-            }
-            Conferir(maiorPulo < MedidasJangada.AlturaAndar - 0.2f - 1.7f + 0.1f, $"pulo embaixo do piso: pés até {maiorPulo:0.00} m");
+            yield return Colocar(Centro(-2, 0, 3), 0f);
+            yield return Pular(altura => maiorPulo = altura);
+            float limiteTeto = MedidasJangada.AlturaAndar - 0.2f - 1.75f;
+            Conferir(jogador.NaJangada && maiorPulo > 0.2f && maiorPulo < limiteTeto + 0.05f,
+                $"pulo embaixo do piso: pés até {maiorPulo:0.00} m (precisa subir, mas parar em {limiteTeto:0.00})");
+            float puloLivre = 0f;
+            Conferir(!LogicaConstrucao3D.TetoEm(jangada.Mapa, Centro(0, 4, 0), out _), "acima do telhado não há teto");
+            jangada.RemoverPeca(jangada.Mapa.Superficie(0, 3, 4).id);
+            yield return Colocar(Centro(0, 2, 4), 0f);
+            yield return Pular(altura => puloLivre = altura);
+            puloLivre -= 2f * MedidasJangada.AlturaAndar;
+            Conferir(jogador.NaJangada && puloLivre > 0.8f, $"pulo sem teto em cima: {puloLivre:0.00} m (o teste acima não passa por falta de pulo)");
 
             // Parede de fora: empurrar por 2 s não atravessa nem cai na água.
             yield return Colocar(Centro(CasaDeProva.Fim, 1, 2), 90f);
@@ -167,7 +174,7 @@ namespace Jogo.Qualidade
             // ---------- Derrubar ----------
             Dictionary<string, int> antesDeDerrubar = ItensDaCasa(partida);
             int pecasAntes = jangada.Dados.pecas.Count;
-            PecaConstruida pilar = jangada.Mapa.Pilar(CasaDeProva.Inicio, 0, CasaDeProva.Inicio, 2);
+            PecaConstruida pilar = jangada.Mapa.Pilar(0, 0, 2, 2); // no meio da casa: sem parede perto para ajudar a segurar
             if (pilar != null)
             {
                 int aviso = jangada.QuantasCaem(pilar.id);
@@ -176,10 +183,10 @@ namespace Jogo.Qualidade
                 bool igual = antesDeDerrubar.Count == depois.Count;
                 foreach (KeyValuePair<string, int> par in antesDeDerrubar)
                     igual &= depois.TryGetValue(par.Key, out int q) && q == par.Value;
-                Conferir(cairam == aviso + 1 && jangada.Dados.pecas.Count == pecasAntes - cairam && igual,
+                Conferir(aviso >= 6 && cairam == aviso + 1 && jangada.Dados.pecas.Count == pecasAntes - cairam && igual,
                     $"tirar um pilar: avisou {aviso}, saíram {cairam}; material da casa + mochila {(igual ? "igual (100% de volta)" : "DIFERENTE")}");
             }
-            else Conferir(false, "não achei o pilar da quina");
+            else Conferir(false, "não achei o pilar do meio");
             yield return new WaitForSeconds(1f);
             Fotografar("7-depois-de-derrubar", new Vector3(-17f, 8f, -17f), new Vector3(-4f, 2f, -4f));
             Fim(tudo ? "construção 3D" : "ver o relatório");
@@ -209,6 +216,20 @@ namespace Jogo.Qualidade
             mover = Vector2.zero;
             jogador.Teleportar(jangada.transform.TransformPoint(local + Vector3.up * 0.1f), jangada.transform.eulerAngles.y + rumoLocal);
             for (int i = 0; i < 5; i++) yield return null;
+        }
+
+        private IEnumerator Pular(System.Action<float> resultado)
+        {
+            float maior = jogador.PosicaoLocalNaPlataforma.y;
+            pular = true;
+            for (float t = 0f; t < 1.2f; t += Time.deltaTime)
+            {
+                yield return null;
+                if (t > 0.1f) pular = false; // um toque só
+                maior = Mathf.Max(maior, jogador.PosicaoLocalNaPlataforma.y);
+            }
+            pular = false;
+            resultado(maior);
         }
 
         private IEnumerator Andar(Vector2 direcao, float segundos)

@@ -87,7 +87,7 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.4, y: 1.04, z: 1.4}
   m_Center: {x: 0, y: 0.52, z: 0}
---- !u!1 &1603734525334744917
+--- !u!1 &6485622725986747937
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -95,9 +95,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 6452671877392262411}
-  - component: {fileID: 1883948238748714279}
-  - component: {fileID: 3681149063116557509}
+  - component: {fileID: 358566331661403199}
+  - component: {fileID: 2142630798623293379}
+  - component: {fileID: 4603738732454006275}
   m_Layer: 0
   m_Name: Malha
   m_TagString: Untagged
@@ -105,13 +105,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &6452671877392262411
+--- !u!4 &358566331661403199
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1603734525334744917}
+  m_GameObject: {fileID: 6485622725986747937}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -0, y: 0.00001603365, z: 0.00000018476022}
@@ -120,21 +120,21 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3349598842645961758}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &1883948238748714279
+--- !u!33 &2142630798623293379
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1603734525334744917}
+  m_GameObject: {fileID: 6485622725986747937}
   m_Mesh: {fileID: 625845135098221407, guid: 79b3a2592f82013498706c1b973ef395, type: 3}
---- !u!23 &3681149063116557509
+--- !u!23 &4603738732454006275
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1603734525334744917}
+  m_GameObject: {fileID: 6485622725986747937}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -206,7 +206,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 6452671877392262411}
+  - {fileID: 358566331661403199}
   m_Father: {fileID: 1903385570981040498}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &8522363296945738304

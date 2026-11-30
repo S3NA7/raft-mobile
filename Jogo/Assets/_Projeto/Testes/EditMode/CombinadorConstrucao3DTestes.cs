@@ -41,28 +41,58 @@ namespace Jogo.Testes
         }
 
         [Test]
-        public void SetorDe_CelulasNegativasETresAndares_DividePorPiso()
+        public void SetorDe_CentradoNaJangada_EOTelhadoDoTopoFicaNoUltimoAndar()
         {
-            // Divisão por piso: -4..-1 caem no setor -1; -5 cai no -2; 0..3 caem no 0; 4 cai no 1.
-            Assert.AreEqual(new Vector3Int(0, 0, 0), CombinadorConstrucao3D.SetorDe(0, 0, 0));
-            Assert.AreEqual(new Vector3Int(0, 0, 0), CombinadorConstrucao3D.SetorDe(3, 0, 3));
-            Assert.AreEqual(new Vector3Int(1, 0, 0), CombinadorConstrucao3D.SetorDe(4, 0, 0));
-            Assert.AreEqual(new Vector3Int(-1, 0, -1), CombinadorConstrucao3D.SetorDe(-1, 0, -1));
-            Assert.AreEqual(new Vector3Int(-1, 0, -1), CombinadorConstrucao3D.SetorDe(-4, 0, -4));
-            Assert.AreEqual(new Vector3Int(-2, 0, -2), CombinadorConstrucao3D.SetorDe(-5, 0, -5));
-            Assert.AreEqual(new Vector3Int(-1, 1, 0), CombinadorConstrucao3D.SetorDe(-1, 1, 2));
-            Assert.AreEqual(new Vector3Int(-1, 2, 0), CombinadorConstrucao3D.SetorDe(-1, 2, 2));
+            int Coluna(int x) => CombinadorConstrucao3D.SetorDe(TiposPeca.Piso, x, 1, 0, 0).x;
+            foreach (int x in new[] { -6, -5, -4, -3 }) Assert.AreEqual(-1, Coluna(x), "célula " + x);
+            foreach (int x in new[] { -2, -1, 0, 1 }) Assert.AreEqual(0, Coluna(x), "célula " + x);
+            foreach (int x in new[] { 2, 3, 4, 5 }) Assert.AreEqual(1, Coluna(x), "célula " + x);
+            // Paredes de fora: a do lado negativo é guardada na célula −7, mas fica na divisa −6.
+            Assert.AreEqual(-1, CombinadorConstrucao3D.SetorDe(TiposPeca.Parede, -7, 0, 0, 1).x);
+            Assert.AreEqual(1, CombinadorConstrucao3D.SetorDe(TiposPeca.Parede, 5, 0, 0, 1).x);
+            Assert.AreEqual(-1, CombinadorConstrucao3D.SetorDe(TiposPeca.Parede, 0, 0, -7, 0).z);
+            Assert.AreEqual(2, CombinadorConstrucao3D.SetorDe(TiposPeca.Piso, 0, 2, 0, 0).y);
+            Assert.AreEqual(2, CombinadorConstrucao3D.SetorDe(TiposPeca.Telhado, 0, 3, 0, 0).y);
 
-            // 5 setores distintos: (-1,0,-1), (-2,0,-1), (0,0,0), (0,1,0), (0,2,0).
             combinador.Registrar(Peca(1, TiposPeca.Pilar, -1, 0, -1, lado: 2));
-            combinador.Registrar(Peca(2, TiposPeca.Pilar, -4, 0, -4, lado: 2)); // mesmo setor (-1,0,-1)
-            combinador.Registrar(Peca(3, TiposPeca.Pilar, -5, 0, -1, lado: 2)); // setor (-2,0,-1)
-            combinador.Registrar(Peca(4, TiposPeca.Parede, 0, 0, 0));           // setor (0,0,0)
-            combinador.Registrar(Peca(5, TiposPeca.Piso, 0, 1, 0));             // setor (0,1,0)
-            combinador.Registrar(Peca(6, TiposPeca.Piso, 0, 2, 0));             // setor (0,2,0)
+            combinador.Registrar(Peca(2, TiposPeca.Pilar, 0, 0, 0, lado: 2));   // mesmo setor do meio
+            combinador.Registrar(Peca(3, TiposPeca.Piso, -6, 1, 0));
+            combinador.Registrar(Peca(4, TiposPeca.Piso, 5, 2, 0));
+            combinador.Registrar(Peca(5, TiposPeca.Telhado, 5, 3, 0));          // junto do piso do 2º andar
             combinador.RefazerAgora();
+            Assert.AreEqual(3, combinador.Setores);
+        }
 
-            Assert.AreEqual(5, combinador.Setores);
+        /// <summary>
+        /// A meta de 120 chamadas vale com a jangada em qualquer lugar da grade, com as paredes de fora dos dois lados e
+        /// os dois materiais das peças de verdade (madeira e corda).
+        /// </summary>
+        [Test]
+        public void JangadaCheia_EmQualquerPosicao_FicaDentroDe120Chamadas()
+        {
+            int pior = 0;
+            for (int ix = -11; ix <= 0; ix++)
+            for (int iz = -11; iz <= 0; iz++)
+            {
+                var setores = new HashSet<Vector3Int>();
+                for (int andar = 0; andar < MedidasJangada.MaximoAndares; andar++)
+                    for (int i = 0; i < MedidasJangada.MaximoLado; i++)
+                    {
+                        for (int j = 0; j < MedidasJangada.MaximoLado; j++)
+                        {
+                            setores.Add(CombinadorConstrucao3D.SetorDe(TiposPeca.Piso, ix + i, andar, iz + j, 0));
+                            setores.Add(CombinadorConstrucao3D.SetorDe(TiposPeca.Telhado, ix + i, 3, iz + j, 0));
+                        }
+                        setores.Add(CombinadorConstrucao3D.SetorDe(TiposPeca.Parede, ix - 1, andar, iz + i, 1));
+                        setores.Add(CombinadorConstrucao3D.SetorDe(TiposPeca.Parede, ix + 11, andar, iz + i, 1));
+                        setores.Add(CombinadorConstrucao3D.SetorDe(TiposPeca.Parede, ix + i, andar, iz - 1, 0));
+                        setores.Add(CombinadorConstrucao3D.SetorDe(TiposPeca.Parede, ix + i, andar, iz + 11, 0));
+                    }
+                if (ix == -6 && iz == -6) Assert.AreEqual(27, setores.Count, "jangada centrada: 3 × 3 colunas e 3 andares");
+                pior = Mathf.Max(pior, setores.Count);
+            }
+            TestContext.WriteLine($"jangada 12×12×3: 54 chamadas centrada, {pior * 2} na pior posição (2 materiais)");
+            Assert.LessOrEqual(pior * 2, 120);
         }
 
         [Test]
@@ -229,7 +259,7 @@ namespace Jogo.Testes
             {
                 PecaConstruida p = Peca(proximoId++, tipo, x, andar, z, lado, giro, cor);
                 combinador.Registrar(p);
-                Vector3Int s = CombinadorConstrucao3D.SetorDe(x, andar, z);
+                Vector3Int s = CombinadorConstrucao3D.SetorDe(tipo, x, andar, z, lado);
                 contagemPorSetor.TryGetValue(s, out int atual);
                 contagemPorSetor[s] = atual + 1;
                 amostraPorSetor[s] = p.id;
