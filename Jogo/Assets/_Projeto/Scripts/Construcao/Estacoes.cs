@@ -155,6 +155,10 @@ namespace Jogo.Construcao
                 case "farol": // E12: o DiretorFinal lê estacao.ativa
                     return estacao.ativa ? Textos.T("estacao.desligar_farol") : Textos.T("estacao.ligar_farol");
 
+                case BausDaJangada.Pequeno:
+                case BausDaJangada.Grande:
+                    return Textos.T("estacao.abrir_bau");
+
                 case "cama":
                     return CicloDia.EhNoite(capacidades.HoraDoDia) ? Textos.T("estacao.dormir") : Textos.T("estacao.cama");
             }
@@ -184,7 +188,7 @@ namespace Jogo.Construcao
                         if (estacao.tipo == "horta" && jangada != null)
                         {
                             // P7-03: folhas ao colher da horta.
-                            Vector3 posHorta = jangada.PosicaoMundo(new Vector2Int(estacao.x, estacao.z)) + Vector3.up * 0.45f;
+                            Vector3 posHorta = jangada.transform.TransformPoint(jangada.PosicaoLocal(new Vector2Int(estacao.x, estacao.z), estacao.andar)) + Vector3.up * 0.45f;
                             EfeitosColeta.Folhas(posHorta, 7);
                         }
                         estacao.produzindo = "";
@@ -194,8 +198,11 @@ namespace Jogo.Construcao
                     return Iniciar(estacao, partida, inventario, b);
 
                 case "rede":
-                    foreach (PilhaItem pilha in estacao.guardado) partida.Coletar(BancoItens.Item(pilha.id), pilha.quantidade);
-                    estacao.guardado.Clear();
+                    return EsvaziarRede(estacao, partida);
+
+                case BausDaJangada.Pequeno:
+                case BausDaJangada.Grande:
+                    partida.AbrirBau(estacao);
                     return ResultadoInteracao.Concluida;
 
                 case "farol":
@@ -211,11 +218,34 @@ namespace Jogo.Construcao
                     return ResultadoInteracao.Concluida;
 
                 case "cama":
-                    partida.DefinirCama(new Vector2Int(estacao.x, estacao.z));
+                    partida.DefinirCama(new Vector2Int(estacao.x, estacao.z), estacao.andar);
                     partida.Dormir();
                     return ResultadoInteracao.Concluida;
             }
             return ResultadoInteracao.Indisponivel;
+        }
+
+        /// <summary>Passa o que couber na mochila; o resto continua na rede.</summary>
+        private static ResultadoInteracao EsvaziarRede(DadosEstacao rede, ICapacidadesInteracao partida)
+        {
+            bool faltouEspaco = false;
+            for (int i = rede.guardado.Count - 1; i >= 0; i--)
+            {
+                PilhaItem pilha = rede.guardado[i];
+                while (pilha.quantidade > 0 && partida.PodeColetar(pilha.id, 1))
+                {
+                    // O barril abre em vários itens: um de cada vez, conferindo o espaço. O resto vai de uma vez só.
+                    int parte = pilha.id == "barril" ? 1 : Mathf.Min(pilha.quantidade, partida.Inventario.CabeQuantos(pilha.id));
+                    if (parte <= 0) break;
+                    partida.Coletar(BancoItens.Item(pilha.id), parte);
+                    pilha.quantidade -= parte;
+                }
+                if (pilha.quantidade > 0) { rede.guardado[i] = pilha; faltouEspaco = true; }
+                else rede.guardado.RemoveAt(i);
+            }
+            if (!faltouEspaco) return ResultadoInteracao.Concluida;
+            partida.Avisar(Textos.T("hud.mochila_cheia"));
+            return ResultadoInteracao.FaltamRecursos;
         }
 
         private static ResultadoInteracao Iniciar(DadosEstacao estacao, ICapacidadesInteracao partida, Inventario inventario, Balanceamento b)

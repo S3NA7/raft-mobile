@@ -58,7 +58,7 @@ namespace Jogo.Mundo
         private bool efeitosProntos;
         private GotasLente gotas;
         private AmbienteSubmerso ambiente;
-        private Jogo.Jogador.JogadorControle jogador;
+        private Jogo.Jogador.IJogadorLocal jogador;
         private Camera cameraGotas;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -133,11 +133,11 @@ namespace Jogo.Mundo
             if (cameraGotas != camera)
             {
                 cameraGotas = camera;
-                jogador = camera != null ? camera.GetComponentInParent<Jogo.Jogador.JogadorControle>() : null;
+                jogador = camera != null ? camera.GetComponentInParent<Jogo.Jogador.IJogadorLocal>() : null;
                 if (gotas != null) gotas.Limpar();
             }
             // Onda no convés e câmeras de fotografia sem jogador não confirmam mergulho.
-            bool podeMergulhar = jogador != null && jogador.enabled && jogador.Nadando && !jogador.NaJangada;
+            bool podeMergulhar = jogador != null && jogador.Habilitado && jogador.Nadando && !jogador.NaJangada;
             if (gotas != null) gotas.Atualizar(profundidade, Time.deltaTime,
                 QualitySettings.GetQualityLevel(), submerso, podeMergulhar);
             if (ambiente != null) ambiente.Atualizar(camera, submerso, QualitySettings.GetQualityLevel());

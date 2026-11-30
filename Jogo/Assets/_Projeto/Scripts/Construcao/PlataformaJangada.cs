@@ -1,17 +1,20 @@
+using Jogo.Core;
 using Jogo.Mundo;
 using UnityEngine;
 
 namespace Jogo.Construcao
 {
     /// <summary>
-    /// A jangada como <see cref="IPlataforma"/> (E9). Mesmas regras de antes da E9: piso em y = 0 nas células
-    /// ocupadas, paredes entre células e subida pela borda vinda da água (sem atravessar parede).
+    /// A jangada como <see cref="IPlataforma"/> (E9). Pisos, rampas, paredes, tetos e escadas vêm da conta pura da
+    /// construção 3D (V1-02, sem colisores); a subida pela borda vinda da água não atravessa parede.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Jangada))]
-    public class PlataformaJangada : MonoBehaviour, IPlataforma
+    public class PlataformaJangada : MonoBehaviour, IPlataformaInterior
     {
         public const string Id = "jangada";
+        private const float Degrau = 0.45f;
+        private const float RaioCorpo = 0.25f;
 
         private Jangada jangada;
         private FlutuacaoJangada flutuacao;
@@ -41,17 +44,29 @@ namespace Jogo.Construcao
         public bool PisoEm(Vector3 local, out float alturaLocal)
         {
             alturaLocal = 0f;
-            return jangada != null && jangada.Ocupada(jangada.CelulaDaPosicaoLocal(local));
+            return jangada != null && LogicaConstrucao3D.PisoEm(jangada.Mapa, local, Degrau, out alturaLocal);
         }
 
         public bool Bloqueia(Vector3 localAtual, Vector3 passo)
         {
-            if (jangada == null || passo.sqrMagnitude < 1e-8f || localAtual.y > 1.2f) return false; // pulando alto passa por cima
-            const float raioCorpo = 0.25f;
-            Vector3 direcao = passo.normalized;
-            Vector2Int atual = jangada.CelulaDaPosicaoLocal(localAtual);
-            Vector2Int destino = jangada.CelulaDaPosicaoLocal(localAtual + passo + direcao * raioCorpo);
-            return destino != atual && jangada.ParedeEntre(atual, destino);
+            return jangada != null && passo.sqrMagnitude >= 1e-8f &&
+                   LogicaConstrucao3D.Bloqueia(jangada.Mapa, localAtual, passo, RaioCorpo);
+        }
+
+        public bool TetoEm(Vector3 local, out float alturaLocal)
+        {
+            alturaLocal = 0f;
+            return jangada != null && LogicaConstrucao3D.TetoEm(jangada.Mapa, local, out alturaLocal);
+        }
+
+        public bool EscadaDeMaoEm(Vector3 local, out Vector3 direcao, out float topo)
+        {
+            direcao = default;
+            topo = 0f;
+            if (jangada == null ||
+                !LogicaConstrucao3D.EscadaDeMaoEm(jangada.Mapa, local, out PecaConstruida escada, out direcao)) return false;
+            topo = (escada.andar + 1) * MedidasJangada.AlturaAndar;
+            return true;
         }
 
         public bool PontoDeSubida(Vector3 mundo, out Vector3 destinoMundo)

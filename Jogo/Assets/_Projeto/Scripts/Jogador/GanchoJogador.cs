@@ -273,6 +273,12 @@ namespace Jogo.Jogador
 
                 string idItem = item.Definicao != null ? item.Definicao.id : null;
                 Vector3 posItem = item.transform.position;
+                if (partida != null && idItem != null && !partida.PodeColetar(idItem, item.Quantidade))
+                {
+                    item.Preso = false; // volta a boiar onde está
+                    partida.Avisar(Textos.T("hud.mochila_cheia"));
+                    continue;
+                }
 
                 // A coleta pertence ao jogo; o pulo pendente é somente visual.
                 if (partida != null) partida.Coletar(item.Definicao, item.Quantidade);

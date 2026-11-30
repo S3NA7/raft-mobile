@@ -1,6 +1,5 @@
 using System;
 using Jogo.Core;
-using Jogo.Jogador;
 using UnityEngine;
 
 namespace Jogo.Mundo
@@ -33,7 +32,7 @@ namespace Jogo.Mundo
 
         private const float Intervalo = 0.25f;
         private CalorConfig config;
-        private JogadorControle jogador;
+        private IJogadorAlvo jogador;
         private float relogio;
         private int nivel;
         private float multiplicadorSede = 1f;
@@ -62,7 +61,7 @@ namespace Jogo.Mundo
 
         private static void CriarSePrecisar()
         {
-            if (Instancia != null || FindAnyObjectByType<JogadorControle>() == null) return;
+            if (Instancia != null || RegistroJogadores.Contar == 0) return;
             new GameObject("Sistema de calor").AddComponent<SistemaCalor>();
         }
 
@@ -88,16 +87,39 @@ namespace Jogo.Mundo
             relogio -= Time.deltaTime;
             if (relogio > 0f) return;
             relogio = Intervalo;
-            if (jogador == null && Partida.Instancia != null) jogador = Partida.Instancia.Jogador;
-            if (jogador == null) return;
+            jogador = RegistroJogadores.Local;
+            if (jogador == null || !jogador.Ativo || jogador.Estado != EstadoJogadorAlvo.Vivo)
+            {
+                multiplicadorSede = 1f;
+                danoPorSegundo = 0f;
+                if (nivel != 0) { nivel = 0; Mudou?.Invoke(nivel); }
+                return;
+            }
 
-            Vector3 posicao = jogador.transform.position;
-            float hora = Partida.Instancia != null ? Partida.Instancia.Estado.horaDoDia : 0.5f;
-            int maior = 0;
             ProtecaoCalor protecao = ProtecaoEquipamento;
             // Roupa térmica (blueprint no cofre da Ilha Pirata): basta ter no inventário (sem slot de roupa ainda).
             Partida partidaCalor = Partida.Instancia;
             if (partidaCalor != null && partidaCalor.Inventario.Quantidade(IdRoupaTermica) > 0) protecao |= ProtecaoCalor.RoupaTermica;
+            Consultar(jogador.IdJogador, protecao, out int efetivo, out multiplicadorSede, out danoPorSegundo);
+            if (efetivo != nivel)
+            {
+                nivel = efetivo;
+                Mudou?.Invoke(nivel);
+            }
+        }
+
+        /// <summary>Calor de qualquer jogador registrado; o equipamento pertence ao alvo consultado.</summary>
+        public void Consultar(int idJogador, ProtecaoCalor protecao, out int efetivo, out float sede, out float dano)
+        {
+            efetivo = 0;
+            sede = 1f;
+            dano = 0f;
+            IJogadorAlvo alvo = RegistroJogadores.PorId(idJogador);
+            if (alvo == null || !alvo.Ativo || alvo.Estado != EstadoJogadorAlvo.Vivo || config == null) return;
+            Vector3 posicao = alvo.Posicao;
+            Partida partida = Partida.Instancia;
+            float hora = partida != null && partida.Estado != null ? partida.Estado.horaDoDia : 0.5f;
+            int maior = 0;
             var zonas = ZonaCalor.Ativas;
             for (int i = 0; i < zonas.Count; i++)
             {
@@ -108,14 +130,9 @@ namespace Jogo.Mundo
                 if (nivelZona > maior) maior = nivelZona;
             }
 
-            int efetivo = LogicaCalor.NivelEfetivo(maior, protecao);
-            multiplicadorSede = LogicaCalor.MultiplicadorSede(maior, protecao, config);
-            danoPorSegundo = LogicaCalor.DanoPorSegundo(maior, protecao, config);
-            if (efetivo != nivel)
-            {
-                nivel = efetivo;
-                Mudou?.Invoke(nivel);
-            }
+            efetivo = LogicaCalor.NivelEfetivo(maior, protecao);
+            sede = LogicaCalor.MultiplicadorSede(maior, protecao, config);
+            dano = LogicaCalor.DanoPorSegundo(maior, protecao, config);
         }
     }
 }

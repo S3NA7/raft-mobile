@@ -4,6 +4,7 @@ using Jogo.Combate;
 using Jogo.Construcao;
 using Jogo.Core;
 using Jogo.Itens;
+using Jogo.Interacao;
 using Jogo.Jogador;
 using Jogo.Mundo;
 using Jogo.UI;
@@ -23,7 +24,7 @@ namespace Jogo.Inimigos
         private enum Estado { Circulando, PreparandoAtaque, IndoAtacar, Atacando, Recuando, Fugindo, Cacando, Morto }
 
         [SerializeField] private Jangada jangada;
-        [SerializeField] private JogadorControle jogador;
+        private ICorpoJogador jogador;
         [SerializeField, Min(1f)] private float raioCirculo = 9f;
         [SerializeField, Min(0.1f)] private float velocidade = 3.2f;
         [SerializeField, Min(0.1f)] private float velocidadeAtaque = 4.5f;
@@ -42,7 +43,7 @@ namespace Jogo.Inimigos
         private void PrepararVida()
         {
             if (vital != null) return;
-            vital = GetComponent<Vida>() ?? gameObject.AddComponent<Vida>();
+            if (!TryGetComponent(out vital)) vital = gameObject.AddComponent<Vida>();
             var b = Balanceamento.Atual;
             vital.Configurar(new EstadoVida(b.vidaTubarao, b.vidaTubarao, Faccao.Fauna, b.invencibilidadeTubarao));
             vital.Ferida += AoReceberDano;
@@ -174,6 +175,7 @@ namespace Jogo.Inimigos
             Partida partida = Partida.Instancia;
             if (partida == null || jangada == null) return;
 
+            SelecionarJogador();
             EstadoJogo e = partida.Estado;
             Balanceamento b = Balanceamento.Atual;
             float dt = Time.deltaTime;
@@ -265,7 +267,7 @@ namespace Jogo.Inimigos
                         relogioMordida = 2.5f;
                         sacudida = nado.duracaoSacudida;
                         Respingos.Em(NaSuperficie(jangada.PosicaoMundo(alvo) + DirecaoExterna() * jangada.TamanhoCelula * 0.5f), 1.5f);
-                        if (jogador != null && jogador.NaJangada) ControlesToque.Vibrar();
+                        if (RegistroJogadores.Local != null && RegistroJogadores.Local.IdPlataforma == "jangada") ControlesToque.Vibrar();
                         SistemaAudio.Tocar("tubarao_morde", transform.position);
                         jangada.DanificarFundacao(alvo, b.danoMordidaJangada);
                         if (!AlvoAindaValido()) Voltar();
@@ -316,7 +318,9 @@ namespace Jogo.Inimigos
                         && (jogador.transform.position - transform.position).sqrMagnitude < 1.6f * 1.6f)
                     {
                         relogioMordida = 1.5f;
-                        partida.DanoNoJogador(b.danoMordidaJogador, Textos.T("aviso.mordida"));
+                        if (jogador.Local) partida.DanoNoJogador(b.danoMordidaJogador, Textos.T("aviso.mordida"));
+                        else if (jogador.transform != null && jogador.transform.TryGetComponent(out IDanificavel vitima))
+                            vitima.ReceberDano(new Dano(b.danoMordidaJogador, TipoDano.Mordida, Faccao.Fauna, "tubarao"));
                         SistemaAudio.Tocar("tubarao_morde", transform.position);
                         Respingos.Em(NaSuperficie(transform.position), 1.5f);
                         IniciarRecuo(transform.position - jogador.transform.position, false);
@@ -333,6 +337,29 @@ namespace Jogo.Inimigos
                 Mathf.Clamp(-giro * nado.fatorCurva, -nado.inclinacaoCurva, nado.inclinacaoCurva),
                 1f - Mathf.Exp(-nado.suavidadeCorpo * dt));
             AnimarNado(dt, aguaAtual);
+        }
+
+        private void SelecionarJogador()
+        {
+            jogador = null;
+            float menor = float.PositiveInfinity;
+            var todos = RegistroJogadores.Todos;
+            // A caça mede a distância no plano, como o nado original.
+            for (int i = 0; i < todos.Count; i++)
+            {
+                IJogadorAlvo alvoJogador = todos[i];
+                if (!alvoJogador.Ativo || alvoJogador.Estado != EstadoJogadorAlvo.Vivo ||
+                    !(alvoJogador is ICorpoJogador corpoJogador) || !corpoJogador.Nadando) continue;
+                Vector3 diferenca = alvoJogador.Posicao - transform.position;
+                diferenca.y = 0f;
+                float distancia = diferenca.sqrMagnitude;
+                if (distancia >= menor) continue;
+                menor = distancia;
+                jogador = corpoJogador;
+            }
+            // Fora da caça, mantém a origem dos golpes e a direção de fuga.
+            if (jogador == null && RegistroJogadores.MaisPerto(transform.position, out IJogadorAlvo perto))
+                jogador = perto as ICorpoJogador;
         }
 
         private void EscolherAlvo()

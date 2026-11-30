@@ -71,18 +71,19 @@ namespace Jogo.Inimigos.Piratas
 
         internal bool JogadorNoNavio()
         {
-            Partida partida = Partida.Instancia;
-            JogadorControle jogador = partida != null ? partida.Jogador : null;
-            return jogador != null && jogador.NaPlataforma && ReferenceEquals(jogador.Plataforma, plataformaNavio);
+            IJogadorAlvo jogador = RegistroJogadores.Local;
+            return plataformaNavio != null && jogador != null && jogador.Ativo
+                && jogador.IdPlataforma == plataformaNavio.IdPlataforma;
         }
 
         internal ResultadoInteracao Atravessar()
         {
             if (!PodeAtravessar()) return ResultadoInteracao.Indisponivel;
             Partida partida = Partida.Instancia;
-            if (partida == null || partida.Jogador == null) return ResultadoInteracao.Indisponivel;
-
-            JogadorControle jogador = partida.Jogador;
+            IJogadorAlvo alvo = RegistroJogadores.Local;
+            IJogadorLocal jogador = alvo as IJogadorLocal;
+            if (partida == null || jogador == null || !alvo.Ativo || alvo.Estado != EstadoJogadorAlvo.Vivo)
+                return ResultadoInteracao.Indisponivel;
             bool estaNoNavio = jogador.NaPlataforma && ReferenceEquals(jogador.Plataforma, plataformaNavio);
 
             if (!estaNoNavio)
@@ -119,12 +120,14 @@ namespace Jogo.Inimigos.Piratas
         {
             if (pontaConves != null && interacaoConves == null)
             {
-                interacaoConves = pontaConves.GetComponent<PontoPrancha>() ?? pontaConves.gameObject.AddComponent<PontoPrancha>();
+                if (!pontaConves.TryGetComponent(out interacaoConves))
+                    interacaoConves = pontaConves.gameObject.AddComponent<PontoPrancha>();
                 interacaoConves.DefinirDona(this);
             }
             if (pontaJangada != null && interacaoJangada == null)
             {
-                interacaoJangada = pontaJangada.GetComponent<PontoPrancha>() ?? pontaJangada.gameObject.AddComponent<PontoPrancha>();
+                if (!pontaJangada.TryGetComponent(out interacaoJangada))
+                    interacaoJangada = pontaJangada.gameObject.AddComponent<PontoPrancha>();
                 interacaoJangada.DefinirDona(this);
             }
         }

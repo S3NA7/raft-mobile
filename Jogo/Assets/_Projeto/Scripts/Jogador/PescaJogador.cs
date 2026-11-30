@@ -128,7 +128,12 @@ namespace Jogo.Jogador
                     posicao.y = AlturaAgua(posicao) - 0.12f + Mathf.Sin(Time.time * 30f) * 0.04f;
                     if (Entrada.AcaoPrincipalApertou)
                     {
-                        Partida.Instancia.Dar("peixe_cru", 1);
+                        if (Partida.Instancia.PodeColetar("peixe_cru", 1))
+                        {
+                            Partida.Instancia.Dar("peixe_cru", 1);
+                            Partida.Instancia.GastarUso("vara");
+                        }
+                        else Partida.Instancia.Avisar(Textos.T("hud.mochila_cheia"));
                         Cancelar();
                         break;
                     }

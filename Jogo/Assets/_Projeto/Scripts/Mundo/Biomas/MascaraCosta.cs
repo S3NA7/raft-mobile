@@ -20,9 +20,32 @@ namespace Jogo.Mundo
     {
         public Texture2D textura;
         [Min(1f)] public float meioLado = 60f;
+        [Tooltip("FIX-02: até onde vai a água rasa (menos de 1,5 m), em metros. Medido na textura ao assar.")]
+        [Min(0f)] public float raioCosta;
 
         public const float AlturaMinima = -4f;
         public const float AlturaMaxima = 2f;
+
+        /// <summary>Água mais rasa que isto conta como costa para os navios.</summary>
+        public const float ProfundidadeNavio = 1.5f;
+
+        /// <summary>Distância do centro até o ponto mais longe com terra ou água rasa (textura R8 do contrato acima).</summary>
+        public static float MedirRaioCosta(Texture2D textura, float meioLado)
+        {
+            if (textura == null) return 0f;
+            var dados = textura.GetPixelData<byte>(0);
+            float limite = (-ProfundidadeNavio - AlturaMinima) / (AlturaMaxima - AlturaMinima) * 255f;
+            int largura = textura.width, altura = textura.height;
+            float maior = 0f;
+            for (int j = 0; j < altura; j++)
+            for (int i = 0; i < largura; i++)
+            {
+                if (dados[j * largura + i] < limite) continue;
+                float x = ((i + 0.5f) / largura * 2f - 1f) * meioLado, z = ((j + 0.5f) / altura * 2f - 1f) * meioLado;
+                maior = Mathf.Max(maior, x * x + z * z);
+            }
+            return Mathf.Sqrt(maior);
+        }
 
         /// <summary>Carrega a máscara do bioma (ou "comum"); null se a ilha ainda não tem.</summary>
         public static MascaraCosta Carregar(string id) =>

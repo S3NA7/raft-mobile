@@ -14,6 +14,7 @@ namespace Jogo.Jogador
         private Transform moldura;
         private Vector3 escala = Vector3.one;
         private float ultimoFov = -1f, ultimaProporcao = -1f;
+        private bool ultimoCanhoto;
 
         public void Preparar()
         {
@@ -49,11 +50,15 @@ namespace Jogo.Jogador
         {
             if (moldura == null || cameraJogador == null) return;
             float fov = cameraJogador.fieldOfView, proporcao = cameraJogador.aspect;
-            if (fov != ultimoFov || proporcao != ultimaProporcao)
+            bool canhoto = Jogo.Core.Configuracoes.Canhoto;
+            if (fov != ultimoFov || proporcao != ultimaProporcao || canhoto != ultimoCanhoto)
             {
+                ultimoCanhoto = canhoto;
                 ultimoFov = fov;
                 ultimaProporcao = proporcao;
                 escala = ProjecaoMao.Escala(fov, proporcao);
+                // V1-05: o modo canhoto espelha a mão e o item, e as zonas livres da tela são espelhadas junto.
+                if (canhoto) escala.x = -escala.x;
             }
             moldura.localScale = escala;
         }

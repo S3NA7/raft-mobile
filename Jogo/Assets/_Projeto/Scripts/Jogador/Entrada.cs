@@ -35,6 +35,11 @@ namespace Jogo.Jogador
         public static bool Interagir;
         public static bool Atacar;
 
+        /// <summary>Modo construção: o botão principal confirma a peça em vez de usar a ferramenta (V1-02).</summary>
+        public static bool ModoConstrucao;
+        /// <summary>O botão principal foi tocado neste quadro, no modo construção.</summary>
+        public static bool ConfirmarConstrucao;
+
         /// <summary>true enquanto um menu está aberto: o jogador fica parado.</summary>
         public static bool Bloqueado;
 
@@ -47,7 +52,7 @@ namespace Jogo.Jogador
             ciclo = new EstadoAcaoPrincipal();
             Mover = Vector2.zero;
             Olhar = Vector2.zero;
-            Pular = PularSegurando = GanchoSegurando = GanchoApertou = GanchoSoltou = Interagir = Atacar = Bloqueado = BloqueadoDepuracao = false;
+            Pular = PularSegurando = GanchoSegurando = GanchoApertou = GanchoSoltou = Interagir = Atacar = Bloqueado = BloqueadoDepuracao = ModoConstrucao = ConfirmarConstrucao = false;
         }
     }
 }

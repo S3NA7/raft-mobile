@@ -14,7 +14,7 @@ namespace Jogo.Jogador
     /// </summary>
     [DefaultExecutionOrder(50)] // depois da flutuação da jangada
     [RequireComponent(typeof(CharacterController))]
-    public class JogadorControle : MonoBehaviour
+    public partial class JogadorControle : MonoBehaviour
     {
         [SerializeField] private Transform cabeca;
         [SerializeField] private Jangada jangada;
@@ -153,14 +153,24 @@ namespace Jogo.Jogador
 
             // Movimento no plano do piso, sem atravessar paredes.
             Vector3 passo = referencia.InverseTransformDirection(direcao * velocidadeAndar * dt);
-            if (!plataforma.Bloqueia(LocalParaConsulta(), new Vector3(passo.x, 0f, 0f))) posicaoLocal.x += passo.x;
-            if (!plataforma.Bloqueia(LocalParaConsulta(), new Vector3(0f, 0f, passo.z))) posicaoLocal.z += passo.z;
+            var interior = plataforma as IPlataformaInterior;
+            if (interior != null)
+            {
+                if (SubirEscadaDeMao(interior, passo, dt))
+                {
+                    transform.position = referencia.TransformPoint(posicaoLocal);
+                    return;
+                }
+                AndarEmPassosCurtos(passo);
+            }
+            else Andar(passo);
 
             // Pulo (altura acima do piso).
             if (Entrada.Pular && posicaoLocal.y <= pisoAtual) velocidadeVertical = Mathf.Sqrt(2f * alturaPulo * -gravidade);
             float alturaAntes = posicaoLocal.y;
             velocidadeVertical += gravidade * dt;
             posicaoLocal.y += velocidadeVertical * dt;
+            if (interior != null && velocidadeVertical > 0f) BaterNoTeto(interior, alturaAntes);
 
             // Procura o piso a partir da MAIOR altura do quadro. Num quadro longo (travada, volta do segundo plano) a
             // queda passa de um degrau (0,45 m a partir de ~0,158 s) e, procurando já de baixo, o convés "sumia" e o
@@ -196,9 +206,83 @@ namespace Jogo.Jogador
             transform.position = referencia.TransformPoint(posicaoLocal);
         }
 
-        // Na jangada a consulta de parede usa a altura acima do piso (y > 1,2 m pula por cima), como antes.
-        private Vector3 LocalParaConsulta() =>
-            NaJangada ? new Vector3(posicaoLocal.x, posicaoLocal.y - pisoAtual, posicaoLocal.z) : posicaoLocal;
+        private void Andar(Vector3 passo)
+        {
+            if (!plataforma.Bloqueia(posicaoLocal, new Vector3(passo.x, 0f, 0f))) posicaoLocal.x += passo.x;
+            if (!plataforma.Bloqueia(posicaoLocal, new Vector3(0f, 0f, passo.z))) posicaoLocal.z += passo.z;
+        }
+
+        /// <summary>Maior passo na rampa da escada: 0,25 m sobe 0,4 m, menos que o degrau de 0,45 m.</summary>
+        private const float PassoNaRampa = 0.25f;
+        private const float AlturaCabeca = 1.75f;
+        private const float VelocidadeEscadaDeMao = 1.8f;
+
+        /// <summary>
+        /// Num quadro longo, o passo inteiro passaria por cima do degrau da escada: anda em pedaços, acertando a altura
+        /// em cada um. Andando, os pés acompanham a rampa também na descida, sem "cair" a cada quadro.
+        /// </summary>
+        private void AndarEmPassosCurtos(Vector3 passo)
+        {
+            bool noChao = velocidadeVertical <= 0f && posicaoLocal.y <= pisoAtual + 0.001f;
+            int partes = Mathf.Clamp(Mathf.CeilToInt(new Vector2(passo.x, passo.z).magnitude / PassoNaRampa), 1, 16);
+            passo /= partes;
+            for (int i = 0; i < partes; i++)
+            {
+                Andar(passo);
+                if (!noChao || !plataforma.PisoEm(posicaoLocal, out float piso)) continue;
+                if (Mathf.Abs(piso - posicaoLocal.y) > 0.45f) continue; // buraco ou andar de baixo: cai normalmente
+                posicaoLocal.y = pisoAtual = piso;
+            }
+        }
+
+        private void BaterNoTeto(IPlataformaInterior interior, float alturaAntes)
+        {
+            Vector3 antes = posicaoLocal;
+            antes.y = alturaAntes;
+            if (!interior.TetoEm(antes, out float teto)) return;
+            float limite = Mathf.Max(alturaAntes, teto - AlturaCabeca);
+            if (posicaoLocal.y <= limite) return;
+            posicaoLocal.y = limite;
+            velocidadeVertical = 0f;
+        }
+
+        /// <summary>
+        /// Escada de mão: andar para a escada sobe, andar para trás desce e parado fica pendurado. Pular solta. No topo,
+        /// seguir em frente pisa no andar de cima. Devolve true enquanto o jogador está agarrado nela.
+        /// </summary>
+        private bool SubirEscadaDeMao(IPlataformaInterior interior, Vector3 passo, float dt)
+        {
+            if (Time.time < soltarEscadaAte || !interior.EscadaDeMaoEm(posicaoLocal, out Vector3 paraCima, out float topo)) return false;
+            float rapidez = dt > 0f ? Mathf.Clamp((passo.x * paraCima.x + passo.z * paraCima.z) / (velocidadeAndar * dt), -1f, 1f) : 0f;
+            bool temPiso = interior.PisoEm(posicaoLocal, out float piso);
+            bool noPiso = temPiso && posicaoLocal.y - piso < 0.05f && velocidadeVertical <= 0f;
+            // Em pé num piso, só começa a subir andando para a escada. No andar de cima, ela é chão normal.
+            if (noPiso && (rapidez <= 0.3f || piso > topo - 0.5f)) return false;
+            if (Entrada.Pular && !noPiso)
+            {
+                soltarEscadaAte = Time.time + 0.5f;
+                velocidadeVertical = 0f;
+                return false;
+            }
+
+            velocidadeVertical = 0f;
+            float novaAltura = posicaoLocal.y + (Mathf.Abs(rapidez) > 0.15f ? rapidez * VelocidadeEscadaDeMao * dt : 0f);
+            if (temPiso && novaAltura <= piso)
+            {
+                posicaoLocal.y = pisoAtual = piso; // chegou ao chão: anda normalmente no próximo quadro
+                return rapidez < 0f;
+            }
+            posicaoLocal.y = Mathf.Min(novaAltura, topo);
+            if (posicaoLocal.y >= topo - 0.02f && rapidez > 0.15f)
+            {
+                posicaoLocal.y = topo;
+                Andar(paraCima * (rapidez * velocidadeAndar * dt));
+                if (interior.PisoEm(posicaoLocal, out float cima) && Mathf.Abs(cima - topo) < 0.05f) pisoAtual = cima;
+            }
+            return true;
+        }
+
+        private float soltarEscadaAte = -1f;
 
         /// <summary>Troca de plataforma sem teleporte visível: mesma posição no mundo, novo espaço local.</summary>
         private void TrocarPara(IPlataforma nova, Vector3 local)

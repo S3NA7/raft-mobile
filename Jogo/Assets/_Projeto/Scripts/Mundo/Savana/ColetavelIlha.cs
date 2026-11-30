@@ -114,10 +114,15 @@ namespace Jogo.Mundo.Savana
         public ResultadoInteracao Interagir(in ContextoInteracao contexto)
         {
             if (!PodeInteragir(contexto)) return ResultadoInteracao.Indisponivel;
+            Partida partida = Partida.Instancia;
+            if (partida != null && !partida.PodeColetar(idItem, Mathf.Max(1, quantidade)))
+            {
+                partida.Avisar(Textos.T("hud.mochila_cheia"));
+                return ResultadoInteracao.FaltamRecursos;
+            }
             coletado = true;
 
             Vector3 posicao = transform.position;
-            Partida partida = Partida.Instancia;
             if (partida != null)
             {
                 partida.Dar(idItem, Mathf.Max(1, quantidade));

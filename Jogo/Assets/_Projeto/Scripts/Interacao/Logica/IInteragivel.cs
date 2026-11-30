@@ -9,10 +9,13 @@ namespace Jogo.Interacao
         float HoraDoDia { get; }
         bool Ancorada { get; }
         void Coletar(ItemDefinicao item, int quantidade);
+        /// <summary>Cabe na mochila? Se não couber, o item fica no mundo (V1-03).</summary>
+        bool PodeColetar(string id, int quantidade);
+        void AbrirBau(Jogo.Core.DadosEstacao estacao);
         void RegistrarColetaIlha(string id);
         void Dar(string id, int quantidade);
         void Avisar(string texto);
-        void DefinirCama(Vector2Int celula);
+        void DefinirCama(Vector2Int celula, int andar = 0);
         void Dormir();
         void Ancorar(bool ancorada);
     }

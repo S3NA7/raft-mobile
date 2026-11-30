@@ -36,6 +36,19 @@ namespace Jogo.Mundo
         bool PontoDeSubida(Vector3 mundo, out Vector3 destinoMundo);
     }
 
+    /// <summary>Plataforma com cômodos (V1-02, a jangada construída): teto e escada de mão.</summary>
+    public interface IPlataformaInterior : IPlataforma
+    {
+        /// <summary>Altura local do teto mais baixo acima deste ponto.</summary>
+        bool TetoEm(Vector3 local, out float alturaLocal);
+
+        /// <summary>
+        /// Há escada de mão aqui? <paramref name="direcao"/> é para onde a pessoa anda para subir (horizontal, local)
+        /// e <paramref name="topo"/> é a altura local do piso de cima.
+        /// </summary>
+        bool EscadaDeMaoEm(Vector3 local, out Vector3 direcao, out float topo);
+    }
+
     /// <summary>Plataformas ativas (sem Find, sem lixo: lista fixa que só muda ao ligar/desligar).</summary>
     public static class RegistroPlataformas
     {

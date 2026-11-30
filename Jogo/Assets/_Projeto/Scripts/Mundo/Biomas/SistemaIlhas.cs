@@ -166,6 +166,40 @@ namespace Jogo.Mundo
             return true;
         }
 
+        // FIX-02: raio real da costa por bioma, lido uma vez (a máscara da costa é um asset em Resources).
+        private static readonly Dictionary<string, float> raiosCosta = new Dictionary<string, float>();
+
+        private static float RaioCosta(string id, float reserva)
+        {
+            if (raiosCosta.TryGetValue(id, out float raio)) return raio;
+            MascaraCosta mascara = MascaraCosta.Carregar(id);
+            raio = mascara != null && mascara.raioCosta > 0f ? mascara.raioCosta : reserva;
+            raiosCosta[id] = raio;
+            return raio;
+        }
+
+        /// <summary>
+        /// FIX-02: ilhas que os navios contornam (posições do Unity): a temática ativa, mesmo antes de a cena carregar,
+        /// e a ilha comum. O vetor precisa ter pelo menos 2 posições. Devolve quantas preencheu. Sem lixo.
+        /// </summary>
+        public static int ZonasNavegacao(ZonaIlha[] destino)
+        {
+            int quantidade = 0;
+            SistemaIlhas s = Instancia;
+            if (s != null && s.ativa != null && s.biomaAtivo != null)
+            {
+                Vector3 centro = OrigemFlutuante.Origem.ParaUnity(s.ativa.x, s.ativa.z, 0f);
+                destino[quantidade++] = new ZonaIlha(new Vector2(centro.x, centro.z), RaioCosta(s.biomaAtivo.id, s.biomaAtivo.raioPraia + 12f));
+            }
+            Partida partida = Partida.Instancia;
+            if (partida != null && partida.Estado != null && partida.Estado.ilhaPosicionada)
+            {
+                Vector3 comum = partida.Estado.posicaoIlha;
+                destino[quantidade++] = new ZonaIlha(new Vector2(comum.x, comum.z), RaioCosta("comum", 20f));
+            }
+            return quantidade;
+        }
+
         /// <summary>
         /// Mistura de ambiente do bioma carregado para o CicloDia: 1 perto da praia, 0 a 120 m dela,
         /// vezes a força do bioma. False se não há ilha temática carregada ou o bioma não pede.

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Jogo.Core;
 using Jogo.Itens;
 using Jogo.Jogador;
@@ -20,15 +21,22 @@ namespace Jogo.Construcao
     }
 
     /// <summary>
-    /// Modo construção: mostra a peça "fantasma" onde o jogador mira (verde = pode,
-    /// vermelho = não pode) e constrói ao confirmar. O custo só é cobrado na hora de confirmar.
-    /// Fundação e parede custam materiais; estações precisam do item feito na mochila.
+    /// Modo construção (V1-02): o jogador mira com o centro da tela e o fantasma encaixa no lugar possível mais perto.
+    /// Verde pode; vermelho não pode, com o motivo em uma palavra. Também remove (devolvendo o material) e pinta.
+    /// O custo só é cobrado ao confirmar e pode vir dos baús próximos. Estações precisam do item já feito.
     /// </summary>
     [DefaultExecutionOrder(65)]
     public class ConstrutorJogador : MonoBehaviour
     {
+        public enum ModoConstrutor { Construir, Remover, Pintar }
+
+        private const string Fundacao = "fundacao";
+        private const string IdFarol = "farol";
+
         private static OpcaoConstrucao[] opcoes;
         private static int versaoOpcoes = -1;
+
+        /// <summary>Fundação e estações. As outras peças estão em <see cref="BancoPecas.Todas"/>.</summary>
         public static OpcaoConstrucao[] Opcoes
         {
             get
@@ -41,8 +49,7 @@ namespace Jogo.Construcao
 
         private static OpcaoConstrucao[] CriarOpcoes() => new[]
         {
-            new OpcaoConstrucao("fundacao", Textos.T("construcao.fundacao")),
-            new OpcaoConstrucao("parede", Textos.T("construcao.parede")),
+            new OpcaoConstrucao(Fundacao, Textos.T("construcao.fundacao")),
             new OpcaoConstrucao("purificador", Textos.T("construcao.purificador")),
             new OpcaoConstrucao("grelha", Textos.T("construcao.grelha")),
             new OpcaoConstrucao("rede", Textos.T("construcao.rede")),
@@ -51,7 +58,9 @@ namespace Jogo.Construcao
             new OpcaoConstrucao("ancora", Textos.T("construcao.ancora")),
             new OpcaoConstrucao("canhao", Textos.T("construcao.canhao")),
             new OpcaoConstrucao("cama", Textos.T("construcao.cama")),
-            new OpcaoConstrucao("farol", Textos.T("construcao.farol")), // E12: Farol de Resgate (o final)
+            new OpcaoConstrucao(BausDaJangada.Pequeno, Textos.T("construcao.bau_pequeno")),
+            new OpcaoConstrucao(BausDaJangada.Grande, Textos.T("construcao.bau_grande")),
+            new OpcaoConstrucao(IdFarol, Textos.T("construcao.farol")), // E12: Farol de Resgate (o final)
         };
 
         [SerializeField] private JogadorControle jogador;
@@ -59,231 +68,404 @@ namespace Jogo.Construcao
         [Tooltip("Distância máxima para construir, em metros.")]
         [SerializeField] private float alcance = 7f;
 
-        private GameObject fantasma;
-        private MeshRenderer desenhoFantasma;
-
-        // P3-06: o fantasma é a própria peça (fundação, parede ou estação) com o material Jogo/Fantasma
-        // (translúcido, contorno brilhante). Criado uma vez por opção e reaproveitado (sem lixo por quadro).
-        private readonly System.Collections.Generic.Dictionary<string, GameObject> fantasmasModelo =
-            new System.Collections.Generic.Dictionary<string, GameObject>();
-        private readonly System.Collections.Generic.Dictionary<string, Renderer[]> desenhosModelo =
-            new System.Collections.Generic.Dictionary<string, Renderer[]>();
+        // P3-06: o fantasma é a própria peça com o material Jogo/Fantasma. É criado uma vez por tipo e reaproveitado.
+        private readonly Dictionary<string, GameObject> fantasmas = new Dictionary<string, GameObject>();
+        private readonly Dictionary<string, Renderer[]> desenhos = new Dictionary<string, Renderer[]>();
         private Material fantasmaVerde, fantasmaVermelho;
         private GameObject fantasmaAtivo;
+        private string tipoAtivo;
         private int validadeMostrada = -1;
-        private Material verde;
-        private Material vermelho;
-        private Vector2Int celula;
-        private int lado;
+
+        // Alvo do quadro.
         private bool temAlvo;
+        private LugarPeca lugar;
+        private Vector2Int celula;
+        private int andar, lado, giro;
+        private PecaConstruida pecaAlvo;
+        private DadosEstacao estacaoAlvo;
 
         public bool Ativo { get; private set; }
-        public string Opcao { get; private set; } = "fundacao";
+        public string Opcao { get; private set; } = Fundacao;
+        public ModoConstrutor Modo { get; private set; }
+        public int CorPintura { get; private set; } = 1;
         public bool AlvoValido { get; private set; }
+        /// <summary>Por que não dá, em uma palavra (null quando dá). Ao remover, avisa quantas peças caem junto.</summary>
+        public string TextoMotivo { get; private set; }
 
-        private bool EhEstacao => Opcao != "fundacao" && Opcao != "parede";
+        private bool EhPeca => BancoPecas.De(Opcao) != null;
+        private bool EhEstacao => Opcao != Fundacao && !EhPeca;
 
-        private string opcaoCusto, textoCusto;
-        private int custoA, custoB, quantidadeA, quantidadeB, versaoCusto = -1;
-
-        public string TextoCusto
-        {
-            get
-            {
-                Balanceamento b = Balanceamento.Atual;
-                Inventario inventario = Partida.Instancia.Inventario;
-                int novoCustoA = Opcao == "fundacao" ? b.fundacaoTabuas : Opcao == "parede" ? b.paredeTabuas : 0;
-                int novoCustoB = Opcao == "fundacao" ? b.fundacaoPlasticos : Opcao == "parede" ? b.paredeCordas : 0;
-                int novaQuantidadeA = inventario.Quantidade(EhEstacao ? Opcao : "tabua");
-                int novaQuantidadeB = EhEstacao ? 0 : inventario.Quantidade(Opcao == "fundacao" ? "plastico" : "corda");
-                if (opcaoCusto == Opcao && versaoCusto == Textos.Versao && custoA == novoCustoA &&
-                    custoB == novoCustoB && quantidadeA == novaQuantidadeA && quantidadeB == novaQuantidadeB)
-                    return textoCusto;
-
-                opcaoCusto = Opcao;
-                versaoCusto = Textos.Versao;
-                custoA = novoCustoA;
-                custoB = novoCustoB;
-                quantidadeA = novaQuantidadeA;
-                quantidadeB = novaQuantidadeB;
-                switch (Opcao)
-                {
-                    case "fundacao":
-                        return textoCusto = Textos.F("construcao.custo_fundacao", custoA, quantidadeA, custoB, quantidadeB);
-                    case "parede":
-                        return textoCusto = Textos.F("construcao.custo_parede", custoA, quantidadeA, custoB, quantidadeB);
-                    default:
-                        return textoCusto = Textos.F("construcao.custo_estacao", BancoItens.Nome(Opcao), quantidadeA);
-                }
-            }
-        }
-
-        private void OnDestroy()
-        {
-            if (fantasmaVerde != null) Destroy(fantasmaVerde);
-            if (fantasmaVermelho != null) Destroy(fantasmaVermelho);
-            foreach (GameObject f in fantasmasModelo.Values) if (f != null) Destroy(f);
-        }
+        /// <summary>O botão "Girar 90°" só aparece para o que tem direção escolhida pelo jogador.</summary>
+        public bool PodeGirar => Modo == ModoConstrutor.Construir &&
+            (Opcao == TiposPeca.Escada || Opcao == TiposPeca.EscadaMao || Opcao == TiposPeca.TelhadoInclinado);
 
         private void Awake()
         {
             if (jangada == null) jangada = FindAnyObjectByType<Jangada>();
-            fantasma = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            fantasma.name = "Fantasma de construção";
-            Destroy(fantasma.GetComponent<Collider>());
-            desenhoFantasma = fantasma.GetComponent<MeshRenderer>();
-            desenhoFantasma.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            verde = FabricaVisual.MaterialSemLuz(new Color(0.35f, 1f, 0.45f));
-            vermelho = FabricaVisual.MaterialSemLuz(new Color(1f, 0.35f, 0.3f));
             var baseFantasma = Resources.Load<Material>("MaterialFantasma");
-            if (baseFantasma != null)
-            {
-                fantasmaVerde = new Material(baseFantasma);
-                fantasmaVerde.SetColor("_Cor", new Color(0.4f, 1f, 0.55f));
-                fantasmaVermelho = new Material(baseFantasma);
-                fantasmaVermelho.SetColor("_Cor", new Color(1f, 0.38f, 0.32f));
-            }
-            fantasma.SetActive(false);
+            if (baseFantasma == null) return;
+            fantasmaVerde = new Material(baseFantasma);
+            fantasmaVerde.SetColor("_Cor", new Color(0.4f, 1f, 0.55f));
+            fantasmaVermelho = new Material(baseFantasma);
+            fantasmaVermelho.SetColor("_Cor", new Color(1f, 0.38f, 0.32f));
         }
+
+        private void OnDestroy()
+        {
+            if (Ativo) Entrada.ModoConstrucao = false;
+            if (fantasmaVerde != null) Destroy(fantasmaVerde);
+            if (fantasmaVermelho != null) Destroy(fantasmaVermelho);
+            foreach (GameObject f in fantasmas.Values) if (f != null) Destroy(f);
+        }
+
+        // ---------- Painel ----------
 
         public void Ativar(bool ativo)
         {
             Ativo = ativo;
-            if (!ativo)
-            {
-                fantasma.SetActive(false);
-                MostrarFantasmaModelo(null);
-            }
+            Entrada.ModoConstrucao = ativo;
+            if (ativo) return;
+            temAlvo = AlvoValido = false;
+            TextoMotivo = null;
+            MostrarFantasma(null);
         }
 
         public void Alternar() => Ativar(!Ativo);
 
-        public void Escolher(string id) => Opcao = id;
+        public void Escolher(string id)
+        {
+            Opcao = id;
+            Modo = ModoConstrutor.Construir;
+        }
+
+        public void DefinirModo(ModoConstrutor modo) => Modo = modo;
+        public void DefinirCor(int cor) => CorPintura = Mathf.Clamp(cor, 0, PaletaPintura.Quantidade - 1);
+        public void Girar() => giro = (giro + 1) % 4;
+
+        // ---------- Custo ----------
+
+        private readonly Dictionary<string, Ingrediente[]> custos = new Dictionary<string, Ingrediente[]>();
+
+        /// <summary>O que a opção gasta (o mesmo vetor a cada chamada, sem lixo). A pintura usa o id da tinta.</summary>
+        public Ingrediente[] CustoDe(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return System.Array.Empty<Ingrediente>();
+            PecaDefinicao peca = BancoPecas.De(id);
+            if (peca != null) return peca.custo;
+            if (custos.TryGetValue(id, out Ingrediente[] custo)) return custo;
+            Balanceamento b = Balanceamento.Atual;
+            custo = id == Fundacao
+                ? new[] { new Ingrediente("tabua", b.fundacaoTabuas), new Ingrediente("plastico", b.fundacaoPlasticos) }
+                : new[] { new Ingrediente(id, 1) };
+            custos[id] = custo;
+            return custo;
+        }
+
+        private bool TemCusto(Ingrediente[] custo)
+        {
+            Inventario inventario = Partida.Instancia.Inventario;
+            for (int i = 0; i < custo.Length; i++)
+                if (inventario.QuantidadeComBaus(custo[i].id) < custo[i].quantidade) return false;
+            return true;
+        }
+
+        private bool Pagar(Ingrediente[] custo)
+        {
+            if (!TemCusto(custo)) return false;
+            for (int i = 0; i < custo.Length; i++) Partida.Instancia.Inventario.RemoverComBaus(custo[i].id, custo[i].quantidade);
+            return true;
+        }
+
+        private static void Devolver(Ingrediente[] custo)
+        {
+            for (int i = 0; i < custo.Length; i++) Partida.Instancia.Inventario.Adicionar(custo[i].id, custo[i].quantidade);
+        }
+
+        // ---------- Mira ----------
 
         private void Update()
         {
             if (!Ativo) return;
             CalcularAlvo();
             AtualizarFantasma();
+            if (Entrada.ConfirmarConstrucao) Confirmar();
         }
 
         private void CalcularAlvo()
         {
-            temAlvo = false;
-            AlvoValido = false;
-
-            // Onde a mira encontra o plano do piso da jangada.
+            temAlvo = AlvoValido = false;
+            TextoMotivo = null;
+            pecaAlvo = null;
+            estacaoAlvo = null;
+            if (Partida.Instancia == null || jogador == null || jangada == null) return;
             Transform cabeca = jogador.Cabeca;
             Vector3 origem = jangada.transform.InverseTransformPoint(cabeca.position);
             Vector3 direcao = jangada.transform.InverseTransformDirection(cabeca.forward);
-            if (direcao.y > -0.05f) return;
-            float distancia = -origem.y / direcao.y;
-            if (distancia > alcance || distancia < 0f) return;
 
-            Vector3 ponto = origem + direcao * distancia;
-            celula = jangada.CelulaDaPosicaoLocal(ponto);
-            temAlvo = true;
-
-            // Posição dentro da célula (0 a 1) para descobrir a borda mais perto da mira.
-            float t = jangada.TamanhoCelula;
-            float fx = ponto.x / t - celula.x;
-            float fz = ponto.z / t - celula.y;
-
-            Inventario inventario = Partida.Instancia.Inventario;
-            switch (Opcao)
-            {
-                case "fundacao":
-                    AlvoValido = jangada.PodeColocarFundacao(celula);
-                    break;
-
-                case "parede":
-                    lado = BordaMaisPerto(fx, fz, -1);
-                    AlvoValido = jangada.PodeColocarParede(celula, lado);
-                    break;
-
-                case "canhao":
-                case "ancora":
-                case "rede":
-                    // A rede vai numa fundação da borda, apontando para a água.
-                    lado = BordaMaisPerto(fx, fz, 0);
-                    AlvoValido = lado >= 0 && jangada.PodeColocarEstacao(celula) && inventario.Tem(Opcao);
-                    break;
-
-                default:
-                    AlvoValido = jangada.PodeColocarEstacao(celula) && inventario.Tem(Opcao);
-                    break;
-            }
+            if (Modo != ModoConstrutor.Construir) MirarExistente(origem, direcao);
+            else if (Opcao == Fundacao) MirarFundacao(origem, direcao);
+            else if (EhPeca) MirarPecaNova(origem, direcao);
+            else MirarEstacaoNova(origem, direcao);
         }
 
-        /// <summary>
-        /// Borda da célula mais perto do ponto mirado (0 = +Z, 1 = +X, 2 = -Z, 3 = -X).
-        /// Com <paramref name="soLadosLivres"/> = 0, só considera bordas viradas para a água (-1 se não houver).
-        /// </summary>
-        private int BordaMaisPerto(float fx, float fz, int soLadosLivres)
+        private void Avaliar(MotivoConstrucao motivo, Ingrediente[] custo)
+        {
+            temAlvo = true;
+            bool pagavel = TemCusto(custo);
+            AlvoValido = motivo == MotivoConstrucao.Pode && pagavel;
+            TextoMotivo = motivo != MotivoConstrucao.Pode ? NomeMotivo(motivo) : pagavel ? null : TextoMaterial;
+        }
+
+        private void MirarFundacao(Vector3 origem, Vector3 direcao)
+        {
+            if (!NoPlano(origem, direcao, 0f, out Vector3 ponto)) return;
+            celula = jangada.CelulaDaPosicaoLocal(ponto);
+            andar = 0;
+            Avaliar(LogicaConstrucao3D.ValidarFundacao(jangada.Mapa, celula.x, celula.y), CustoDe(Fundacao));
+        }
+
+        private void MirarPecaNova(Vector3 origem, Vector3 direcao)
+        {
+            if (!LogicaConstrucao3D.Mirar(jangada.Mapa, Opcao, giro, origem, direcao, alcance, out lugar, out MotivoConstrucao motivo)) return;
+            Avaliar(motivo, CustoDe(Opcao));
+        }
+
+        private void MirarEstacaoNova(Vector3 origem, Vector3 direcao)
+        {
+            // O primeiro piso que a mira encontra, de cima para baixo; sem piso, o plano do andar de baixo.
+            bool achou = false;
+            for (int a = MedidasJangada.MaximoAndares - 1; a >= 0 && !achou; a--)
+            {
+                if (!NoPlano(origem, direcao, a * MedidasJangada.AlturaAndar, out Vector3 ponto)) continue;
+                Vector2Int c = jangada.CelulaDaPosicaoLocal(ponto);
+                if (a > 0 && !jangada.Mapa.TemPiso(c.x, a, c.y)) continue;
+                achou = true;
+                celula = c;
+                andar = a;
+                lado = -1;
+                if (NaBorda(Opcao)) lado = BordaMaisPerto(ponto.x / jangada.TamanhoCelula - c.x, ponto.z / jangada.TamanhoCelula - c.y);
+            }
+            if (!achou) return;
+            MotivoConstrucao motivo = LogicaConstrucao3D.ValidarEstacao(jangada.Mapa, celula.x, andar, celula.y);
+            if (motivo == MotivoConstrucao.Pode && NaBorda(Opcao) && (andar > 0 || lado < 0)) motivo = MotivoConstrucao.SemEspaco;
+            if (motivo == MotivoConstrucao.Pode && PrecisaDeCeu(Opcao) && TemCobertura()) motivo = MotivoConstrucao.SemEspaco;
+            Avaliar(motivo, CustoDe(Opcao));
+        }
+
+        private void MirarExistente(Vector3 origem, Vector3 direcao)
+        {
+            float distanciaEstacao = float.PositiveInfinity;
+            if (Modo == ModoConstrutor.Remover) estacaoAlvo = EstacaoNaMira(origem, direcao, out distanciaEstacao);
+            if (LogicaConstrucao3D.MirarPeca(jangada.Mapa, origem, direcao, alcance, out int id))
+            {
+                pecaAlvo = jangada.Dados.Peca(id);
+                if (pecaAlvo != null)
+                {
+                    lugar = new LugarPeca(pecaAlvo.tipo, pecaAlvo.x, pecaAlvo.andar, pecaAlvo.z, pecaAlvo.lado, pecaAlvo.giro);
+                    LogicaConstrucao3D.Centro(lugar, out Vector3 centro, out _);
+                    if (estacaoAlvo != null && distanciaEstacao < (centro - origem).magnitude) pecaAlvo = null;
+                    else estacaoAlvo = null;
+                }
+            }
+            if (pecaAlvo == null && estacaoAlvo == null) return;
+            temAlvo = true;
+            if (Modo == ModoConstrutor.Remover)
+            {
+                AlvoValido = true;
+                TextoMotivo = pecaAlvo != null ? AvisoDeQueda(pecaAlvo.id) : null;
+                return;
+            }
+            string tinta = PaletaPintura.IdTinta(CorPintura);
+            bool temTinta = tinta == null || TemCusto(CustoDe(tinta));
+            AlvoValido = temTinta && pecaAlvo.cor != CorPintura;
+            if (!temTinta) TextoMotivo = TextoMaterial;
+        }
+
+        private bool NoPlano(Vector3 origem, Vector3 direcao, float altura, out Vector3 ponto)
+        {
+            ponto = default;
+            if (direcao.y > -0.05f) return false;
+            float distancia = (altura - origem.y) / direcao.y;
+            if (distancia < 0f || distancia > alcance) return false;
+            ponto = origem + direcao * distancia;
+            return true;
+        }
+
+        private DadosEstacao EstacaoNaMira(Vector3 origem, Vector3 direcao, out float distancia)
+        {
+            distancia = alcance;
+            DadosEstacao achada = null;
+            List<DadosEstacao> estacoes = jangada.Dados.estacoes;
+            for (int i = 0; i < estacoes.Count; i++)
+            {
+                DadosEstacao e = estacoes[i];
+                if (e.tipo == IdFarol) continue; // o núcleo é único: o farol não sai do lugar
+                Vector3 centro = jangada.PosicaoLocal(new Vector2Int(e.x, e.z), e.andar) + Vector3.up * 0.45f;
+                float ao = Vector3.Dot(centro - origem, direcao);
+                if (ao < 0f || ao >= distancia || (origem + direcao * ao - centro).sqrMagnitude > 0.55f * 0.55f) continue;
+                distancia = ao;
+                achada = e;
+            }
+            return achada;
+        }
+
+        /// <summary>Estações presas na borda, apontando para a água (só no andar das fundações).</summary>
+        private static bool NaBorda(string tipo) => tipo == "rede" || tipo == "ancora" || tipo == "canhao";
+
+        /// <summary>Vela e farol não funcionam embaixo de piso nem de telhado.</summary>
+        private static bool PrecisaDeCeu(string tipo) => tipo == "vela" || tipo == IdFarol;
+
+        private bool TemCobertura()
+        {
+            for (int nivel = andar + 1; nivel <= MedidasJangada.MaximoAndares; nivel++)
+                if (jangada.Mapa.Superficie(celula.x, nivel, celula.y) != null) return true;
+            return false;
+        }
+
+        /// <summary>Borda virada para a água mais perto da mira (0 = +Z, 1 = +X, 2 = −Z, 3 = −X) ou -1.</summary>
+        private int BordaMaisPerto(float fx, float fz)
         {
             int melhor = -1;
             float menor = float.MaxValue;
             for (int i = 0; i < 4; i++)
             {
-                if (soLadosLivres == 0 && jangada.Ocupada(celula + Jangada.Direcao(i))) continue;
+                if (jangada.Ocupada(celula + Jangada.Direcao(i))) continue;
                 float distancia = i == 0 ? 1f - fz : i == 1 ? 1f - fx : i == 2 ? fz : fx;
-                if (distancia < menor)
-                {
-                    menor = distancia;
-                    melhor = i;
-                }
+                if (distancia >= menor) continue;
+                menor = distancia;
+                melhor = i;
             }
             return melhor;
         }
 
-        /// <summary>A peça que o fantasma mostra para a opção (null = usa a caixa antiga).</summary>
-        private GameObject FantasmaModelo(string opcao)
+        // ---------- Textos (montados só quando mudam, sem lixo por quadro) ----------
+
+        private static readonly string[] motivos = new string[6];
+        private static string textoMaterial;
+        private static int versaoMotivos = -1;
+        private int quedaId = -1, quedaVersao = -1, quedaQuantidade = -1;
+        private int pecasNaUltimaConta = -1;
+        private string textoQueda;
+
+        private static void GarantirMotivos()
+        {
+            if (versaoMotivos == Textos.Versao) return;
+            versaoMotivos = Textos.Versao;
+            for (int i = 0; i < motivos.Length; i++)
+                motivos[i] = Textos.T("construcao.motivo." + ((MotivoConstrucao)i).ToString().ToLowerInvariant());
+            textoMaterial = Textos.T("construcao.motivo.material");
+        }
+
+        private static string TextoMaterial
+        {
+            get { GarantirMotivos(); return textoMaterial; }
+        }
+
+        private static string NomeMotivo(MotivoConstrucao motivo)
+        {
+            GarantirMotivos();
+            return motivos[(int)motivo];
+        }
+
+        /// <summary>A cascata só é recalculada quando a mira muda de peça ou a jangada muda.</summary>
+        private string AvisoDeQueda(int id)
+        {
+            int total = jangada.Dados.pecas.Count;
+            if (id == quedaId && total == pecasNaUltimaConta && quedaVersao == Textos.Versao) return textoQueda;
+            quedaId = id;
+            pecasNaUltimaConta = total;
+            int caem = jangada.QuantasCaem(id);
+            if (caem != quedaQuantidade || quedaVersao != Textos.Versao || textoQueda == null)
+                textoQueda = caem > 0 ? Textos.F("construcao.cai", caem) : null;
+            quedaQuantidade = caem;
+            quedaVersao = Textos.Versao;
+            return textoQueda;
+        }
+
+        // ---------- Fantasma ----------
+
+        private void AtualizarFantasma()
+        {
+            if (!temAlvo) { MostrarFantasma(null); return; }
+
+            string tipo;
+            Vector3 local;
+            Quaternion rotacao;
+            if (Modo != ModoConstrutor.Construir && estacaoAlvo != null)
+            {
+                tipo = estacaoAlvo.tipo;
+                local = jangada.PosicaoLocal(new Vector2Int(estacaoAlvo.x, estacaoAlvo.z), estacaoAlvo.andar);
+                rotacao = NaBorda(tipo) ? Quaternion.Euler(0f, estacaoAlvo.angulo, 0f) : Quaternion.identity;
+            }
+            else if (Modo != ModoConstrutor.Construir || EhPeca)
+            {
+                tipo = lugar.tipo;
+                LogicaConstrucao3D.Centro(lugar, out local, out float graus);
+                rotacao = Quaternion.Euler(0f, graus, 0f);
+            }
+            else
+            {
+                tipo = Opcao;
+                local = jangada.PosicaoLocal(celula, andar);
+                if (Opcao == Fundacao) local.y = 0.02f;
+                rotacao = EhEstacao && NaBorda(Opcao) ? Quaternion.Euler(0f, Mathf.Max(lado, 0) * 90f, 0f) : Quaternion.identity;
+            }
+
+            MostrarFantasma(tipo);
+            if (fantasmaAtivo == null) return;
+            fantasmaAtivo.transform.SetPositionAndRotation(jangada.transform.TransformPoint(local), jangada.transform.rotation * rotacao);
+            // Um pouco maior que a peça que já existe, para não piscar contra ela.
+            fantasmaAtivo.transform.localScale = Vector3.one * (Modo == ModoConstrutor.Construir ? 1f : 1.02f);
+            PintarFantasma(AlvoValido && Modo != ModoConstrutor.Remover);
+        }
+
+        private void MostrarFantasma(string tipo)
+        {
+            if (tipoAtivo == tipo) return;
+            if (fantasmaAtivo != null) fantasmaAtivo.SetActive(false);
+            tipoAtivo = tipo;
+            validadeMostrada = -1;
+            fantasmaAtivo = tipo != null ? Fantasma(tipo) : null;
+            if (fantasmaAtivo != null) fantasmaAtivo.SetActive(true);
+        }
+
+        private GameObject Fantasma(string tipo)
         {
             if (fantasmaVerde == null) return null;
-            if (fantasmasModelo.TryGetValue(opcao, out GameObject pronto)) return pronto;
-
-            string caminho = opcao == "fundacao" ? "Modelos/Jangada/Fundacao_A"
-                           : opcao == "parede" ? "Modelos/Jangada/Parede"
-                           : "Modelos/Estacoes/" + opcao;
-            var modelo = Resources.Load<GameObject>(caminho);
+            if (fantasmas.TryGetValue(tipo, out GameObject pronto)) return pronto;
             GameObject copia = null;
-            if (modelo != null)
+            if (TiposPecaConhecido(tipo)) copia = FabricaConstrucao.CriarModelo(tipo, null);
+            else
             {
-                copia = Instantiate(modelo);
-                copia.name = "Fantasma " + opcao;
-                foreach (var canhao in copia.GetComponentsInChildren<Jogo.Combate.CanhaoJangada>(true))
-                { canhao.enabled = false; Destroy(canhao); }
-                foreach (Collider c in copia.GetComponentsInChildren<Collider>(true))
-                {
-                    c.enabled = false; // Destroy só vale no fim do quadro
-                    Destroy(c);
-                }
-                foreach (Transform parte in copia.GetComponentsInChildren<Transform>(true)) parte.gameObject.SetActive(true); // broto e pano aparecem
-                var desenhos = copia.GetComponentsInChildren<Renderer>(true);
-                foreach (Renderer d in desenhos) d.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                desenhosModelo[opcao] = desenhos;
-                copia.SetActive(false);
+                var modelo = Resources.Load<GameObject>(tipo == Fundacao ? "Modelos/Jangada/Fundacao_A" : "Modelos/Estacoes/" + tipo);
+                copia = modelo != null ? Instantiate(modelo) : FabricaVisual.CriarEstacao(tipo, null);
             }
-            fantasmasModelo[opcao] = copia;
+            copia.name = "Fantasma " + tipo;
+            foreach (var canhao in copia.GetComponentsInChildren<Jogo.Combate.CanhaoJangada>(true))
+            { canhao.enabled = false; Destroy(canhao); }
+            foreach (Collider c in copia.GetComponentsInChildren<Collider>(true))
+            {
+                c.enabled = false; // Destroy só vale no fim do quadro
+                Destroy(c);
+            }
+            foreach (Transform parte in copia.GetComponentsInChildren<Transform>(true)) parte.gameObject.SetActive(true); // broto e pano aparecem
+            Renderer[] lista = copia.GetComponentsInChildren<Renderer>(true);
+            foreach (Renderer d in lista) d.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            desenhos[tipo] = lista;
+            copia.SetActive(false);
+            fantasmas[tipo] = copia;
             return copia;
         }
 
-        private void MostrarFantasmaModelo(GameObject qual)
-        {
-            if (fantasmaAtivo == qual) return;
-            if (fantasmaAtivo != null) fantasmaAtivo.SetActive(false);
-            fantasmaAtivo = qual;
-            validadeMostrada = -1;
-            if (qual != null) qual.SetActive(true);
-        }
+        private static bool TiposPecaConhecido(string tipo) => BancoPecas.De(tipo) != null;
 
-        private void PintarFantasmaModelo(string opcao, bool valido)
+        private void PintarFantasma(bool valido)
         {
             int validade = valido ? 1 : 0;
-            if (validade == validadeMostrada || !desenhosModelo.TryGetValue(opcao, out Renderer[] desenhos)) return;
+            if (validade == validadeMostrada || !desenhos.TryGetValue(tipoAtivo, out Renderer[] lista)) return;
             validadeMostrada = validade;
             Material m = valido ? fantasmaVerde : fantasmaVermelho;
-            foreach (Renderer d in desenhos)
+            foreach (Renderer d in lista)
             {
                 Material[] mats = d.sharedMaterials; // só quando muda verde/vermelho, não todo quadro
                 for (int i = 0; i < mats.Length; i++) mats[i] = m;
@@ -291,119 +473,66 @@ namespace Jogo.Construcao
             }
         }
 
-        private void AtualizarFantasma()
-        {
-            if (!temAlvo)
-            {
-                fantasma.SetActive(false);
-                MostrarFantasmaModelo(null);
-                return;
-            }
-
-            GameObject modeloFantasma = FantasmaModelo(Opcao);
-            if (modeloFantasma != null)
-            {
-                fantasma.SetActive(false);
-                MostrarFantasmaModelo(modeloFantasma);
-                float tc = jangada.TamanhoCelula;
-                Vector3 lugar = jangada.PosicaoLocal(celula);
-                Quaternion giro = Quaternion.identity;
-                if (Opcao == "parede")
-                {
-                    lugar += new Vector3(Jangada.Direcao(lado).x, 0f, Jangada.Direcao(lado).y) * (tc * 0.5f);
-                    giro = lado == 1 || lado == 3 ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
-                }
-                else if (Opcao == "rede" || Opcao == "ancora" || Opcao == "canhao")
-                {
-                    giro = Quaternion.Euler(0f, Mathf.Max(lado, 0) * 90f, 0f);
-                }
-                lugar.y = Opcao == "fundacao" ? 0.02f : 0f;
-                modeloFantasma.transform.SetPositionAndRotation(jangada.transform.TransformPoint(lugar), jangada.transform.rotation * giro);
-                PintarFantasmaModelo(Opcao, AlvoValido);
-                return;
-            }
-            MostrarFantasmaModelo(null);
-
-            fantasma.SetActive(true);
-            float t = jangada.TamanhoCelula;
-            Vector3 local = jangada.PosicaoLocal(celula);
-            Quaternion rotacao = Quaternion.identity;
-
-            switch (Opcao)
-            {
-                case "fundacao":
-                    fantasma.transform.localScale = new Vector3(t * 0.95f, 0.1f, t * 0.95f);
-                    local.y = -0.04f;
-                    break;
-                case "parede":
-                    fantasma.transform.localScale = new Vector3(t, 1.3f, 0.1f);
-                    local += new Vector3(Jangada.Direcao(lado).x, 0f, Jangada.Direcao(lado).y) * (t * 0.5f);
-                    local.y = 0.65f;
-                    rotacao = lado == 1 || lado == 3 ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
-                    break;
-                case "rede":
-                    fantasma.transform.localScale = new Vector3(1.3f, 0.8f, 0.6f);
-                    if (lado >= 0) local += new Vector3(Jangada.Direcao(lado).x, 0f, Jangada.Direcao(lado).y) * (t * 0.5f + 0.3f);
-                    local.y = 0.2f;
-                    rotacao = Quaternion.Euler(0f, lado * 90f, 0f);
-                    break;
-                default:
-                    fantasma.transform.localScale = new Vector3(0.7f, 0.7f, 0.7f);
-                    local.y = 0.36f;
-                    break;
-            }
-
-            fantasma.transform.SetPositionAndRotation(jangada.transform.TransformPoint(local), jangada.transform.rotation * rotacao);
-            desenhoFantasma.sharedMaterial = AlvoValido ? verde : vermelho;
-        }
+        // ---------- Confirmar ----------
 
         public void Confirmar()
         {
             Partida partida = Partida.Instancia;
-            if (!Ativo) return;
-            CalcularAlvo(); // revalida o local antes de cobrar materiais
+            if (!Ativo || partida == null) return;
+            CalcularAlvo(); // revalida o lugar antes de cobrar
             if (!temAlvo || !AlvoValido)
             {
-                partida.Avisar(EhEstacao && !partida.Inventario.Tem(Opcao)
+                partida.Avisar(Modo == ModoConstrutor.Construir && EhEstacao && !TemCusto(CustoDe(Opcao))
                     ? Textos.F("aviso.fazer_mochila", BancoItens.Nome(Opcao))
-                    : Textos.T("aviso.construcao_invalida"));
+                    : TextoMotivo ?? Textos.T("aviso.construcao_invalida"));
                 return;
             }
-
-            Inventario inventario = partida.Inventario;
-            Balanceamento b = Balanceamento.Atual;
-            switch (Opcao)
-            {
-                case "fundacao":
-                    if (!Pagar(inventario, "tabua", b.fundacaoTabuas, "plastico", b.fundacaoPlasticos, partida)) return;
-                    jangada.AdicionarFundacao(celula);
-                    break;
-
-                case "parede":
-                    if (!Pagar(inventario, "tabua", b.paredeTabuas, "corda", b.paredeCordas, partida)) return;
-                    jangada.AdicionarParede(celula, lado);
-                    break;
-
-                default:
-                    if (!inventario.Remover(Opcao)) return;
-                    float angulo = Opcao == "rede" || Opcao == "ancora" || Opcao == "canhao" ? lado * 90f : 0f;
-                    if (!jangada.AdicionarEstacao(celula, Opcao, angulo)) { inventario.Adicionar(Opcao); return; }
-                    if (Opcao == "cama") partida.DefinirCama(celula);
-                    break;
-            }
-            partida.Salvar();
+            bool mudou = Modo == ModoConstrutor.Remover ? Remover(partida)
+                : Modo == ModoConstrutor.Pintar ? Pintar()
+                : Construir(partida);
+            if (mudou) partida.PedirSave();
         }
 
-        private static bool Pagar(Inventario inventario, string idA, int qtdA, string idB, int qtdB, Partida partida)
+        private bool Construir(Partida partida)
         {
-            if (!inventario.Tem(idA, qtdA) || !inventario.Tem(idB, qtdB))
+            Ingrediente[] custo = CustoDe(Opcao);
+            if (!Pagar(custo)) return false;
+            bool feito;
+            if (Opcao == Fundacao) feito = jangada.AdicionarFundacao(celula);
+            else if (EhPeca) feito = jangada.AdicionarPeca(lugar) != null;
+            else
             {
-                partida.Avisar(Textos.F("aviso.faltam_construcao", qtdA, BancoItens.Nome(idA), qtdB, BancoItens.Nome(idB)));
+                feito = jangada.AdicionarEstacao(celula, Opcao, NaBorda(Opcao) ? lado * 90f : 0f, andar);
+                if (feito && Opcao == "cama") partida.DefinirCama(celula, andar);
+            }
+            if (!feito) Devolver(custo);
+            return feito;
+        }
+
+        private bool Remover(Partida partida)
+        {
+            if (estacaoAlvo == null) return pecaAlvo != null && jangada.RemoverPeca(pecaAlvo.id) > 0;
+            if (BausDaJangada.EhBau(estacaoAlvo.tipo) && BauTemItens(estacaoAlvo))
+            {
+                partida.Avisar(Textos.T("aviso.bau_com_itens"));
                 return false;
             }
-            inventario.Remover(idA, qtdA);
-            inventario.Remover(idB, qtdB);
-            return true;
+            return jangada.RemoverEstacao(new Vector2Int(estacaoAlvo.x, estacaoAlvo.z), estacaoAlvo.andar);
+        }
+
+        private static bool BauTemItens(DadosEstacao bau)
+        {
+            for (int i = 0; i < bau.bau.Count; i++) if (!bau.bau[i].Vazio) return true;
+            return false;
+        }
+
+        private bool Pintar()
+        {
+            string tinta = PaletaPintura.IdTinta(CorPintura);
+            if (pecaAlvo == null || (tinta != null && !Pagar(CustoDe(tinta)))) return false;
+            if (jangada.PintarPeca(pecaAlvo.id, CorPintura)) return true;
+            if (tinta != null) Devolver(CustoDe(tinta));
+            return false;
         }
     }
 }

@@ -1,7 +1,6 @@
 using System;
 using Jogo.Audio;
 using Jogo.Core;
-using Jogo.Jogador;
 using UnityEngine;
 
 namespace Jogo.Puzzles
@@ -101,9 +100,9 @@ namespace Jogo.Puzzles
             if (coletado || rendererBrilho == null) return;
             if (observador == null)
             {
-                Partida partida = Partida.Instancia;
-                if (partida != null && partida.Jogador != null)
-                    observador = partida.Jogador.transform;
+                var jogador = RegistroJogadores.Local as Jogo.Jogador.IJogadorLocal;
+                if (jogador != null)
+                    observador = jogador.Transform;
                 else
                     return;
             }
@@ -175,10 +174,10 @@ namespace Jogo.Puzzles
 
         private void AtualizarReferenciaObservador()
         {
-            Partida partida = Partida.Instancia;
-            if (partida != null && partida.Jogador != null)
+            var jogador = RegistroJogadores.Local as Jogo.Jogador.IJogadorLocal;
+            if (jogador != null)
             {
-                observador = partida.Jogador.transform;
+                observador = jogador.Transform;
                 return;
             }
             Camera cam = Camera.main;
@@ -198,15 +197,8 @@ namespace Jogo.Puzzles
         private static bool EhJogador(Collider colisor)
         {
             if (colisor == null) return false;
-            Partida partida = Partida.Instancia;
-            if (partida != null && partida.Jogador != null)
-            {
-                Transform raizJogador = partida.Jogador.transform;
-                Transform t = colisor.transform;
-                return t == raizJogador || t.IsChildOf(raizJogador);
-            }
-            return colisor.TryGetComponent<JogadorControle>(out _)
-                || colisor.GetComponentInParent<JogadorControle>() != null;
+            return colisor.TryGetComponent<IJogadorAlvo>(out _)
+                || colisor.GetComponentInParent<IJogadorAlvo>() != null;
         }
     }
 }

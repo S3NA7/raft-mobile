@@ -979,6 +979,7 @@ namespace Jogo.Ferramentas
 
             asset.textura = tex;
             asset.meioLado = meioLado;
+            asset.raioCosta = MascaraCosta.MedirRaioCosta(tex, meioLado); // FIX-02: os navios contornam a costa real
             EditorUtility.SetDirty(tex);
             EditorUtility.SetDirty(asset);
             AssetDatabase.SaveAssets();

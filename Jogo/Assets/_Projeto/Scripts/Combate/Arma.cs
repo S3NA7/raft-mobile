@@ -25,7 +25,7 @@ namespace Jogo.Combate
         private readonly VibracaoCombate vibracao = new VibracaoCombate();
         public MiraAssistida Consulta { get; } = new MiraAssistida();
         private FerramentasJogador ferramentas;
-        private JogadorControle jogador;
+        private IJogadorLocal jogador;
         private ConstrutorJogador construtor;
         private AnimacaoMao mao;
         private ControleCargaTiro carga;
@@ -41,7 +41,7 @@ namespace Jogo.Combate
         private void Awake()
         {
             ferramentas = GetComponent<FerramentasJogador>();
-            jogador = GetComponent<JogadorControle>();
+            jogador = GetComponent<IJogadorLocal>();
             construtor = GetComponent<ConstrutorJogador>();
             mao = GetComponentInChildren<AnimacaoMao>(true);
         }
@@ -104,7 +104,7 @@ namespace Jogo.Combate
                 config.assistenciaMinimaArrasto, config.suavizacaoAssistencia);
             if (Canhao != null)
             {
-                if (!Canhao.PodeOperar(jogador)) { SairDoCanhao(); return; }
+                if (!Canhao.PodeOperar(RegistroJogadores.Local)) { SairDoCanhao(); return; }
                 Canhao.Mirar(jogador.Cabeca.forward);
                 if (Entrada.AcaoPrincipalApertou && armas.TryGetValue("canhao", out var canhao))
                     Disparar(canhao, Canhao.Cano.position, Canhao.Cano.forward, 1f, Canhao.transform);

@@ -1,6 +1,5 @@
 using System;
 using Jogo.Core;
-using Jogo.Jogador;
 using UnityEngine;
 
 namespace Jogo.Puzzles
@@ -74,17 +73,8 @@ namespace Jogo.Puzzles
         {
             if (colisor == null) return false;
 
-            Partida partida = Partida.Instancia;
-            if (partida != null && partida.Jogador != null)
-            {
-                Transform raizJogador = partida.Jogador.transform;
-                Transform t = colisor.transform;
-                return t == raizJogador || t.IsChildOf(raizJogador);
-            }
-
-            // Reserva para cenas de teste isoladas sem Partida.
-            return colisor.TryGetComponent<JogadorControle>(out _)
-                || colisor.GetComponentInParent<JogadorControle>() != null;
+            return colisor.TryGetComponent<IJogadorAlvo>(out _)
+                || colisor.GetComponentInParent<IJogadorAlvo>() != null;
         }
     }
 }

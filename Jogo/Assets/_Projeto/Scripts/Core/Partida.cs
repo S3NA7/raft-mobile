@@ -120,6 +120,7 @@ namespace Jogo.Core
 
             VincularMochila(); // antes da jangada: um save antigo pode ganhar baús novos nela
             jangada.DefinirDados(Estado.jangada);
+            _ = Baus; // cria o componente dos baús
             if (!jogoNovo) flutuacao.DefinirPosicao(Estado.posicaoJangada, Estado.rumoJangada);
             flutuacao.Deriva = DirecaoCorrente * Balanceamento.Atual.velocidadeDeriva;
             flutuacao.Ancorada = Estado.ancorada;
@@ -132,18 +133,6 @@ namespace Jogo.Core
                 Estado.ilhaPosicionada = true;
             }
             if (Estado.proximoAtaqueTubarao < 0f) Estado.proximoAtaqueTubarao = Balanceamento.Atual.primeiroAtaque;
-        }
-
-        private const string IdGancho = "gancho";
-        private int bausDaMigracao;
-
-        private void VincularMochila()
-        {
-            // A mochila trabalha direto nas listas do save: não existe cópia para dessincronizar (V1-03).
-            bool mochilaAntiga = Estado.inventario.Count > 0;
-            Inventario.Vincular(Estado);
-            if (!Inventario.Tem(IdGancho)) Inventario.Adicionar(IdGancho); // o gancho sempre ocupa um espaço da barra
-            if (mochilaAntiga) bausDaMigracao = MigracaoMochila.GuardarSobrasEmBaus(Estado.jangada, Estado.sobras, RegrasItens.DoBanco);
         }
 
         private bool carregamentoConcluido; // Salvar() só depois de o jogador estar no lugar (revisão do Antigravity)
@@ -217,7 +206,18 @@ namespace Jogo.Core
             if (PausaJogo.Pausado) return;
             Estado.tempoDeJogo += Time.deltaTime;
             relogioSalvar += Time.deltaTime;
-            if (relogioSalvar >= intervaloSalvar) Salvar();
+            if (relogioSalvar >= intervaloSalvar || (salvarEm >= 0f && Time.time >= salvarEm)) Salvar();
+        }
+
+        private float salvarEm = -1f;
+
+        /// <summary>
+        /// Salva daqui a pouco (uma vez só, mesmo com vários pedidos). Construir várias peças seguidas gravaria o
+        /// arquivo a cada uma, com uma travadinha. Sair do jogo ou ir para o segundo plano salva na hora.
+        /// </summary>
+        public void PedirSave(float atraso = 4f)
+        {
+            if (salvarEm < 0f) salvarEm = Time.time + Mathf.Max(0f, atraso);
         }
 
         private void OnApplicationPause(bool pausado)
@@ -237,11 +237,16 @@ namespace Jogo.Core
             // A pausa já foi aplicada. Não escreve posições provisórias durante o carregamento
             // e não grava duas vezes quando o Android envia perda de foco seguida de suspensão.
             ControlesToque.CancelarGestos();
+            Configuracoes.Gravar();
             if (carregamentoConcluido) Salvar();
             else salvarAoConcluirCarregamento = true;
         }
 
-        private void OnApplicationQuit() => Salvar();
+        private void OnApplicationQuit()
+        {
+            Configuracoes.Gravar();
+            Salvar();
+        }
 
         // ---------- Ações ----------
 
@@ -340,7 +345,7 @@ namespace Jogo.Core
                 Avisar(Textos.F("aviso.faltam_receita", BancoItens.Nome(receita.resultado)));
                 return;
             }
-            foreach (Ingrediente ingrediente in receita.ingredientes) Inventario.Remover(ingrediente.id, ingrediente.quantidade);
+            foreach (Ingrediente ingrediente in receita.ingredientes) Inventario.RemoverComBaus(ingrediente.id, ingrediente.quantidade);
             Dar(receita.resultado, receita.quantidade);
             Eventos.AvisarFabricou(receita.resultado);
         }
@@ -378,18 +383,20 @@ namespace Jogo.Core
             Vector2Int lugar = jangada.QuantidadeFundacoes > 0
                 ? new Vector2Int(jangada.Dados.celulas[0].x, jangada.Dados.celulas[0].z)
                 : Vector2Int.zero;
-            DadosEstacao cama = Estado.temCama ? jangada.Dados.Estacao(Estado.camaX, Estado.camaZ) : null;
-            if (cama != null && cama.tipo == "cama") lugar = new Vector2Int(cama.x, cama.z);
+            int andar = 0;
+            DadosEstacao cama = Estado.temCama ? jangada.Dados.Estacao(Estado.camaX, Estado.camaAndar, Estado.camaZ) : null;
+            if (cama != null && cama.tipo == "cama") { lugar = new Vector2Int(cama.x, cama.z); andar = cama.andar; }
 
-            jogador.Teleportar(jangada.PosicaoMundo(lugar) + jangada.transform.up * 0.15f, jogador.Yaw);
+            jogador.Teleportar(jangada.transform.TransformPoint(jangada.PosicaoLocal(lugar, andar)) + jangada.transform.up * 0.15f, jogador.Yaw);
             jogador.EncherOxigenio();
             Avisar(Textos.T("aviso.desmaiou"));
             Eventos.AvisarDesmaiou();
         }
 
-        public void DefinirCama(Vector2Int celula)
+        public void DefinirCama(Vector2Int celula, int andar = 0)
         {
             Estado.temCama = true;
+            Estado.camaAndar = andar;
             Estado.camaX = celula.x;
             Estado.camaZ = celula.y;
         }
@@ -415,6 +422,7 @@ namespace Jogo.Core
         public bool Salvar()
         {
             relogioSalvar = 0f;
+            salvarEm = -1f;
             if (naoSalvarMais || Estado == null || !carregamentoConcluido) return false; // antes: o jogador ainda não foi posto
 
             Estado.posicaoJangada = jangada.transform.position;

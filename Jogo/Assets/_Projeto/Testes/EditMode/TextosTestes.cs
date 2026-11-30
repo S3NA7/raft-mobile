@@ -143,10 +143,12 @@ namespace Jogo.Testes
             public float HoraDoDia => 0.5f;
             public bool Ancorada => false;
             public void Coletar(Jogo.Itens.ItemDefinicao item, int quantidade) { }
+            public bool PodeColetar(string id, int quantidade) => true;
+            public void AbrirBau(DadosEstacao estacao) { }
             public void RegistrarColetaIlha(string id) { }
             public void Dar(string id, int quantidade) { }
             public void Avisar(string texto) { }
-            public void DefinirCama(UnityEngine.Vector2Int celula) { }
+            public void DefinirCama(UnityEngine.Vector2Int celula, int andar = 0) { }
             public void Dormir() { }
             public void Ancorar(bool ancorada) { }
         }

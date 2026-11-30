@@ -12,10 +12,11 @@ namespace Jogo.Combate
         private Arma operador;
         public Transform Cano => cano;
         public int Prioridade => 50;
-        private void Start()
+        private void Start() => BuscarOperador();
+        private void BuscarOperador()
         {
-            var p = Partida.Instancia;
-            var ferramentas = p != null && p.Jogador != null ? p.Jogador.GetComponent<FerramentasJogador>() : null;
+            var local = RegistroJogadores.Local as IJogadorLocal;
+            var ferramentas = local != null && local.Transform != null ? local.Transform.GetComponent<FerramentasJogador>() : null;
             operador = ferramentas != null ? ferramentas.Combate : null;
         }
         private void Update()
@@ -29,17 +30,19 @@ namespace Jogo.Combate
             RegistroInteracao.RemoverCone(this);
             if (operador != null && operador.Canhao == this) operador.SairDoCanhao();
         }
-        public bool PodeOperar(JogadorControle jogador)
+        public bool PodeOperar(IJogadorAlvo jogador)
         {
             var config = ConfiguracaoCombate.Atual;
-            return isActiveAndEnabled && cano != null && jogador != null && jogador.NaJangada && config != null &&
-                Vector3.Distance(jogador.transform.position, transform.position) <= config.distanciaOperarCanhao;
+            return isActiveAndEnabled && cano != null && jogador != null && jogador.Ativo &&
+                jogador.Estado == EstadoJogadorAlvo.Vivo && jogador.IdPlataforma == "jangada" && config != null &&
+                Vector3.Distance(jogador.Posicao, transform.position) <= config.distanciaOperarCanhao;
         }
-        public bool PodeInteragir(in ContextoInteracao contexto) => contexto.capacidades is Partida p && PodeOperar(p.Jogador);
+        public bool PodeInteragir(in ContextoInteracao contexto) => contexto.capacidades is Partida && PodeOperar(RegistroJogadores.Local);
         public string Rotulo(in ContextoInteracao contexto) => Textos.T("combate.usar_canhao");
         public ResultadoInteracao Interagir(in ContextoInteracao contexto)
         {
             if (!PodeInteragir(contexto)) return ResultadoInteracao.Indisponivel;
+            BuscarOperador();
             if (operador == null) return ResultadoInteracao.Indisponivel;
             operador.Assumir(this); return ResultadoInteracao.Concluida;
         }

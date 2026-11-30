@@ -35,7 +35,7 @@ namespace Jogo.Mundo
             PecaJangada peca = GetComponent<PecaJangada>();
             if (peca != null && peca.Jangada != null)
             {
-                dados = peca.Jangada.Dados.Estacao(peca.Celula.x, peca.Celula.y);
+                dados = peca.Jangada.Dados.Estacao(peca.Celula.x, peca.Andar, peca.Celula.y);
             }
             bool trabalhando = dados != null && dados.Ocupada && !dados.Pronta;
             Aplicar(trabalhando, limpar: !trabalhando);

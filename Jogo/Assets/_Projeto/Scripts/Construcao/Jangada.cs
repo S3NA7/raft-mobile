@@ -28,8 +28,7 @@ namespace Jogo.Construcao
         [SerializeField] private DadosJangada dados = new DadosJangada();
 
         private readonly Dictionary<Vector2Int, GameObject> fundacoes = new Dictionary<Vector2Int, GameObject>();
-        private readonly Dictionary<Vector2Int, GameObject> estacoes = new Dictionary<Vector2Int, GameObject>();
-        private readonly Dictionary<int, GameObject> objetosPecas = new Dictionary<int, GameObject>(); // id da peça → objeto
+        private readonly Dictionary<Vector3Int, GameObject> estacoes = new Dictionary<Vector3Int, GameObject>(); // x, andar, z
         private CombinadorMalhasJangada combinador;
         private bool iniciada;
 
@@ -86,6 +85,7 @@ namespace Jogo.Construcao
             dados = novos ?? new DadosJangada();
             vidasFundacoes.Clear();
             ArmazemSave.PrepararConstrucao(dados);
+            mapa = null;
             if (iniciada) ReconstruirPecas();
         }
 
@@ -146,7 +146,8 @@ namespace Jogo.Construcao
             return total;
         }
 
-        public bool PodeColocarFundacao(Vector2Int celula) => !Ocupada(celula) && TemVizinha(celula);
+        public bool PodeColocarFundacao(Vector2Int celula) =>
+            LogicaConstrucao3D.ValidarFundacao(Mapa, celula.x, celula.y) == MotivoConstrucao.Pode;
 
         private static GameObject[] flutuadores;
         private readonly List<Vector2Int> candidatasFlutuador = new List<Vector2Int>();
@@ -309,7 +310,6 @@ namespace Jogo.Construcao
             flutuador.transform.localPosition = new Vector3(dx, y, dz);
         }
 
-        public bool PodeColocarEstacao(Vector2Int celula) => Ocupada(celula) && dados.Estacao(celula.x, celula.y) == null;
 
         /// <summary>Centro de uma célula, em coordenadas locais da jangada.</summary>
         public Vector3 PosicaoLocal(Vector2Int celula)
@@ -367,7 +367,8 @@ namespace Jogo.Construcao
         public bool TemParede(Vector2Int celula, int lado)
         {
             Canonica(ref celula, ref lado);
-            return dados.PecaNaBorda(celula.x, 0, celula.y, lado) != null;
+            PecaConstruida peca = Mapa.Borda(celula.x, 0, celula.y, lado);
+            return peca != null && !(peca.tipo == TiposPeca.Porta && peca.aberta);
         }
 
         /// <summary>Há parede entre duas células vizinhas?</summary>
@@ -381,24 +382,6 @@ namespace Jogo.Construcao
             return false;
         }
 
-        public bool PodeColocarParede(Vector2Int celula, int lado)
-        {
-            if (TemParede(celula, lado)) return false;
-            return Ocupada(celula) || Ocupada(celula + Direcao(lado));
-        }
-
-        public bool AdicionarParede(Vector2Int celula, int lado)
-        {
-            if (!PodeColocarParede(celula, lado)) return false;
-            Canonica(ref celula, ref lado);
-            var nova = new PecaConstruida(TiposPeca.MeiaParede, celula.x, 0, celula.y, lado) { id = dados.NovoId() };
-            dados.pecas.Add(nova);
-            CriarParede(nova);
-            Partida.Instancia?.Eventos.AvisarConstruiu("parede");
-            Mudou?.Invoke();
-            return true;
-        }
-
         // ---------- Mudanças ----------
 
         public bool AdicionarFundacao(Vector2Int celula)
@@ -406,6 +389,7 @@ namespace Jogo.Construcao
             if (Ocupada(celula)) return false;
             var nova = new CelulaJangada(celula.x, celula.y, TipoFundacao);
             dados.celulas.Add(nova);
+            Mapa.AvisarFundacao(celula.x, celula.y, true);
             CriarFundacao(nova);
             AtualizarFlutuadores();
             Partida.Instancia?.Eventos.AvisarConstruiu(TipoFundacao);
@@ -414,12 +398,13 @@ namespace Jogo.Construcao
             return true;
         }
 
-        public bool AdicionarEstacao(Vector2Int celula, string tipo, float angulo = 0f)
+        public bool AdicionarEstacao(Vector2Int celula, string tipo, float angulo = 0f, int andar = 0)
         {
-            if (!PodeColocarEstacao(celula)) return false;
+            if (!PodeColocarEstacao(celula, andar)) return false;
             if ((tipo == "ancora" || tipo == "canhao") && !PodeColocarAncora(celula, ((Mathf.RoundToInt(angulo / 90f) % 4) + 4) % 4)) return false;
-            var nova = new DadosEstacao(celula.x, celula.y, tipo) { angulo = angulo };
+            var nova = new DadosEstacao(celula.x, celula.y, tipo) { angulo = angulo, andar = andar };
             dados.estacoes.Add(nova);
+            Mapa.AvisarEstacao(celula.x, andar, celula.y, true);
             CriarEstacao(nova);
             Partida.Instancia?.Eventos.AvisarConstruiu(tipo);
             Mudou?.Invoke();
@@ -438,7 +423,10 @@ namespace Jogo.Construcao
         {
             var removida = dados.Celula(celula.x, celula.y);
             if (removida == null) return;
+            // Quem depende desta fundação é calculado antes de ela sair.
+            LogicaConstrucao3D.QuemCaiSemFundacao(Mapa, celula.x, celula.y, caindo);
             dados.celulas.Remove(removida);
+            Mapa.AvisarFundacao(celula.x, celula.y, false);
             vidasFundacoes.Remove(celula);
             Partida.Instancia?.Eventos.AvisarPecaDestruida(TipoFundacao);
             if (fundacoes.TryGetValue(celula, out GameObject fundacao))
@@ -451,33 +439,13 @@ namespace Jogo.Construcao
             DadosEstacao estacao = dados.Estacao(celula.x, celula.y);
             if (estacao != null)
             {
-                dados.estacoes.Remove(estacao);
-                if (estacao.tipo == "ancora" && !TemAncora) Partida.Instancia?.Ancorar(false);
-                Partida.Instancia?.Eventos.AvisarPecaDestruida(estacao.tipo);
-                if (estacoes.TryGetValue(celula, out GameObject objeto))
-                {
-                    Destroy(objeto);
-                    estacoes.Remove(celula);
-                }
+                TirarEstacao(estacao);
                 Partida.Instancia?.Avisar(Textos.F("aviso.perdeu_estacao", BancoItens.Nome(estacao.tipo)));
             }
 
-            // Paredes que ficaram soltas (sem fundação dos dois lados) caem junto.
-            for (int i = dados.pecas.Count - 1; i >= 0; i--)
-            {
-                PecaConstruida parede = dados.pecas[i];
-                if (parede.andar != 0 || !TiposPeca.EhBorda(parede.tipo)) continue;
-                var a = new Vector2Int(parede.x, parede.z);
-                if (Ocupada(a) || Ocupada(a + Direcao(parede.lado))) continue;
-                dados.pecas.RemoveAt(i);
-                Partida.Instancia?.Eventos.AvisarPecaDestruida("parede");
-                if (objetosPecas.TryGetValue(parede.id, out GameObject objetoParede))
-                {
-                    combinador?.RemoverPeca(objetoParede);
-                    Destroy(objetoParede);
-                    objetosPecas.Remove(parede.id);
-                }
-            }
+            // O que ficou sem apoio cai junto, em cascata, e o material volta para o jogador.
+            int cairam = DerrubarPecas(caindo);
+            if (cairam > 0) Partida.Instancia?.Avisar(Textos.F("aviso.construcao_caiu", cairam));
 
             AtualizarFlutuadores();
             AtualizarLimites();
@@ -493,7 +461,7 @@ namespace Jogo.Construcao
         /// <summary>Texto do botão Usar ao mirar nesta peça, ou null se não há o que fazer.</summary>
         public string RotuloInteracao(Vector2Int celula, bool ehEstacao) => RotuloInteracao(celula, ehEstacao, new ContextoInteracao(Partida.Instancia, null));
 
-        public string RotuloInteracao(Vector2Int celula, bool ehEstacao, in ContextoInteracao contexto)
+        public string RotuloInteracao(Vector2Int celula, bool ehEstacao, in ContextoInteracao contexto, int andar = 0)
         {
             if (!ehEstacao)
             {
@@ -510,14 +478,14 @@ namespace Jogo.Construcao
                 return rotuloConserto;
             }
 
-            DadosEstacao estacao = dados.Estacao(celula.x, celula.y);
+            DadosEstacao estacao = dados.Estacao(celula.x, andar, celula.y);
             return estacao == null ? null : Estacoes.Rotulo(estacao, contexto.capacidades);
         }
 
         public void Interagir(Vector2Int celula, bool ehEstacao) => Interagir(celula, ehEstacao,
             new ContextoInteracao(Partida.Instancia, null, rumo: Partida.Instancia.Jogador != null ? Partida.Instancia.Jogador.Yaw : 0f));
 
-        public ResultadoInteracao Interagir(Vector2Int celula, bool ehEstacao, in ContextoInteracao contexto)
+        public ResultadoInteracao Interagir(Vector2Int celula, bool ehEstacao, in ContextoInteracao contexto, int andar = 0)
         {
             var partida = contexto.capacidades;
             if (partida == null) return ResultadoInteracao.Indisponivel;
@@ -538,7 +506,7 @@ namespace Jogo.Construcao
                 return ResultadoInteracao.Concluida;
             }
 
-            DadosEstacao estacao = dados.Estacao(celula.x, celula.y);
+            DadosEstacao estacao = dados.Estacao(celula.x, andar, celula.y);
             return estacao != null ? Estacoes.Interagir(this, estacao, contexto) : ResultadoInteracao.Indisponivel;
         }
 
@@ -561,11 +529,9 @@ namespace Jogo.Construcao
             GarantirCombinador().LimparTudo();
             foreach (GameObject peca in fundacoes.Values) if (peca != null) Destroy(peca);
             foreach (GameObject peca in estacoes.Values) if (peca != null) Destroy(peca);
-            foreach (GameObject peca in objetosPecas.Values) if (peca != null) Destroy(peca);
             fundacoes.Clear();
             vidasFundacoes.Clear();
             estacoes.Clear();
-            objetosPecas.Clear();
 
             foreach (CelulaJangada celula in dados.celulas)
             {
@@ -578,8 +544,7 @@ namespace Jogo.Construcao
                 if (estacao.guardado == null) estacao.guardado = new List<PilhaItem>();
                 CriarEstacao(estacao);
             }
-            foreach (PecaConstruida peca in dados.pecas)
-                if (peca.andar == 0 && TiposPeca.EhBorda(peca.tipo)) CriarParede(peca);
+            ReconstruirConstrucao();
             AtualizarLimites();
         }
 
@@ -606,23 +571,12 @@ namespace Jogo.Construcao
         {
             var posicao = new Vector2Int(estacao.x, estacao.z);
             GameObject objeto = FabricaVisual.CriarEstacao(estacao.tipo, transform);
-            objeto.transform.localPosition = PosicaoLocal(posicao);
+            objeto.transform.localPosition = PosicaoLocal(posicao, estacao.andar);
             // A rede aponta para fora da jangada; as outras estações ficam alinhadas à grade.
             objeto.transform.localRotation = (estacao.tipo == "rede" || estacao.tipo == "ancora" || estacao.tipo == "canhao") ? Quaternion.Euler(0f, estacao.angulo, 0f) : Quaternion.identity;
-            objeto.AddComponent<PecaJangada>().Configurar(this, posicao, true);
+            objeto.AddComponent<PecaJangada>().Configurar(this, posicao, true, estacao.andar);
             objeto.AddComponent<EstacaoVisual>().Configurar(estacao, this);
-            estacoes[posicao] = objeto;
-        }
-
-        private void CriarParede(PecaConstruida parede)
-        {
-            GameObject objeto = FabricaVisual.CriarParede(transform, tamanhoCelula);
-            Vector3 local = PosicaoLocal(new Vector2Int(parede.x, parede.z));
-            local += parede.lado == 0 ? new Vector3(0f, 0f, tamanhoCelula * 0.5f) : new Vector3(tamanhoCelula * 0.5f, 0f, 0f);
-            objeto.transform.localPosition = local;
-            objeto.transform.localRotation = parede.lado == 0 ? Quaternion.identity : Quaternion.Euler(0f, 90f, 0f);
-            objetosPecas[parede.id] = objeto;
-            GarantirCombinador().RegistrarPeca(objeto, new Vector2Int(parede.x, parede.z));
+            estacoes[new Vector3Int(estacao.x, estacao.andar, estacao.z)] = objeto;
         }
 
         private void AtualizarLimites()

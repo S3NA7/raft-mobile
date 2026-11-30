@@ -368,11 +368,15 @@ namespace Jogo.UI
             placaPromptUsar.gameObject.SetActive(false);
         }
 
+        private const string IdConstruir = "martelo"; // ícone do modo construção
+
         private void AtualizarPrincipal()
         {
             bool noCanhao = ferramentasCache != null && ferramentasCache.Combate != null && ferramentasCache.Combate.Canhao != null;
-            string id = noCanhao ? "canhao" : (ferramentasCache != null ? ferramentasCache.Selecionada : "gancho");
-            AcaoPrincipal acao = noCanhao
+            bool construindo = Entrada.ModoConstrucao;
+            string id = construindo ? IdConstruir : noCanhao ? "canhao" : (ferramentasCache != null ? ferramentasCache.Selecionada : "gancho");
+            if (construindo) noCanhao = false;
+            AcaoPrincipal acao = construindo ? AcaoPrincipal.Nenhuma : noCanhao
                 ? AcaoPrincipal.Distancia
                 : (ferramentasCache != null ? ferramentasCache.Acao : AcaoPrincipal.Gancho);
 
@@ -615,6 +619,7 @@ namespace Jogo.UI
 
         private static string RotuloFerramentaPrincipal(string id, AcaoPrincipal acao, bool noCanhao)
         {
+            if (id == IdConstruir) return Textos.T("hud.construir");
             if (noCanhao) return Textos.T("combate.atirar");
             switch (acao)
             {

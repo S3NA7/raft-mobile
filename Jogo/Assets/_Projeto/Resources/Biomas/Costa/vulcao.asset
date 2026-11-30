@@ -60,3 +60,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Jogo::Jogo.Mundo.MascaraCosta
   textura: {fileID: -4364381876403258288}
   meioLado: 68
+  raioCosta: 52.66

@@ -1,3 +1,4 @@
+using Jogo.Core;
 using Jogo.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -20,6 +21,21 @@ namespace Jogo.Jogador
 #pragma warning disable CS0414
         [SerializeField] private float sensibilidadeMouse = 0.12f;
 #pragma warning restore CS0414
+
+        private FerramentasJogador ferramentas;
+        private bool principalAntes, esperarSoltar;
+
+        /// <summary>Arco ou besta puxados, ou operando o canhão: vale a sensibilidade de mirar (V1-05).</summary>
+        private bool Mirando()
+        {
+            if (ferramentas == null)
+            {
+                Partida partida = Partida.Instancia;
+                if (partida == null || partida.Jogador == null || !partida.Jogador.TryGetComponent(out ferramentas)) return false;
+            }
+            Jogo.Combate.Arma arma = ferramentas.Combate;
+            return arma != null && (arma.Canhao != null || arma.Carga > 0f);
+        }
 
         private void Update()
         {
@@ -55,12 +71,36 @@ namespace Jogo.Jogador
             if (mouse != null && mouse.rightButton.isPressed) olhar += mouse.delta.ReadValue() * sensibilidadeMouse;
 #endif
 
+            if (olhar != Vector2.zero)
+            {
+                olhar *= Mirando() ? Configuracoes.SensibilidadeMira : Configuracoes.SensibilidadeOlhar;
+                if (Configuracoes.InverterY) olhar.y = -olhar.y;
+            }
+
             if (Entrada.AcaoBloqueada)
             {
                 mover = Vector2.zero;
                 olhar = Vector2.zero;
                 pular = pularSegurando = interagir = atacar = false;
             }
+
+            // Construindo, o botão principal confirma a peça. Se a construção fechar com ele apertado, a ferramenta só
+            // volta a valer depois que o jogador soltar o botão (senão lançaria o gancho sem querer).
+            bool confirmar = false;
+            if (Entrada.ModoConstrucao)
+            {
+                confirmar = gancho && !principalAntes && !Entrada.AcaoBloqueada;
+                esperarSoltar = gancho;
+                principalAntes = gancho;
+                gancho = false;
+            }
+            else
+            {
+                principalAntes = gancho;
+                if (!gancho) esperarSoltar = false;
+                else if (esperarSoltar) gancho = false;
+            }
+            Entrada.ConfirmarConstrucao = confirmar;
 
             Entrada.Mover = mover;
             Entrada.Olhar = olhar;

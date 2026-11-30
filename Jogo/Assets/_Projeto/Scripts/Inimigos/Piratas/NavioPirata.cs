@@ -86,6 +86,17 @@ namespace Jogo.Inimigos.Piratas
         private float[] vidasTemp;
         private readonly List<PilhaItem> lootTemp = new List<PilhaItem>(8);
 
+        // FIX-02: ilhas por perto (posições do Unity, refeitas a cada quadro sem lixo) e o tamanho real do casco.
+        private readonly ZonaIlha[] zonasIlha = new ZonaIlha[2];
+        private int quantidadeZonas;
+        private float raioCasco = 11f;
+        private const float TempoInvertido = 14f;
+        private float tempoInvertido;
+        private float sentidoInvertido = 1f;
+
+        /// <summary>Distância do centro do navio até a ponta mais longe do casco.</summary>
+        public float RaioCasco => raioCasco;
+
         public EstadoNavio EstadoAtual => estadoAtual;
         public int Tier => definicao != null ? definicao.tier : 1;
         public bool PodeSaquear => !encerrado && !desistindo && (estadoAtual == EstadoNavio.Abordavel || estadoAtual == EstadoNavio.Rendido);
@@ -150,6 +161,7 @@ namespace Jogo.Inimigos.Piratas
                 posBaseBandeiraBranca = bandeiraBranca.transform.localPosition;
             }
             blocoAbordagem = new MaterialPropertyBlock();
+            raioCasco = MedirRaioCasco();
         }
 
         private void OnEnable() => OrigemFlutuante.Recentrou += AoRecentrar;
@@ -294,12 +306,14 @@ namespace Jogo.Inimigos.Piratas
             while (tentativas < 10)
             {
                 Partida partida = Partida.Instancia;
-                if (partida != null && partida.Jogador != null && partida.Jogador.enabled)
+                IJogadorAlvo alvo = RegistroJogadores.Local;
+                IJogadorLocal jogadorLocal = alvo as IJogadorLocal;
+                if (partida != null && alvo != null && alvo.Ativo && jogadorLocal != null)
                 {
                     Vector3 destino = plataforma.PisoEm(localSalvo, out _)
                         ? localSalvo
                         : new Vector3(0f, 1.65f, 0f);
-                    partida.Jogador.EntrarNaPlataforma(plataforma, destino);
+                    jogadorLocal.EntrarNaPlataforma(plataforma, destino);
                     yield break;
                 }
                 tentativas++;
@@ -363,9 +377,11 @@ namespace Jogo.Inimigos.Piratas
 
             float dt = Time.deltaTime;
             Jangada jangada = partida.Jangada;
-            Transform jogador = partida.Jogador != null ? partida.Jogador.transform : null;
+            RegistroJogadores.MaisPerto(transform.position, out IJogadorAlvo alvoJogador);
+            Transform jogador = alvoJogador is ICorpoJogador corpoJogador ? corpoJogador.transform : null;
             Vector3 centroJangada = jangada.CentroMundo;
 
+            quantidadeZonas = SistemaIlhas.ZonasNavegacao(zonasIlha);
             AnimarVelasEBandeiras(dt);
 
             if (desistindo)
@@ -474,7 +490,7 @@ namespace Jogo.Inimigos.Piratas
             {
                 case EstadoNavio.Avistado:
                 {
-                    float rumoAlvo = RumoPara(centroJangada - posicaoPlano);
+                    float rumoAlvo = RumoPara(Contornar(centroJangada - posicaoPlano, centroJangada));
                     rumo = Mathf.MoveTowardsAngle(rumo, rumoAlvo, definicao.velocidadeGiro * 0.5f * dt);
                     AvancarParaFrente(definicao.velocidadeAproximacao * 0.35f * multVel * dt);
                     break;
@@ -488,7 +504,7 @@ namespace Jogo.Inimigos.Piratas
                     }
                     else
                     {
-                        float rumoAlvo = RumoPara(centroJangada - posicaoPlano);
+                        float rumoAlvo = RumoPara(Contornar(centroJangada - posicaoPlano, centroJangada));
                         rumo = Mathf.MoveTowardsAngle(rumo, rumoAlvo, definicao.velocidadeGiro * dt);
                     }
                     AvancarParaFrente(definicao.velocidadeAproximacao * multVel * dt);
@@ -504,7 +520,8 @@ namespace Jogo.Inimigos.Piratas
                     else
                     {
                         // Escolhe o sentido do círculo para mostrar um canhão ainda vivo à jangada.
-                        float sentido = EscolherSentidoCombate();
+                        float sentido = tempoInvertido > 0f ? sentidoInvertido : EscolherSentidoCombate();
+                        tempoInvertido -= dt;
                         Vector3 deJangada = posicaoPlano - centroJangada;
                         deJangada.y = 0f;
                         float dist = deJangada.magnitude;
@@ -513,7 +530,14 @@ namespace Jogo.Inimigos.Piratas
                         // Corrige distância suavemente para manter o raio de combate (~38 m).
                         float erroRaio = Mathf.Clamp((dist - config.distanciaCombate) / 14f, -0.75f, 0.75f);
                         Vector3 direcao = (tangente - radial * erroRaio).normalized;
-                        float rumoAlvo = RumoPara(direcao);
+                        Vector3 contornada = Contornar(direcao, centroJangada);
+                        // A ilha fecha a volta completa: vai e volta pelo lado do mar, atirando, em vez de se espremer.
+                        if (tempoInvertido <= 0f && Vector3.Dot(contornada, direcao) < 0.7f)
+                        {
+                            sentidoInvertido = -sentido;
+                            tempoInvertido = TempoInvertido;
+                        }
+                        float rumoAlvo = RumoPara(contornada);
                         rumo = Mathf.MoveTowardsAngle(rumo, rumoAlvo, definicao.velocidadeGiro * dt);
                     }
                     AvancarParaFrente(definicao.velocidadeCombate * multVel * dt);
@@ -562,6 +586,7 @@ namespace Jogo.Inimigos.Piratas
                 }
             }
 
+            PrenderForaDasIlhas();
             corpoFlutuante.Mover(posicaoPlano, rumo);
         }
 
@@ -573,6 +598,10 @@ namespace Jogo.Inimigos.Piratas
             Vector3 deJangada = posicaoPlano - new Vector3(centroJangada.x, 0f, centroJangada.z);
             deJangada.y = 0f;
             Vector3 radial = deJangada.sqrMagnitude > 0.01f ? deJangada.normalized : Vector3.right;
+            // Com a jangada perto de uma ilha, encosta pelo lado do mar.
+            Vector2 lado = new Vector2(radial.x, radial.z);
+            if (RotaIlha.LadoDoMar(new Vector2(centroJangada.x, centroJangada.z), zonasIlha, quantidadeZonas, ref lado))
+                radial = new Vector3(lado.x, 0f, lado.y);
             Vector3 pontoEncosto = new Vector3(centroJangada.x, 0f, centroJangada.z) + radial * distanciaSegura;
 
             // Rumo paralelo à borda da jangada (encostado de lado, pronto para a prancha).
@@ -586,12 +615,12 @@ namespace Jogo.Inimigos.Piratas
             {
                 float rumoIr = RumoPara(ateEncosto);
                 rumo = Mathf.MoveTowardsAngle(rumo, rumoIr, definicao.velocidadeGiro * 1.3f * dt);
-                posicaoPlano = Vector3.MoveTowards(posicaoPlano, pontoEncosto, definicao.velocidadeEncostar * dt);
+                MoverContornando(pontoEncosto, definicao.velocidadeEncostar * dt);
             }
             else
             {
                 rumo = Mathf.MoveTowardsAngle(rumo, rumoParalelo, definicao.velocidadeGiro * 1.6f * dt);
-                posicaoPlano = Vector3.MoveTowards(posicaoPlano, pontoEncosto, definicao.velocidadeEncostar * 0.7f * dt);
+                MoverContornando(pontoEncosto, definicao.velocidadeEncostar * 0.7f * dt);
             }
 
             // Garante que o casco nunca atravessa a jangada.
@@ -633,9 +662,10 @@ namespace Jogo.Inimigos.Piratas
             Vector3 afastar = posicaoPlano - new Vector3(centroJangada.x, 0f, centroJangada.z);
             afastar.y = 0f;
             if (afastar.sqrMagnitude < 1f) afastar = Vector3.forward;
-            float rumoFuga = RumoPara(afastar);
+            float rumoFuga = RumoPara(Contornar(afastar, posicaoPlano + afastar.normalized * 200f));
             rumo = Mathf.MoveTowardsAngle(rumo, rumoFuga, definicao.velocidadeGiro * dt);
             AvancarParaFrente(definicao.velocidadeFuga * dt);
+            PrenderForaDasIlhas();
             corpoFlutuante.Mover(posicaoPlano, rumo);
 
             if (afastar.magnitude >= config.distanciaAvistar + 30f)
@@ -1069,6 +1099,55 @@ namespace Jogo.Inimigos.Piratas
                 if (r == null || !r.gameObject.activeInHierarchy) continue;
                 r.SetPropertyBlock(blocoAbordagem);
             }
+        }
+
+        // ---------- FIX-02: ilhas no caminho ----------
+
+        /// <summary>Direção desejada já contornando as ilhas próximas (igual à desejada quando nenhuma está perto).</summary>
+        private Vector3 Contornar(Vector3 desejada, Vector3 destino)
+        {
+            if (quantidadeZonas == 0) return desejada;
+            Vector2 direcao = RotaIlha.Desviar(new Vector2(posicaoPlano.x, posicaoPlano.z), new Vector2(desejada.x, desejada.z),
+                new Vector2(destino.x, destino.z), zonasIlha, quantidadeZonas, raioCasco);
+            return new Vector3(direcao.x, 0f, direcao.y);
+        }
+
+        private void MoverContornando(Vector3 destino, float passo)
+        {
+            Vector3 ate = destino - posicaoPlano;
+            ate.y = 0f;
+            if (quantidadeZonas == 0 || ate.sqrMagnitude <= passo * passo)
+                posicaoPlano = Vector3.MoveTowards(posicaoPlano, destino, passo);
+            else
+                posicaoPlano += Contornar(ate, destino) * passo;
+        }
+
+        /// <summary>Trava final: nenhuma ponta do casco chega à costa, aconteça o que acontecer antes.</summary>
+        private void PrenderForaDasIlhas()
+        {
+            if (quantidadeZonas == 0) return;
+            Vector2 presa = RotaIlha.Prender(new Vector2(posicaoPlano.x, posicaoPlano.z), zonasIlha, quantidadeZonas, raioCasco);
+            posicaoPlano.x = presa.x;
+            posicaoPlano.z = presa.y;
+        }
+
+        /// <summary>Mede o casco uma vez, pelas malhas do prefab (T1 e T2 têm tamanhos diferentes).</summary>
+        private float MedirRaioCasco()
+        {
+            float maior = 0f;
+            foreach (MeshRenderer desenho in GetComponentsInChildren<MeshRenderer>(true))
+            {
+                Bounds b = desenho.localBounds;
+                Matrix4x4 paraNavio = transform.worldToLocalMatrix * desenho.transform.localToWorldMatrix;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 canto = paraNavio.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents,
+                        new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f)));
+                    // Só perto da água: velas e mastros altos não encostam na praia.
+                    if (canto.y < 3f) maior = Mathf.Max(maior, canto.x * canto.x + canto.z * canto.z);
+                }
+            }
+            return maior > 1f ? Mathf.Sqrt(maior) * transform.lossyScale.x : 11f;
         }
 
         private void AvancarParaFrente(float passo)

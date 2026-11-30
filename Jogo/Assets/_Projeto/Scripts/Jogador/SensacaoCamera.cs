@@ -129,6 +129,21 @@ namespace Jogo.Jogador
             MultiplicadorBalanco = 1f;
         }
 
+        private void OnEnable()
+        {
+            Configuracoes.Mudou += AplicarConfiguracoes;
+            AplicarConfiguracoes();
+        }
+
+        private void OnDisable() => Configuracoes.Mudou -= AplicarConfiguracoes;
+
+        /// <summary>V1-05: campo de visão e balanço mudam na hora; sem balanço, a câmera também não inclina com a jangada.</summary>
+        private void AplicarConfiguracoes()
+        {
+            MultiplicadorBalanco = Configuracoes.BalancoCamera ? 1f : 0f;
+            CampoDeVisao = Configuracoes.CampoVisao;
+        }
+
         public void Configurar(JogadorControle controle, Transform alvoCabeca, Jangada alvoJangada)
         {
             jogador = controle;
@@ -225,6 +240,7 @@ namespace Jogo.Jogador
 
         private void DispararTremida(float intensidade, float duracao, float frequencia)
         {
+            if (!Configuracoes.TremidaCamera) return;
             float forcaRestante = duracaoTremida > 0f
                 ? intensidadeTremida * (restanteTremida / duracaoTremida)
                 : 0f;

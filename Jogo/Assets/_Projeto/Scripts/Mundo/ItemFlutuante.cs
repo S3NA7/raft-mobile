@@ -67,6 +67,11 @@ namespace Jogo.Mundo
         public ResultadoInteracao Interagir(in ContextoInteracao contexto)
         {
             if (!PodeInteragir(contexto)) return ResultadoInteracao.Indisponivel;
+            if (!contexto.capacidades.PodeColetar(Definicao.id, Quantidade))
+            {
+                contexto.capacidades.Avisar(Textos.T("hud.mochila_cheia"));
+                return ResultadoInteracao.FaltamRecursos;
+            }
             var posicao = transform.position; bool agua = Boiando; string id = Definicao.id;
             Preso = true;
             contexto.capacidades.Coletar(Definicao, Quantidade);

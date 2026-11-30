@@ -28,7 +28,7 @@ namespace Jogo.Mundo.Caverna
             GarantirReferencias();
 
             bool naMao = GetComponentInParent<Camera>() != null
-                      || GetComponentInParent<JogadorControle>() != null;
+                      || GetComponentInParent<IJogadorLocal>() != null;
 
             if (luzTocha != null) luzTocha.enabled = naMao;
             if (visualChama != null) visualChama.SetActive(naMao);

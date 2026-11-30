@@ -41,11 +41,7 @@ namespace Jogo.UI
         private RectTransform raiz, dinamico, barraFerramentas;
         private Canvas canvasRaiz;
         private Image fundoBarra, slotConstruir, slotMochila, slotAncora, iconeAncora;
-        private readonly Dictionary<string, Image> espacosFerramenta = new Dictionary<string, Image>();
-        private int mascaraFerramentas = -1;
-        private string ultimaFerramenta;
         private bool? ultimaAncora;
-        private bool ultimoModoConstrucao;
         private Image iconePrincipal, carga, realceUsar;
         private TextMeshProUGUI rotuloPrincipal;
         private Image caixaInteracao, faixaAlerta;
@@ -97,7 +93,9 @@ namespace Jogo.UI
             bloqueioModal.SetActive(false);
             CriarPainelConstrucao();
             CriarPainelMochila();
+            CriarPainelBau();
             CriarPainelMenu();
+            CriarPainelConfiguracoes();
             CriarPainelDiario();
             CriarPainelFinal(); // E12: tela do resgate
         }
@@ -111,17 +109,26 @@ namespace Jogo.UI
             partidaLigada.Mensagem += MostrarAviso;
             partidaLigada.Coletou += MostrarColeta;
             partidaLigada.Inventario.Mudou += AoMudarInventario;
+            partidaLigada.Inventario.EspacoMudou += AoMudarEspacoInventario;
+            partidaLigada.Inventario.Recarregado += AoRecarregarInventario;
+            partidaLigada.BauMudou += AoMudarBau;
+            AtualizarTodosSlotsBarra();
             AtualizarFerramentas();
+            if (partidaLigada.BauAberto != null) AoMudarBau();
         }
 
         private void OnDestroy()
         {
             DesligarNivel();
+            DesinscreverBau();
             if (partidaLigada != null)
             {
                 partidaLigada.Mensagem -= MostrarAviso;
                 partidaLigada.Coletou -= MostrarColeta;
                 partidaLigada.Inventario.Mudou -= AoMudarInventario;
+                partidaLigada.Inventario.EspacoMudou -= AoMudarEspacoInventario;
+                partidaLigada.Inventario.Recarregado -= AoRecarregarInventario;
+                partidaLigada.BauMudou -= AoMudarBau;
             }
             ControlesToque.CancelarGestos();
             Entrada.Bloqueado = false;
@@ -145,6 +152,7 @@ namespace Jogo.UI
             AtualizarBussola();
             AtualizarAvisos();
             AtualizarColetas();
+            AtualizarBau();
             if (MochilaAberta && mochilaSuja) AtualizarMochila();
             if (ConstrucaoAberta) AtualizarConstrucao();
             // M4-02: voltando do segundo plano, o jogo continua pausado com o menu aberto (o jogador escolhe continuar).
@@ -226,71 +234,6 @@ namespace Jogo.UI
             return imagem.gameObject.AddComponent<BotaoToque>();
         }
 
-        private void CriarBarraFerramentas()
-        {
-            fundoBarra = Placa("Barra de itens", raiz, BaixoMeio, new Vector2(0f, 90f), new Vector2(680f, 116f), Superficie.Painel, false, true);
-            barraFerramentas = fundoBarra.rectTransform;
-            foreach (string id in FerramentasJogador.Todas)
-            {
-                string ferramenta = id;
-                Image slot = BotaoIcone("Ferramenta " + id, barraFerramentas, Meio, Vector2.zero, 92f, id, () => SelecionarFerramenta(ferramenta), Superficie.Slot);
-                espacosFerramenta[id] = slot;
-            }
-            slotConstruir = BotaoIcone("Construir", barraFerramentas, Meio, Vector2.zero, 92f, "martelo", AlternarConstrucao, Superficie.Slot);
-            slotAncora = BotaoIcone("Ancora", barraFerramentas, Meio, Vector2.zero, 92f, "ancora", AlternarAncora, Superficie.Slot);
-            iconeAncora = slotAncora.transform.Find("Icone").GetComponent<Image>();
-            slotMochila = BotaoIcone("Mochila", barraFerramentas, Meio, Vector2.zero, 92f, "mochila", AlternarMochila, Superficie.Slot);
-            // Reticências indicam o acesso ao restante dos itens, sem rótulo textual.
-            slotMochila.transform.Find("Icone").gameObject.SetActive(false);
-            Texto("Mais", slotMochila.transform, Meio, new Vector2(0f, 9f), new Vector2(80f, 62f), "\u2026", 48, TemaUI.TextoClaro);
-            dinamico.SetAsLastSibling();
-        }
-
-        private void SelecionarFerramenta(string id)
-        {
-            if (Entrada.Bloqueado) return;
-            if (ConstrucaoAberta) AlternarConstrucao();
-            if (ferramentas != null) ferramentas.Selecionar(id);
-        }
-
-        private void AtualizarFerramentas()
-        {
-            // A âncora só aparece com a estação na jangada: sem ela a barra se reorganiza (sem buraco).
-            Partida partidaBarra = Partida.Instancia;
-            bool temAncora = partidaBarra != null && partidaBarra.Jangada != null && partidaBarra.Jangada.TemAncora;
-            int mascara = temAncora ? 1 << 30 : 0, total = temAncora ? 3 : 2;
-            for (int i = 0; i < FerramentasJogador.Todas.Length; i++)
-                if (ferramentas != null ? ferramentas.Disponivel(FerramentasJogador.Todas[i]) : i == 0) { mascara |= 1 << i; total++; }
-            if (mascara != mascaraFerramentas)
-            {
-                mascaraFerramentas = mascara;
-                float x = -(total - 1) * 51f;
-                for (int i = 0; i < FerramentasJogador.Todas.Length; i++)
-                {
-                    Image slot = espacosFerramenta[FerramentasJogador.Todas[i]];
-                    bool mostrar = (mascara & (1 << i)) != 0;
-                    slot.gameObject.SetActive(mostrar);
-                    if (!mostrar) continue;
-                    slot.rectTransform.anchoredPosition = new Vector2(x, 0f);
-                    x += 102f;
-                }
-                slotConstruir.rectTransform.anchoredPosition = new Vector2(x, 0f);
-                slotAncora.gameObject.SetActive(temAncora);
-                if (temAncora) slotAncora.rectTransform.anchoredPosition = new Vector2(x + 102f, 0f);
-                slotMochila.rectTransform.anchoredPosition = new Vector2(x + (temAncora ? 204f : 102f), 0f);
-                barraFerramentas.sizeDelta = new Vector2(total * 102f + 20f, 116f);
-            }
-            string selecionada = ferramentas != null ? ferramentas.Selecionada : "gancho";
-            if (ultimaFerramenta == selecionada && ultimoModoConstrucao == ConstrucaoAberta) return;
-            ultimaFerramenta = selecionada;
-            ultimoModoConstrucao = ConstrucaoAberta;
-            foreach (KeyValuePair<string, Image> par in espacosFerramenta)
-                EstiloUI.Aplicar(par.Value, par.Key == selecionada && !ConstrucaoAberta ? Superficie.SlotSelecionado : Superficie.Slot);
-            EstiloUI.Aplicar(slotConstruir, ConstrucaoAberta ? Superficie.SlotSelecionado : Superficie.Slot);
-            iconePrincipal.sprite = EstiloUI.Icone(selecionada);
-            rotuloPrincipal.text = selecionada == "vara" ? Textos.T("hud.pescar") : selecionada == "lanca" ? Textos.T("hud.atacar") : Textos.T("hud.gancho");
-        }
-
         private void CriarStatus()
         {
             // Placa de madeira escura atrás do status: os números ficam legíveis contra o céu claro.
@@ -368,9 +311,6 @@ namespace Jogo.UI
             carga.rectTransform.sizeDelta = new Vector2(140f * (fisgado ? 1f : Mathf.Clamp01(forca)), 12f);
             carga.enabled = fisgado || forca > 0.001f;
             carga.color = fisgado ? Color.Lerp(TemaUI.Latao, TemaUI.TextoClaro, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 18f)) : TemaUI.Latao;
-            var partidaAncora = Partida.Instancia;
-            bool temAncora = partidaAncora != null && partidaAncora.Jangada != null && partidaAncora.Jangada.TemAncora;
-            if (slotAncora.gameObject.activeSelf != temAncora) slotAncora.gameObject.SetActive(temAncora);
             bool ancorada = flutuacao != null && flutuacao.Ancorada;
             if (ultimaAncora == ancorada) return;
             ultimaAncora = ancorada;
@@ -459,10 +399,15 @@ namespace Jogo.UI
                 Partida.Instancia.Ancorar(!flutuacao.Ancorada);
         }
 
-        private void FecharPaineis()
+        private void FecharPaineis() => FecharPaineis(false);
+
+        private void FecharPaineis(bool manterBau)
         {
             painelMochila.Mostrar(false);
+            LimparSelecaoMochila();
+            if (!manterBau) FecharPainelBau(avisarPartida: true);
             painelMenu.Mostrar(false);
+            FecharConfiguracoes();
             if (painelDiario != null) painelDiario.Mostrar(false);
             painelConstrucao.Mostrar(false);
             if (construtor != null) construtor.Ativar(false);
@@ -473,7 +418,8 @@ namespace Jogo.UI
         private void AtualizarBloqueio()
         {
             bool pausaAtiva = painelMenu.Visivel || (painelDiario != null && painelDiario.Visivel) || FinalAberto;
-            bool bloquear = painelMochila.Visivel || pausaAtiva;
+            ConfiguracoesPausam(ref pausaAtiva);
+            bool bloquear = painelMochila.Visivel || (painelBau != null && painelBau.Visivel) || pausaAtiva;
             if (bloquear != bloqueioAnterior)
             {
                 bloqueioAnterior = bloquear;
@@ -484,6 +430,10 @@ namespace Jogo.UI
             // Pausa real (E1a): com o menu de pausa (ou diário) aberto, fome, sede, tubarão e mundo param.
             PausaJogo.Definir(pausaAtiva);
         }
+
+        partial void CriarPainelConfiguracoes();
+        partial void FecharConfiguracoes();
+        partial void ConfiguracoesPausam(ref bool pausa);
 
 #if UNITY_EDITOR
         private void Atalhos()
@@ -501,9 +451,9 @@ namespace Jogo.UI
                 if (!teclado[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) continue;
                 if (ConstrucaoAberta)
                 {
-                    if (i < ConstrutorJogador.Opcoes.Length) construtor.Escolher(ConstrutorJogador.Opcoes[i].id);
+                    if (construtor != null && i < ConstrutorJogador.Opcoes.Length) construtor.Escolher(ConstrutorJogador.Opcoes[i].id);
                 }
-                else if (i < FerramentasJogador.Todas.Length) SelecionarFerramenta(FerramentasJogador.Todas[i]);
+                else UsarEspacoBarra(i);
             }
             if (ConstrucaoAberta && (teclado.enterKey.wasPressedThisFrame || teclado.rKey.wasPressedThisFrame)) construtor.Confirmar();
         }

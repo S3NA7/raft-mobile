@@ -216,8 +216,7 @@ namespace Jogo.Efeitos
         {
             if (dt <= 0f) return;
 
-            Partida partida = Partida.Instancia;
-            JogadorControle jogador = partida != null ? partida.Jogador : null;
+            IJogadorLocal jogador = RegistroJogadores.Local as IJogadorLocal;
             float fracao = jogador != null ? jogador.FracaoOxigenio : 1f;
             bool alerta = jogador != null && jogador.CabecaSubmersa && fracao < 0.25f;
 

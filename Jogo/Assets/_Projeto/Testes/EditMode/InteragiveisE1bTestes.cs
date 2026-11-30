@@ -17,10 +17,12 @@ namespace Jogo.Testes
             public float HoraDoDia => 0.3f;
             public bool Ancorada { get; private set; }
             public void Coletar(ItemDefinicao item, int quantidade) => Dar(item.id, quantidade);
+            public bool PodeColetar(string id, int quantidade) => true;
+            public void AbrirBau(DadosEstacao estacao) { }
             public void RegistrarColetaIlha(string id) { }
             public void Dar(string id, int quantidade) => Inventario.Adicionar(id, quantidade);
             public void Avisar(string texto) { }
-            public void DefinirCama(Vector2Int celula) { }
+            public void DefinirCama(Vector2Int celula, int andar = 0) { }
             public void Dormir() { }
             public void Ancorar(bool ancorada) => Ancorada = ancorada;
         }

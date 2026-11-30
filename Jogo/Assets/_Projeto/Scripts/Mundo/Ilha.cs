@@ -23,7 +23,7 @@ namespace Jogo.Mundo
 
         [SerializeField] private Transform jangada;
         [SerializeField] private FlutuacaoJangada flutuacao;
-        [SerializeField] private JogadorControle jogador;
+        private IJogadorLocal jogador;
 
         // Recursos espalhados pela ilha (posição local; a altura é achada no chão).
         private static readonly string[] TiposRecurso =
@@ -91,6 +91,8 @@ namespace Jogo.Mundo
         {
             Partida partida = Partida.Instancia;
             if (partida == null) return;
+            jogador = RegistroJogadores.Local as IJogadorLocal;
+            if (jogador == null) return;
             EstadoJogo estado = partida.Estado;
 
             Vector3 distancia = transform.position - jangada.position;

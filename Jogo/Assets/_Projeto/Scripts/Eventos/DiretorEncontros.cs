@@ -274,7 +274,7 @@ namespace Jogo.Eventos
         {
             Partida partida = Partida.Instancia;
             if (partida == null || partida.Jangada == null || navio != null) return;
-            LancarNavio(partida, 120f, tier);
+            LancarNavio(partida, 120f, tier, obrigatorio: true);
         }
 
         /// <summary>Menu de depuração (E9): zera os pontos fracos do navio ativo para testar rendição/abordagem.</summary>
@@ -291,15 +291,18 @@ namespace Jogo.Eventos
             return tier2 && Random.value < 0.6f ? 2 : 1;
         }
 
-        private bool LancarNavio(Partida partida, float distancia, int tier = 0)
+        private readonly ZonaIlha[] zonasIlha = new ZonaIlha[2];
+
+        /// <summary>
+        /// FIX-02: o navio entra pelo mar aberto, nunca de dentro de uma ilha nem com uma no meio do caminho. Com a
+        /// jangada encostada numa ilha, o ataque é adiado (devolve false), menos quando o navio é
+        /// <paramref name="obrigatorio"/> (final e depuração): ele entra pelo lado do mar.
+        /// </summary>
+        private bool LancarNavio(Partida partida, float distancia, int tier = 0, bool obrigatorio = false)
         {
             if (navio != null) return false;
-            if (tier <= 0) tier = SortearTierNavio();
-            NavioPirata criado = InstanciarNavio(ref tier);
-            if (criado == null) return false;
-
-            NavioPirataDefinicao def = NavioPirataDefinicao.DoTier(tier);
             Vector3 centroJangada = partida.Jangada.CentroMundo;
+            distancia = Mathf.Max(50f, distancia);
 
             // Surge do lado oposto ao vento / à frente da jangada, dentro da neblina (~200 m).
             Vector3 direcao = (partida.DirecaoMovimento - partida.Vento * 0.65f);
@@ -309,8 +312,28 @@ namespace Jogo.Eventos
 
             // Pequena variação angular para não vir sempre da mesma linha reta.
             direcao = Quaternion.Euler(0f, Random.Range(-28f, 28f), 0f) * direcao;
-            Vector3 origem = new Vector3(centroJangada.x, 0f, centroJangada.z) + direcao * Mathf.Max(50f, distancia);
-            Vector3 paraJangada = centroJangada - origem;
+            bool livre = RotaIlha.EscolherEntrada(new Vector2(centroJangada.x, centroJangada.z), new Vector2(direcao.x, direcao.z),
+                distancia, zonasIlha, SistemaIlhas.ZonasNavegacao(zonasIlha), out Vector2 entrada);
+            if (!livre && !obrigatorio) return false;
+            return LancarNavioEm(partida, new Vector3(entrada.x, 0f, entrada.y), tier);
+        }
+
+        /// <summary>Prova do FIX-02: o navio surge num ponto escolhido, mesmo com uma ilha no meio do caminho.</summary>
+        public bool ForcarNavioEm(Vector3 origem, int tier)
+        {
+            Partida partida = Partida.Instancia;
+            return partida != null && partida.Jangada != null && LancarNavioEm(partida, origem, tier);
+        }
+
+        private bool LancarNavioEm(Partida partida, Vector3 origem, int tier)
+        {
+            if (navio != null) return false;
+            if (tier <= 0) tier = SortearTierNavio();
+            NavioPirata criado = InstanciarNavio(ref tier);
+            if (criado == null) return false;
+
+            NavioPirataDefinicao def = NavioPirataDefinicao.DoTier(tier);
+            Vector3 paraJangada = partida.Jangada.CentroMundo - origem;
             float rumo = Mathf.Atan2(paraJangada.x, paraJangada.z) * Mathf.Rad2Deg;
 
             navio = criado;
