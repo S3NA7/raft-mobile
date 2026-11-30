@@ -47,9 +47,9 @@ namespace Jogo.Ferramentas
         private static readonly Color CorAreiaPraia = CorHex(0xC6, 0xBD, 0xA6);
         private static readonly Color CorAreiaPraiaClara = CorHex(0xD8, 0xD0, 0xBA);
 
-        // Rocha costeira cinza-ardósia perto da água e afloramentos costeiros (A1: menos azulada)
-        private static readonly Color CorRochaAguaEscura = CorHex(0x36, 0x3B, 0x41);
-        private static readonly Color CorRochaAguaMedia = CorHex(0x4A, 0x51, 0x58);
+        // Rocha costeira cinza-ardósia média perto da água e afloramentos costeiros (A8-05: família ardósia, sem pedra preta)
+        private static readonly Color CorRochaAguaEscura = CorHex(0x5A, 0x66, 0x6A);
+        private static readonly Color CorRochaAguaMedia = CorHex(0x6E, 0x7C, 0x7F);
 
         // Cascalho e terra batida perto da entrada da caverna (A1: aquece o acesso à mina)
         private static readonly Color CorCascalhoClaro = CorHex(0xAC, 0x9E, 0x89);
@@ -57,32 +57,32 @@ namespace Jogo.Ferramentas
         private static readonly Color CorCascalhoEscuro = CorHex(0x5E, 0x5A, 0x56);
         private static readonly Color CorTerraMina = CorHex(0x6D, 0x56, 0x3E);
 
-        // Partes altas: rocha cinza-ardósia combinando com Rocha_Caverna + manchas de musgo e capim
-        private static readonly Color CorRochaAlta = CorHex(0x5C, 0x62, 0x6A);
-        private static readonly Color CorRochaAltaLuz = CorHex(0x74, 0x7A, 0x80);
-        private static readonly Color CorRochaAltaSombra = CorHex(0x40, 0x46, 0x4E);
-        private static readonly Color CorMusgoEscuro = CorHex(0x2F, 0x4B, 0x2F);
-        private static readonly Color CorMusgoMedio = CorHex(0x45, 0x65, 0x3C);
-        private static readonly Color CorCapimRalo = CorHex(0x68, 0x7A, 0x44);
-        private static readonly Color CorCapimSeco = CorHex(0x80, 0x85, 0x50);
+        // Partes altas: rocha cinza-ardósia média combinando com Rocha_Caverna (sRGB ~0,46/0,53/0,54) + musgo escuro A8-04
+        private static readonly Color CorRochaAlta = CorHex(0x78, 0x87, 0x89);
+        private static readonly Color CorRochaAltaLuz = CorHex(0x8A, 0x98, 0x9A);
+        private static readonly Color CorRochaAltaSombra = CorHex(0x66, 0x74, 0x77);
+        private static readonly Color CorMusgoEscuro = CorHex(0x2E, 0x42, 0x29);
+        private static readonly Color CorMusgoMedio = CorHex(0x45, 0x5D, 0x38);
+        private static readonly Color CorCapimRalo = CorHex(0x52, 0x66, 0x3B);
+        private static readonly Color CorCapimSeco = CorHex(0x6A, 0x75, 0x48);
 
-        // Piso interno da caverna (A1: quebra o azul-marinho com ardósia neutra, terra úmida de mina e musgo)
-        private static readonly Color CorPisoSalao = CorHex(0x37, 0x34, 0x31);
-        private static readonly Color CorPisoSalaoEscuro = CorHex(0x25, 0x24, 0x25);
-        private static readonly Color CorPisoTerraInterna = CorHex(0x4E, 0x3D, 0x2E);
-        private static readonly Color CorPisoMusgoInterno = CorHex(0x2A, 0x3E, 0x2B);
+        // Piso interno da caverna (A8-05: escuro por falta de luz na ZonaEscuridaoCaverna, não por pedra preta)
+        private static readonly Color CorPisoSalao = CorHex(0x64, 0x67, 0x6A);
+        private static readonly Color CorPisoSalaoEscuro = CorHex(0x50, 0x55, 0x5A);
+        private static readonly Color CorPisoTerraInterna = CorHex(0x6E, 0x5A, 0x46);
+        private static readonly Color CorPisoMusgoInterno = CorHex(0x36, 0x4D, 0x34);
 
         // ==================== Paleta do Morro Rochoso (sRGB -> Linear) ====================
-        // A1: cinza-ardósia natural sem excesso de azul, harmonizado com Rocha_Caverna.mat
-        private static readonly Color CorMorroBase = CorHex(0x3D, 0x43, 0x4B);
-        private static readonly Color CorMorroMeio = CorHex(0x58, 0x60, 0x68);
-        private static readonly Color CorMorroEstrato = CorHex(0x48, 0x4F, 0x56);
-        private static readonly Color CorMorroCume = CorHex(0x76, 0x7D, 0x84);
-        private static readonly Color CorMorroTopoClaro = CorHex(0x8C, 0x91, 0x96);
-        private static readonly Color CorInternoParede = CorHex(0x2D, 0x2F, 0x34);
-        private static readonly Color CorInternoParedeTerra = CorHex(0x3E, 0x33, 0x2A);
-        private static readonly Color CorInternoParedeMusgo = CorHex(0x26, 0x38, 0x29);
-        private static readonly Color CorInternoTeto = CorHex(0x1E, 0x20, 0x25);
+        // A8-05: cinza-ardósia médio levemente azul-esverdeado (mesma família de Rocha_Caverna, legível a 150 m)
+        private static readonly Color CorMorroBase = CorHex(0x64, 0x72, 0x75);
+        private static readonly Color CorMorroMeio = CorHex(0x78, 0x87, 0x89);
+        private static readonly Color CorMorroEstrato = CorHex(0x6C, 0x7A, 0x7D);
+        private static readonly Color CorMorroCume = CorHex(0x88, 0x97, 0x99);
+        private static readonly Color CorMorroTopoClaro = CorHex(0x96, 0xA3, 0xA4);
+        private static readonly Color CorInternoParede = CorHex(0x5C, 0x68, 0x6C);
+        private static readonly Color CorInternoParedeTerra = CorHex(0x66, 0x56, 0x48);
+        private static readonly Color CorInternoParedeMusgo = CorHex(0x34, 0x49, 0x34);
+        private static readonly Color CorInternoTeto = CorHex(0x4C, 0x57, 0x5C);
 
         // Centro e dimensões do morro rochoso (espaço local da ilha)
         private const float CentroMorroZ = 10.6f;
@@ -469,10 +469,10 @@ namespace Jogo.Ferramentas
             float pesoRochaAgua = Mathf.Clamp01((manchasRochaAgua * 0.78f + inclinacaoRocha * 0.55f)
                                 * faixaCosteira * (1f - enseadaSul * 0.82f));
             Color corRochaAgua = Color.Lerp(CorRochaAguaEscura, CorRochaAguaMedia, ruidoMedio);
-            // Escurece também a rocha costeira molhada na faixa [-0,3, +0,6 m].
+            // Escurece suavemente a rocha costeira molhada na faixa [-0,3, +0,6 m] sem virar preto.
             float pesoRochaMolhada = SuavizarCubica(Mathf.Clamp01((y + 0.45f) / 0.30f))
                                    * (1f - SuavizarCubica(Mathf.Clamp01((y - 0.32f) / 0.34f)));
-            corRochaAgua = Color.Lerp(corRochaAgua, corRochaAgua * 0.78f, pesoRochaMolhada);
+            corRochaAgua = Color.Lerp(corRochaAgua, corRochaAgua * 0.86f, pesoRochaMolhada);
             corRochaAgua.a = 1f;
             Color cor = Color.Lerp(corPraia, corRochaAgua, pesoRochaAgua);
 
@@ -866,26 +866,27 @@ namespace Jogo.Ferramentas
                 cor = Color.Lerp(CorMorroCume, CorMorroTopoClaro, SuavizarCubica((hNorm - 0.78f) / 0.22f));
             }
 
-            // Faixas horizontais de estratos de rocha.
+            // Faixas horizontais sutis de estratos de rocha (A8-05: sem escurecimento excessivo).
             float faixaEstrato = 0.5f + 0.5f * Mathf.Sin(pos.y * 1.15f + ruidoGrande * 3.2f);
-            cor = Color.Lerp(cor, CorMorroEstrato, faixaEstrato * 0.34f);
+            cor = Color.Lerp(cor, CorMorroEstrato, faixaEstrato * 0.24f);
 
-            // Manchas de musgo verde-escuro e capim ralo nos platôs/degraus voltados para cima.
-            if (normal.y > 0.52f && pos.y > 1.6f)
+            // Manchas de musgo verde-musgo escuro e capim ralo nos platôs/degraus voltados para cima.
+            if (normal.y > 0.54f && pos.y > 1.8f)
             {
-                float plano = SuavizarCubica(Mathf.Clamp01((normal.y - 0.52f) / 0.28f));
-                float pesoMusgo = SuavizarCubica(Mathf.Clamp01((ruidoMusgo - 0.34f) / 0.28f)) * plano;
+                float plano = SuavizarCubica(Mathf.Clamp01((normal.y - 0.54f) / 0.28f));
+                float pesoMusgo = SuavizarCubica(Mathf.Clamp01((ruidoMusgo - 0.36f) / 0.28f)) * plano;
                 Color tomMusgo = Color.Lerp(CorMusgoEscuro, CorMusgoMedio, ruidoEstrato);
-                cor = Color.Lerp(cor, tomMusgo, pesoMusgo * 0.84f);
+                cor = Color.Lerp(cor, tomMusgo, pesoMusgo * 0.76f);
 
-                float pesoCapim = SuavizarCubica(Mathf.Clamp01((ruidoCapim - 0.52f) / 0.24f)) * plano;
+                float pesoCapim = SuavizarCubica(Mathf.Clamp01((ruidoCapim - 0.54f) / 0.24f)) * plano;
                 Color tomCapim = Color.Lerp(CorCapimRalo, CorCapimSeco, ruidoGrande);
-                cor = Color.Lerp(cor, tomCapim, pesoCapim * 0.64f);
+                cor = Color.Lerp(cor, tomCapim, pesoCapim * 0.50f);
             }
 
-            // Variação suave contínua de rocha (sem pulo brusco entre triângulos vizinhos).
-            float varSuave = 0.94f + ruidoEstrato * 0.12f;
-            cor = new Color(cor.r * varSuave, cor.g * varSuave, cor.b * varSuave, 1f);
+            // Variação suave por orientação (normal) e ruído de rocha: lado claro e escuro vêm do toon, não de preto.
+            float varNormal = Mathf.Lerp(0.95f, 1.05f, Mathf.Clamp01(normal.y));
+            float varSuave = (0.95f + ruidoEstrato * 0.10f) * varNormal;
+            cor = new Color(Mathf.Clamp01(cor.r * varSuave), Mathf.Clamp01(cor.g * varSuave), Mathf.Clamp01(cor.b * varSuave), 1f);
 
             Color finalCor = converterLinear ? cor.linear : cor;
             finalCor.a = 1f;

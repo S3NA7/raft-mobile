@@ -323,7 +323,9 @@ namespace Jogo.Ferramentas
                 ImportarPacotesCC0.CaminhoMatKayKitPirata, ImportarPacotesCC0.CaminhoMatKayKitVulcao };
             string[] rochas = { ImportarPacotesCC0.CaminhoMatRochaSavana, ImportarPacotesCC0.CaminhoMatRochaCaverna,
                 ImportarPacotesCC0.CaminhoMatRochaPirata, ImportarPacotesCC0.CaminhoMatRochaVulcao };
-            Color[] tons = { new Color(.86f, .51f, .34f), new Color(.55f, .55f, .53f), new Color(1f, .95f, .83f), new Color(.36f, .32f, .30f) };
+            // A8-05: a textura das pedras já é escura (sRGB 0,41–0,54 medido no Blender); 0,55 por cima virava quase preto.
+            // Caverna: textura × tom ≈ sRGB (0,46; 0,53; 0,54), ardósia média levemente azul-esverdeada.
+            Color[] tons = { new Color(.86f, .51f, .34f), new Color(1.04f, 1.10f, 1.08f), new Color(1f, .95f, .83f), new Color(.36f, .32f, .30f) };
             Color[] sombras = { new Color(.74f, .63f, .56f), new Color(.66f, .65f, .63f), new Color(.73f, .70f, .63f), new Color(.70f, .59f, .53f) };
             Color[] bordas = { new Color(1f, .90f, .73f), new Color(.83f, .81f, .76f), new Color(1f, .96f, .84f), new Color(1f, .61f, .32f) };
             for (int i = 0; i < props.Length; i++)

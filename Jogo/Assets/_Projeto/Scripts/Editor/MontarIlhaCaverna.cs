@@ -8,6 +8,7 @@ using Jogo.Mundo.Caverna;
 using Jogo.Mundo.Savana;
 using Jogo.Progressao;
 using Jogo.Puzzles;
+using Unity.Collections;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -45,6 +46,7 @@ namespace Jogo.Ferramentas
         public const string CaminhoCena = Raiz + "/Cenas/Ilha_Caverna.unity";
         private const string PastaModelosFbx = Raiz + "/Modelos/Caverna";
         private const string PastaModelosAssados = PastaModelosFbx + "/Assados";
+        private const string PastaModelosTingidos = PastaModelosFbx + "/Tingidas";
         private const string PastaModelosCombinados = PastaModelosFbx + "/Combinados";
         private const string PastaTexturas = Raiz + "/Texturas/Caverna";
         private const string PastaModelosSavanaFbx = Raiz + "/Modelos/Savana";
@@ -175,6 +177,7 @@ namespace Jogo.Ferramentas
 
             GarantirPasta(Raiz + "/Cenas");
             GarantirPasta(PastaModelosAssados);
+            GarantirPasta(PastaModelosTingidos);
             GarantirPasta(PastaTexturas);
             GarantirPasta(PastaPrefabs);
             GarantirPasta(PastaMateriais);
@@ -242,10 +245,10 @@ namespace Jogo.Ferramentas
         {
             int feitos = 0;
 
-            // A1: paleta cinza-ardósia neutra (sem tom azulado chapado) para estalactites/estalagmites.
-            Color ardosiaSombra = CorLinear(0x3B, 0x40, 0x47);
-            Color ardosiaBase = CorLinear(0x5B, 0x61, 0x69);
-            Color ardosiaLuz = CorLinear(0x82, 0x88, 0x90);
+            // A8-05: paleta cinza-ardósia média (mesma família de Rocha_Caverna e do morro, sem pedra preta).
+            Color ardosiaSombra = CorLinear(0x62, 0x6F, 0x73);
+            Color ardosiaBase = CorLinear(0x76, 0x86, 0x88);
+            Color ardosiaLuz = CorLinear(0x90, 0x9E, 0xA0);
 
             for (int i = 0; i < ModelosCaverna.Length; i++)
             {
@@ -475,6 +478,7 @@ namespace Jogo.Ferramentas
         /// </summary>
         private static int CriarPrefabsCC0Caverna(Material matKayKit, Material matRocha, Material matTerreno)
         {
+            uvRefAtlasCalculado = false;
             int feitos = 0;
 
             // 1. Pórtico e estruturas de madeira da mina (KayKit Dungeon + MedievalHexagon, material KayKit_Caverna)
@@ -488,15 +492,15 @@ namespace Jogo.Ferramentas
             CriarPrefabSimplesKayKit("BauOuro_KayKit", "chest_gold", matKayKit, comColisor: true, sombra: true);
             feitos += 8;
 
-            // 2. Entulho e rochedos da Caverna (material Rocha_Caverna — cinza-ardósia combinando com o morro)
+            // 2. Entulho e rochedos da Caverna (A8-05: material Rocha_Caverna cinza-ardósia; parte das pedras externas com musgo no topo por cor de vértice)
             CriarPrefabSimplesKayKit("EntulhoGrande_KayKit", "rubble_large", matRocha, comColisor: true, sombra: true);
             CriarPrefabSimplesKayKit("EntulhoMedio_KayKit", "rubble_half", matRocha, comColisor: true, sombra: true);
-            CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_1_B_Color1", "RochedoCaverna_1", 4.6f, matRocha, TipoColisorPrefab.CaixaAjustada, sombra: true);
+            CriarPrefabRochaKayKitComMusgo(PacoteKayKit.ForestNature, "Rock_1_B_Color1", "RochedoCaverna_1", 4.6f, matRocha, TipoColisorPrefab.CaixaAjustada, sombra: true, semente: 701, forcaMusgo: 0.85f);
             CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_1_C_Color1", "RochedoCaverna_2", 4.2f, matRocha, TipoColisorPrefab.CaixaAjustada, sombra: true);
-            CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_2_B_Color1", "RochedoCaverna_3", 3.9f, matRocha, TipoColisorPrefab.CaixaAjustada, sombra: true);
+            CriarPrefabRochaKayKitComMusgo(PacoteKayKit.ForestNature, "Rock_2_B_Color1", "RochedoCaverna_3", 3.9f, matRocha, TipoColisorPrefab.CaixaAjustada, sombra: true, semente: 719, forcaMusgo: 0.80f);
             CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_3_B_Color1", "RochedoCaverna_4", 3.5f, matRocha, TipoColisorPrefab.CaixaAjustada, sombra: true);
-            CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_1_D_Color1", "RochedoCaverna_5", 4.9f, matRocha, TipoColisorPrefab.CaixaAjustada, sombra: true);
-            CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_3_C_Color1", "PedrinhaCaverna_1", 1.15f, matRocha, TipoColisorPrefab.Nenhum, sombra: false);
+            CriarPrefabRochaKayKitComMusgo(PacoteKayKit.ForestNature, "Rock_1_D_Color1", "RochedoCaverna_5", 4.9f, matRocha, TipoColisorPrefab.CaixaAjustada, sombra: true, semente: 733, forcaMusgo: 0.88f);
+            CriarPrefabRochaKayKitComMusgo(PacoteKayKit.ForestNature, "Rock_3_C_Color1", "PedrinhaCaverna_1", 1.15f, matRocha, TipoColisorPrefab.Nenhum, sombra: false, semente: 751, forcaMusgo: 0.72f);
             CriarPrefabKayKitNormalizado(PacoteKayKit.ForestNature, "Rock_2_C_Color1", "PedrinhaCaverna_2", 0.92f, matRocha, TipoColisorPrefab.Nenhum, sombra: false);
             feitos += 9;
 
@@ -521,26 +525,39 @@ namespace Jogo.Ferramentas
             CriarPrefabKayKitNormalizado(PacoteKayKit.HalloweenBits, "bone_C", "Osso_C", 0.38f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false);
             feitos += 9;
 
-            // 5. A1 — Vegetação externa para dar escala (ForestNature em KayKit_Caverna + Quaternius em TerrenoCaverna)
-            CriarPrefabArvoreKayKit("ArvoreCaverna_1", matKayKit, alturaAlvo: 5.2f, "Tree_1_A_Color1", "Tree_2_A_Color1", "Tree_Bare_1_A_Color1");
-            CriarPrefabArvoreKayKit("ArvoreCaverna_2", matKayKit, alturaAlvo: 4.5f, "Tree_2_A_Color1", "Tree_1_A_Color1", "Tree_Bare_1_A_Color1");
-            CriarPrefabArvoreKayKit("ArvoreSecaCaverna_1", matKayKit, alturaAlvo: 4.2f, "Tree_Bare_1_A_Color1", "Tree_Bare_2_A_Color1");
-            CriarPrefabKayKitComFallback(PacoteKayKit.ForestNature, "ArbustoForest_1", 1.35f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false,
-                "Bush_2_C_Color1", "Bush_1_A_Color1", "Bush_3_A_Color1");
-            CriarPrefabKayKitComFallback(PacoteKayKit.ForestNature, "ArbustoForest_2", 1.12f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false,
-                "Bush_1_A_Color1", "Bush_3_A_Color1", "Bush_2_C_Color1");
-            CriarPrefabKayKitComFallback(PacoteKayKit.ForestNature, "GramaForest_1", 0.85f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false,
-                "Grass_1_A_SingleSided_Color1", "Grass_1_A_Color1", "Grass_1_B_Color1");
-            CriarPrefabKayKitComFallback(PacoteKayKit.ForestNature, "GramaForest_2", 0.75f, matKayKit, TipoColisorPrefab.Nenhum, sombra: false,
-                "Grass_2_A_SingleSided_Color1", "Grass_2_A_Color1", "Grass_1_A_Color1");
+            // 5. A8-04 — Vegetação externa tingida com TingidorBioma (Bioma.Caverna: verde-musgo escuro + madeira seca),
+            //    toda usando KayKit_Caverna.mat (zero material extra) e sementes distintas.
+            CriarPrefabVegetacaoTingidaKayKit("ArvoreCaverna_1", 5.2f, matKayKit, semente: 101, ehMadeiraSeca: false, capsulaTronco: true, sombra: true,
+                "Tree_1_A_Color1", "Tree_2_A_Color1", "Tree_Bare_1_A_Color1");
+            CriarPrefabVegetacaoTingidaKayKit("ArvoreCaverna_2", 4.5f, matKayKit, semente: 211, ehMadeiraSeca: false, capsulaTronco: true, sombra: true,
+                "Tree_2_A_Color1", "Tree_1_A_Color1", "Tree_Bare_1_A_Color1");
+            CriarPrefabVegetacaoTingidaKayKit("ArvoreSecaCaverna_1", 4.2f, matKayKit, semente: 307, ehMadeiraSeca: true, capsulaTronco: true, sombra: true,
+                "Tree_Bare_1_A_Color1", "Tree_Bare_2_A_Color1");
+            CriarPrefabVegetacaoTingidaKayKit("ArvoreSecaCaverna_2", 3.9f, matKayKit, semente: 331, ehMadeiraSeca: true, capsulaTronco: true, sombra: true,
+                "Tree_Bare_2_A_Color1", "Tree_Bare_1_A_Color1");
 
-            // Quaternius já importado: árvore seca costeira e arbusto verde-oliva (assados em TerrenoCaverna -> 0 material extra)
-            CriarPrefabArvoreSecaQuaternius(matTerreno);
-            CriarPrefabMalhaAssadaCaverna(ImportarPacotesCC0.CaminhoFbxQuaternius("Bush"),
-                "ArbustoQuaternius", tamanhoAlvo: 1.38f,
-                CorLinear(0x28, 0x42, 0x26), CorLinear(0x3F, 0x62, 0x35), CorLinear(0x66, 0x84, 0x46),
-                semente: 941, matTerreno, TipoColisorPrefab.Nenhum, sombra: false);
-            feitos += 9;
+            CriarPrefabVegetacaoTingidaKayKit("ArbustoForest_1", 1.35f, matKayKit, semente: 401, ehMadeiraSeca: false, capsulaTronco: false, sombra: false,
+                "Bush_2_C_Color1", "Bush_1_A_Color1", "Bush_3_A_Color1");
+            CriarPrefabVegetacaoTingidaKayKit("ArbustoForest_2", 1.12f, matKayKit, semente: 419, ehMadeiraSeca: false, capsulaTronco: false, sombra: false,
+                "Bush_1_A_Color1", "Bush_3_A_Color1", "Bush_2_C_Color1");
+            CriarPrefabVegetacaoTingidaKayKit("ArbustoForest_3", 1.24f, matKayKit, semente: 439, ehMadeiraSeca: false, capsulaTronco: false, sombra: false,
+                "Bush_3_A_Color1", "Bush_1_A_Color1", "Bush_2_C_Color1");
+
+            CriarPrefabVegetacaoTingidaKayKit("GramaForest_1", 0.85f, matKayKit, semente: 503, ehMadeiraSeca: false, capsulaTronco: false, sombra: false,
+                "Grass_1_A_SingleSided_Color1", "Grass_1_A_Color1", "Grass_1_B_Color1");
+            CriarPrefabVegetacaoTingidaKayKit("GramaForest_2", 0.75f, matKayKit, semente: 521, ehMadeiraSeca: false, capsulaTronco: false, sombra: false,
+                "Grass_2_A_SingleSided_Color1", "Grass_2_A_Color1", "Grass_1_A_Color1");
+            CriarPrefabVegetacaoTingidaKayKit("GramaForest_3", 0.80f, matKayKit, semente: 547, ehMadeiraSeca: false, capsulaTronco: false, sombra: false,
+                "Grass_1_B_SingleSided_Color1", "Grass_1_B_Color1", "Grass_1_A_SingleSided_Color1", "Grass_1_A_Color1");
+
+            // Quaternius: DeadTree_5 e Bush também passam pelo TingidorBioma (Bioma.Caverna) com KayKit_Caverna.mat.
+            CriarPrefabVegetacaoTingidaQuaternius("DeadTree_5", "ArvoreSecaQuaternius", 4.5f, matKayKit,
+                semente: 607, ehMadeiraSeca: true, capsulaTronco: true, sombra: true);
+            CriarPrefabVegetacaoTingidaQuaternius("Bush", "ArbustoQuaternius", 1.38f, matKayKit,
+                semente: 619, ehMadeiraSeca: false, capsulaTronco: false, sombra: false);
+            CriarPrefabVegetacaoTingidaQuaternius("Bush", "ArbustoQuaternius_2", 1.22f, matKayKit,
+                semente: 641, ehMadeiraSeca: false, capsulaTronco: false, sombra: false);
+            feitos += 13;
 
             return feitos;
         }
@@ -552,17 +569,119 @@ namespace Jogo.Ferramentas
             SalvarPrefabDeFbxKayKitNormalizado(fbx, nomePrefab, tamanhoAlvo, mat, colisor, sombra, capsulaTronco: false);
         }
 
-        private static void CriarPrefabKayKitComFallback(PacoteKayKit pacote, string nomePrefab,
-            float tamanhoAlvo, Material mat, TipoColisorPrefab colisor, bool sombra, params string[] candidatos)
+        private static void CriarPrefabRochaKayKitComMusgo(PacoteKayKit pacote, string nomeFbx, string nomePrefab,
+            float tamanhoAlvo, Material matRocha, TipoColisorPrefab colisor, bool sombra, int semente, float forcaMusgo)
         {
-            GameObject fbx = CarregarFbxKayKitComFallback(pacote, candidatos);
-            SalvarPrefabDeFbxKayKitNormalizado(fbx, nomePrefab, tamanhoAlvo, mat, colisor, sombra, capsulaTronco: false);
+            GameObject fbx = ImportarPacotesKayKit.CarregarFbx(pacote, nomeFbx);
+            var raiz = new GameObject(nomePrefab);
+            try
+            {
+                GameObject corpo = Object.Instantiate(fbx, raiz.transform, false);
+                corpo.name = "Malha_KayKit";
+                corpo.transform.localPosition = Vector3.zero;
+                corpo.transform.localRotation = Quaternion.identity;
+                corpo.transform.localScale = Vector3.one;
+
+                MeshFilter[] filtros = corpo.GetComponentsInChildren<MeshFilter>(true);
+                for (int i = 0; i < filtros.Length; i++)
+                {
+                    Mesh orig = filtros[i].sharedMesh;
+                    if (orig == null) continue;
+                    string sufixo = filtros.Length == 1 ? "" : "_" + i;
+                    string caminhoAsset = PastaModelosAssados + "/" + nomePrefab + "_Rocha" + sufixo + ".asset";
+                    filtros[i].sharedMesh = AssarRochaComMusgoTopo(orig, caminhoAsset, semente + i * 17, forcaMusgo);
+                }
+
+                AplicarMaterialKayKitEmFilhos(corpo, matRocha, sombra);
+                NormalizarEFinalizarPrefab(raiz, corpo, nomePrefab, tamanhoAlvo, colisor, capsulaTronco: false);
+            }
+            finally
+            {
+                Object.DestroyImmediate(raiz);
+            }
         }
 
-        private static void CriarPrefabArvoreKayKit(string nomePrefab, Material matKayKit, float alturaAlvo, params string[] candidatos)
+        private static void CriarPrefabVegetacaoTingidaKayKit(string nomePrefab, float tamanhoAlvo, Material matKayKit,
+            int semente, bool ehMadeiraSeca, bool capsulaTronco, bool sombra, params string[] candidatos)
         {
             GameObject fbx = CarregarFbxKayKitComFallback(PacoteKayKit.ForestNature, candidatos);
-            SalvarPrefabDeFbxKayKitNormalizado(fbx, nomePrefab, alturaAlvo, matKayKit, TipoColisorPrefab.Nenhum, sombra: true, capsulaTronco: true);
+            var raiz = new GameObject(nomePrefab);
+            try
+            {
+                GameObject corpo = Object.Instantiate(fbx, raiz.transform, false);
+                corpo.name = "Malha_KayKit";
+                corpo.transform.localPosition = Vector3.zero;
+                corpo.transform.localRotation = Quaternion.identity;
+                corpo.transform.localScale = Vector3.one;
+
+                MeshFilter[] filtros = corpo.GetComponentsInChildren<MeshFilter>(true);
+                for (int i = 0; i < filtros.Length; i++)
+                {
+                    Mesh orig = filtros[i].sharedMesh;
+                    if (orig == null) continue;
+                    string sufixo = filtros.Length == 1 ? "" : "_" + i;
+                    string caminhoAsset = PastaModelosTingidos + "/" + nomePrefab + sufixo + ".asset";
+                    Mesh tingida = ehMadeiraSeca
+                        ? TingidorBioma.AssarMadeiraSeca(orig, TingidorBioma.Bioma.Caverna, caminhoAsset, semente + i * 13)
+                        : TingidorBioma.AssarFolhagem(orig, TingidorBioma.Bioma.Caverna, caminhoAsset, semente + i * 13);
+                    filtros[i].sharedMesh = tingida;
+                }
+
+                AplicarMaterialKayKitEmFilhos(corpo, matKayKit, sombra);
+                NormalizarEFinalizarPrefab(raiz, corpo, nomePrefab, tamanhoAlvo, TipoColisorPrefab.Nenhum, capsulaTronco);
+            }
+            finally
+            {
+                Object.DestroyImmediate(raiz);
+            }
+        }
+
+        private static void CriarPrefabVegetacaoTingidaQuaternius(string nomeFbxQuaternius, string nomePrefab, float tamanhoAlvo,
+            Material matKayKit, int semente, bool ehMadeiraSeca, bool capsulaTronco, bool sombra)
+        {
+            GameObject fbx = CarregarFbxObrigatorio(ImportarPacotesCC0.CaminhoFbxQuaternius(nomeFbxQuaternius));
+            Vector2 uvReferencia = ObterUvReferenciaAtlas(ehMadeiraSeca);
+
+            var raiz = new GameObject(nomePrefab);
+            try
+            {
+                GameObject corpo = Object.Instantiate(fbx, raiz.transform, false);
+                corpo.name = "Malha_Quaternius";
+                corpo.transform.localPosition = Vector3.zero;
+                corpo.transform.localRotation = Quaternion.identity;
+                corpo.transform.localScale = Vector3.one;
+
+                MeshFilter[] filtros = corpo.GetComponentsInChildren<MeshFilter>(true);
+                for (int i = 0; i < filtros.Length; i++)
+                {
+                    Mesh orig = filtros[i].sharedMesh;
+                    if (orig == null) continue;
+                    string sufixo = filtros.Length == 1 ? "" : "_" + i;
+                    string caminhoAsset = PastaModelosTingidos + "/" + nomePrefab + sufixo + ".asset";
+
+                    // Os FBX do Quaternius não usam o atlas KayKit: aponta o UV temporariamente para o pixel de
+                    // referência (folha verde ou madeira média) na célula ForestNature antes de chamar TingidorBioma.
+                    Mesh preparada = CriarMalhaTemporariaComUvFixo(orig, uvReferencia);
+                    try
+                    {
+                        Mesh tingida = ehMadeiraSeca
+                            ? TingidorBioma.AssarMadeiraSeca(preparada, TingidorBioma.Bioma.Caverna, caminhoAsset, semente + i * 13)
+                            : TingidorBioma.AssarFolhagem(preparada, TingidorBioma.Bioma.Caverna, caminhoAsset, semente + i * 13);
+                        filtros[i].sharedMesh = tingida;
+                    }
+                    finally
+                    {
+                        Object.DestroyImmediate(preparada);
+                    }
+                }
+
+                AplicarMaterialKayKitEmFilhos(corpo, matKayKit, sombra);
+                NormalizarEFinalizarPrefab(raiz, corpo, nomePrefab, tamanhoAlvo, TipoColisorPrefab.Nenhum, capsulaTronco);
+            }
+            finally
+            {
+                Object.DestroyImmediate(raiz);
+            }
         }
 
         private static GameObject CarregarFbxKayKitComFallback(PacoteKayKit pacote, params string[] candidatos)
@@ -588,33 +707,7 @@ namespace Jogo.Ferramentas
                 corpo.transform.localRotation = Quaternion.identity;
                 corpo.transform.localScale = Vector3.one;
                 AplicarMaterialKayKitEmFilhos(corpo, mat, sombra);
-
-                Bounds b = LimitesLocais(raiz);
-                float refDim = capsulaTronco
-                    ? b.size.y
-                    : Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-                float escala = refDim > 1e-4f ? tamanhoAlvo / refDim : 1f;
-                corpo.transform.localScale = Vector3.one * escala;
-
-                Bounds b2 = LimitesLocais(raiz);
-                corpo.transform.localPosition = new Vector3(-b2.center.x, -b2.min.y, -b2.center.z);
-
-                if (capsulaTronco)
-                {
-                    var cap = raiz.AddComponent<CapsuleCollider>();
-                    cap.radius = 0.34f;
-                    cap.height = Mathf.Clamp(tamanhoAlvo * 0.65f, 1.8f, 3.6f);
-                    cap.center = new Vector3(0f, cap.height * 0.5f, 0f);
-                }
-                else
-                {
-                    AplicarColisorSimples(raiz, colisor);
-                }
-
-                LimparFlagsStatic(raiz);
-                string destino = PastaPrefabs + "/" + nomePrefab + ".prefab";
-                PrefabUtility.SaveAsPrefabAsset(raiz, destino, out bool ok);
-                if (!ok) throw new InvalidOperationException($"{Marca} Falha ao salvar {destino}");
+                NormalizarEFinalizarPrefab(raiz, corpo, nomePrefab, tamanhoAlvo, colisor, capsulaTronco);
             }
             finally
             {
@@ -622,37 +715,35 @@ namespace Jogo.Ferramentas
             }
         }
 
-        private static void CriarPrefabArvoreSecaQuaternius(Material matTerreno)
+        private static void NormalizarEFinalizarPrefab(GameObject raiz, GameObject corpo, string nomePrefab,
+            float tamanhoAlvo, TipoColisorPrefab colisor, bool capsulaTronco)
         {
-            Mesh malha = CriarMalhaAssadaNormalizada(ImportarPacotesCC0.CaminhoFbxQuaternius("DeadTree_5"),
-                "ArvoreSecaQuaternius", tamanhoAlvo: 4.5f,
-                CorLinear(0x3D, 0x35, 0x2E), CorLinear(0x63, 0x56, 0x48), CorLinear(0x88, 0x7A, 0x68),
-                semente: 937, inverterEmY: false, centralizarXYZ: false);
-            Mesh malhaAsset = SalvarMalhaAsset(PastaModelosAssados + "/ArvoreSecaQuaternius.asset", malha);
+            Bounds b = LimitesLocais(raiz);
+            float refDim = capsulaTronco
+                ? b.size.y
+                : Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            float escala = refDim > 1e-4f ? tamanhoAlvo / refDim : 1f;
+            corpo.transform.localScale = Vector3.one * escala;
 
-            var raiz = new GameObject("ArvoreSecaQuaternius");
-            try
+            Bounds b2 = LimitesLocais(raiz);
+            corpo.transform.localPosition = new Vector3(-b2.center.x, -b2.min.y, -b2.center.z);
+
+            if (capsulaTronco)
             {
-                raiz.AddComponent<MeshFilter>().sharedMesh = malhaAsset;
-                var r = raiz.AddComponent<MeshRenderer>();
-                r.sharedMaterial = matTerreno;
-                r.shadowCastingMode = ShadowCastingMode.On;
-                r.receiveShadows = true;
-
                 var cap = raiz.AddComponent<CapsuleCollider>();
-                cap.radius = 0.32f;
-                cap.height = 2.6f;
-                cap.center = new Vector3(0f, 1.3f, 0f);
-                LimparFlagsStatic(raiz);
-
-                string destino = PastaPrefabs + "/ArvoreSecaQuaternius.prefab";
-                PrefabUtility.SaveAsPrefabAsset(raiz, destino, out bool ok);
-                if (!ok) throw new InvalidOperationException($"{Marca} Falha ao salvar {destino}");
+                cap.radius = 0.34f;
+                cap.height = Mathf.Clamp(tamanhoAlvo * 0.65f, 1.8f, 3.6f);
+                cap.center = new Vector3(0f, cap.height * 0.5f, 0f);
             }
-            finally
+            else
             {
-                Object.DestroyImmediate(raiz);
+                AplicarColisorSimples(raiz, colisor);
             }
+
+            LimparFlagsStatic(raiz);
+            string destino = PastaPrefabs + "/" + nomePrefab + ".prefab";
+            PrefabUtility.SaveAsPrefabAsset(raiz, destino, out bool ok);
+            if (!ok) throw new InvalidOperationException($"{Marca} Falha ao salvar {destino}");
         }
 
         private static void CriarPrefabPorticoMinaKayKit(Material matKayKit)
@@ -1756,6 +1847,11 @@ namespace Jogo.Ferramentas
             // Bloco A (contrato seção 2): aquece as pedras vizinhas das tochas acesas ANTES do CombinadorIlha.
             MontarTochas.AquecerVizinhos(raiz);
 
+            // A8-05 + A8-04: prova numérica de albedo final das pedras (0,42–0,60 sRGB) e frente livre do PontoFotoDentro.
+            Material matRochaRecarregado = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesCC0.CaminhoMatRochaCaverna);
+            ConferirAlbedoPedras(raiz, matRochaRecarregado);
+            ConferirFrentePontoFotoDentro(raiz);
+
             // M5-01: combina malhas estáticas não-interativas por setor 40×40 m e material
             // (detalhes na camada 8 sem sombra com LOD 60 m; tochas, halos, puzzles e coletáveis permanecem separados).
             CombinadorIlha.CombinarIlha(raizObj, PastaModelosCombinados, "Caverna", tamanhoSetor: 40f, usarLodNosDetalhes: true, distanciaLodDetalhes: 60f);
@@ -2130,7 +2226,7 @@ namespace Jogo.Ferramentas
                 ("PedrinhaCaverna_2",  3.4f,  25.4f, -25f, 1.15f),
                 ("PedrinhaCaverna_1",  12.8f, 17.6f,  95f, 1.12f),
                 ("PedrinhaCaverna_2", -5.2f,  -7.6f,  15f, 0.85f),
-                ("PedrinhaCaverna_2",  5.4f,  -7.2f, -55f, 0.85f),
+                ("PedrinhaCaverna_2",  6.8f,  -6.8f, -55f, 0.85f),
                 ("PedrinhaCaverna_1", -13.6f, 17.8f, 185f, 1.15f),
             };
             for (int i = 0; i < pedrinhas.Length; i++)
@@ -2185,88 +2281,105 @@ namespace Jogo.Ferramentas
 
         private static void MontarVegetacaoExterna(Transform pai)
         {
-            // 6 árvores nos platôs verdes externos (camada 0 para dar escala humana vista do mar; combinadas pelo CombinadorIlha).
-            (string prefab, float x, float z, float giro, float escala)[] arvores =
+            // A8-04: 6 árvores nos platôs externos (camada 0 para escala humana vista do mar),
+            // tingidas pelo TingidorBioma (Bioma.Caverna), base enterrada 20–24%, escala variada 0,78–1,22,
+            // todas bem longe dos 4 m na frente do PontoFotoDentro (2.4, -8.4).
+            (string prefab, float x, float z, float giro, float escala, float afundarFrac)[] arvores =
             {
-                ("ArvoreCaverna_1",      11.6f, -8.8f,  24f, 1.04f),
-                ("ArvoreCaverna_2",     -12.8f, -5.8f, 132f, 0.96f),
-                ("ArvoreCaverna_2",      16.4f,  0.8f, -48f, 0.92f),
-                ("ArvoreSecaCaverna_1", -16.2f, -2.8f,  86f, 0.98f),
-                ("ArvoreSecaQuaternius", 14.8f, -5.2f, 210f, 0.94f),
-                ("ArvoreSecaCaverna_1",  13.2f, 17.8f, -125f, 0.90f),
+                ("ArvoreCaverna_1",       11.8f, -8.6f,   24f, 1.20f, 0.21f),
+                ("ArvoreCaverna_2",      -12.8f, -5.8f,  132f, 0.86f, 0.22f),
+                ("ArvoreCaverna_2",       16.4f,  0.8f,  -48f, 1.06f, 0.22f),
+                ("ArvoreSecaCaverna_1",  -16.2f, -2.8f,   86f, 1.14f, 0.21f),
+                ("ArvoreSecaQuaternius",  14.8f, -5.2f,  210f, 0.80f, 0.23f),
+                ("ArvoreSecaCaverna_2",   13.2f, 17.8f, -125f, 0.96f, 0.22f),
             };
             for (int i = 0; i < arvores.Length; i++)
             {
                 var a = arvores[i];
-                InstanciarPrefab(pai, a.prefab, $"ArvoreExterna_{i + 1:00}",
-                    PosBaseMorro(a.x, a.z, 0.14f), new Vector3(0f, a.giro, 0f), a.escala);
+                InstanciarVegetacaoEnterrada(pai, a.prefab, $"ArvoreExterna_{i + 1:00}",
+                    a.x, a.z, a.giro, a.escala, a.afundarFrac, ehDetalhe: false);
             }
 
-            // 18 arbustos (Quaternius + ForestNature) em grupos naturais na camada 8 com LOD 60 m (zero sombra).
-            (string prefab, float x, float z, float giro, float escala)[] arbustos =
+            // A8-04: 18 arbustos (Quaternius + ForestNature, verde-musgo escuro via TingidorBioma) em grupos espaçados
+            // na camada 8 com LOD 60 m (zero sombra), base enterrada 23–29%, escala variada 0,75–1,25,
+            // sem amontoar e todos a >= 5,5 m do PontoFotoDentro (entrada da mina 100% livre).
+            (string prefab, float x, float z, float giro, float escala, float afundarFrac)[] arbustos =
             {
-                ("ArbustoForest_1",    -7.4f,  -6.8f,  15f, 1.05f),
-                ("ArbustoQuaternius",  -8.8f,  -7.8f,  95f, 0.95f),
-                ("ArbustoForest_2",   -11.4f,  -8.4f, 175f, 1.10f),
-                ("ArbustoForest_1",     7.8f,  -6.6f, -35f, 1.00f),
-                ("ArbustoQuaternius",   9.6f,  -8.2f,  60f, 1.05f),
-                ("ArbustoForest_2",    12.8f,  -9.6f, 210f, 1.12f),
-                ("ArbustoForest_1",    14.2f,  -3.6f, -80f, 1.15f),
-                ("ArbustoQuaternius",  15.8f,  -1.2f,  42f, 1.00f),
-                ("ArbustoForest_2",    17.2f,   3.4f, 148f, 0.95f),
-                ("ArbustoForest_1",   -14.6f,  -5.4f, 118f, 1.12f),
-                ("ArbustoQuaternius", -16.8f,  -0.6f, -22f, 1.05f),
-                ("ArbustoForest_2",   -18.0f,   5.2f,  74f, 0.98f),
-                ("ArbustoForest_1",   -16.4f,  12.6f, 192f, 1.05f),
-                ("ArbustoQuaternius",  -9.8f,  21.4f, -64f, 1.00f),
-                ("ArbustoForest_2",     4.8f,  24.2f,  28f, 0.95f),
-                ("ArbustoForest_1",    12.6f,  16.4f, 134f, 1.08f),
-                ("ArbustoQuaternius",  15.6f,  11.6f, -110f, 1.02f),
-                ("ArbustoForest_2",   -13.2f,  -9.8f,  52f, 0.92f),
+                ("ArbustoForest_1",     -7.4f,  -6.8f,   15f, 1.16f, 0.25f),
+                ("ArbustoQuaternius",   -9.4f,  -8.2f,   95f, 0.82f, 0.26f),
+                ("ArbustoForest_3",    -12.0f,  -8.8f,  175f, 1.22f, 0.24f),
+                ("ArbustoForest_2",      8.0f,  -6.6f,  -35f, 0.92f, 0.26f),
+                ("ArbustoQuaternius_2", 10.2f,  -8.2f,   60f, 1.12f, 0.25f),
+                ("ArbustoForest_3",     13.2f,  -9.6f,  210f, 0.78f, 0.28f),
+                ("ArbustoForest_1",     14.2f,  -3.6f,  -80f, 1.24f, 0.24f),
+                ("ArbustoQuaternius",   16.2f,  -1.0f,   42f, 0.86f, 0.27f),
+                ("ArbustoForest_2",     17.2f,   3.4f,  148f, 1.04f, 0.25f),
+                ("ArbustoForest_1",    -14.6f,  -5.4f,  118f, 1.18f, 0.24f),
+                ("ArbustoQuaternius_2",-16.8f,  -0.6f,  -22f, 0.76f, 0.29f),
+                ("ArbustoForest_3",    -18.0f,   5.2f,   74f, 1.08f, 0.25f),
+                ("ArbustoForest_2",    -16.4f,  12.6f,  192f, 0.94f, 0.26f),
+                ("ArbustoQuaternius",   -9.8f,  21.4f,  -64f, 1.20f, 0.24f),
+                ("ArbustoForest_1",      4.8f,  24.2f,   28f, 0.84f, 0.27f),
+                ("ArbustoForest_3",     12.6f,  16.4f,  134f, 1.14f, 0.25f),
+                ("ArbustoQuaternius_2", 15.6f,  11.6f, -110f, 0.90f, 0.27f),
+                ("ArbustoForest_2",    -13.6f, -10.4f,   52f, 0.78f, 0.28f),
             };
             for (int i = 0; i < arbustos.Length; i++)
             {
                 var ab = arbustos[i];
-                InstanciarDetalhe(pai, ab.prefab, $"ArbustoExterno_{i + 1:00}",
-                    PosBaseMorro(ab.x, ab.z, 0.12f), new Vector3(0f, ab.giro, 0f), ab.escala);
+                InstanciarVegetacaoEnterrada(pai, ab.prefab, $"ArbustoExterno_{i + 1:00}",
+                    ab.x, ab.z, ab.giro, ab.escala, ab.afundarFrac, ehDetalhe: true);
             }
 
-            // 26 tufos de grama (ForestNature Grass_*) nos trechos verdes e bordas da trilha (camada 8 com LOD 60 m).
-            (string prefab, float x, float z, float giro, float escala)[] gramas =
+            // A8-04: 26 tufos de grama (ForestNature Grass_*, verde-musgo escuro via TingidorBioma) nos trechos verdes
+            // (camada 8 com LOD 60 m), base enterrada 22–28%, escala variada 0,75–1,25, fora da zona imediata da câmera.
+            (string prefab, float x, float z, float giro, float escala, float afundarFrac)[] gramas =
             {
-                ("GramaForest_1",  -5.8f,  -8.2f,  12f, 1.00f),
-                ("GramaForest_2",  -6.9f,  -9.5f,  84f, 1.10f),
-                ("GramaForest_1",  -9.4f, -10.8f, 156f, 1.05f),
-                ("GramaForest_2", -12.0f,  -7.4f, 224f, 1.15f),
-                ("GramaForest_1", -14.2f,  -7.8f,  42f, 1.00f),
-                ("GramaForest_2",   5.6f,  -8.0f, -28f, 1.00f),
-                ("GramaForest_1",   7.2f,  -9.2f,  68f, 1.12f),
-                ("GramaForest_2",   9.8f, -10.4f, 138f, 1.08f),
-                ("GramaForest_1",  11.4f,  -6.8f, -72f, 1.05f),
-                ("GramaForest_2",  13.4f,  -7.4f,  18f, 1.15f),
-                ("GramaForest_1",  15.4f,  -6.8f, 192f, 1.00f),
-                ("GramaForest_2",  16.8f,  -2.8f,  54f, 1.10f),
-                ("GramaForest_1",  17.4f,   1.8f, -45f, 1.05f),
-                ("GramaForest_2",  18.0f,   6.4f, 112f, 1.00f),
-                ("GramaForest_1",  16.2f,  12.4f, 240f, 1.08f),
-                ("GramaForest_2",  13.8f,  16.8f,  32f, 1.05f),
-                ("GramaForest_1",   8.6f,  21.4f, -88f, 1.10f),
-                ("GramaForest_2",   1.8f,  25.8f,  76f, 1.00f),
-                ("GramaForest_1",  -4.8f,  24.6f, 162f, 1.05f),
-                ("GramaForest_2", -12.6f,  18.2f, -34f, 1.12f),
-                ("GramaForest_1", -16.8f,  10.2f,  94f, 1.05f),
-                ("GramaForest_2", -17.6f,   3.8f, 206f, 1.00f),
-                ("GramaForest_1", -15.8f,  -1.4f, -18f, 1.10f),
-                ("GramaForest_2",  -4.4f,  -6.4f,  62f, 0.90f),
-                ("GramaForest_1",   4.6f,  -6.2f, -52f, 0.90f),
-                ("GramaForest_2",   8.8f,  -4.2f, 128f, 1.00f),
+                ("GramaForest_1",  -5.8f,  -8.2f,   12f, 0.92f, 0.24f),
+                ("GramaForest_2",  -7.2f,  -9.8f,   84f, 1.18f, 0.25f),
+                ("GramaForest_3",  -9.6f, -11.0f,  156f, 0.82f, 0.26f),
+                ("GramaForest_2", -12.0f,  -7.4f,  224f, 1.24f, 0.23f),
+                ("GramaForest_1", -14.4f,  -7.8f,   42f, 0.78f, 0.27f),
+                ("GramaForest_3",   7.2f,  -8.2f,  -28f, 0.96f, 0.25f),
+                ("GramaForest_1",   8.4f,  -9.8f,   68f, 1.14f, 0.24f),
+                ("GramaForest_2",  10.4f, -10.8f,  138f, 0.84f, 0.26f),
+                ("GramaForest_3",  11.6f,  -6.8f,  -72f, 1.08f, 0.24f),
+                ("GramaForest_2",  13.4f,  -7.4f,   18f, 1.22f, 0.23f),
+                ("GramaForest_1",  15.4f,  -6.8f,  192f, 0.80f, 0.27f),
+                ("GramaForest_3",  16.8f,  -2.8f,   54f, 1.12f, 0.24f),
+                ("GramaForest_1",  17.4f,   1.8f,  -45f, 0.90f, 0.25f),
+                ("GramaForest_2",  18.0f,   6.4f,  112f, 1.04f, 0.25f),
+                ("GramaForest_3",  16.2f,  12.4f,  240f, 1.16f, 0.24f),
+                ("GramaForest_2",  13.8f,  16.8f,   32f, 0.76f, 0.28f),
+                ("GramaForest_1",   8.6f,  21.4f,  -88f, 1.20f, 0.23f),
+                ("GramaForest_3",   1.8f,  25.8f,   76f, 0.88f, 0.26f),
+                ("GramaForest_1",  -4.8f,  24.6f,  162f, 1.10f, 0.24f),
+                ("GramaForest_2", -12.6f,  18.2f,  -34f, 1.24f, 0.23f),
+                ("GramaForest_3", -16.8f,  10.2f,   94f, 0.94f, 0.25f),
+                ("GramaForest_2", -17.6f,   3.8f,  206f, 0.82f, 0.27f),
+                ("GramaForest_1", -15.8f,  -1.4f,  -18f, 1.15f, 0.24f),
+                ("GramaForest_2",  -4.8f,  -6.4f,   62f, 0.78f, 0.26f),
+                ("GramaForest_3",   6.6f,  -5.4f,  -52f, 0.86f, 0.26f),
+                ("GramaForest_1",   9.0f,  -4.2f,  128f, 1.06f, 0.25f),
             };
             for (int i = 0; i < gramas.Length; i++)
             {
                 var g = gramas[i];
-                InstanciarDetalhe(pai, g.prefab, $"GramaExterna_{i + 1:00}",
-                    PosBaseMorro(g.x, g.z, 0.06f), new Vector3(0f, g.giro, 0f), g.escala);
+                InstanciarVegetacaoEnterrada(pai, g.prefab, $"GramaExterna_{i + 1:00}",
+                    g.x, g.z, g.giro, g.escala, g.afundarFrac, ehDetalhe: true);
             }
+        }
+
+        private static GameObject InstanciarVegetacaoEnterrada(Transform pai, string nomePrefab, string nomeObjeto,
+            float x, float z, float giroY, float escala, float fracaoEnterrada, bool ehDetalhe)
+        {
+            GameObject prefab = CarregarPrefabCaverna(nomePrefab);
+            float alturaBase = Mathf.Max(0.35f, LimitesLocais(prefab).size.y);
+            float afundar = alturaBase * escala * Mathf.Clamp(fracaoEnterrada, 0.20f, 0.30f);
+            Vector3 pos = new Vector3(x, GerarTerrenoCaverna.Altura(x, z) - afundar, z);
+            GameObject obj = InstanciarPrefab(pai, nomePrefab, nomeObjeto, pos, new Vector3(0f, giroY, 0f), escala);
+            if (ehDetalhe) ConfigurarObjetoComoDetalhe(obj);
+            return obj;
         }
 
         private static GameObject InstanciarRochaEnterrada(Transform pai, string nomePrefab, string nomeObjeto,
@@ -3061,7 +3174,13 @@ namespace Jogo.Ferramentas
             mat.shader = shaderToon;
             mat.SetTexture("_BaseMap", null);
             mat.SetColor("_BaseColor", Color.white);
+            // A8-05: mesma rampa de sombra/borda de Rocha_Caverna e KayKit_Caverna (elimina sombra azul-roxa no morro).
+            mat.SetColor("_CorSombra", new Color(0.66f, 0.65f, 0.63f, 1f));
+            mat.SetColor("_BordaCor", new Color(0.83f, 0.81f, 0.76f, 1f));
             mat.SetFloat("_Suavidade", 0.08f);
+            mat.SetFloat("_BordaForca", 0.10f);
+            mat.SetFloat("_RimForca", 0.22f);
+            mat.SetFloat("_RimPotencia", 3.2f);
             mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
@@ -3219,11 +3338,485 @@ namespace Jogo.Ferramentas
             return carregada;
         }
 
+        // ==================== A8-05 / A8-04: Assadores, Atlas e Provas Numéricas ====================
+
+        private static bool uvRefAtlasCalculado;
+        private static Vector2 uvRefFolhaAtlas;
+        private static Vector2 uvRefMadeiraAtlas;
+
+        /// <summary>
+        /// A8-05: assa variação leve de cinza-ardósia e musgo opcional no topo (normal para cima) por cor de vértice
+        /// em uma rocha texturizada do KayKit, mantendo os UVs originais e garantindo escurecimento <= 12% (< 15%).
+        /// </summary>
+        private static Mesh AssarRochaComMusgoTopo(Mesh original, string caminhoAsset, int semente, float forcaMusgo)
+        {
+            var vertices = new List<Vector3>();
+            var normais = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var indices = new List<int>();
+            LerMalhaSomenteLeitura(original, vertices, normais, uvs, null, indices);
+
+            float minY = float.MaxValue;
+            float maxY = float.MinValue;
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                if (vertices[i].y < minY) minY = vertices[i].y;
+                if (vertices[i].y > maxY) maxY = vertices[i].y;
+            }
+            float altura = Mathf.Max(0.25f, maxY - minY);
+
+            // Variação suave por pedra em sRGB (0,95..1,00), com matiz mínimo (+/- 0,02) para nunca escurecer > 12%.
+            float hashPedra = (Mathf.Abs((semente * 73856093) % 1000) / 1000f);
+            float varPedra = Mathf.Lerp(0.95f, 1.00f, hashPedra);
+            float dR = (hashPedra - 0.5f) * 0.03f;
+            float dG = (0.5f - hashPedra) * 0.02f;
+            float dB = (0.5f - hashPedra) * 0.03f;
+
+            // Cor multiplicativa de musgo no topo em sRGB (luminância sRGB = 0,924 -> escurece só ~7,6%).
+            Color corMusgoMultSrgb = new Color(0.76f, 1.00f, 0.66f, 1f);
+            bool linear = PlayerSettings.colorSpace == ColorSpace.Linear;
+            var cores = new Color[vertices.Count];
+            bool temNormais = normais.Count == vertices.Count;
+
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                Vector3 v = vertices[i];
+                Vector3 n = temNormais ? normais[i] : Vector3.up;
+                float hNorm = Mathf.Clamp01((v.y - minY) / altura);
+
+                float baseSrgb = Mathf.Lerp(0.92f, 1.00f, hNorm) * varPedra;
+                Color corSrgb = new Color(
+                    Mathf.Clamp(baseSrgb + dR, 0.88f, 1.00f),
+                    Mathf.Clamp(baseSrgb + dG, 0.88f, 1.00f),
+                    Mathf.Clamp(baseSrgb + dB, 0.88f, 1.00f),
+                    1f);
+
+                if (forcaMusgo > 0f && n.y > 0.62f && hNorm > 0.42f)
+                {
+                    float pesoTopo = SuavizarFaixa(0.62f, 0.86f, n.y) * SuavizarFaixa(0.42f, 0.72f, hNorm);
+                    float mancha = Mathf.Sin(v.x * 3.7f + v.z * 4.3f + v.y * 2.1f + semente * 0.37f) * 0.5f + 0.5f;
+                    float pesoMusgo = pesoTopo * SuavizarFaixa(0.25f, 0.75f, mancha) * forcaMusgo;
+                    corSrgb = Color.Lerp(corSrgb, corMusgoMultSrgb, pesoMusgo);
+                }
+
+                cores[i] = linear ? corSrgb.linear : corSrgb;
+                cores[i].a = 1f;
+            }
+
+            var copia = new Mesh
+            {
+                name = Path.GetFileNameWithoutExtension(caminhoAsset),
+                indexFormat = vertices.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16,
+            };
+            copia.SetVertices(vertices);
+            if (temNormais) copia.SetNormals(normais);
+            if (uvs.Count == vertices.Count) copia.SetUVs(0, uvs);
+            copia.SetColors(cores);
+            copia.SetTriangles(indices, 0);
+            if (!temNormais) copia.RecalculateNormals();
+            copia.RecalculateBounds();
+            return SalvarMalhaAsset(caminhoAsset, copia);
+        }
+
+        private static Mesh CriarMalhaTemporariaComUvFixo(Mesh original, Vector2 uvFixo)
+        {
+            var vertices = new List<Vector3>();
+            var normais = new List<Vector3>();
+            var indices = new List<int>();
+            LerMalhaSomenteLeitura(original, vertices, normais, null, null, indices);
+
+            var uvs = new Vector2[vertices.Count];
+            for (int i = 0; i < uvs.Length; i++) uvs[i] = uvFixo;
+
+            var malha = new Mesh
+            {
+                name = original.name + "_PrepUV",
+                indexFormat = vertices.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16,
+            };
+            malha.SetVertices(vertices);
+            if (normais.Count == vertices.Count) malha.SetNormals(normais);
+            malha.uv = uvs;
+            malha.SetTriangles(indices, 0);
+            if (normais.Count != vertices.Count) malha.RecalculateNormals();
+            malha.RecalculateBounds();
+            return malha;
+        }
+
+        private static Vector2 ObterUvReferenciaAtlas(bool ehMadeiraSeca)
+        {
+            if (uvRefAtlasCalculado)
+                return ehMadeiraSeca ? uvRefMadeiraAtlas : uvRefFolhaAtlas;
+
+            // Procura na célula 2 (ForestNature) do atlas KayKit um pixel verde com luminância linear próxima de 0,235
+            // (folha padrão do TingidorBioma) e um pixel com luminância linear próxima de 0,14 (madeira seca padrão).
+            Rect celulaForest = ImportarPacotesKayKit.RetanguloCelula(2);
+            uvRefFolhaAtlas = celulaForest.center;
+            uvRefMadeiraAtlas = celulaForest.center;
+
+            Texture2D tex = CarregarTexturaPorCaminhoAsset(ImportarPacotesKayKit.CaminhoAtlas);
+            if (tex != null)
+            {
+                try
+                {
+                    float melhorErroFolha = float.MaxValue;
+                    float melhorErroMadeira = float.MaxValue;
+                    const int passos = 64;
+                    for (int iy = 0; iy < passos; iy++)
+                    {
+                        float v = Mathf.Lerp(celulaForest.yMin, celulaForest.yMax, (iy + 0.5f) / passos);
+                        for (int ix = 0; ix < passos; ix++)
+                        {
+                            float u = Mathf.Lerp(celulaForest.xMin, celulaForest.xMax, (ix + 0.5f) / passos);
+                            Color srgb = tex.GetPixelBilinear(u, v);
+                            Color lin = srgb.linear;
+                            float lum = 0.2126f * lin.r + 0.7152f * lin.g + 0.0722f * lin.b;
+
+                            if (TingidorBioma.EhFolha(srgb))
+                            {
+                                float erroF = Mathf.Abs(lum - 0.235f);
+                                if (erroF < melhorErroFolha)
+                                {
+                                    melhorErroFolha = erroF;
+                                    uvRefFolhaAtlas = new Vector2(u, v);
+                                }
+                            }
+
+                            float erroM = Mathf.Abs(lum - 0.14f);
+                            if (erroM < melhorErroMadeira)
+                            {
+                                melhorErroMadeira = erroM;
+                                uvRefMadeiraAtlas = new Vector2(u, v);
+                            }
+                        }
+                    }
+                }
+                finally
+                {
+                    Object.DestroyImmediate(tex);
+                }
+            }
+
+            uvRefAtlasCalculado = true;
+            return ehMadeiraSeca ? uvRefMadeiraAtlas : uvRefFolhaAtlas;
+        }
+
+        private static void LerMalhaSomenteLeitura(Mesh malha, List<Vector3> vertices, List<Vector3> normais,
+            List<Vector2> uvs, List<Color> cores, List<int> indices)
+        {
+            using (Mesh.MeshDataArray dados = MeshUtility.AcquireReadOnlyMeshData(malha))
+            {
+                Mesh.MeshData d = dados[0];
+                using (var v = new NativeArray<Vector3>(d.vertexCount, Allocator.Temp))
+                {
+                    d.GetVertices(v);
+                    for (int i = 0; i < v.Length; i++) vertices.Add(v[i]);
+                }
+                if (normais != null && d.HasVertexAttribute(VertexAttribute.Normal))
+                {
+                    using (var n = new NativeArray<Vector3>(d.vertexCount, Allocator.Temp))
+                    {
+                        d.GetNormals(n);
+                        for (int i = 0; i < n.Length; i++) normais.Add(n[i]);
+                    }
+                }
+                if (uvs != null && d.HasVertexAttribute(VertexAttribute.TexCoord0))
+                {
+                    using (var u = new NativeArray<Vector2>(d.vertexCount, Allocator.Temp))
+                    {
+                        d.GetUVs(0, u);
+                        for (int i = 0; i < u.Length; i++) uvs.Add(u[i]);
+                    }
+                }
+                if (cores != null && d.HasVertexAttribute(VertexAttribute.Color))
+                {
+                    using (var c = new NativeArray<Color>(d.vertexCount, Allocator.Temp))
+                    {
+                        d.GetColors(c);
+                        for (int i = 0; i < c.Length; i++) cores.Add(c[i]);
+                    }
+                }
+                if (indices != null)
+                {
+                    for (int sub = 0; sub < d.subMeshCount; sub++)
+                    {
+                        SubMeshDescriptor desc = d.GetSubMesh(sub);
+                        if (desc.topology != MeshTopology.Triangles) continue;
+                        using (var t = new NativeArray<int>(desc.indexCount, Allocator.Temp))
+                        {
+                            d.GetIndices(t, sub);
+                            for (int i = 0; i < t.Length; i++) indices.Add(t[i]);
+                        }
+                    }
+                }
+            }
+        }
+
+        private static Texture2D CarregarTexturaPorCaminhoAsset(string caminhoAsset)
+        {
+            if (string.IsNullOrEmpty(caminhoAsset)) return null;
+            string absoluto = Path.GetFullPath(Path.Combine(Application.dataPath, "..", caminhoAsset));
+            if (!File.Exists(absoluto)) return null;
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            if (!tex.LoadImage(File.ReadAllBytes(absoluto)))
+            {
+                Object.DestroyImmediate(tex);
+                return null;
+            }
+            tex.wrapMode = TextureWrapMode.Clamp;
+            return tex;
+        }
+
+        /// <summary>
+        /// A8-05: mede o albedo final (cor de vértice × material × textura amostrada) em sRGB (luminância)
+        /// de TODAS as pedras que usam Rocha_Caverna.mat e lança exceção se a média sair de 0,42–0,60.
+        /// Também valida que pedras texturizadas não escurecem mais de 15% via cor de vértice e loga o morro/entrada.
+        /// </summary>
+        private static void ConferirAlbedoPedras(Transform raiz, Material matRocha)
+        {
+            if (matRocha == null)
+                throw new InvalidOperationException($"{Marca} Material Rocha_Caverna ausente na conferência de albedo.");
+
+            bool linear = PlayerSettings.colorSpace == ColorSpace.Linear;
+            Color corMat = matRocha.HasProperty("_BaseColor") ? matRocha.GetColor("_BaseColor") : Color.white;
+            Color corMatLin = linear ? corMat.linear : corMat;
+
+            Texture texBase = matRocha.HasProperty("_BaseMap") ? matRocha.GetTexture("_BaseMap") : null;
+            string caminhoTex = texBase != null ? AssetDatabase.GetAssetPath(texBase) : null;
+            Texture2D texAmostra = CarregarTexturaPorCaminhoAsset(caminhoTex);
+
+            try
+            {
+                float minPedra = float.MaxValue;
+                float maxPedra = float.MinValue;
+                double somaLumGlobal = 0.0;
+                long totalVertsGlobal = 0;
+                int qtdPedras = 0;
+                float minVcTexturizada = 1f;
+
+                MeshRenderer[] renderers = raiz.GetComponentsInChildren<MeshRenderer>(true);
+                for (int r = 0; r < renderers.Length; r++)
+                {
+                    MeshRenderer mr = renderers[r];
+                    if (mr == null || !mr.enabled) continue;
+                    if (!mr.TryGetComponent(out MeshFilter mf) || mf.sharedMesh == null) continue;
+
+                    Material[] mats = mr.sharedMaterials;
+                    if (mats == null || mats.Length == 0) continue;
+
+                    bool usaRocha = false;
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        if (mats[m] == matRocha) { usaRocha = true; break; }
+                    }
+                    if (!usaRocha) continue;
+
+                    using (Mesh.MeshDataArray dados = MeshUtility.AcquireReadOnlyMeshData(mf.sharedMesh))
+                    {
+                        Mesh.MeshData d = dados[0];
+                        int vCount = d.vertexCount;
+                        if (vCount == 0) continue;
+
+                        var usados = new bool[vCount];
+                        bool algumUsado = false;
+                        for (int sub = 0; sub < d.subMeshCount; sub++)
+                        {
+                            Material matSub = mats[Mathf.Min(sub, mats.Length - 1)];
+                            if (matSub != matRocha) continue;
+                            SubMeshDescriptor desc = d.GetSubMesh(sub);
+                            if (desc.topology != MeshTopology.Triangles) continue;
+                            using (var idx = new NativeArray<int>(desc.indexCount, Allocator.Temp))
+                            {
+                                d.GetIndices(idx, sub);
+                                for (int k = 0; k < idx.Length; k++)
+                                {
+                                    int vi = idx[k];
+                                    if (vi >= 0 && vi < vCount)
+                                    {
+                                        usados[vi] = true;
+                                        algumUsado = true;
+                                    }
+                                }
+                            }
+                        }
+                        if (!algumUsado) continue;
+
+                        bool temUv = d.HasVertexAttribute(VertexAttribute.TexCoord0);
+                        bool temCor = d.HasVertexAttribute(VertexAttribute.Color);
+
+                        var uvs = temUv ? new NativeArray<Vector2>(vCount, Allocator.Temp) : default;
+                        var cores = temCor ? new NativeArray<Color>(vCount, Allocator.Temp) : default;
+                        try
+                        {
+                            if (temUv) d.GetUVs(0, uvs);
+                            if (temCor) d.GetColors(cores);
+
+                            double somaPedra = 0.0;
+                            int vertsPedra = 0;
+                            double somaVcTex = 0.0;
+                            int vertsVcTex = 0;
+
+                            for (int v = 0; v < vCount; v++)
+                            {
+                                if (!usados[v]) continue;
+
+                                Color texSrgb = (texAmostra != null && temUv)
+                                    ? texAmostra.GetPixelBilinear(uvs[v].x, uvs[v].y)
+                                    : Color.white;
+                                Color texLin = linear ? texSrgb.linear : texSrgb;
+                                Color vcLin = temCor ? cores[v] : Color.white;
+
+                                float fr = Mathf.Clamp01(texLin.r * corMatLin.r * vcLin.r);
+                                float fg = Mathf.Clamp01(texLin.g * corMatLin.g * vcLin.g);
+                                float fb = Mathf.Clamp01(texLin.b * corMatLin.b * vcLin.b);
+
+                                float rs = linear ? Mathf.LinearToGammaSpace(fr) : fr;
+                                float gs = linear ? Mathf.LinearToGammaSpace(fg) : fg;
+                                float bs = linear ? Mathf.LinearToGammaSpace(fb) : fb;
+
+                                float lum = 0.2126f * rs + 0.7152f * gs + 0.0722f * bs;
+                                somaPedra += lum;
+                                vertsPedra++;
+
+                                bool ehPixelBranco = texSrgb.r > 0.99f && texSrgb.g > 0.99f && texSrgb.b > 0.99f;
+                                if (!ehPixelBranco && temCor)
+                                {
+                                    float vrs = linear ? Mathf.LinearToGammaSpace(Mathf.Clamp01(vcLin.r)) : Mathf.Clamp01(vcLin.r);
+                                    float vgs = linear ? Mathf.LinearToGammaSpace(Mathf.Clamp01(vcLin.g)) : Mathf.Clamp01(vcLin.g);
+                                    float vbs = linear ? Mathf.LinearToGammaSpace(Mathf.Clamp01(vcLin.b)) : Mathf.Clamp01(vcLin.b);
+                                    somaVcTex += 0.2126f * vrs + 0.7152f * vgs + 0.0722f * vbs;
+                                    vertsVcTex++;
+                                }
+                            }
+
+                            if (vertsPedra > 0)
+                            {
+                                float mediaPedra = (float)(somaPedra / vertsPedra);
+                                if (mediaPedra < minPedra) minPedra = mediaPedra;
+                                if (mediaPedra > maxPedra) maxPedra = mediaPedra;
+                                somaLumGlobal += somaPedra;
+                                totalVertsGlobal += vertsPedra;
+                                qtdPedras++;
+                            }
+
+                            if (vertsVcTex > 0)
+                            {
+                                float mediaVc = (float)(somaVcTex / vertsVcTex);
+                                if (mediaVc < minVcTexturizada) minVcTexturizada = mediaVc;
+                            }
+                        }
+                        finally
+                        {
+                            if (temUv) uvs.Dispose();
+                            if (temCor) cores.Dispose();
+                        }
+                    }
+                }
+
+                float mediaGlobal = totalVertsGlobal > 0 ? (float)(somaLumGlobal / totalVertsGlobal) : 0f;
+                if (qtdPedras == 0) { minPedra = 0f; maxPedra = 0f; }
+
+                Debug.Log($"{Marca} albedo final das pedras (sRGB, luminância): mín/média/máx = " +
+                          $"{minPedra:0.000}/{mediaGlobal:0.000}/{maxPedra:0.000} " +
+                          $"({qtdPedras} pedras, {totalVertsGlobal} vértices, menor corVértice texturizada={minVcTexturizada:0.000}).");
+
+                if (qtdPedras == 0 || mediaGlobal < 0.42f || mediaGlobal > 0.60f)
+                {
+                    throw new InvalidOperationException(
+                        $"{Marca} Albedo médio final das pedras fora de 0,42–0,60: {mediaGlobal:0.000} " +
+                        $"(mín={minPedra:0.000}, máx={maxPedra:0.000}, pedras={qtdPedras}).");
+                }
+
+                if (minVcTexturizada < 0.85f)
+                {
+                    throw new InvalidOperationException(
+                        $"{Marca} Cor de vértice em pedra texturizada escureceu mais de 15%: média={minVcTexturizada:0.000} (< 0,850).");
+                }
+
+                // Log informativo extra da entrada e da casca externa do morro para auditoria da mesma família de ardósia.
+                LogarAlbedoMalhaCorVertice(raiz, "EntradaCaverna", linear);
+                LogarAlbedoMalhaCorVertice(raiz, "AbobadaCaverna", linear);
+            }
+            finally
+            {
+                if (texAmostra != null) Object.DestroyImmediate(texAmostra);
+            }
+        }
+
+        private static void LogarAlbedoMalhaCorVertice(Transform raiz, string nomeObjeto, bool linear)
+        {
+            MeshFilter[] filtros = raiz.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filtros.Length; i++)
+            {
+                Transform t = filtros[i].transform;
+                bool bate = t.name == nomeObjeto || (t.parent != null && t.parent.name == nomeObjeto);
+                if (!bate || filtros[i].sharedMesh == null) continue;
+
+                var verts = new List<Vector3>();
+                var cores = new List<Color>();
+                LerMalhaSomenteLeitura(filtros[i].sharedMesh, verts, null, null, cores, null);
+                if (cores.Count == 0) return;
+
+                double soma = 0.0;
+                int n = 0;
+                for (int v = 0; v < cores.Count; v++)
+                {
+                    if (nomeObjeto == "AbobadaCaverna" && verts[v].y < 0.5f) continue;
+                    Color c = cores[v];
+                    float rs = linear ? Mathf.LinearToGammaSpace(Mathf.Clamp01(c.r)) : Mathf.Clamp01(c.r);
+                    float gs = linear ? Mathf.LinearToGammaSpace(Mathf.Clamp01(c.g)) : Mathf.Clamp01(c.g);
+                    float bs = linear ? Mathf.LinearToGammaSpace(Mathf.Clamp01(c.b)) : Mathf.Clamp01(c.b);
+                    soma += 0.2126f * rs + 0.7152f * gs + 0.0722f * bs;
+                    n++;
+                }
+                if (n > 0)
+                    Debug.Log($"{Marca} albedo {nomeObjeto} (sRGB, luminância média): {(soma / n):0.000} ({n} vértices).");
+                return;
+            }
+        }
+
+        private static void ConferirFrentePontoFotoDentro(Transform raiz)
+        {
+            Transform ponto = raiz.Find("PontoFotoDentro");
+            if (ponto == null) return;
+
+            Vector3 posCam = ponto.localPosition;
+            Vector3 frente = ponto.localRotation * Vector3.forward;
+            frente.y = 0f;
+            if (frente.sqrMagnitude < 1e-4f) return;
+            frente.Normalize();
+
+            Transform[] todos = raiz.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < todos.Length; i++)
+            {
+                Transform t = todos[i];
+                string nome = t.name;
+                bool ehVegetacaoOuRocha = nome.StartsWith("ArvoreExterna_", StringComparison.Ordinal)
+                    || nome.StartsWith("ArbustoExterno_", StringComparison.Ordinal)
+                    || nome.StartsWith("RochaCaverna_", StringComparison.Ordinal)
+                    || nome.StartsWith("RochedoEntrada_", StringComparison.Ordinal);
+                if (!ehVegetacaoOuRocha) continue;
+
+                Bounds lim = LimitesLocais(t.gameObject);
+                float altura = lim.size.y * Mathf.Abs(t.lossyScale.y);
+                if (altura <= 0.90f) continue;
+
+                Vector3 posLocal = raiz.InverseTransformPoint(t.position);
+                Vector3 delta = posLocal - posCam;
+                delta.y = 0f;
+                float dist = delta.magnitude;
+                if (dist < 4.0f && Vector3.Dot(delta, frente) > 0f)
+                {
+                    throw new InvalidOperationException(
+                        $"{Marca} Objeto grande '{nome}' (altura={altura:0.00} m) a {dist:0.00} m na frente do PontoFotoDentro (mínimo 4,0 m).");
+                }
+            }
+        }
+
         // ==================== Limpeza de placas verdes e Malhas Assadas ====================
 
         /// <summary>
-        /// Remove da malha do FBX as sub-peças de musgo verde quadrado (cor verde g > r*1.15 && g > b*1.15),
-        /// eliminando os blocos verdes sob as tochas da EntradaCaverna e das rochas sem alterar a geometria da rocha.
+        /// Remove da malha do FBX as sub-peças de musgo verde quadrado (cor verde g > r*1.15 && g > b*1.15)
+        /// e recolori a rocha da EntradaCaverna na família cinza-ardósia média (A8-05, sem preto/azul-roxo assado).
         /// Restaura isReadable = false no FBX ao terminar.
         /// </summary>
         private static Mesh ExtrairMalhaSemPlacasVerdes(string caminhoFbx, string nomeModelo)
@@ -3252,16 +3845,16 @@ namespace Jogo.Ferramentas
                 if (cores == null || cores.Length != verts.Length)
                     return null;
 
-                var novosVerts = new List<Vector3>(verts.Length);
-                var novosNorms = new List<Vector3>(verts.Length);
-                var novosUvs = new List<Vector2>(verts.Length);
-                var novasCores = new List<Color>(verts.Length);
-                var novosTris = new List<int>(tris.Length);
-                var mapa = new int[verts.Length];
-                for (int i = 0; i < mapa.Length; i++) mapa[i] = -1;
-
+                bool linear = PlayerSettings.colorSpace == ColorSpace.Linear;
                 bool temNorms = norms != null && norms.Length == verts.Length;
                 bool temUvs = uvs != null && uvs.Length == verts.Length;
+
+                // Primeira passagem: identifica triângulos de rocha (descartando placas verdes) e mede bounds/luminância média.
+                float minY = float.MaxValue;
+                float maxY = float.MinValue;
+                double somaLumSrgb = 0.0;
+                int qtdLum = 0;
+                var contado = new bool[verts.Length];
 
                 for (int i = 0; i < tris.Length; i += 3)
                 {
@@ -3273,9 +3866,48 @@ namespace Jogo.Ferramentas
                     if (media.g > media.r * 1.15f && media.g > media.b * 1.15f)
                         continue;
 
-                    novosTris.Add(ObterIndiceCompactado(i0, mapa, verts, norms, uvs, cores, temNorms, temUvs, novosVerts, novosNorms, novosUvs, novasCores));
-                    novosTris.Add(ObterIndiceCompactado(i1, mapa, verts, norms, uvs, cores, temNorms, temUvs, novosVerts, novosNorms, novosUvs, novasCores));
-                    novosTris.Add(ObterIndiceCompactado(i2, mapa, verts, norms, uvs, cores, temNorms, temUvs, novosVerts, novosNorms, novosUvs, novasCores));
+                    int[] triIdx = { i0, i1, i2 };
+                    for (int k = 0; k < 3; k++)
+                    {
+                        int vi = triIdx[k];
+                        if (contado[vi]) continue;
+                        contado[vi] = true;
+                        float y = verts[vi].y;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                        Color cs = linear ? cores[vi].gamma : cores[vi];
+                        somaLumSrgb += 0.2126f * cs.r + 0.7152f * cs.g + 0.0722f * cs.b;
+                        qtdLum++;
+                    }
+                }
+
+                float altura = Mathf.Max(0.5f, maxY - minY);
+                float mediaLumOrig = qtdLum > 0 ? Mathf.Max(0.05f, (float)(somaLumSrgb / qtdLum)) : 0.25f;
+
+                var novosVerts = new List<Vector3>(verts.Length);
+                var novosNorms = new List<Vector3>(verts.Length);
+                var novosUvs = new List<Vector2>(verts.Length);
+                var novasCores = new List<Color>(verts.Length);
+                var novosTris = new List<int>(tris.Length);
+                var mapa = new int[verts.Length];
+                for (int i = 0; i < mapa.Length; i++) mapa[i] = -1;
+
+                for (int i = 0; i < tris.Length; i += 3)
+                {
+                    int i0 = tris[i];
+                    int i1 = tris[i + 1];
+                    int i2 = tris[i + 2];
+
+                    Color media = (cores[i0] + cores[i1] + cores[i2]) * (1f / 3f);
+                    if (media.g > media.r * 1.15f && media.g > media.b * 1.15f)
+                        continue;
+
+                    novosTris.Add(ObterIndiceCompactado(i0, mapa, verts, norms, uvs, cores, temNorms, temUvs,
+                        minY, altura, mediaLumOrig, linear, novosVerts, novosNorms, novosUvs, novasCores));
+                    novosTris.Add(ObterIndiceCompactado(i1, mapa, verts, norms, uvs, cores, temNorms, temUvs,
+                        minY, altura, mediaLumOrig, linear, novosVerts, novosNorms, novosUvs, novasCores));
+                    novosTris.Add(ObterIndiceCompactado(i2, mapa, verts, norms, uvs, cores, temNorms, temUvs,
+                        minY, altura, mediaLumOrig, linear, novosVerts, novosNorms, novosUvs, novasCores));
                 }
 
                 var limpa = new Mesh { name = nomeModelo + "_Limpa" };
@@ -3301,23 +3933,56 @@ namespace Jogo.Ferramentas
 
         private static int ObterIndiceCompactado(int idx, int[] mapa, Vector3[] verts, Vector3[] norms,
             Vector2[] uvs, Color[] cores, bool temNorms, bool temUvs,
+            float minY, float altura, float mediaLumOrig, bool linear,
             List<Vector3> novosVerts, List<Vector3> novosNorms, List<Vector2> novosUvs, List<Color> novasCores)
         {
             if (mapa[idx] >= 0) return mapa[idx];
             int novo = novosVerts.Count;
             mapa[idx] = novo;
-            novosVerts.Add(verts[idx]);
-            novosNorms.Add(temNorms ? norms[idx] : Vector3.up);
+            Vector3 v = verts[idx];
+            Vector3 n = temNorms ? norms[idx] : Vector3.up;
+            novosVerts.Add(v);
+            novosNorms.Add(n);
             novosUvs.Add(temUvs ? uvs[idx] : Vector2.zero);
-            // A1: neutraliza o excesso de azul da EntradaCaverna para combinar com o morro e Rocha_Caverna.mat.
-            Color cOrig = cores[idx];
-            float lum = cOrig.r * 0.30f + cOrig.g * 0.59f + cOrig.b * 0.11f;
-            novasCores.Add(new Color(
-                Mathf.Lerp(cOrig.r, lum * 1.03f, 0.45f),
-                Mathf.Lerp(cOrig.g, lum * 1.01f, 0.45f),
-                Mathf.Lerp(cOrig.b, lum * 0.96f, 0.55f),
-                1f));
+
+            // A8-05: recolori a rocha da EntradaCaverna na família cinza-ardósia média (sem o preto/azul assado do Blender).
+            Color cOrigSrgb = linear ? cores[idx].gamma : cores[idx];
+            float lumOrig = 0.2126f * cOrigSrgb.r + 0.7152f * cOrigSrgb.g + 0.0722f * cOrigSrgb.b;
+            float variacaoOrig = Mathf.Clamp(lumOrig / mediaLumOrig, 0.90f, 1.10f);
+
+            float hNorm = Mathf.Clamp01((v.y - minY) / altura);
+            float tAltura = Mathf.Clamp01(hNorm * 0.70f + Mathf.Clamp01(n.y) * 0.30f);
+
+            Color ardosiaBase = new Color(0.42f, 0.48f, 0.49f, 1f);
+            Color ardosiaMeio = new Color(0.47f, 0.53f, 0.54f, 1f);
+            Color ardosiaTopo = new Color(0.55f, 0.61f, 0.62f, 1f);
+            Color corSrgb = tAltura < 0.5f
+                ? Color.Lerp(ardosiaBase, ardosiaMeio, tAltura * 2f)
+                : Color.Lerp(ardosiaMeio, ardosiaTopo, (tAltura - 0.5f) * 2f);
+
+            corSrgb = new Color(
+                Mathf.Clamp01(corSrgb.r * variacaoOrig),
+                Mathf.Clamp01(corSrgb.g * variacaoOrig),
+                Mathf.Clamp01(corSrgb.b * variacaoOrig),
+                1f);
+
+            // Musgo discreto no topo horizontal da entrada integrando com o morro.
+            if (n.y > 0.74f && hNorm > 0.68f)
+            {
+                float pesoMusgo = SuavizarFaixa(0.74f, 0.92f, n.y) * SuavizarFaixa(0.68f, 0.90f, hNorm) * 0.45f;
+                corSrgb = Color.Lerp(corSrgb, new Color(0.26f, 0.36f, 0.23f, 1f), pesoMusgo);
+            }
+
+            Color corFinal = linear ? corSrgb.linear : corSrgb;
+            corFinal.a = 1f;
+            novasCores.Add(corFinal);
             return novo;
+        }
+
+        private static float SuavizarFaixa(float min, float max, float x)
+        {
+            float t = Mathf.Clamp01((x - min) / Mathf.Max(1e-5f, max - min));
+            return t * t * (3f - 2f * t);
         }
 
         private static Mesh CriarMalhaAssadaNormalizada(string caminhoFbx, string nomeDestino, float tamanhoAlvo,
@@ -3429,7 +4094,7 @@ namespace Jogo.Ferramentas
                     }
                     verts[i] = p;
 
-                    float tAo = Mathf.Clamp01(1f - hNorm / 0.38f) * 0.42f;
+                    float tAo = Mathf.Clamp01(1f - hNorm / 0.35f) * 0.25f;
                     float tLuz = Mathf.Clamp01(hNorm * 0.68f + Mathf.Max(0f, norms[i].y) * 0.32f) * 0.52f;
 
                     Color c = Color.Lerp(corBase, corLuz, tLuz);
