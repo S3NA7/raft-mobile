@@ -363,15 +363,19 @@
 - **Janelas em paralelo:** 2 do Codex e 3 do Antigravity, com lista fechada de arquivos e contrato comum (`ferramentas/externas/pedidos/a8-contrato.txt`). O Claude cuida do tingidor por ilha, do importador, dos fotógrafos, da vitrine, do aquecimento dos shaders, da integração e das provas.
 - **Prova:** prints antes e depois das vistas citadas no pedido, `HudLayoutTestes` verde, 60 fps e GPU ≤ 11,5 ms no S24 FE.
 
-- [ ] **A8-01 — Tocha presa à mão** (Codex 1 no jogo, Claude nas fotos). **Causa provada:** o fotógrafo prendia a tocha na câmera e desligava os braços. A "mão branca" da foto era uma pedra de salitre do cenário. No jogo, o prefab da tocha não tinha o ponto de encaixe ("Pega") dos outros itens.
-- [ ] **A8-02 — Item na mão fora dos botões** (Codex 1): posição e campo de visão próprios; `HudLayoutTestes` projeta o item na tela em 3 proporções e exige 0 sobreposição.
-- [ ] **A8-03 — Savana de dentro** (Antigravity 2): reenquadrar, tirar o que tampa a vista, muralha cinza só em puzzle, árvores secas cinza-bege.
-- [ ] **A8-04 — Arbustos no tom da ilha** (Antigravity 2 na Savana e na Pirata; Antigravity 3 na Caverna) com o `TingidorBioma` (Claude): cor de vértice numa cópia da malha, no mesmo material da ilha.
-- [ ] **A8-05 — Pedras da Caverna** (Antigravity 3 + importador do Claude). **Causa provada:** a textura das pedras já é escura (sRGB 0,41–0,54) e o material multiplicava por 0,55 em espaço linear, o que dá ~0,22 (quase preto).
-- [ ] **A8-06 — Casco dos navios** (Antigravity 1): tábuas pintadas, faixa na linha d'água, friso e portinholas com canhões.
-- [ ] **A8-07 — Água** (Codex 2; a câmera da vista 11 é do Claude): tom submerso no braço, gradiente, feixes, poeira e bolhas no Médio e no Alto; emenda da vista 11.
-- [ ] **A8-08 — Vitrine dos pacotes acima da água** (Claude).
-- [ ] **A8-09 — Pequenos:** A7d completa (Codex 1 + catálogo do Claude), enquadramento do aviso do canhão no T2 (Claude), gotas na lente (Codex 2; espera nas fotos, Claude), travada de 108 ms na Savana (aquecimento de shaders, Claude).
+- [x] **A8-01 — Tocha presa à mão** (Codex 1 no jogo, Claude nas fotos). **Causa provada:** o fotógrafo prendia a tocha na câmera e desligava os braços. A "mão branca" da foto era uma pedra de salitre do cenário. No jogo, o prefab da tocha não tinha o ponto de encaixe ("Pega") dos outros itens.
+- [x] **A8-02 — Item na mão fora dos botões** (Codex 1): posição e campo de visão próprios; `HudLayoutTestes` projeta o item na tela em 3 proporções e exige 0 sobreposição.
+- [x] **A8-03 — Savana de dentro** (Antigravity 2): reenquadrar, tirar o que tampa a vista, muralha cinza só em puzzle, árvores secas cinza-bege.
+- [x] **A8-04 — Arbustos no tom da ilha** (Antigravity 2 na Savana e na Pirata; Antigravity 3 na Caverna) com o `TingidorBioma` (Claude): cor de vértice numa cópia da malha, no mesmo material da ilha.
+- [x] **A8-05 — Pedras da Caverna** (Antigravity 3 + importador do Claude). **Causa provada:** a textura das pedras já é escura (sRGB 0,41–0,54) e o material multiplicava por 0,55 em espaço linear, o que dá ~0,22 (quase preto).
+- [x] **A8-06 — Casco dos navios** (Antigravity 1): tábuas pintadas, faixa na linha d'água, friso e portinholas com canhões.
+- [x] **A8-07 — Água** (Codex 2; a câmera da vista 11 é do Claude): tom submerso no braço, gradiente, feixes, poeira e bolhas no Médio e no Alto; emenda da vista 11.
+- [x] **A8-08 — Vitrine dos pacotes acima da água** (Claude).
+- [x] **A8-09 — Pequenos:** A7d completa (Codex 1 + catálogo do Claude), enquadramento do aviso do canhão no T2 (Claude), gotas na lente (Codex 2; espera nas fotos, Claude), travada de 108 ms na Savana (aquecimento de shaders, Claude).
+
+- **Prova de 30/11/2026 (S24 FE, Alto, 2 min por cena):** 60,0 fps, GPU de 8,3 a 10,3 ms, 0 travadas acima de 100 ms e aquecimento 0 nas 6 cenas.
+- **Retorno do Arthur que fica para o próximo pedido** (não corrigido; `Capturas/para-analise/OBSERVACOES-DO-ARTHUR.md`): a tocha está pequena; a mão está feia (deformada, polegar para cima) e deve vir de um modelo 3D pronto; e os braços se deformam ao entrar na água, o que já acontecia antes do A8.
+- **Decisão em aberto:** travessa de madeira embaixo das juntas da jangada (emenda da `jogo-11`).
 
 ## 3. Portões do Arthur (aprovação e teste no celular)
 

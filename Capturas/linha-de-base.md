@@ -89,3 +89,18 @@ O `ferramentas\fotografar.ps1` monta o "antes | depois" em `Capturas\comparar\`.
 | Estresse (tempestade) | 60,0 | 10,7 ms | 5,7 ms | 194 / 194 | 216 mil | 88 MB | ≈56 fps | 0 |
 
 Antes (M0-04): Estresse GPU 8,5 ms / 171 chamadas; Vulcão 8,4 ms / 176; Navio T2 9,2 ms / 173; Caverna 385 chamadas (E10). A GPU subiu ~1–2 ms com a água nova (M1-12: transparência + refração em meia resolução no Alto) e as ilhas mais cheias (M1-01/M1-06), e continua ≤ 11,5 ms em todas.
+
+## Depois dos ajustes A8 (30/11/2026, S24 FE, perfil Alto, 2 min por cena)
+
+| Cena | fps médio (pior segundo) | GPU | CPU | Chamadas: média (pico) | Memória | Travadas > 100 ms | Aquecimento |
+|---|---|---|---|---|---|---|---|
+| Savana, a frio | 60,0 (59) | 8,3 ms | 7,1 ms | 135 (291) | 98 MB | 0 | 0 |
+| Caverna | 60,0 (59) | 9,6 ms | 8,2 ms | 181 (346) | 101 MB | 0 | 0 |
+| Pirata | 60,0 (59) | 10,3 ms | 8,1 ms | 178 (272) | 102 MB | 0 | 0 |
+| Vulcão | 60,0 (60) | 9,8 ms | 6,8 ms | 201 (297) | 102 MB | 0 | 0 |
+| Navio T2 | 60,0 (58) | 10,2 ms | 7,6 ms | 227 (308) | 98 MB | 0 | 0 |
+| Estresse | 60,0 (58,3) | 10,3 ms | 7,9 ms | 182 (196) | 94 MB | 0 | 0 |
+
+- As chamadas são alerta, não limite. O pior caso de GPU (10,3 ms) fica abaixo do portão de 11,0 ms por fase.
+- A Savana de desenvolvimento também deu 60,0 fps e 0 travadas (GPU 10,2 ms, com o Profiler ligado).
+- **Travada de 108 ms da Savana (29/11):** não apareceu nas 7 medições de hoje. O aquecimento prepara 27 variantes de 13 shaders no carregamento, em 0,5 a 0,7 s. **A causa continua sem prova:** o registro de shaders do APK de desenvolvimento ficou vazio, sem nem as 27 variantes aquecidas, então ele não serve de evidência.
