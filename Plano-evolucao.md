@@ -585,10 +585,11 @@ A lista completa, modelo por modelo, está em `Arte/Fontes/Pacotes/USO-DOS-MODEL
 
 | Fase | Pacote → modelos |
 |---|---|
-| **V1-02 Construção** | Medieval Hexagon: `fence_wood_straight(_gate)`, `fence_stone_straight(_gate)`, `ladder`, `building_scaffolding`, `building_well`, `building_watermill` (decoração); Halloween Bits: `bench`, `lantern_standing`, `lantern_hanging` (decoração livre); RPG Tools: `lantern` |
+| **V1-02 Construção** | RPG Tools: `hammer`, `saw` e Fantasy Weapons: `hammer_A..C` (martelo e serrote na mão, quando esses itens forem criados); Medieval Hexagon: `fence_wood_straight(_gate)`, `fence_stone_straight(_gate)`, `ladder`, `building_scaffolding`, `building_well`, `building_watermill` (decoração); Halloween Bits: `bench`, `lantern_standing`, `lantern_hanging` (decoração livre); RPG Tools: `lantern` |
 | **V1-03 Mochila e baús** | Dungeon: baús; RPG Tools: `blueprint`, `blueprint_stacked`, `bucket_metal`, `rope_bundle_A/B`, `nail`, `screw_A/B`, `wrench_A/B` (itens e ícones); RPG Tools: `anvil`, `grindstone`, `tongs` (estações) |
+| **V2-01 Campanha** | RPG Tools: `axe`, `pickaxe`; Fantasy Weapons: `axe_A..C`, `bow_B*`, `arrow_B` (ferramentas e armas novas de cada ato, quando esses itens forem criados); pedras, arbustos e árvores dos pacotes de natureza (ilhotas) |
 | **V2-02 Navegação** | RPG Tools: `compass_base`; Medieval Hexagon: `building_windmill` (cata-vento) |
-| **V2-04 Esqueletos** | Skeletons (todos); Fantasy Weapons: `halberd`, `shield_A..C`; Adventurers: `shield_*`, `axe_2handed`, `crossbow_2handed`, `arrow_crossbow`; Character Animations: CombatMelee, CombatRanged, Special, MovementAdvanced |
+| **V2-04 Esqueletos** | Skeletons (todos); Fantasy Weapons: `halberd`, `shield_A..C`, `sword_A..E`, `dagger_A/B`; Adventurers: `shield_*`, `axe_2handed`, `crossbow_2handed`, `arrow_crossbow`; Character Animations: CombatMelee, CombatRanged, Special, MovementAdvanced |
 | **V3-02 História** | RPG Tools: `journal_open`, `journal_closed`, `map_empty`; Halloween Bits: `grave_*`, `gravestone`, `gravemarker_*`, `plaque*`, `shrine*`, `crypt`, `coffin`; Adventurers (náufrago e resgate); Character Animations: Simulation |
 | **V3-03 Mar vivo** | Medieval Hexagon: `waterlily_*`, `waterplant_*`, `barrel`, `crate_*` (balsas); RPG Tools: `map_rolled` (garrafa com mensagem) |
 | **V5 Cooperativo** | Adventurers: os 6 personagens; Character Animations: Tools, Simulation, General, MovementBasic |

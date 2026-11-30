@@ -87,7 +87,7 @@ namespace Jogo.Qualidade
             bool tierOk = navio.Tier == tier;
             if (fotos)
             {
-                StartCoroutine(VigiarAnelDoCanhao(partida));
+                StartCoroutine(VigiarAnelDoCanhao(navio));
                 float chegando = Time.time;
                 while (navio != null && Vector3.Distance(navio.transform.position, partida.Jangada.transform.position) > 55f && Time.time - chegando < 25f) yield return null;
                 if (navio != null) FotografarNavio("1-chegada", partida, navio, 3f, 50f);
@@ -256,7 +256,7 @@ namespace Jogo.Qualidade
 
         private bool fotoAnel;
 
-        private IEnumerator VigiarAnelDoCanhao(Partida partida)
+        private IEnumerator VigiarAnelDoCanhao(NavioPirata navio)
         {
             float inicio = Time.time;
             while (!fotoAnel && Time.time - inicio < 90f)
@@ -265,15 +265,31 @@ namespace Jogo.Qualidade
                 if (anel != null && anel.isActiveAndEnabled)
                 {
                     yield return new WaitForSeconds(0.6f); // o preenchimento já começou a avançar
-                    if (anel == null || !anel.isActiveAndEnabled) continue;
-                    Vector3 centro = partida.Jangada.CentroMundo;
-                    Vector3 alvo = anel.transform.position;
-                    Vector3 lado = Vector3.Cross(Vector3.up, (alvo - centro).sqrMagnitude > 0.01f ? (alvo - centro).normalized : Vector3.forward);
-                    Fotografar("2-aviso-canhao", centro + Vector3.up * 7f - lado * 6f, alvo, 55f);
+                    if (anel == null || !anel.isActiveAndEnabled || navio == null) continue;
+                    FotografarAviso(anel.transform.position, navio);
                     fotoAnel = true;
                 }
                 yield return null;
             }
+        }
+
+        /// <summary>
+        /// A8-09: o anel de aviso E o navio no mesmo quadro. A câmera fica atrás do anel (do lado oposto ao
+        /// navio) e no alto, mira o meio do caminho entre os dois e abre o campo de visão até os dois caberem.
+        /// </summary>
+        private void FotografarAviso(Vector3 anel, NavioPirata navio)
+        {
+            Vector3 alvoNavio = navio.transform.position + Vector3.up * 5f;
+            Vector3 paraNavio = alvoNavio - anel;
+            paraNavio.y = 0f;
+            paraNavio = paraNavio.sqrMagnitude > 0.01f ? paraNavio.normalized : Vector3.forward;
+            Vector3 de = anel - paraNavio * 9f + Vector3.up * 5.5f;
+            Vector3 dirAnel = (anel - de).normalized, dirNavio = (alvoNavio - de).normalized;
+            float fov = Mathf.Clamp(Vector3.Angle(dirAnel, dirNavio) + 24f, 50f, 85f);
+            Fotografar("2-aviso-canhao", de, de + (dirAnel + dirNavio).normalized * 10f, fov);
+            if (cameraFoto == null) return;
+            Debug.Log($"[ProvaNavio] foto 2-aviso-canhao: anel na tela {cameraFoto.WorldToViewportPoint(anel):0.00}, " +
+                      $"navio na tela {cameraFoto.WorldToViewportPoint(alvoNavio):0.00} (dentro = 0 a 1), campo de visão {fov:0}°");
         }
 
         private void FotografarNavio(string nome, Partida partida, NavioPirata navio, float altura, float fov)
@@ -292,6 +308,9 @@ namespace Jogo.Qualidade
                     cameraFoto = objeto.AddComponent<Camera>();
                     if (Camera.main != null) cameraFoto.CopyFrom(Camera.main);
                     cameraFoto.enabled = false;
+                    // Enquadramento da mão (A8-02) e conta da projeção na proporção da foto.
+                    cameraFoto.aspect = 1560f / 720f;
+                    if (Camera.main != null) Camera.main.aspect = 1560f / 720f;
                     texturaFoto = new RenderTexture(1560, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
                 }
                 cameraFoto.fieldOfView = fov;

@@ -16,6 +16,9 @@ namespace Jogo.Ferramentas
     {
         private const int Largura = 1920;
         private const int Altura = 1080;
+        // A8-08: o Jogo/Toon azula tudo que fica abaixo do nível do mar (y = 0). As linhas de baixo da grade
+        // tinham y negativo e saíam como silhuetas azuis; a vitrine inteira fica bem acima das ondas.
+        private const float AlturaVitrine = 60f;
         private const int Colunas = 6;
         private const int Linhas = 3;
         private const int PorPagina = Colunas * Linhas;
@@ -85,7 +88,7 @@ namespace Jogo.Ferramentas
                 camera.farClipPlane = 100f;
                 camera.allowHDR = false;
                 camera.allowMSAA = false;
-                camera.transform.SetPositionAndRotation(new Vector3(0, 0, -30), Quaternion.identity);
+                camera.transform.SetPositionAndRotation(new Vector3(0, AlturaVitrine, -30), Quaternion.identity);
                 Material itens = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesKayKit.CaminhoMatItens);
                 Font fonte = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 for (int i = 0; i < modelos.Length; i++)
@@ -115,7 +118,7 @@ namespace Jogo.Ferramentas
                     instancia.transform.localScale *= escala;
                     instancia.transform.position -= limites.center * escala;
                     float x = (i % Colunas - (Colunas - 1) * .5f) * 3.15f;
-                    float y = ((Linhas - 1) * .5f - i / Colunas) * 3.35f + .3f;
+                    float y = AlturaVitrine + ((Linhas - 1) * .5f - i / Colunas) * 3.35f + .3f;
                     suporte.transform.position = new Vector3(x, y, 0);
                     var rotulo = new GameObject("Nome do modelo").AddComponent<TextMesh>();
                     rotulo.text = QuebrarNome(instancia.name);

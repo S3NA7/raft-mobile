@@ -58,6 +58,7 @@ namespace Jogo.Qualidade
             public bool comInterface;
             public Painel painel;
             public ModoFotoHUD modoHud;
+            public string ferramenta; // item na mão (vazio = gancho)
         }
 
         // A ordem e os nomes seguem a seção 4.10 do plano (01 a 06) e o P0-02 do polimento (07 a 09).
@@ -78,6 +79,8 @@ namespace Jogo.Qualidade
             new Vista { arquivo = "12-hud-cheia-perigo", hora = 0.42f, comInterface = true, modoHud = ModoFotoHUD.Perigo },
             new Vista { arquivo = "13-hud-cheia-combate", hora = 0.42f, comInterface = true, modoHud = ModoFotoHUD.Combate },
             new Vista { arquivo = "14-diario-aberto", hora = 0.42f, comInterface = true, painel = Painel.Diario },
+            // A8-01: a tocha presa à mão, fora dos botões, com a luz dela no convés à noite.
+            new Vista { arquivo = "15-tocha-na-mao-noite", hora = 0.02f, comInterface = true, ferramenta = "tocha" },
         };
 
         public static int QuantidadeVistas => Vistas.Length;
@@ -87,6 +90,12 @@ namespace Jogo.Qualidade
         {
             ("tabua", 14), ("plastico", 9), ("folha", 7), ("corda", 3), ("copo", 1),
         };
+
+        // Depois de uma vista submersa a câmera "sai da água" e as gotas na lente aparecem na foto seguinte
+        // (A8-09: era o que sujava a 07). O fotógrafo espera as gotas sumirem, como o jogador veria.
+        private const float EsperaDasGotas = 4f;
+        private static bool Submersa(string vista) => vista == "04-mergulho" || vista == "10-linha-dagua-nadando"
+            || vista == "11-embaixo-jangada-perto";
 
         // Camada só da interface durante as fotos (a camada 5 do Unity se chama "UI").
         private const int CamadaInterface = 5;
@@ -133,6 +142,10 @@ namespace Jogo.Qualidade
             MostrarMao(mao, false);
 
             foreach ((string id, int quantidade) in ItensDaFoto) partida.Inventario.Adicionar(id, quantidade);
+            FerramentasJogador ferramentas = FindAnyObjectByType<FerramentasJogador>();
+            // O enquadramento da mão (A8-02) depende da proporção: a da foto, não a da janela do editor.
+            camera.aspect = (float)Largura / Altura;
+            bool saiuDaAgua = false;
 
             // A tempestade da vista 05 entra sem transição e sem relâmpago (prints sempre iguais).
             Tempestade tempestade = FindAnyObjectByType<Tempestade>();
@@ -163,14 +176,27 @@ namespace Jogo.Qualidade
                 AbrirPainel(hud, vista.painel);
                 AplicarModoHud(hud, vista.modoHud);
                 hud.ConcluirTransicoes(); // painéis deslizam (P6-07): no print, já abertos por inteiro
+                if (ferramentas != null && !string.IsNullOrEmpty(vista.ferramenta))
+                {
+                    // Só entra na mochila na vista que usa (a foto da mochila continua igual).
+                    if (!partida.Inventario.Tem(vista.ferramenta)) partida.Inventario.Adicionar(vista.ferramenta, 1);
+                    ferramentas.Selecionar(vista.ferramenta);
+                }
 
                 if (vista.arquivo == "10-linha-dagua-nadando" && controle != null)
                 {
                     yield return FotografarNado(camera, controle, jangada, ilha, textura,
                         Path.Combine(pasta, vista.arquivo + ".png"), posicaoCabecaParaNado);
                     salvas++;
+                    saiuDaAgua = true;
                     continue;
                 }
+                if (saiuDaAgua && !Submersa(vista.arquivo))
+                {
+                    PosicionarCamera(camera, vista.arquivo, jangada, ilha);
+                    yield return new WaitForSeconds(EsperaDasGotas);
+                }
+                saiuDaAgua = Submersa(vista.arquivo);
 
                 // Alguns quadros para o ciclo do dia aplicar a luz, a chuva começar a cair, o fantasma
                 // seguir a mira e a interface se ajustar ao tamanho da foto.
@@ -189,7 +215,7 @@ namespace Jogo.Qualidade
                     yield return new WaitForSeconds(1f);
                     PosicionarCamera(camera, vista.arquivo, jangada, ilha);
                 }
-                if (vista.chuva) yield return new WaitForSeconds(1f);
+                if (vista.chuva || !string.IsNullOrEmpty(vista.ferramenta)) yield return new WaitForSeconds(1.2f);
                 PosicionarCamera(camera, vista.arquivo, jangada, ilha);
 
                 Light sol = RenderSettings.sun;
@@ -199,6 +225,13 @@ namespace Jogo.Qualidade
                               $"ambiente {RenderSettings.ambientSkyColor} água {Shader.GetGlobalColor("_AguaRasa")} / {Shader.GetGlobalColor("_AguaFunda")} " +
                               $"horizonte {Shader.GetGlobalColor("_HorizonteCor")}");
                 Renderizar(camera, textura);
+                if (!string.IsNullOrEmpty(vista.ferramenta) && ferramentas != null)
+                {
+                    Transform naMao = ferramentas.PontoDaFerramenta(vista.ferramenta);
+                    Debug.Log($"[FotografoVistas] {vista.arquivo}: {vista.ferramenta} na mão={(ferramentas.Selecionada == vista.ferramenta)}, " +
+                              $"visível={(naMao != null && naMao.gameObject.activeInHierarchy)}, " +
+                              $"ponto da mão na tela={(naMao != null ? camera.WorldToViewportPoint(naMao.position).ToString("0.00") : "?")}");
+                }
                 Texture2D foto = Ler(textura);
                 if (vista.comInterface) SobreporInterface(foto);
                 File.WriteAllBytes(Path.Combine(pasta, vista.arquivo + ".png"), foto.EncodeToPNG());
@@ -208,6 +241,8 @@ namespace Jogo.Qualidade
             }
             finally
             {
+                if (ferramentas != null) ferramentas.Selecionar("gancho");
+                camera.ResetAspect();
                 AbrirPainel(hud, Painel.Nenhum);
                 hud.FotoLimpar();
                 DesfazerInterface();
@@ -273,16 +308,22 @@ namespace Jogo.Qualidade
                 }
                 case "11-embaixo-jangada-perto":
                 {
-                    // Dentro da projeção da jangada, dois metros abaixo do piso e mirando os flutuadores.
+                    // A8-07: 1,75 m abaixo do piso, uns 2,3 m para dentro da borda da frente e inclinada 35° para
+                    // cima. Nesse ângulo a borda (clara, contra a superfície) cai no meio do quadro, com os
+                    // flutuadores em cima. Antes a câmera olhava quase só a parede de tábuas.
+                    const float profundidadeVista = 1.75f, inclinacaoVista = 35f;
                     Rect limitesBaixo = jangada.Limites;
-                    float recuo = Mathf.Min(0.9f, limitesBaixo.height * 0.3f);
-                    Vector3 pontoBaixo = jangada.transform.TransformPoint(new Vector3(
-                        limitesBaixo.center.x, 0f, limitesBaixo.yMax - recuo));
+                    float recuo = Mathf.Min(profundidadeVista / Mathf.Tan(inclinacaoVista * Mathf.Deg2Rad), limitesBaixo.height * 0.45f);
+                    // No MEIO de uma célula: com número par de colunas, o centro da jangada cai na junta entre
+                    // duas variantes de fundação (A a D, tábuas diferentes de propósito) e virava uma emenda no quadro.
+                    var localBaixo = new Vector3(limitesBaixo.center.x + 0.01f, 0f, limitesBaixo.yMax - recuo);
+                    localBaixo.x = jangada.PosicaoLocal(jangada.CelulaDaPosicaoLocal(localBaixo)).x;
+                    Vector3 pontoBaixo = jangada.transform.TransformPoint(localBaixo);
                     float ondaBaixo = Ondas.Instancia != null ? Ondas.Instancia.AlturaEm(pontoBaixo) : 0f;
                     posicao = pontoBaixo;
-                    posicao.y = Mathf.Min(pontoBaixo.y, ondaBaixo) - 2f;
-                    alvo = pontoBaixo - frente * Mathf.Min(1.3f, limitesBaixo.height * 0.35f);
-                    alvo.y = pontoBaixo.y - 0.35f;
+                    posicao.y = Mathf.Min(pontoBaixo.y, ondaBaixo) - profundidadeVista;
+                    alvo = posicao + frente * Mathf.Cos(inclinacaoVista * Mathf.Deg2Rad)
+                        + Vector3.up * Mathf.Sin(inclinacaoVista * Mathf.Deg2Rad);
                     break;
                 }
                 case "06-jangada-de-fora":
@@ -294,6 +335,7 @@ namespace Jogo.Qualidade
                 case "12-hud-cheia-perigo":
                 case "13-hud-cheia-combate":
                 case "14-diario-aberto":
+                case "15-tocha-na-mao-noite":
                     // Em pé no convés, olhando o mar pela diagonal (como o jogador vê).
                     Vector3 diagonal = Quaternion.Euler(0f, -25f, 0f) * frente;
                     posicao = centro + diagonal * 2f + Vector3.up * 1.6f;

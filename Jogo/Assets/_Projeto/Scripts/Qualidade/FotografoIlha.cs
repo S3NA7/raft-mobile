@@ -35,7 +35,11 @@ namespace Jogo.Qualidade
             }
             JogadorControle controle = FindAnyObjectByType<JogadorControle>();
             if (controle != null) controle.enabled = false;
-            foreach (Renderer desenho in camera.GetComponentsInChildren<Renderer>()) desenho.enabled = false;
+            // A mão some das fotos da ilha e volta só na foto 21 (tocha na mão).
+            Renderer[] mao = camera.GetComponentsInChildren<Renderer>();
+            foreach (Renderer desenho in mao) desenho.enabled = false;
+            // O enquadramento da mão (A8-02) depende da proporção: a da foto, não a da janela do editor.
+            camera.aspect = (float)Largura / Altura;
             foreach (Transform filho in jangada.transform)
                 if (filho.name.StartsWith("Andar provisório")) filho.gameObject.SetActive(false);
             Tempestade tempestade = FindAnyObjectByType<Tempestade>();
@@ -129,21 +133,21 @@ namespace Jogo.Qualidade
                 // a única luz de verdade da Caverna), para conferir chama, halo e alcance da luz.
                 if (string.Equals(biomaAlvo, "caverna", StringComparison.OrdinalIgnoreCase))
                 {
-                    GameObject modeloTocha = Resources.Load<GameObject>("Modelos/Tochas/TochaEquipada");
-                    GameObject tocha = modeloTocha != null ? Instantiate(modeloTocha, camera.transform, false) : null;
-                    LuzTocha luz = null;
-                    if (tocha != null)
-                    {
-                        tocha.transform.localPosition = new Vector3(0.32f, -0.36f, 0.62f);
-                        tocha.transform.localRotation = Quaternion.Euler(-12f, -8f, 6f);
-                        if (tocha.GetComponentInChildren<LuzTocha>() == null) luz = camera.gameObject.AddComponent<LuzTocha>();
-                    }
-                    for (int q = 0; q < 12; q++) yield return null; // partículas da chama nascendo
+                    // A8-01: a tocha vai para a MÃO do jogador, pelo mesmo caminho do jogo (inventário + seleção).
+                    // Antes ela era presa direto na câmera, com os braços desligados, e aparecia solta no ar.
+                    FerramentasJogador ferramentas = FindAnyObjectByType<FerramentasJogador>();
+                    partida.Inventario.Adicionar("tocha", 1);
+                    if (ferramentas != null) ferramentas.Selecionar("tocha");
+                    foreach (Renderer desenho in mao) if (desenho != null) desenho.enabled = true;
+                    yield return new WaitForSeconds(1.2f); // troca de ferramenta concluída e chama já acesa
                     Fotografar(camera, textura, leitura, Path.Combine(pasta, "21_caverna_tocha_na_mao.png"));
                     fotos++;
-                    if (luz != null) Destroy(luz);
-                    if (tocha != null) Destroy(tocha);
-                    if (modeloTocha == null) Debug.LogWarning("[FotografoIlha] sem Resources/Modelos/Tochas/TochaEquipada: rode MontarTochas.Montar");
+                    Transform naMao = ferramentas != null ? ferramentas.PontoDaFerramenta("tocha") : null;
+                    Debug.Log($"[FotografoIlha] 21: tocha selecionada={(ferramentas != null && ferramentas.Selecionada == "tocha")}, " +
+                              $"visível={(naMao != null && naMao.gameObject.activeInHierarchy)}, " +
+                              $"ponto da mão na tela={(naMao != null ? camera.WorldToViewportPoint(naMao.position).ToString("0.00") : "?")}");
+                    if (ferramentas != null) ferramentas.Selecionar("gancho");
+                    foreach (Renderer desenho in mao) if (desenho != null) desenho.enabled = false;
                 }
             }
             finally

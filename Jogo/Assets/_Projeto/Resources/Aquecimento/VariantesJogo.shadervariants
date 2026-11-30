@@ -1,0 +1,103 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!200 &20000000
+ShaderVariantCollection:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: VariantesJogo
+  m_Shaders:
+  - first: {fileID: 4800000, guid: 0406db5a14f94604a8c57ccfbc9f3b46, type: 3}
+    second:
+      variants:
+      - keywords: FOG_LINEAR _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+  - first: {fileID: 4800000, guid: 921daa0d9d054cf4abfc7e21e8bd30ff, type: 3}
+    second:
+      variants:
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: 
+        passType: 14
+  - first: {fileID: 4800000, guid: 0235c55770c3edf4e9b6e5b1ca933698, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 0
+  - first: {fileID: 4800000, guid: 052f00f2d61085242b9e6a7581e279e6, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 8
+      - keywords: INSTANCING_ON
+        passType: 8
+      - keywords: _ONDULAR
+        passType: 8
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: FOG_LINEAR INSTANCING_ON _MAIN_LIGHT_SHADOWS_CASCADE _SHADOWS_SOFT
+        passType: 13
+      - keywords: FOG_LINEAR _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: FOG_LINEAR _MAIN_LIGHT_SHADOWS _NORMALMAP
+        passType: 13
+      - keywords: FOG_LINEAR _MAIN_LIGHT_SHADOWS _ONDULAR
+        passType: 13
+      - keywords: FOG_LINEAR _MAIN_LIGHT_SHADOWS_CASCADE _NORMALMAP _SHADOWS_SOFT
+        passType: 13
+      - keywords: FOG_LINEAR _MAIN_LIGHT_SHADOWS_CASCADE _SHADOWS_SOFT
+        passType: 13
+      - keywords: FOG_LINEAR _NORMALMAP
+        passType: 13
+      - keywords: FOG_LINEAR _ONDULAR
+        passType: 13
+  - first: {fileID: 4800000, guid: f1f13ed9a3012e0429c1aa7f4ddadc5c, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13
+  - first: {fileID: 4800000, guid: fe393ace9b354375a9cb14cdbbc28be4, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 0
+      - keywords: OUTLINE_ON UNDERLAY_ON
+        passType: 0
+      - keywords: UNITY_UI_CLIP_RECT
+        passType: 0
+  - first: {fileID: 4800000, guid: 9b1ede2e29d6c4743b977b95793fdf78, type: 3}
+    second:
+      variants:
+      - keywords: FOG_LINEAR
+        passType: 13
+  - first: {fileID: 4800000, guid: ec03527f6a50de548ba69b5f58494a35, type: 3}
+    second:
+      variants:
+      - keywords: FOG_LINEAR
+        passType: 13
+  - first: {fileID: 4800000, guid: 0482ed0c856c083489b73bccb61bbffd, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13
+  - first: {fileID: 4800000, guid: 3228a27586d278f43989ef914a359856, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13
+  - first: {fileID: 4800000, guid: 0d8eeb27a646b284e98fa59d01455321, type: 3}
+    second:
+      variants:
+      - keywords: FOG_LINEAR
+        passType: 13
+  - first: {fileID: 4800000, guid: 901c8eaaba5c80b429ad065b1b39b728, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13
+  - first: {fileID: 4800000, guid: 4cc65af1eb9062c4e8b98021f6ed40d5, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13
