@@ -21,6 +21,8 @@ MonoBehaviour:
   pilhaMaxima: 99
   equipavel: 0
   sempreDisponivel: 0
+  itemChave: 0
+  usosAteQuebrar: 0
   ordemBarra: 0
   acaoPrincipal: 0
   efeitos: []

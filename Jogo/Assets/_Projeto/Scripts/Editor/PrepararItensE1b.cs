@@ -14,7 +14,28 @@ namespace Jogo.Ferramentas
         private const string Raiz = "Assets/_Projeto/Resources/";
         private const string PrefabAncora = Raiz + "Modelos/Estacoes/ancora.prefab";
         public int callbackOrder => -100;
-        public void OnPreprocessBuild(BuildReport relatorio) => Preparar();
+        public void OnPreprocessBuild(BuildReport relatorio)
+        {
+            Preparar();
+            string vazio = ItemComEfeitoVazio();
+            if (vazio != null)
+                throw new BuildFailedException($"[E1b] O item '{vazio}' ficou com um efeito vazio: no celular, ele não faria nada.");
+        }
+
+        /// <summary>
+        /// Id do primeiro item cujo asset tem um efeito vazio (null = todos certos). Em 30/11/2026, o alforje foi para os
+        /// APKs sem o efeito que aumenta a mochila. No editor funcionava, porque o item ainda vinha do código.
+        /// </summary>
+        public static string ItemComEfeitoVazio()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:ItemDefinicao", new[] { Raiz + "Itens" }))
+            {
+                var item = AssetDatabase.LoadAssetAtPath<ItemDefinicao>(AssetDatabase.GUIDToAssetPath(guid));
+                if (item == null || item.efeitos == null) continue;
+                foreach (var efeito in item.efeitos) if (efeito == null) return item.id;
+            }
+            return null;
+        }
 
         [MenuItem("Jogo/Preparar itens e âncora (E1b)", priority = 48)]
         public static void Preparar()
@@ -46,9 +67,9 @@ namespace Jogo.Ferramentas
         }
         private static void Migrar(ItemDefinicao item)
         {
-            bool antigo = item.versaoDados < 2;
             MigracaoItemV2.Aplicar(item);
-            if (antigo && item.efeitos != null)
+            // Também nos itens que já nascem no formato novo: um efeito fora do arquivo vira vazio ao salvar.
+            if (item.efeitos != null)
                 foreach (var efeito in item.efeitos)
                 {
                     if (efeito == null || AssetDatabase.Contains(efeito)) continue;
