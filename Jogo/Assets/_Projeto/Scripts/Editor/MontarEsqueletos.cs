@@ -35,7 +35,13 @@ namespace Jogo.Ferramentas
         public const string CaminhoChefe = PastaPrefabs + "/Chefe.prefab";
 
         public const float EscalaChefe = 1.25f;
-        public const int LimiteTriangulos = 4000;
+        /// <summary>
+        /// Orçamento da V2-04 no Plano-evolucao: cerca de 30 mil triângulos animados na invasão inteira (4 esqueletos e
+        /// o chefe), com até 10% de folga. Nenhuma parte do personagem é cortada para caber.
+        /// </summary>
+        public const int LimiteInvasao = 33000;
+        /// <summary>Aviso por personagem no log (só para achar exageros; quem decide é o total).</summary>
+        public const int LimiteTriangulos = 8000;
 
         public const string ParametroVelocidade = "velocidade";
         public const string ParametroAtacar = "atacar";
@@ -164,7 +170,7 @@ namespace Jogo.Ferramentas
                 "Skeleton_Warrior",
                 EscalaChefe,
                 PacoteKayKit.FantasyWeapons,
-                "halberd",
+                "sword_D",
                 (PacoteKayKit.Skeletons, "Skeleton_Shield_Large_A"),
                 (PacoteKayKit.Skeletons, "Skeleton_Shield_Small_A"),
                 (PacoteKayKit.MedievalHexagon, "flag")),
@@ -853,8 +859,8 @@ namespace Jogo.Ferramentas
                     }
                 }
 
-                // Poda acessórios opcionais somente se o total passar do limite de triângulos.
-                var removidos = PodarAcessoriosSeNecessario(modelo, arma, detalheInstancia, LimiteTriangulos);
+                // Sem cortes: capa, capuz, capacete, olhos e mandíbula fazem parte do visual do personagem.
+                var removidos = new List<string>();
 
                 // Garante Animator no nó do FBX para que os caminhos dos ossos batam com o Avatar.
                 if (!modelo.TryGetComponent(out Animator animador))
@@ -997,48 +1003,6 @@ namespace Jogo.Ferramentas
             }
         }
 
-        private static List<string> PodarAcessoriosSeNecessario(
-            GameObject modelo,
-            GameObject arma,
-            GameObject detalhe,
-            int limite)
-        {
-            var removidos = new List<string>();
-            int total = ContarTriangulosAtivos(modelo);
-            if (total <= limite) return removidos;
-
-            var candidatos = new List<(Renderer renderer, int prioridade, int triangulos)>();
-            foreach (Renderer r in modelo.GetComponentsInChildren<Renderer>(true))
-            {
-                if (arma != null && r.transform.IsChildOf(arma.transform)) continue;
-                if (detalhe != null && r.transform.IsChildOf(detalhe.transform)) continue;
-                if (!EhAcessorioRemovivel(r.name, out int prioridade)) continue;
-                int tris = ContarTriangulosRenderer(r);
-                if (tris <= 0) continue;
-                candidatos.Add((r, prioridade, tris));
-            }
-
-            // Remove primeiro acessórios secundários (menor prioridade numérica) e, em empate, os mais pesados.
-            candidatos.Sort((a, b) =>
-            {
-                int cmp = a.prioridade.CompareTo(b.prioridade);
-                return cmp != 0 ? cmp : b.triangulos.CompareTo(a.triangulos);
-            });
-
-            for (int i = 0; i < candidatos.Count && total > limite; i++)
-            {
-                Renderer r = candidatos[i].renderer;
-                if (r == null) continue;
-                string nome = r.name;
-                int tris = candidatos[i].triangulos;
-                RemoverRendererComSeguranca(r);
-                total -= tris;
-                removidos.Add(nome);
-            }
-
-            return removidos;
-        }
-
         private static int ContarTriangulosCorpoSemAcessorios(GameObject modelo, GameObject arma, GameObject detalhe)
         {
             int total = 0;
@@ -1070,19 +1034,6 @@ namespace Jogo.Ferramentas
             }
             prioridade = int.MaxValue;
             return false;
-        }
-
-        private static void RemoverRendererComSeguranca(Renderer r)
-        {
-            GameObject go = r.gameObject;
-            if (go.transform.childCount == 0)
-            {
-                Object.DestroyImmediate(go);
-                return;
-            }
-            Object.DestroyImmediate(r);
-            if (go.TryGetComponent(out MeshFilter filtro))
-                Object.DestroyImmediate(filtro);
         }
 
         private static void ConfigurarCapsuleCollider(GameObject raiz, Bounds limites, float escala)

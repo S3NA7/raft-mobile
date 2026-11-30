@@ -15,9 +15,11 @@ MonoBehaviour:
   resultado: tocha
   quantidade: 1
   ingredientes:
-  - id: madeira_seca
+  - id: tabua
     quantidade: 2
-  - id: fibra
+  - id: corda
+    quantidade: 1
+  - id: folha
     quantidade: 2
   ordem: 12
-  precisaBlueprint: 1
+  precisaBlueprint: 0

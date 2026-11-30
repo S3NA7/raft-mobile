@@ -31,6 +31,7 @@ namespace Jogo.Testes
         [TearDown]
         public void Desmontar()
         {
+            Jogo.Core.PausaJogo.EncerrarPartida(); // abrir as configurações pausa o jogo
             if (objeto != null) Object.DestroyImmediate(objeto);
             foreach (EventSystem sistema in Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (sistema.name == "EventSystem") Object.DestroyImmediate(sistema.gameObject);

@@ -206,8 +206,9 @@ namespace Jogo.Testes
         }
 
         [Test]
-        public void CadaPrefabTemNoMaximoQuatroMilTriangulos()
+        public void InvasaoInteiraCabeNoOrcamentoDoPlano()
         {
+            int maisPesado = 0, chefe = 0;
             for (int i = 0; i < MontarEsqueletos.CaminhosPrefabs.Length; i++)
             {
                 GameObject prefab = CarregarPrefabOuFalhar(MontarEsqueletos.CaminhosPrefabs[i]);
@@ -216,6 +217,27 @@ namespace Jogo.Testes
                 Assert.Greater(triangulos, 0, $"{prefab.name} não tem triângulos ativos.");
                 Assert.LessOrEqual(triangulos, MontarEsqueletos.LimiteTriangulos,
                     $"{prefab.name} tem {triangulos} triângulos (acima do limite de {MontarEsqueletos.LimiteTriangulos}).");
+                if (MontarEsqueletos.CaminhosPrefabs[i] == MontarEsqueletos.CaminhoChefe) chefe = triangulos;
+                else maisPesado = Mathf.Max(maisPesado, triangulos);
+            }
+            int invasao = 4 * maisPesado + chefe; // pior caso: 4 do esqueleto mais pesado e o chefe
+            TestContext.WriteLine($"invasão: 4 × {maisPesado} + chefe {chefe} = {invasao} (plano: ~30 mil; limite {MontarEsqueletos.LimiteInvasao})");
+            Assert.LessOrEqual(invasao, MontarEsqueletos.LimiteInvasao);
+        }
+
+        [Test]
+        public void TodoEsqueletoTemOlhosEMandibula()
+        {
+            for (int i = 0; i < MontarEsqueletos.CaminhosPrefabs.Length; i++)
+            {
+                GameObject prefab = CarregarPrefabOuFalhar(MontarEsqueletos.CaminhosPrefabs[i]);
+                foreach (string parte in new[] { "Eyes", "Jaw" })
+                {
+                    bool achou = false;
+                    foreach (Renderer desenho in prefab.GetComponentsInChildren<Renderer>(false))
+                        achou |= desenho.enabled && desenho.name.EndsWith(parte, System.StringComparison.OrdinalIgnoreCase);
+                    Assert.IsTrue(achou, prefab.name + " está sem " + parte);
+                }
             }
         }
 

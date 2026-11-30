@@ -26,7 +26,7 @@ namespace Jogo.UI
             float t = tamanho, extra = tamanho - 1f;
             escala = t;
             direita = nome != "Joystick";
-            var principal = new Vector2(-(52f + 98f * t), 82f + 98f * t);
+            var principal = new Vector2(-(52f - 40f * Mathf.Max(0f, extra) + 98f * t), 82f + 98f * t);
             var usar = new Vector2(-340f - 87f * extra, 125f - 40f * extra);
             switch (nome)
             {
@@ -106,6 +106,12 @@ namespace Jogo.UI
 
         public void Aplicar()
         {
+            // Destruído sem o OnDestroy (objeto que nunca ficou ativo, testes no editor): para de ouvir em vez de quebrar.
+            if (this == null)
+            {
+                Configuracoes.Mudou -= Aplicar;
+                return;
+            }
             Procurar();
             float tamanho = Configuracoes.TamanhoBotoes;
             float opacidade = Configuracoes.OpacidadeBotoes;

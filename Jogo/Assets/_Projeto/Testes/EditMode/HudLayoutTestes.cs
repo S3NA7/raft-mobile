@@ -164,7 +164,7 @@ namespace Jogo.Testes
             if (aRedondo && bRedondo)
             {
                 Vector2 d = Vector2.Scale(a.center - b.center, new Vector2(proporcao, 1f)); // em alturas de tela
-                return d.magnitude < (a.height + b.height) * .5f;
+                return d.magnitude < (a.height + b.height) * .5f + 4f / 1080f; // pelo menos 4 px de respiro
             }
             return a.Overlaps(b);
         }

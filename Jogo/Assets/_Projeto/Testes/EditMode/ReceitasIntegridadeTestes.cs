@@ -34,6 +34,23 @@ namespace Jogo.Testes
         private BiomaDefinicao BiomaDoRecurso(string id) => biomas.Find(b => Array.IndexOf(b.recursos, id) >= 0);
 
         /// <summary>
+        /// Dá para conseguir sem pisar em ilha nenhuma? Vale o que não é recurso de ilha ou o que tem receita livre em que
+        /// todos os ingredientes também vêm do mar (a corda existe na Ilha Pirata, mas é feita de folhas).
+        /// </summary>
+        private bool VemDoMar(string id, int profundidade = 0)
+        {
+            Assert.Less(profundidade, 8, "receitas em círculo: " + id);
+            ReceitaDefinicao receita = BancoItens.ReceitaDe(id);
+            if (receita != null && !receita.precisaBlueprint)
+            {
+                bool todos = true;
+                foreach (Ingrediente ingrediente in receita.ingredientes) todos &= VemDoMar(ingrediente.id, profundidade + 1);
+                if (todos) return true;
+            }
+            return receita == null && BiomaDoRecurso(id) == null;
+        }
+
+        /// <summary>
         /// O primeiro bioma (por nível) cuja cena ensina a receita. Devolve "navio" quando ela vem de um navio pirata.
         /// Lê o texto das cenas e dos assets porque as recompensas ficam nos componentes da cena.
         /// </summary>
@@ -102,7 +119,9 @@ namespace Jogo.Testes
             Assert.IsNotNull(receita);
             Assert.IsFalse(receita.precisaBlueprint, "ela não pode depender de um puzzle: a Caverna precisa dela");
             foreach (Ingrediente ingrediente in receita.ingredientes)
-                Assert.IsNull(BiomaDoRecurso(ingrediente.id), $"'{ingrediente.id}' só existe numa ilha; a tocha precisa poder ser feita no mar");
+                Assert.IsTrue(VemDoMar(ingrediente.id), $"'{ingrediente.id}' só existe numa ilha; a tocha precisa poder ser feita no mar");
+            Assert.IsFalse(VemDoMar("madeira_seca"), "a conta precisa reconhecer o que é só de ilha");
+            Assert.IsFalse(VemDoMar("fibra"), "a conta precisa reconhecer o que é só de ilha");
         }
 
         // ---------- Itens-chave dos 4 biomas ----------

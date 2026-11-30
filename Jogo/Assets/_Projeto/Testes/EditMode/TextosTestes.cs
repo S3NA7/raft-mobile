@@ -70,11 +70,40 @@ namespace Jogo.Testes
                 foreach (Match chamada in chamadas.Matches(File.ReadAllText(caminho)))
                 {
                     string chave = chamada.Groups[1].Value;
+                    if (chave.EndsWith(".", StringComparison.Ordinal))
+                    {
+                        // Chave montada (ex.: "peca." + tipo): cada uma é conferida em ChavesMontadasExistemTodas.
+                        CollectionAssert.Contains(PrefixosConferidos, chave, $"prefixo novo em {caminho}: acrescente-o no teste das chaves montadas");
+                        encontradas++;
+                        continue;
+                    }
                     Assert.IsTrue(chaves.Contains(chave), $"Falta '{chave}' usada em {caminho}.");
                     encontradas++;
                 }
             }
             Assert.Greater(encontradas, 0, "A busca não encontrou nenhuma chamada de localização.");
+        }
+
+        private static readonly string[] PrefixosConferidos = { "peca.", "construcao.motivo.", "cor.", "hud.", "descricao." };
+
+        [Test]
+        public void ChavesMontadasExistemTodas()
+        {
+            var chaves = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Textos.Entrada entrada in LerTabela().textos) chaves.Add(entrada.chave);
+            var esperadas = new List<string>();
+            foreach (Jogo.Construcao.PecaDefinicao peca in Jogo.Construcao.BancoPecas.CriarPadroes()) esperadas.Add("peca." + peca.tipo);
+            foreach (System.Reflection.FieldInfo campo in typeof(TiposPeca).GetFields())
+                if (campo.IsLiteral) esperadas.Add("peca." + (string)campo.GetRawConstantValue());
+            foreach (MotivoConstrucao motivo in Enum.GetValues(typeof(MotivoConstrucao)))
+                esperadas.Add("construcao.motivo." + motivo.ToString().ToLowerInvariant());
+            esperadas.Add("construcao.motivo.material");
+            for (int i = 0; i < Jogo.Construcao.PaletaPintura.Quantidade; i++) esperadas.Add("cor." + i);
+            esperadas.Add("hud." + BausDaJangada.Pequeno);
+            esperadas.Add("hud." + BausDaJangada.Grande);
+            foreach (ItemDefinicao item in Resources.LoadAll<ItemDefinicao>("Itens")) esperadas.Add("descricao." + item.id);
+            foreach (ItemDefinicao item in BancoItens.CriarItensPadrao()) esperadas.Add("descricao." + item.id);
+            foreach (string chave in esperadas) Assert.IsTrue(chaves.Contains(chave), "falta '" + chave + "' na tabela");
         }
 
         [Test]

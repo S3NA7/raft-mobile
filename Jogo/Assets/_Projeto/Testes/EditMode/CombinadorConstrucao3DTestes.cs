@@ -405,8 +405,11 @@ namespace Jogo.Testes
             Assert.AreEqual(100f, porta.AnguloAtual, 1e-3f);
             Assert.IsFalse(porta.enabled);
 
-            Object.DestroyImmediate(folha);
+            // No modo de teste o Unity não chama o OnDestroy sozinho.
+            typeof(PortaConstruida).GetMethod("OnDestroy", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(porta, null);
             Assert.IsFalse(RegistroInteracao.Tentar(colisor, out _));
+            Object.DestroyImmediate(folha);
         }
 
         private static PecaConstruida Peca(int id, string tipo, int x, int andar, int z,

@@ -170,8 +170,7 @@ namespace Jogo.Itens
                 NovaReceita(BausDaJangada.Pequeno, 1, 13, new Ingrediente("tabua", 6), new Ingrediente("corda", 2)),
                 NovaReceita(BausDaJangada.Grande, 1, 14, new Ingrediente("tabua", 14), new Ingrediente("corda", 4), new Ingrediente("pedra", 4)),
                 NovaReceita("tinta", 4, 15, new Ingrediente("folha", 3), new Ingrediente("pedra", 1)),
-                // Usa os recursos que só a Savana tem: 5 madeiras secas e 5 fibras dão os 2 alforjes possíveis.
-                NovaReceita("alforje", 1, 16, new Ingrediente("madeira_seca", 2), new Ingrediente("fibra", 2), new Ingrediente("corda", 4)),
+                // A do alforje é um asset (Resources/Receitas), porque usa recursos da Savana, que também são assets.
             };
         }
 

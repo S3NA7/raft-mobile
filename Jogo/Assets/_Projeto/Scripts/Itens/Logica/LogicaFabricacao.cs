@@ -35,7 +35,6 @@ namespace Jogo.Itens
                 switch (idResultado)
                 {
                     // Ferramentas, armas e munições (munição fica junto das armas).
-                    case "tocha":
                     case "gancho":
                     case "vara":
                     case "lanca":
@@ -43,14 +42,15 @@ namespace Jogo.Itens
                     case "arco":
                     case "besta":
                     case "pa":
-                    case "pistola_sinalizadora":
                     case "flecha":
                     case "virote":
                     case "bala_canhao":
-                    case "cartucho":
                         return CategoriaFabricacao.Ferramentas;
 
-                    // Sobrevivência: água, comida, proteção térmica, mergulho e segunda chance.
+                    // Sobrevivência: tocha, água, comida, proteção térmica, mergulho, sinalizador e segunda chance.
+                    case "tocha":
+                    case "pistola_sinalizadora":
+                    case "cartucho":
                     case "roupa_termica":
                     case "tanque_oxigenio":
                     case "nadadeiras":

@@ -103,6 +103,7 @@ namespace Jogo.Testes
             Assert.That(jangada.PodeColocarAncora(Vector2Int.zero, 1), Is.False);
             Assert.That(jangada.PodeColocarAncora(new Vector2Int(5, 5), 0), Is.False);
             jangada.Dados.estacoes.Add(new DadosEstacao(0, 0, "grelha"));
+            jangada.Mapa.Reconstruir(); // o teste mexeu direto nos dados; no jogo, a Jangada avisa o índice
             Assert.That(jangada.PodeColocarAncora(Vector2Int.zero, 0), Is.False);
         }
         [Test] public void ReceitaDaAncoraGastaMateriaisDoMar()
