@@ -26,7 +26,7 @@ MonoBehaviour:
   efeitos:
   - {fileID: 5478551192941616399}
   prefabVisual: {fileID: 3239902814055857232, guid: 7dee0a66642e92c4cb15fdf9ed6acdd3, type: 3}
-  icone: {fileID: 21300000, guid: de7f32fb225c5a045b45fcbce3d4687c, type: 3}
+  icone: {fileID: 21300000, guid: 4e0c70cfc15fd8b47b68f6f55f1444ca, type: 3}
   fome: 0
   sede: 0
   sobraAoUsar: 

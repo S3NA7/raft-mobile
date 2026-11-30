@@ -67,7 +67,7 @@ namespace Jogo.Mundo.Caverna
 
         private void GarantirReferencias()
         {
-            if (luzTocha == null) luzTocha = GetComponent<LuzTocha>();
+            if (luzTocha == null) luzTocha = GetComponentInChildren<LuzTocha>(true);
             if (!particulasBuscadas)
             {
                 particulasBuscadas = true;

@@ -46,6 +46,7 @@ namespace Jogo.Jogador
         // Pose base guardada no Awake
         private Vector3 posicaoDescanso;
         private Quaternion rotacaoDescanso;
+        private EnquadramentoMao enquadramento;
 
         // Estado das molas (deslocamento relativo à pose de descanso)
         private Vector3 deslocamentoPosicao;
@@ -97,6 +98,7 @@ namespace Jogo.Jogador
         /// <summary>Pose congelada para o fotógrafo, cujo JogadorControle fica desligado.</summary>
         public void ConfigurarNadoFotografia(bool ativo, float fase = 0.18f)
         {
+            if (enquadramento != null) enquadramento.IniciarPose();
             nadoFotografia = ativo;
             faseFotografia = Mathf.Repeat(fase, 1f);
             pesoBracosNado = ativo ? 1f : 0f;
@@ -106,6 +108,7 @@ namespace Jogo.Jogador
                 AtualizarPoseBracos(0f);
             }
             else RestaurarBracos();
+            if (enquadramento != null) enquadramento.Aplicar();
         }
 
         /// <summary>Intensidade do balanço ao andar (0..1), pronta para a tela de configurações (P7-01).</summary>
@@ -117,8 +120,11 @@ namespace Jogo.Jogador
 
         private void Awake()
         {
-            posicaoDescanso = transform.localPosition;
-            rotacaoDescanso = transform.localRotation;
+            if (!TryGetComponent(out enquadramento)) enquadramento = gameObject.AddComponent<EnquadramentoMao>();
+            enquadramento.Preparar();
+            posicaoDescanso = ProjecaoMao.PosicaoReferencia;
+            rotacaoDescanso = ProjecaoMao.GiroRepouso;
+            transform.SetLocalPositionAndRotation(posicaoDescanso, rotacaoDescanso);
 
             if (jogador == null) jogador = GetComponentInParent<JogadorControle>();
             if (ferramentas == null) ferramentas = GetComponentInParent<FerramentasJogador>();
@@ -139,9 +145,11 @@ namespace Jogo.Jogador
 
         private void PrepararBracos()
         {
+            enquadramento.IniciarPose();
             if (jogador != null) sensacaoCamera = jogador.GetComponent<SensacaoCamera>();
             bracos = GetComponentInChildren<BracosPrimeiraPessoa>(true);
             if (bracos != null && !bracos.Preparar(transform)) bracos = null;
+            enquadramento.Aplicar();
         }
 
         private void OnDisable()
@@ -152,9 +160,11 @@ namespace Jogo.Jogador
 
         private void RestaurarBracos()
         {
+            Vector3 escalaAnterior = enquadramento != null ? enquadramento.Suspender() : Vector3.one;
             pesoBracosNado = 0f;
             if (bracos != null) bracos.Restaurar();
             if (ferramentas != null) ferramentas.GuardarParaNadar(false);
+            if (enquadramento != null) enquadramento.Repor(escalaAnterior);
         }
 
         private void OnDestroy()
@@ -230,7 +240,12 @@ namespace Jogo.Jogador
         private void Update()
         {
             float dtReal = Time.deltaTime;
-            if (dtReal <= 0f || PausaJogo.Pausado || Time.timeScale <= 0f) return;
+            if (dtReal <= 0f || PausaJogo.Pausado || Time.timeScale <= 0f)
+            {
+                enquadramento.Aplicar();
+                return;
+            }
+            enquadramento.IniciarPose();
             float dt = Mathf.Min(dtReal, 0.05f);
 
             if (jangada == null && Partida.Instancia != null) jangada = Partida.Instancia.Jangada;
@@ -256,6 +271,7 @@ namespace Jogo.Jogador
             transform.localRotation = rotacaoDescanso * Quaternion.Euler(deslocamentoRotacao);
             AtualizarBracosNado(dt);
             AtualizarPoseBracos(dt);
+            enquadramento.Aplicar();
         }
 
         private void PriorizarFerramenta()

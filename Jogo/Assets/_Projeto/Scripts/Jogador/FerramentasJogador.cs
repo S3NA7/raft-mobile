@@ -39,7 +39,12 @@ namespace Jogo.Jogador
             if (mao == null)
             {
                 Camera camera = GetComponentInChildren<Camera>();
-                if (camera != null) mao = camera.transform.Find("Mao");
+                if (camera != null)
+                {
+                    var animacao = camera.GetComponentInChildren<AnimacaoMao>(true);
+                    if (animacao != null) mao = animacao.transform;
+                    else mao = camera.transform.Find("Mao");
+                }
             }
             if (mao != null)
             {
@@ -51,7 +56,8 @@ namespace Jogo.Jogador
                 }
             }
             AtualizarModelo();
-            Combate = GetComponent<Jogo.Combate.Arma>() ?? gameObject.AddComponent<Jogo.Combate.Arma>();
+            if (!TryGetComponent<Jogo.Combate.Arma>(out var combate)) combate = gameObject.AddComponent<Jogo.Combate.Arma>();
+            Combate = combate;
         }
 
         public bool Disponivel(string id)
@@ -106,18 +112,49 @@ namespace Jogo.Jogador
         /// A7d: os prefabs de item ficam na pose do chão e trazem o filho "Pega" (origem = onde a mão segura,
         /// +Y = cabeça da ferramenta, escala = multiplicador da escala da mão). A raiz é reposicionada uma vez,
         /// no Awake, para a Pega cair na origem de Mao com o giro e a escala que a FabricaVisual já deu, o mesmo
-        /// encaixe que os braços usam. Sem Pega (gancho, vara, pistola, tocha), nada muda.
+        /// encaixe que os braços usam. Sem Pega, conserva o pivô original. O ajuste de tamanho é só visual.
         /// </summary>
-        private static void EncaixarNaMao(GameObject modelo)
+        public static void EncaixarNaMao(GameObject modelo)
         {
             if (modelo == null) return;
             Transform raiz = modelo.transform;
             Transform pega = raiz.Find(NomePega);
-            if (pega == null) return;
-            CalcularEncaixe(raiz.localRotation, raiz.localScale.x, pega.localPosition, pega.localRotation, pega.localScale.x,
-                out Vector3 posicao, out Quaternion giro, out float escala);
-            raiz.localScale = Vector3.one * escala;
-            raiz.SetLocalPositionAndRotation(posicao, giro);
+            if (pega != null)
+            {
+                CalcularEncaixe(raiz.localRotation, raiz.localScale.x, pega.localPosition, pega.localRotation, pega.localScale.x,
+                    out Vector3 posicao, out Quaternion giro, out float escala);
+                raiz.localScale = Vector3.one * escala;
+                raiz.SetLocalPositionAndRotation(posicao, giro);
+            }
+            AjustarLimitesNaMao(raiz);
+        }
+
+        // Executado uma vez por item no Awake. Os oito cantos de CADA malha ficam no volume livre da tela
+        // (ProjecaoMao). O halo da tocha não conta: é só um brilho suave desenhado atrás da HUD.
+        // Não altera o prefab usado no chão/projéteis.
+        private static void AjustarLimitesNaMao(Transform raiz)
+        {
+            float alta = 1f, baixa = 1f;
+            foreach (MeshFilter filtro in raiz.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filtro.sharedMesh == null || filtro.TryGetComponent(out Jogo.Mundo.Caverna.HaloTochaBillboard _)) continue;
+                Bounds b = filtro.sharedMesh.bounds;
+                Matrix4x4 matriz = raiz.parent.worldToLocalMatrix * filtro.transform.localToWorldMatrix;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 canto = b.center + Vector3.Scale(b.extents,
+                        new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                    Vector3 ponto = ProjecaoMao.GiroRepouso * matriz.MultiplyPoint3x4(canto);
+                    alta = ProjecaoMao.LimitarEscala(ponto, alta, ProjecaoMao.ZonaAlta);
+                    baixa = ProjecaoMao.LimitarEscala(ponto, baixa, ProjecaoMao.ZonaBaixa);
+                }
+            }
+            float fator = Mathf.Max(alta, baixa);
+            if (fator >= 1f) return;
+            // Pequena folga numérica nas bordas; escala ao redor da Pega, mantendo o cabo na palma.
+            fator *= .995f;
+            raiz.localPosition *= fator;
+            raiz.localScale *= fator;
         }
 
         /// <summary>

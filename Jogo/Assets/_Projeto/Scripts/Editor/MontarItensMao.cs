@@ -62,14 +62,17 @@ namespace Jogo.Ferramentas
         {
             // Lâmina larga e dentada: lê como "sucata" melhor que as espadas limpas do Fantasy Weapons.
             new Especificacao("espada_sucata", PacoteKayKit.Adventurers, "sword_1handed", 1.05f, Deitado, naMao: true),
-            new Especificacao("lanca", PacoteKayKit.FantasyWeapons, "spear_A", 2.0f, Deitado, naMao: true),
-            // O arco vem deitado no FBX (braços em X, frente em +Z): na mão, os braços sobem (+Y) e a corda fica do lado do jogador.
+            // Segurada perto da ponta de trás (9% do cabo): pelo meio, metade dela entrava na barra de itens (A8-02).
+            new Especificacao("lanca", PacoteKayKit.FantasyWeapons, "spear_A", 2.0f, Deitado, naMao: true,
+                pontoPega: new Vector3(0f, -0.75f, 0f)),
+            // O arco vem deitado no FBX (braços em X, frente em +Z) e a corda fica do lado do jogador. Na mão ele fica
+            // quase deitado, como em outros jogos em 1ª pessoa: em pé, o braço de baixo entrava na barra de itens (A8-02).
             new Especificacao("arco", PacoteKayKit.FantasyWeapons, "bow_A_withString", 1.25f, Vector3.zero, naMao: true,
-                giroPega: new Vector3(0f, 0f, -90f)),
+                giroPega: new Vector3(0f, 0f, 10f)),
             new Especificacao("besta", PacoteKayKit.Adventurers, "crossbow_1handed", 0.8f, Vector3.zero, naMao: true),
             // Pá: segurada logo abaixo da alça em T, com a lâmina para cima (visível em 1ª pessoa).
             new Especificacao("pa", PacoteKayKit.RPGTools, "shovel", 1.1f, Deitado, naMao: true,
-                pontoPega: new Vector3(0f, 0.2f, 0f), giroPega: new Vector3(0f, 0f, 180f)),
+                pontoPega: new Vector3(0f, 0.42f, 0f), giroPega: new Vector3(0f, 0f, 180f)),
             // Projéteis: o prefab também é o visual da flecha em voo (ponta em +Z).
             new Especificacao("flecha", PacoteKayKit.FantasyWeapons, "arrow_A", 0.8f, Vector3.zero),
             new Especificacao("virote", PacoteKayKit.Adventurers, "arrow_crossbow", 0.5f, Vector3.zero),
@@ -83,6 +86,23 @@ namespace Jogo.Ferramentas
         private static readonly string[,] Reaproveitam = { { "blueprint_besta", "besta" } };
 
         public static string CaminhoPrefab(string id) => Pasta + "/" + id + ".prefab";
+
+        /// <summary>
+        /// Visual definitivo do item (A7d) ou, se ele ainda não foi montado, o reserva de quem chama. Os montadores
+        /// das ilhas usam isto para não desfazer o visual do item quando rodam depois deste montador.
+        /// </summary>
+        public static GameObject VisualOu(string id, GameObject reserva)
+        {
+            var pronto = AssetDatabase.LoadAssetAtPath<GameObject>(CaminhoPrefab(id));
+            return pronto != null ? pronto : reserva;
+        }
+
+        /// <summary>Ícone em silhueta do item (RenderizarIcones) ou o reserva de quem chama.</summary>
+        public static Sprite IconeOu(string id, Sprite reserva)
+        {
+            var pronto = AssetDatabase.LoadAssetAtPath<Sprite>(RenderizarIcones.CaminhoIcone(id));
+            return pronto != null ? pronto : reserva;
+        }
 
         public static Especificacao Buscar(string id)
         {

@@ -1,9 +1,13 @@
 using System.Collections.Generic;
 using System.Reflection;
+using Jogo.Itens;
+using Jogo.Jogador;
+using Jogo.Mundo;
 using Jogo.UI;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace Jogo.Testes
 {
@@ -65,6 +69,219 @@ namespace Jogo.Testes
             const float limite = 960f - 470f - 8f;
             foreach (var f in todas) Assert.LessOrEqual(f.meiaLargura, limite, f.nome + " largo demais: invade o bloco da esquerda em 16:9");
         }
+
+        [TestCase(19.5f / 9f)]
+        [TestCase(20f / 9f)]
+        [TestCase(16f / 9f)]
+        public void TodosOsEquipaveis_MaoFechadaEItemNaoCobremControles(float proporcao)
+        {
+            // A HUD é a de produção, criada pelo Awake do SetUp. Canvas em espaço local permite
+            // testar as três resoluções sem depender da janela/Game View do computador de testes.
+            var canvas = objeto.transform.Find("Interface").GetComponent<Canvas>();
+            canvas.GetComponent<CanvasScaler>().enabled = false;
+            canvas.renderMode = RenderMode.WorldSpace;
+            var tela = (RectTransform)canvas.transform;
+            tela.sizeDelta = new Vector2(1080f * proporcao, 1080f);
+            tela.localScale = Vector3.one;
+            var segura = (RectTransform)tela.Find("Area segura");
+            segura.GetComponent<AreaSegura>().enabled = false;
+            segura.anchorMin = Vector2.zero;
+            segura.anchorMax = Vector2.one;
+            segura.offsetMin = segura.offsetMax = Vector2.zero;
+
+            var cameraObjeto = new GameObject("Camera prova A8");
+            var disponibilidade = new GameObject("Disponibilidade prova A8");
+            var anteriores = new Dictionary<ItemDefinicao, bool>();
+            try
+            {
+                var ferramentas = disponibilidade.AddComponent<FerramentasJogador>();
+                typeof(HUD).GetField("ferramentas", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(hud, ferramentas);
+                // Todas as ferramentas disponíveis: também mede a barra no seu tamanho máximo real.
+                foreach (string id in BancoItens.Equipaveis)
+                {
+                    var item = BancoItens.Item(id);
+                    anteriores.Add(item, item.sempreDisponivel);
+                    item.sempreDisponivel = true;
+                }
+                typeof(HUD).GetMethod("AtualizarFerramentas", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(hud, null);
+                Canvas.ForceUpdateCanvases();
+                tela.ForceUpdateRectTransforms();
+
+                var controles = new List<(string nome, Rect area)>();
+                foreach (BotaoToque botao in objeto.GetComponentsInChildren<BotaoToque>(true))
+                    controles.Add((botao.name, RetanguloReal((RectTransform)botao.transform, tela)));
+                var barra = segura.Find("Barra de itens");
+                foreach (Button botao in barra.GetComponentsInChildren<Button>(true))
+                    controles.Add((botao.name, RetanguloReal((RectTransform)botao.transform, tela)));
+                controles.Add(("Joystick", RetanguloReal((RectTransform)ControlesToque.Joystick.transform, tela)));
+                foreach (string necessario in new[] { "Construir", "Usar", "Principal", "Pular", "Mochila", "Joystick" })
+                    Assert.IsTrue(controles.Exists(c => c.nome == necessario), "controle não medido: " + necessario);
+                // Qualquer arranjo intermediário da barra (inclusive âncora) fica nesta faixa vertical.
+                Rect faixaBarra = RetanguloReal((RectTransform)barra, tela);
+                controles.Add(("Faixa da barra em qualquer inventário", Rect.MinMaxRect(0f, faixaBarra.yMin, 1f, faixaBarra.yMax)));
+                foreach (var controle in controles)
+                {
+                    Assert.Greater(controle.area.width, 0f, controle.nome);
+                    Assert.Greater(controle.area.height, 0f, controle.nome);
+                    TestContext.WriteLine($"A8 controle {proporcao:0.0000} {controle.nome}: {controle.area}");
+                }
+
+                Camera camera = cameraObjeto.AddComponent<Camera>();
+                camera.fieldOfView = 73f; // SensacaoCamera: FOV padrão jogável (MontarCena começa em 70).
+                camera.aspect = proporcao;
+                camera.nearClipPlane = .05f;
+                var mao = new GameObject("Mao").transform;
+                mao.SetParent(camera.transform, false);
+                mao.SetLocalPositionAndRotation(ProjecaoMao.PosicaoReferencia, ProjecaoMao.GiroRepouso);
+                var enquadramento = mao.gameObject.AddComponent<EnquadramentoMao>();
+                enquadramento.Preparar();
+                GameObject prefabBracos = Resources.Load<GameObject>("Modelos/Personagens/Bracos");
+                Assert.IsNotNull(prefabBracos, "Rode MontarPersonagens.MontarBracos/MontarCena.");
+                var bracos = Object.Instantiate(prefabBracos, mao, false).GetComponent<BracosPrimeiraPessoa>();
+                Assert.IsNotNull(bracos);
+                Assert.IsTrue(bracos.Preparar(mao));
+                bracos.Restaurar();
+
+                var encolhidos = new List<string>();
+                foreach (string id in BancoItens.Equipaveis)
+                {
+                    enquadramento.IniciarPose();
+                    GameObject item = FabricaVisual.CriarFerramenta(id, mao);
+                    try
+                    {
+                        FerramentasJogador.EncaixarNaMao(item); // EXATAMENTE o caminho do Awake de FerramentasJogador.
+                        bracos.Restaurar();
+                        enquadramento.Aplicar();
+                        Rect ocupacao = MedirMaoFechada(bracos, camera);
+                        // A8-02: quem fica na faixa centro-direita do terço de baixo é a MÃO.
+                        Assert.That(ocupacao.center.x, Is.InRange(.55f, .70f), id + ": mão fora de 55–70% da largura");
+                        Assert.LessOrEqual(ocupacao.center.y, 1f / 3f, id + ": mão acima do terço de baixo");
+                        int malhas = 0;
+                        foreach (MeshFilter filtro in item.GetComponentsInChildren<MeshFilter>(true))
+                        {
+                            if (filtro.sharedMesh == null
+                                || filtro.TryGetComponent(out Jogo.Mundo.Caverna.HaloTochaBillboard _)) continue; // brilho, não objeto
+                            malhas++;
+                            Rect malha = ProjetarCaixa(filtro.sharedMesh.bounds, filtro.transform, camera);
+                            ocupacao = Unir(ocupacao, malha);
+                        }
+                        Assert.Greater(malhas, 0, id + ": sem visual (não aceitar fallback vazio)");
+                        TestContext.WriteLine($"A8 {id} {proporcao:0.0000}: X={ocupacao.xMin:P2}..{ocupacao.xMax:P2} "
+                            + $"Y={ocupacao.yMin:P2}..{ocupacao.yMax:P2}; escala local={item.transform.localScale.x:0.0000}");
+                        // O item não pode virar brinquedo: pelo menos 60% do tamanho normal na mão.
+                        float relativa = EscalaRelativa(id, mao, item);
+                        TestContext.WriteLine($"A8 {id} {proporcao:0.0000}: tamanho na mão {relativa:P0} do normal");
+                        if (relativa < .60f) encolhidos.Add($"{id} {relativa:P0}");
+                        var mira = Rect.MinMaxRect(.5f - .02f, .5f - .035f, .5f + .02f, .5f + .035f);
+                        Assert.IsFalse(ocupacao.Overlaps(mira), id + ": cobre a mira");
+                        Assert.That(ocupacao.xMin, Is.GreaterThanOrEqualTo(0f));
+                        Assert.That(ocupacao.xMax, Is.LessThanOrEqualTo(1f));
+                        Assert.That(ocupacao.yMin, Is.GreaterThanOrEqualTo(0f));
+                        Assert.That(ocupacao.yMax, Is.LessThanOrEqualTo(1f));
+                        foreach (var controle in controles)
+                        {
+                            Rect r = controle.area;
+                            float sobreposicao = Mathf.Max(0f, Mathf.Min(ocupacao.xMax, r.xMax) - Mathf.Max(ocupacao.xMin, r.xMin))
+                                * Mathf.Max(0f, Mathf.Min(ocupacao.yMax, r.yMax) - Mathf.Max(ocupacao.yMin, r.yMin));
+                            Assert.AreEqual(0f, sobreposicao, $"{id}, {proporcao:0.0000}, {controle.nome}: sobreposição={sobreposicao:P4}");
+                        }
+                    }
+                    finally { Object.DestroyImmediate(item); }
+                }
+                Assert.IsEmpty(encolhidos, "itens encolhidos demais para caber: " + string.Join(", ", encolhidos));
+            }
+            finally
+            {
+                foreach (var par in anteriores) par.Key.sempreDisponivel = par.Value;
+                Object.DestroyImmediate(cameraObjeto);
+                Object.DestroyImmediate(disponibilidade);
+            }
+        }
+
+        /// <summary>Tamanho final do item na mão dividido pelo tamanho que ele teria só com a Pega (sem o limite da tela).</summary>
+        private static float EscalaRelativa(string id, Transform mao, GameObject item)
+        {
+            GameObject natural = FabricaVisual.CriarFerramenta(id, mao);
+            try
+            {
+                Transform pega = natural.transform.Find(FerramentasJogador.NomePega);
+                float esperada = natural.transform.localScale.x * (pega != null ? pega.localScale.x : 1f);
+                return item.transform.localScale.x / esperada;
+            }
+            finally { Object.DestroyImmediate(natural); }
+        }
+
+        private static Rect RetanguloReal(RectTransform alvo, RectTransform tela)
+        {
+            var cantos = new Vector3[4];
+            alvo.GetWorldCorners(cantos);
+            Vector2 minimo = Vector2.positiveInfinity, maximo = Vector2.negativeInfinity;
+            foreach (Vector3 canto in cantos)
+            {
+                Vector3 p = tela.InverseTransformPoint(canto);
+                Vector2 uv = new Vector2((p.x - tela.rect.xMin) / tela.rect.width, (p.y - tela.rect.yMin) / tela.rect.height);
+                minimo = Vector2.Min(minimo, uv); maximo = Vector2.Max(maximo, uv);
+            }
+            return Rect.MinMaxRect(minimo.x, minimo.y, maximo.x, maximo.y);
+        }
+
+        private static Rect MedirMaoFechada(BracosPrimeiraPessoa bracos, Camera camera)
+        {
+            foreach (var pele in bracos.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (!pele.enabled || pele.name != "D_Malha") continue;
+                var assada = new Mesh();
+                try
+                {
+                    // A caixa do renderer inclui o ombro atrás da câmera. A prova exige a mão inteira:
+                    // recorta por influência dos ossos Punho/Dedos/Polegar, incluindo a transição do punho.
+                    pele.BakeMesh(assada);
+                    Vector3[] vertices = assada.vertices;
+                    BoneWeight[] pesos = pele.sharedMesh.boneWeights;
+                    Transform[] ossos = pele.bones;
+                    Bounds caixa = default;
+                    int incluidos = 0;
+                    for (int i = 0; i < vertices.Length; i++)
+                    {
+                        BoneWeight p = pesos[i];
+                        float pesoMao = PesoMao(ossos, p.boneIndex0, p.weight0) + PesoMao(ossos, p.boneIndex1, p.weight1)
+                            + PesoMao(ossos, p.boneIndex2, p.weight2) + PesoMao(ossos, p.boneIndex3, p.weight3);
+                        if (pesoMao < .29f) continue;
+                        if (incluidos++ == 0) caixa = new Bounds(vertices[i], Vector3.zero);
+                        else caixa.Encapsulate(vertices[i]);
+                    }
+                    Assert.Greater(incluidos, 20, "mão fechada sem vértices suficientes");
+                    return ProjetarCaixa(caixa, pele.transform, camera);
+                }
+                finally { Object.DestroyImmediate(assada); }
+            }
+            Assert.Fail("Mão direita fechada não encontrada/visível");
+            return default;
+        }
+
+        private static float PesoMao(Transform[] ossos, int indice, float peso)
+        {
+            if (peso <= 0f) return 0f;
+            string nome = ossos[indice].name;
+            return nome.Contains("Punho") || nome.Contains("Dedo") || nome.Contains("Polegar") ? peso : 0f;
+        }
+
+        private static Rect ProjetarCaixa(Bounds b, Transform transformacao, Camera camera)
+        {
+            Vector2 minimo = Vector2.positiveInfinity, maximo = Vector2.negativeInfinity;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 canto = b.center + Vector3.Scale(b.extents,
+                    new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                Vector3 uv = camera.WorldToViewportPoint(transformacao.TransformPoint(canto));
+                Assert.Greater(uv.z, camera.nearClipPlane, transformacao.name + ": corta o plano próximo");
+                minimo = Vector2.Min(minimo, uv); maximo = Vector2.Max(maximo, uv);
+            }
+            return Rect.MinMaxRect(minimo.x, minimo.y, maximo.x, maximo.y);
+        }
+
+        private static Rect Unir(Rect a, Rect b) => Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin),
+            Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
 
         private (string nome, float cima, float baixo, float meiaLargura) Faixa(string nome)
         {

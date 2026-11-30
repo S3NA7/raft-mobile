@@ -1,5 +1,36 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &161452432530548259
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4190270194861873471}
+  m_Layer: 0
+  m_Name: Pega
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4190270194861873471
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 161452432530548259}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.14260001, z: 0}
+  m_LocalScale: {x: 0.65, y: 0.65, z: 0.65}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 640519451312607182}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &161806995319728204
 GameObject:
   m_ObjectHideFlags: 0
@@ -237,7 +268,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 640519451312607182}
-  - component: {fileID: 5736586879620038569}
   - component: {fileID: 1888293082258531642}
   m_Layer: 0
   m_Name: TochaEquipada
@@ -260,27 +290,10 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8844309106793940766}
+  - {fileID: 4190270194861873471}
   - {fileID: 2877871855493299695}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &5736586879620038569
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2458504372802896886}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b2f52f112f5093441b10e08a42e6396a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Jogo::Jogo.Mundo.LuzTocha
-  cor: {r: 1, g: 0.7, b: 0.34, a: 1}
-  intensidade: 2
-  raio: 16
-  deslocamentoLocal: {x: 0, y: 0.59800005, z: 0.12}
-  amplitudeCintilacao: 0.09
-  velocidadeCintilacao: 7.5
 --- !u!114 &1888293082258531642
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -293,7 +306,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 68c6c5be5e1140e40bee692cc900b303, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Jogo::Jogo.Mundo.Caverna.ControladorTochaMao
-  luzTocha: {fileID: 5736586879620038569}
+  luzTocha: {fileID: 7184477507772382289}
   visualChama: {fileID: 8276370411465990522}
   particulasChama:
   - {fileID: 7314373959734156213}
@@ -10023,6 +10036,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2877871855493299695}
+  - component: {fileID: 7184477507772382289}
   m_Layer: 0
   m_Name: ChamaTocha
   m_TagString: Untagged
@@ -10048,3 +10062,21 @@ Transform:
   - {fileID: 7960137367473757510}
   m_Father: {fileID: 640519451312607182}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7184477507772382289
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8276370411465990522}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2f52f112f5093441b10e08a42e6396a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Jogo::Jogo.Mundo.LuzTocha
+  cor: {r: 1, g: 0.7, b: 0.34, a: 1}
+  intensidade: 2
+  raio: 16
+  deslocamentoLocal: {x: 0, y: 0, z: 0}
+  amplitudeCintilacao: 0.09
+  velocidadeCintilacao: 7.5

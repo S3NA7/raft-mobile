@@ -151,9 +151,9 @@ namespace Jogo.Ferramentas
 
             var mao = new GameObject("Mao");
             mao.transform.SetParent(cabeca.transform, false);
-            // Canto inferior direito, mais baixa e inclinada para exibir os dedos sem tapar o botão principal.
-            mao.transform.localPosition = new Vector3(0.34f, -0.25f, 0.54f);
-            mao.transform.localRotation = Quaternion.Euler(26f, -14f, 10f);
+            // A8: pose de referência. AnimacaoMao compensa FOV/proporção antes de desenhar.
+            mao.transform.localPosition = ProjecaoMao.PosicaoReferencia;
+            mao.transform.localRotation = ProjecaoMao.GiroRepouso;
             // A6: dois braços articulados. O ponto da ferramenta continua na origem de Mao.
             mao.AddComponent<AnimacaoMao>(); // P4-03: balanço, arremesso, puxão, golpe, comer e beber (Antigravity)
             MontarPersonagens.MontarBracos();

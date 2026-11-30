@@ -565,6 +565,12 @@ namespace Jogo.Ferramentas
 
                 float yPonta = Mathf.Max(0.42f, alturaFinal * 0.90f);
 
+                // A8: o mesmo contrato de encaixe dos demais itens, com 65% da escala anterior.
+                var pega = new GameObject(Jogo.Jogador.FerramentasJogador.NomePega).transform;
+                pega.SetParent(raiz.transform, false);
+                pega.localPosition = new Vector3(0f, alturaFinal * .23f, 0f);
+                pega.localScale = Vector3.one * .65f;
+
                 var chama = new GameObject("ChamaTocha");
                 chama.transform.SetParent(raiz.transform, false);
                 chama.transform.localPosition = new Vector3(0f, yPonta, 0f);
@@ -572,13 +578,22 @@ namespace Jogo.Ferramentas
                     tamanhoHalo: 0.56f, offsetHalo: new Vector3(0f, 0.06f, 0f), naMao: true,
                     out ParticleSystem psChama, out ParticleSystem psFaiscas);
 
+                var principalChama = psChama.main;
+                principalChama.simulationSpace = ParticleSystemSimulationSpace.Local;
+                principalChama.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                var principalFaisca = psFaiscas.main;
+                principalFaisca.simulationSpace = ParticleSystemSimulationSpace.Local;
+                principalFaisca.scalingMode = ParticleSystemScalingMode.Hierarchy;
+
                 // Única luz de verdade da Caverna (global no Jogo/Toon, sem Point Light e sem sombra).
-                var luz = raiz.AddComponent<LuzTocha>();
+                var luz = chama.AddComponent<LuzTocha>();
                 var soLuz = new SerializedObject(luz);
                 soLuz.FindProperty("cor").colorValue = new Color(1.00f, 0.70f, 0.34f, 1f);
+                // É a única luz de verdade da Caverna: continua em 2,0. Quem evita a pele estourada perto da
+                // chama é o Jogo/Toon, que reduz a luz da tocha só a menos de ~0,9 m dela.
                 soLuz.FindProperty("intensidade").floatValue = 2.0f;
                 soLuz.FindProperty("raio").floatValue = 16f;
-                soLuz.FindProperty("deslocamentoLocal").vector3Value = new Vector3(0f, yPonta + 0.04f, 0.12f);
+                soLuz.FindProperty("deslocamentoLocal").vector3Value = Vector3.zero;
                 soLuz.FindProperty("amplitudeCintilacao").floatValue = 0.09f;
                 soLuz.FindProperty("velocidadeCintilacao").floatValue = 7.5f;
                 soLuz.ApplyModifiedPropertiesWithoutUndo();
