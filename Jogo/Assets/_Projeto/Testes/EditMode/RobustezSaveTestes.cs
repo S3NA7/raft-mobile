@@ -48,7 +48,13 @@ namespace Jogo.Testes
             };
             estado.jangada.celulas.Add(new CelulaJangada(0, 0, "fundacao") { vida = 63.5f });
             estado.jangada.celulas.Add(new CelulaJangada(1, 0, "fundacao"));
-            estado.jangada.paredes.Add(new DadosParede(1, 0, 1));
+            estado.jangada.pecas.Add(new PecaConstruida(TiposPeca.MeiaParede, 1, 0, 0, 1) { id = estado.jangada.NovoId() });
+            estado.jangada.pecas.Add(new PecaConstruida(TiposPeca.Escada, 0, 1, 0, 0, 3) { id = estado.jangada.NovoId(), cor = 2 });
+            estado.jangada.decoracoes.Add(new DecoracaoLivre { id = estado.jangada.NovoId(), tipo = "barril", andar = 1, x = 0.25f, z = -1.5f, giro = 45f });
+            estado.mochila.Add(new EspacoItem("lanca", 1, 0.4f));
+            estado.mochila.Add(default);
+            estado.bolsaChave.Add(new PilhaItem("pedra_lua", 2));
+            estado.sobras.Add(new PilhaItem("pedra", 4));
             var rede = new DadosEstacao(0, 0, "rede");
             rede.guardado.Add(new PilhaItem("tabua", 3));
             estado.jangada.estacoes.Add(rede);
@@ -218,7 +224,7 @@ namespace Jogo.Testes
             Assert.IsTrue(resultado.podeSalvar);
             EstadoJogo estado = resultado.estado;
             Assert.IsNotNull(estado);
-            Assert.AreEqual(3, estado.versao);
+            Assert.AreEqual(ArmazemSave.VersaoAtual, estado.versao);
             Assert.AreEqual(plataforma, estado.plataformaJogador);
             Assert.AreEqual(naJangada, estado.jogadorNaJangada);
             Assert.AreEqual(new Vector3(1.25f, 0.5f, -2.75f), estado.posicaoJogadorLocal);
@@ -261,6 +267,9 @@ namespace Jogo.Testes
             Assert.IsNotNull(estado.receitasConhecidas);
             Assert.IsNotNull(estado.jangada.paredes);
             Assert.IsNotNull(estado.jangada.estacoes[0].guardado);
+            Assert.IsNotNull(estado.jangada.estacoes[0].bau);
+            Assert.IsNotNull(estado.jangada.pecas);
+            Assert.IsNotNull(estado.mochila);
             Assert.IsNotNull(estado.progressao.desbloqueios);
             Assert.IsNotNull(estado.progressao.receitasPremiadas);
             Assert.IsNotNull(estado.progressao.xpNaJanela);

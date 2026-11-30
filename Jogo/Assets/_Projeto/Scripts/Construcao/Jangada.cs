@@ -29,7 +29,7 @@ namespace Jogo.Construcao
 
         private readonly Dictionary<Vector2Int, GameObject> fundacoes = new Dictionary<Vector2Int, GameObject>();
         private readonly Dictionary<Vector2Int, GameObject> estacoes = new Dictionary<Vector2Int, GameObject>();
-        private readonly Dictionary<Vector3Int, GameObject> paredes = new Dictionary<Vector3Int, GameObject>();
+        private readonly Dictionary<int, GameObject> objetosPecas = new Dictionary<int, GameObject>(); // id da peça → objeto
         private CombinadorMalhasJangada combinador;
         private bool iniciada;
 
@@ -85,7 +85,7 @@ namespace Jogo.Construcao
         {
             dados = novos ?? new DadosJangada();
             vidasFundacoes.Clear();
-            if (dados.paredes == null) dados.paredes = new List<DadosParede>();
+            ArmazemSave.PrepararConstrucao(dados);
             if (iniciada) ReconstruirPecas();
         }
 
@@ -367,7 +367,7 @@ namespace Jogo.Construcao
         public bool TemParede(Vector2Int celula, int lado)
         {
             Canonica(ref celula, ref lado);
-            return dados.Parede(celula.x, celula.y, lado) != null;
+            return dados.PecaNaBorda(celula.x, 0, celula.y, lado) != null;
         }
 
         /// <summary>Há parede entre duas células vizinhas?</summary>
@@ -391,8 +391,8 @@ namespace Jogo.Construcao
         {
             if (!PodeColocarParede(celula, lado)) return false;
             Canonica(ref celula, ref lado);
-            var nova = new DadosParede(celula.x, celula.y, lado);
-            dados.paredes.Add(nova);
+            var nova = new PecaConstruida(TiposPeca.MeiaParede, celula.x, 0, celula.y, lado) { id = dados.NovoId() };
+            dados.pecas.Add(nova);
             CriarParede(nova);
             Partida.Instancia?.Eventos.AvisarConstruiu("parede");
             Mudou?.Invoke();
@@ -463,19 +463,19 @@ namespace Jogo.Construcao
             }
 
             // Paredes que ficaram soltas (sem fundação dos dois lados) caem junto.
-            for (int i = dados.paredes.Count - 1; i >= 0; i--)
+            for (int i = dados.pecas.Count - 1; i >= 0; i--)
             {
-                DadosParede parede = dados.paredes[i];
+                PecaConstruida parede = dados.pecas[i];
+                if (parede.andar != 0 || !TiposPeca.EhBorda(parede.tipo)) continue;
                 var a = new Vector2Int(parede.x, parede.z);
                 if (Ocupada(a) || Ocupada(a + Direcao(parede.lado))) continue;
-                dados.paredes.RemoveAt(i);
+                dados.pecas.RemoveAt(i);
                 Partida.Instancia?.Eventos.AvisarPecaDestruida("parede");
-                var chave = new Vector3Int(parede.x, parede.z, parede.lado);
-                if (paredes.TryGetValue(chave, out GameObject objetoParede))
+                if (objetosPecas.TryGetValue(parede.id, out GameObject objetoParede))
                 {
                     combinador?.RemoverPeca(objetoParede);
                     Destroy(objetoParede);
-                    paredes.Remove(chave);
+                    objetosPecas.Remove(parede.id);
                 }
             }
 
@@ -561,11 +561,11 @@ namespace Jogo.Construcao
             GarantirCombinador().LimparTudo();
             foreach (GameObject peca in fundacoes.Values) if (peca != null) Destroy(peca);
             foreach (GameObject peca in estacoes.Values) if (peca != null) Destroy(peca);
-            foreach (GameObject peca in paredes.Values) if (peca != null) Destroy(peca);
+            foreach (GameObject peca in objetosPecas.Values) if (peca != null) Destroy(peca);
             fundacoes.Clear();
             vidasFundacoes.Clear();
             estacoes.Clear();
-            paredes.Clear();
+            objetosPecas.Clear();
 
             foreach (CelulaJangada celula in dados.celulas)
             {
@@ -578,7 +578,8 @@ namespace Jogo.Construcao
                 if (estacao.guardado == null) estacao.guardado = new List<PilhaItem>();
                 CriarEstacao(estacao);
             }
-            foreach (DadosParede parede in dados.paredes) CriarParede(parede);
+            foreach (PecaConstruida peca in dados.pecas)
+                if (peca.andar == 0 && TiposPeca.EhBorda(peca.tipo)) CriarParede(peca);
             AtualizarLimites();
         }
 
@@ -613,14 +614,14 @@ namespace Jogo.Construcao
             estacoes[posicao] = objeto;
         }
 
-        private void CriarParede(DadosParede parede)
+        private void CriarParede(PecaConstruida parede)
         {
             GameObject objeto = FabricaVisual.CriarParede(transform, tamanhoCelula);
             Vector3 local = PosicaoLocal(new Vector2Int(parede.x, parede.z));
             local += parede.lado == 0 ? new Vector3(0f, 0f, tamanhoCelula * 0.5f) : new Vector3(tamanhoCelula * 0.5f, 0f, 0f);
             objeto.transform.localPosition = local;
             objeto.transform.localRotation = parede.lado == 0 ? Quaternion.identity : Quaternion.Euler(0f, 90f, 0f);
-            paredes[new Vector3Int(parede.x, parede.z, parede.lado)] = objeto;
+            objetosPecas[parede.id] = objeto;
             GarantirCombinador().RegistrarPeca(objeto, new Vector2Int(parede.x, parede.z));
         }
 

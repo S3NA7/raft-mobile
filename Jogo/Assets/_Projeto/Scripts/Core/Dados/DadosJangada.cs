@@ -12,7 +12,22 @@ namespace Jogo.Core
     {
         public List<CelulaJangada> celulas = new List<CelulaJangada>();
         public List<DadosEstacao> estacoes = new List<DadosEstacao>();
+        /// <summary>Só saves até a v3: a migração passa cada parede para <see cref="pecas"/> (meia-parede) e limpa esta lista.</summary>
         public List<DadosParede> paredes = new List<DadosParede>();
+        /// <summary>Construção 3D (V1-02): pilares, pisos de cima, paredes, escadas, telhados... (save v4).</summary>
+        public List<PecaConstruida> pecas = new List<PecaConstruida>();
+        /// <summary>Decoração livre (save v4).</summary>
+        public List<DecoracaoLivre> decoracoes = new List<DecoracaoLivre>();
+        /// <summary>Próximo número de peça ou decoração. Nunca volta, para um id antigo não apontar para outra peça.</summary>
+        public int proximoId = 1;
+
+        public int NovoId() => proximoId++;
+
+        public PecaConstruida Peca(int id)
+        {
+            for (int i = 0; i < pecas.Count; i++) if (pecas[i].id == id) return pecas[i];
+            return null;
+        }
 
         // Laços simples em vez de Find(x => ...): a função anônima criava lixo de memória a cada
         // chamada, e estas buscas rodam todo quadro (o jogador andando na jangada).
@@ -24,18 +39,26 @@ namespace Jogo.Core
 
         public bool Contem(int x, int z) => Celula(x, z) != null;
 
-        public DadosEstacao Estacao(int x, int z)
+        /// <summary>Parede, meia-parede, janela, porta ou cerca nesta borda (lado 0 = +Z, 1 = +X).</summary>
+        public PecaConstruida PecaNaBorda(int x, int andar, int z, int lado)
         {
-            for (int i = 0; i < estacoes.Count; i++) if (estacoes[i].x == x && estacoes[i].z == z) return estacoes[i];
+            for (int i = 0; i < pecas.Count; i++)
+            {
+                PecaConstruida p = pecas[i];
+                if (p.x == x && p.z == z && p.andar == andar && p.lado == lado && TiposPeca.EhBorda(p.tipo)) return p;
+            }
             return null;
         }
 
-        public DadosParede Parede(int x, int z, int lado)
+        /// <summary>Estação em cima da fundação (andar 0).</summary>
+        public DadosEstacao Estacao(int x, int z) => Estacao(x, 0, z);
+
+        public DadosEstacao Estacao(int x, int andar, int z)
         {
-            for (int i = 0; i < paredes.Count; i++)
+            for (int i = 0; i < estacoes.Count; i++)
             {
-                DadosParede p = paredes[i];
-                if (p.x == x && p.z == z && p.lado == lado) return p;
+                DadosEstacao e = estacoes[i];
+                if (e.x == x && e.z == z && e.andar == andar) return e;
             }
             return null;
         }
@@ -66,7 +89,7 @@ namespace Jogo.Core
     }
 
     /// <summary>
-    /// Uma parede numa borda da grade. Só são guardadas duas bordas por célula
+    /// Parede dos saves até a v3 (hoje é a <see cref="PecaConstruida"/> "meia_parede"). Só são guardadas duas bordas por célula
     /// (lado 0 = borda do lado +Z, lado 1 = borda do lado +X); as outras duas
     /// pertencem à célula vizinha. Assim cada parede existe uma vez só.
     /// </summary>
@@ -109,6 +132,12 @@ namespace Jogo.Core
 
         /// <summary>Ligada/desligada (vela içada).</summary>
         public bool ativa;
+
+        /// <summary>Andar do piso onde está: 0 = fundação (save v4).</summary>
+        public int andar;
+
+        /// <summary>Espaços do baú (save v4); vazio nas outras estações.</summary>
+        public List<EspacoItem> bau = new List<EspacoItem>();
 
         public bool Ocupada => !string.IsNullOrEmpty(produzindo);
         public bool Pronta => Ocupada && tempoRestante <= 0f;

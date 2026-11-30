@@ -37,7 +37,7 @@ namespace Jogo.Testes
             };
             estado.jangada.celulas.Add(new CelulaJangada(0, 0, "fundacao") { vida = 80f });
             estado.jangada.celulas.Add(new CelulaJangada(1, 0, "fundacao"));
-            estado.jangada.paredes.Add(new DadosParede { x = 0, z = 0, lado = 1 });
+            estado.jangada.pecas.Add(new PecaConstruida(TiposPeca.MeiaParede, 0, 0, 0, 1) { id = estado.jangada.NovoId() });
             estado.inventario.Add(new PilhaItem("tabua", 5));
             estado.inventario.Add(new PilhaItem("corda", 2));
             estado.coletadosNaIlha.Add("coco_1");
@@ -71,7 +71,7 @@ namespace Jogo.Testes
 
             Assert.AreEqual(2, carregado.jangada.celulas.Count);
             Assert.AreEqual(80f, carregado.jangada.Celula(0, 0).vida);
-            Assert.IsNotNull(carregado.jangada.Parede(0, 0, 1));
+            Assert.IsNotNull(carregado.jangada.PecaNaBorda(0, 0, 0, 1));
             Assert.AreEqual(2, carregado.inventario.Count);
             Assert.AreEqual("tabua", carregado.inventario[0].id);
             Assert.AreEqual(5, carregado.inventario[0].quantidade);

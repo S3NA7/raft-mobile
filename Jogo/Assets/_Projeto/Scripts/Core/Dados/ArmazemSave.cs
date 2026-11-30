@@ -38,7 +38,7 @@ namespace Jogo.Core
     /// </summary>
     public class ArmazemSave
     {
-        public const int VersaoAtual = 3;
+        public const int VersaoAtual = 4;
         public const int QuantidadeEspacos = 3;
 
         private readonly string pasta;
@@ -52,6 +52,8 @@ namespace Jogo.Core
         private string Temporario(int espaco) => Caminho(espaco) + ".tmp";
         private string Copia(int espaco) => Caminho(espaco) + ".bak";
         private string Legado => Path.Combine(pasta, "save.json");
+        /// <summary>Cópia intocada do save antes de ele passar para o formato novo (ex.: save1.json.v3).</summary>
+        public string CopiaDaVersao(int espaco, int versao) => Caminho(espaco) + ".v" + versao;
 
         /// <summary>Existe algum save (ou cópia) neste espaço?</summary>
         public bool Existe(int espaco) =>
@@ -73,27 +75,30 @@ namespace Jogo.Core
             string temporario = Temporario(espaco);
             string copia = Copia(espaco);
 
-            EstadoJogo estado = Ler(principal);
+            EstadoJogo estado = Ler(principal, out int versaoLida);
             if (estado != null)
             {
+                GuardarVersaoAntiga(espaco, principal, versaoLida);
                 resultado.estado = estado;
                 resultado.situacao = SituacaoSave.Ok;
                 return resultado;
             }
 
             // Fechou no meio da troca: o .tmp é o save mais novo e já foi conferido ao ser escrito.
-            estado = Ler(temporario);
+            estado = Ler(temporario, out versaoLida);
             if (estado != null)
             {
+                GuardarVersaoAntiga(espaco, temporario, versaoLida);
                 resultado.podeSalvar = GuardarEstragado(principal) && Trocar(temporario, principal);
                 resultado.estado = estado;
                 resultado.situacao = SituacaoSave.RecuperadoDoTemporario;
                 return resultado;
             }
 
-            estado = Ler(copia);
+            estado = Ler(copia, out versaoLida);
             if (estado != null)
             {
+                GuardarVersaoAntiga(espaco, copia, versaoLida);
                 // O estragado (e um .tmp estragado, se houver) sai do caminho e a cópia vira o save,
                 // para o próximo save não jogar a cópia boa fora.
                 resultado.podeSalvar = GuardarEstragado(principal) && GuardarEstragado(temporario) && Copiar(copia, principal);
@@ -129,7 +134,7 @@ namespace Jogo.Core
 
                 estado.versao = VersaoAtual;
                 File.WriteAllText(temporario, JsonUtility.ToJson(estado));
-                if (Ler(temporario) == null) return "o arquivo novo não abriu depois de escrito";
+                if (Ler(temporario, out _) == null) return "o arquivo novo não abriu depois de escrito";
 
                 // O save atual vira a cópia (.bak) e o novo toma o lugar dele.
                 if (File.Exists(principal))
@@ -156,6 +161,8 @@ namespace Jogo.Core
                 {
                     if (File.Exists(arquivo)) File.Delete(arquivo);
                 }
+                for (int versao = 1; versao < VersaoAtual; versao++)
+                    if (File.Exists(CopiaDaVersao(espaco, versao))) File.Delete(CopiaDaVersao(espaco, versao));
                 if (espaco == 1)
                 {
                     if (File.Exists(Legado)) File.Delete(Legado);
@@ -170,13 +177,16 @@ namespace Jogo.Core
         }
 
         /// <summary>Lê e confere um arquivo de save; null se não existir ou estiver estragado.</summary>
-        private static EstadoJogo Ler(string caminho)
+        private static EstadoJogo Ler(string caminho, out int versaoLida)
         {
+            versaoLida = 0;
             try
             {
                 if (!File.Exists(caminho)) return null;
-                EstadoJogo estado = JsonUtility.FromJson<EstadoJogo>(File.ReadAllText(caminho));
+                string texto = File.ReadAllText(caminho);
+                EstadoJogo estado = JsonUtility.FromJson<EstadoJogo>(texto);
                 if (!Valido(estado) || estado.versao > VersaoAtual) return null;
+                versaoLida = estado.versao;
                 Migrar(estado);
                 return estado;
             }
@@ -184,6 +194,18 @@ namespace Jogo.Core
             {
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Guarda uma vez só o arquivo da versão antiga, antes de o jogo gravar no formato novo. O .bak não basta:
+        /// o segundo save já o troca por um do formato novo. Se a cópia falhar, o jogo abre do mesmo jeito.
+        /// </summary>
+        private void GuardarVersaoAntiga(int espaco, string origem, int versaoLida)
+        {
+            if (versaoLida <= 0 || versaoLida >= VersaoAtual) return;
+            string destino = CopiaDaVersao(espaco, versaoLida);
+            if (!File.Exists(destino) && !Copiar(origem, destino))
+                Debug.LogWarning("Não consegui guardar a cópia do save da versão " + versaoLida);
         }
 
         private static bool Valido(EstadoJogo estado) =>
@@ -205,6 +227,11 @@ namespace Jogo.Core
                     estado.plataformaJogador = estado.jogadorNaJangada ? "jangada" : "mundo";
                 estado.versao = 3;
             }
+
+            // 3 → 4 (fase 1 do Plano-evolucao.md): as paredes viram peças da construção 3D. A mochila antiga é
+            // distribuída nos espaços por Inventario.Vincular, que conhece o limite de cada item. Campanha (ato 0) e
+            // tubarões (lista vazia) são deduzidos pelos próprios sistemas, nas tarefas V2-01 e V2-03.
+            if (estado.versao < 4) estado.versao = 4;
             // Sempre: nada de bloco ou lista nula (saves feitos à mão ou por versões de teste).
             // As fundações continuam obrigatórias (Valido); listas opcionais antigas também podem faltar.
             if (estado.inventario == null) estado.inventario = new List<PilhaItem>();
@@ -214,8 +241,19 @@ namespace Jogo.Core
             for (int i = 0; i < estado.jangada.estacoes.Count; i++)
             {
                 DadosEstacao estacao = estado.jangada.estacoes[i];
-                if (estacao != null && estacao.guardado == null) estacao.guardado = new List<PilhaItem>();
+                if (estacao == null) continue;
+                if (estacao.guardado == null) estacao.guardado = new List<PilhaItem>();
+                if (estacao.bau == null) estacao.bau = new List<EspacoItem>();
             }
+            PrepararConstrucao(estado.jangada);
+            if (estado.mochila == null) estado.mochila = new List<EspacoItem>();
+            if (estado.bolsaChave == null) estado.bolsaChave = new List<PilhaItem>();
+            if (estado.sobras == null) estado.sobras = new List<PilhaItem>();
+            if (estado.outrosJogadores == null) estado.outrosJogadores = new List<DadosJogador>();
+            if (estado.campanha == null) estado.campanha = new DadosCampanha();
+            if (estado.campanha.marcos == null) estado.campanha.marcos = new List<MarcoCampanha>();
+            if (estado.tubaroes == null) estado.tubaroes = new List<DadosTubarao>();
+            if (string.IsNullOrEmpty(estado.dificuldade)) estado.dificuldade = "normal";
             if (estado.progressao == null) estado.progressao = new DadosProgressao();
             if (estado.progressao.nivel < 1) estado.progressao.nivel = 1;
             if (estado.progressao.desbloqueios == null) estado.progressao.desbloqueios = new List<string>();
@@ -243,6 +281,44 @@ namespace Jogo.Core
             }
             if (string.IsNullOrEmpty(estado.plataformaJogador))
                 estado.plataformaJogador = estado.jogadorNaJangada ? "jangada" : "mundo";
+        }
+
+        /// <summary>
+        /// Construção 3D sempre utilizável: passa as paredes antigas para peças (sem repetir a mesma borda) e garante
+        /// um id único em cada peça e decoração.
+        /// </summary>
+        public static void PrepararConstrucao(DadosJangada jangada)
+        {
+            if (jangada.pecas == null) jangada.pecas = new List<PecaConstruida>();
+            if (jangada.decoracoes == null) jangada.decoracoes = new List<DecoracaoLivre>();
+            if (jangada.paredes == null) jangada.paredes = new List<DadosParede>();
+            jangada.pecas.RemoveAll(p => p == null || string.IsNullOrEmpty(p.tipo));
+            jangada.decoracoes.RemoveAll(d => d == null || string.IsNullOrEmpty(d.tipo));
+
+            foreach (DadosParede antiga in jangada.paredes)
+            {
+                if (antiga == null) continue;
+                bool repetida = jangada.pecas.Exists(p => p.tipo == TiposPeca.MeiaParede && p.andar == 0 &&
+                                                          p.x == antiga.x && p.z == antiga.z && p.lado == antiga.lado);
+                if (!repetida) jangada.pecas.Add(new PecaConstruida(TiposPeca.MeiaParede, antiga.x, 0, antiga.z, antiga.lado));
+            }
+            jangada.paredes.Clear();
+
+            var usados = new HashSet<int>();
+            int maior = 0;
+            foreach (PecaConstruida peca in jangada.pecas)
+            {
+                if (!usados.Add(peca.id)) peca.id = 0; // repetido: ganha um número novo abaixo
+                maior = Math.Max(maior, peca.id);
+            }
+            foreach (DecoracaoLivre decoracao in jangada.decoracoes)
+            {
+                if (!usados.Add(decoracao.id)) decoracao.id = 0;
+                maior = Math.Max(maior, decoracao.id);
+            }
+            jangada.proximoId = Math.Max(Math.Max(1, jangada.proximoId), maior + 1);
+            foreach (PecaConstruida peca in jangada.pecas) if (peca.id <= 0) peca.id = jangada.NovoId();
+            foreach (DecoracaoLivre decoracao in jangada.decoracoes) if (decoracao.id <= 0) decoracao.id = jangada.NovoId();
         }
 
         /// <summary>

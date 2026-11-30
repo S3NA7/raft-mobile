@@ -21,6 +21,10 @@ namespace Jogo.Itens
         [Min(1)] public int pilhaMaxima = 99;
         public bool equipavel;
         public bool sempreDisponivel;
+        [Tooltip("Peça de puzzle ou da campanha: vai para a bolsa à parte, que não tem limite (V1-03).")]
+        public bool itemChave;
+        [Tooltip("Usos até quebrar (V1-03). 0 = não gasta."), Min(0)]
+        public int usosAteQuebrar;
         public int ordemBarra;
         public AcaoPrincipal acaoPrincipal;
         public EfeitoItem[] efeitos = System.Array.Empty<EfeitoItem>();

@@ -12,7 +12,7 @@ namespace Jogo.Core
     public class EstadoJogo
     {
         /// <summary>Versão do formato do save (ver ArmazemSave.VersaoAtual e a migração lá).</summary>
-        public int versao = 3;
+        public int versao = 4;
         /// <summary>Segundos de jogo (double: campanhas longas sem perder precisão; save v3).</summary>
         public double tempoDeJogo;
         public float tempoOndas;
@@ -27,6 +27,7 @@ namespace Jogo.Core
         public bool ancorada;
 
         [Header("Jogador")]
+        /// <summary>Só saves até a v3 (mochila sem limite): ao abrir, os itens passam para os espaços e a lista esvazia.</summary>
         public List<PilhaItem> inventario = new List<PilhaItem>();
         public float vida = 100f;
         public float fome = 100f;
@@ -40,6 +41,7 @@ namespace Jogo.Core
         public bool temCama;
         public int camaX;
         public int camaZ;
+        public int camaAndar;
 
         [Header("Mundo")]
         // Posições salvas são relativas a esta origem. Ausente em saves antigos = zero.
@@ -69,6 +71,24 @@ namespace Jogo.Core
         public DadosEquipamento equipamento = new DadosEquipamento();
         /// <summary>Final do jogo (E12, GDD 14): etapa e se já foi resgatado (modo livre).</summary>
         public DadosFinal final = new DadosFinal();
+
+        [Header("Evolução (save v4, Plano-evolucao.md)")]
+        /// <summary>Barra (0 a 7) e mochila (8 em diante) do anfitrião, o jogador Id 0 (V1-03).</summary>
+        public List<EspacoItem> mochila = new List<EspacoItem>();
+        /// <summary>Projetos e peças de puzzle: sem limite de espaço.</summary>
+        public List<PilhaItem> bolsaChave = new List<PilhaItem>();
+        /// <summary>O que o jogo entregou e ainda espera lugar na mochila.</summary>
+        public List<PilhaItem> sobras = new List<PilhaItem>();
+        /// <summary>Espaços de mochila ganhos com expansões (0 a 8).</summary>
+        public int espacosExtras;
+        /// <summary>Amigos do cooperativo (Id 1 a 3). O Id 0 são os campos de sempre, aqui em cima.</summary>
+        public List<DadosJogador> outrosJogadores = new List<DadosJogador>();
+        /// <summary>V2-01. Ato 0 = ainda não calculado.</summary>
+        public DadosCampanha campanha = new DadosCampanha();
+        /// <summary>V2-03. Enquanto estiver vazia, vale o <see cref="tubaraoRenasceEm"/> do tubarão comum.</summary>
+        public List<DadosTubarao> tubaroes = new List<DadosTubarao>();
+        /// <summary>V3-04: "tranquilo", "normal" ou "dificil".</summary>
+        public string dificuldade = "normal";
     }
 
     // ---------- Blocos do save v3 (ainda sem sistema que os use: entram nas fases E2 em diante) ----------

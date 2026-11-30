@@ -118,12 +118,12 @@ namespace Jogo.Core
             origem.Configurar(jangada.transform, Estado);
             OrigemFlutuante.Recentrou += AoRecentrar;
 
+            VincularMochila(); // antes da jangada: um save antigo pode ganhar baús novos nela
             jangada.DefinirDados(Estado.jangada);
             if (!jogoNovo) flutuacao.DefinirPosicao(Estado.posicaoJangada, Estado.rumoJangada);
             flutuacao.Deriva = DirecaoCorrente * Balanceamento.Atual.velocidadeDeriva;
             flutuacao.Ancorada = Estado.ancorada;
 
-            Inventario.Carregar(Estado.inventario);
             ondas.DefinirTempo(Estado.tempoOndas);
 
             if (!Estado.ilhaPosicionada)
@@ -132,6 +132,18 @@ namespace Jogo.Core
                 Estado.ilhaPosicionada = true;
             }
             if (Estado.proximoAtaqueTubarao < 0f) Estado.proximoAtaqueTubarao = Balanceamento.Atual.primeiroAtaque;
+        }
+
+        private const string IdGancho = "gancho";
+        private int bausDaMigracao;
+
+        private void VincularMochila()
+        {
+            // A mochila trabalha direto nas listas do save: não existe cópia para dessincronizar (V1-03).
+            bool mochilaAntiga = Estado.inventario.Count > 0;
+            Inventario.Vincular(Estado);
+            if (!Inventario.Tem(IdGancho)) Inventario.Adicionar(IdGancho); // o gancho sempre ocupa um espaço da barra
+            if (mochilaAntiga) bausDaMigracao = MigracaoMochila.GuardarSobrasEmBaus(Estado.jangada, Estado.sobras, RegrasItens.DoBanco);
         }
 
         private bool carregamentoConcluido; // Salvar() só depois de o jogador estar no lugar (revisão do Antigravity)
@@ -149,6 +161,7 @@ namespace Jogo.Core
 
             // A HUD já está ouvindo as mensagens: avisa se o save precisou ser recuperado.
             if (avisoDoSave != null) Avisar(avisoDoSave);
+            if (bausDaMigracao > 0) Avisar(Textos.T("aviso.mochila_em_baus"));
 
             if (jogoNovo)
             {
@@ -410,7 +423,6 @@ namespace Jogo.Core
             if (ilha != null) Estado.posicaoIlha = ilha.transform.position;
             Estado.rumoJangada = jangada.transform.eulerAngles.y;
             Estado.ancorada = flutuacao.Ancorada;
-            Estado.inventario = Inventario.ParaSalvar();
             Estado.tempoOndas = ondas.Tempo;
             Estado.jogadorNaJangada = jogador.NaJangada;
             // Identidade da plataforma (E9): no navio, a posição local é a do convés.

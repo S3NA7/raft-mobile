@@ -52,7 +52,7 @@ namespace Jogo.Testes
         {
             Assert.IsNull(armazem.Salvar(1, EstadoV3()));
             EstadoJogo e = armazem.Carregar(1).estado;
-            Assert.AreEqual(3, e.versao);
+            Assert.AreEqual(ArmazemSave.VersaoAtual, e.versao);
             Assert.AreEqual(36000.25d, e.tempoDeJogo, 1e-9, "tempo de jogo em double, sem perder precisão");
             Assert.AreEqual("jangada", e.plataformaJogador);
             Assert.AreEqual(4, e.progressao.nivel);
@@ -81,7 +81,7 @@ namespace Jogo.Testes
             ResultadoCarregar r = armazem.Carregar(1);
             Assert.IsNotNull(r.estado, "o save v2 tem que abrir");
             EstadoJogo e = r.estado;
-            Assert.AreEqual(3, e.versao);
+            Assert.AreEqual(ArmazemSave.VersaoAtual, e.versao);
             Assert.AreEqual(1234.5d, e.tempoDeJogo, 1e-6);
             Assert.AreEqual(600d, e.proximoAtaqueTubarao, 1e-6);
             Assert.AreEqual(77f, e.vida);
