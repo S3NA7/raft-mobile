@@ -33,7 +33,7 @@ namespace Jogo.Combate
         public bool PodeOperar(IJogadorAlvo jogador)
         {
             var config = ConfiguracaoCombate.Atual;
-            return isActiveAndEnabled && cano != null && jogador != null && jogador.Ativo &&
+            return isActiveAndEnabled && cano != null && jogador != null &&
                 jogador.Estado == EstadoJogadorAlvo.Vivo && jogador.IdPlataforma == "jangada" && config != null &&
                 Vector3.Distance(jogador.Posicao, transform.position) <= config.distanciaOperarCanhao;
         }

@@ -47,7 +47,7 @@ namespace Jogo.Qualidade
         }
         private static int largura;
 
-        private enum Painel { Nenhum, Mochila, Construcao, Diario }
+        private enum Painel { Nenhum, Mochila, Construcao, Diario, Fabricar, Bau, Configuracoes }
 
         private struct Vista
         {
@@ -59,6 +59,7 @@ namespace Jogo.Qualidade
             public Painel painel;
             public ModoFotoHUD modoHud;
             public string ferramenta; // item na mão (vazio = gancho)
+            public bool extremo;      // V1-05: botões no máximo, canhoto e campo de visão de 85°
         }
 
         // A ordem e os nomes seguem a seção 4.10 do plano (01 a 06) e o P0-02 do polimento (07 a 09).
@@ -81,6 +82,11 @@ namespace Jogo.Qualidade
             new Vista { arquivo = "14-diario-aberto", hora = 0.42f, comInterface = true, painel = Painel.Diario },
             // A8-01: a tocha presa à mão, fora dos botões, com a luz dela no convés à noite.
             new Vista { arquivo = "15-tocha-na-mao-noite", hora = 0.02f, comInterface = true, ferramenta = "tocha" },
+            // FIX-04 e fase 1: aba Fabricar, baú aberto, configurações e o extremo dos controles.
+            new Vista { arquivo = "16-fabricar", hora = 0.42f, comInterface = true, painel = Painel.Fabricar },
+            new Vista { arquivo = "17-bau-aberto", hora = 0.42f, comInterface = true, painel = Painel.Bau },
+            new Vista { arquivo = "18-configuracoes", hora = 0.42f, comInterface = true, painel = Painel.Configuracoes },
+            new Vista { arquivo = "19-canhoto-botoes-grandes", hora = 0.42f, comInterface = true, extremo = true },
         };
 
         public static int QuantidadeVistas => Vistas.Length;
@@ -173,7 +179,8 @@ namespace Jogo.Qualidade
                     MostrarMao(mao, true);
                     interfacePronta = true;
                 }
-                AbrirPainel(hud, vista.painel);
+                AplicarExtremo(vista.extremo);
+                AbrirPainel(hud, vista.painel, partida, jangada);
                 AplicarModoHud(hud, vista.modoHud);
                 hud.ConcluirTransicoes(); // painéis deslizam (P6-07): no print, já abertos por inteiro
                 if (ferramentas != null && !string.IsNullOrEmpty(vista.ferramenta))
@@ -243,7 +250,8 @@ namespace Jogo.Qualidade
             {
                 if (ferramentas != null) ferramentas.Selecionar("gancho");
                 camera.ResetAspect();
-                AbrirPainel(hud, Painel.Nenhum);
+                AplicarExtremo(false);
+                AbrirPainel(hud, Painel.Nenhum, partida, jangada);
                 hud.FotoLimpar();
                 DesfazerInterface();
                 textura.Release();
@@ -336,6 +344,10 @@ namespace Jogo.Qualidade
                 case "13-hud-cheia-combate":
                 case "14-diario-aberto":
                 case "15-tocha-na-mao-noite":
+                case "16-fabricar":
+                case "17-bau-aberto":
+                case "18-configuracoes":
+                case "19-canhoto-botoes-grandes":
                     // Em pé no convés, olhando o mar pela diagonal (como o jogador vê).
                     Vector3 diagonal = Quaternion.Euler(0f, -25f, 0f) * frente;
                     posicao = centro + diagonal * 2f + Vector3.up * 1.6f;
@@ -549,13 +561,59 @@ namespace Jogo.Qualidade
             hud.FotoMostrarAlvo(FindAnyObjectByType<Jogo.Combate.AlvoCombate>());
         }
 
-        private static void AbrirPainel(HUD hud, Painel painel)
+        private Painel painelAberto = Painel.Nenhum;
+        private DadosEstacao bauDaFoto;
+
+        private void AbrirPainel(HUD hud, Painel painel, Partida partida, Jangada jangada)
         {
-            if (painel == Painel.Diario) { if (!hud.DiarioAberto) hud.AbrirDiario(); }
-            else if (hud.DiarioAberto) hud.FecharTodosOsPaineis();
-            // Cada Alternar fecha os outros painéis antes de abrir o seu.
-            if (hud.MochilaAberta != (painel == Painel.Mochila)) hud.AlternarMochila();
-            if (hud.ConstrucaoAberta != (painel == Painel.Construcao)) hud.AlternarConstrucao();
+            if (painel == painelAberto) return;
+            if (painelAberto == Painel.Bau) partida.FecharBau();
+            if (painelAberto != Painel.Nenhum) hud.FecharTodosOsPaineis();
+            painelAberto = painel;
+            switch (painel)
+            {
+                case Painel.Mochila: hud.FotoAbrirMochila(); break;
+                case Painel.Fabricar: hud.FotoAbrirFabricar(); break;
+                case Painel.Construcao: if (!hud.ConstrucaoAberta) hud.AlternarConstrucao(); break;
+                case Painel.Diario: hud.AbrirDiario(); break;
+                case Painel.Configuracoes: hud.AbrirConfiguracoes(); break;
+                case Painel.Bau: AbrirBauDaFoto(partida, jangada); break;
+            }
+        }
+
+        /// <summary>Baú pequeno na célula livre mais perto do jogador (longe, o jogo fecharia a tela), com itens.</summary>
+        private void AbrirBauDaFoto(Partida partida, Jangada jangada)
+        {
+            if (bauDaFoto == null)
+            {
+                bauDaFoto = BauDeProva.Criar(partida, jangada);
+                if (bauDaFoto == null)
+                {
+                    Debug.LogError("[FotografoVistas] 17-bau-aberto: não achei célula livre para o baú");
+                    return;
+                }
+            }
+            partida.AbrirBau(bauDaFoto);
+            Debug.Log($"[FotografoVistas] 17-bau-aberto: tela do baú aberta={(partida.BauAberto != null)}");
+        }
+
+        private bool extremoAplicado;
+        private float tamanhoAntes, campoAntes;
+        private bool canhotoAntes;
+
+        private void AplicarExtremo(bool extremo)
+        {
+            if (extremo == extremoAplicado) return;
+            extremoAplicado = extremo;
+            if (extremo)
+            {
+                tamanhoAntes = Configuracoes.TamanhoBotoes;
+                campoAntes = Configuracoes.CampoVisao;
+                canhotoAntes = Configuracoes.Canhoto;
+            }
+            Configuracoes.TamanhoBotoes = extremo ? Configuracoes.BotoesMaximo : tamanhoAntes;
+            Configuracoes.CampoVisao = extremo ? Configuracoes.CampoVisaoMaximo : campoAntes;
+            Configuracoes.Canhoto = extremo || canhotoAntes;
         }
 
         private static void MostrarMao(Renderer[] mao, bool mostrar)

@@ -135,7 +135,9 @@ namespace Jogo.Qualidade
             carregando = false;
             relogioArma = DuracaoPorArma;
             relogioToque = 0.3f;
-            ferramentas.Selecionar(paraArco ? "arco" : "lanca");
+            string id = paraArco ? "arco" : "lanca";
+            if (!partida.Inventario.Tem(id)) partida.Dar(id, 1); // quebrou com o uso (V1-03): continua medindo combate
+            ferramentas.Selecionar(id);
             // Tubarão parado na superfície: colado na borda para a lança, a 12 m para o arco.
             tubarao.enabled = false;
             Vector3 ponto = jogador.transform.position + paraFora * (paraArco ? 12f : 1.3f);

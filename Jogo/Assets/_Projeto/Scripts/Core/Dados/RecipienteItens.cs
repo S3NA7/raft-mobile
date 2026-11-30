@@ -205,6 +205,8 @@ namespace Jogo.Core
             return achado;
         }
 
+        private List<EspacoItem> ordenados;
+
         /// <summary>
         /// Junta as pilhas e organiza os espaços a partir de <paramref name="inicio"/> (a barra fica como está).
         /// A ordem vem de quem chama; os vazios vão para o fim.
@@ -212,7 +214,10 @@ namespace Jogo.Core
         public void Ordenar(Comparison<EspacoItem> ordem, int inicio = 0)
         {
             if (inicio < 0 || inicio >= espacos.Count) return;
-            var itens = new List<EspacoItem>(); // ação rara do jogador, fora do Update
+            // A lista é reaproveitada: ordenar várias vezes seguidas não cria lixo.
+            if (ordenados == null) ordenados = new List<EspacoItem>(espacos.Count);
+            List<EspacoItem> itens = ordenados;
+            itens.Clear();
             for (int i = inicio; i < espacos.Count; i++)
             {
                 EspacoItem e = espacos[i];

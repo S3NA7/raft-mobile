@@ -39,7 +39,7 @@ try {
     $ultimas = if ($outraLargura) { Join-Path $Raiz "Capturas\ultimas-$Largura" } else { Join-Path $Raiz 'Capturas\ultimas' }
     $prints = @(Get-ChildItem $ultimas -Filter '*.png' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $inicio.AddSeconds(-5) })
     Write-Host "Log completo: $($r.Log)" -ForegroundColor DarkGray
-    $esperados = 15
+    $esperados = 19
     if ($r.Codigo -eq 0 -and $prints.Count -eq $esperados) {
         $prints | ForEach-Object { Write-Host ("  {0} ({1:0} KB)" -f $_.FullName, ($_.Length / 1KB)) }
         Write-Host "$esperados prints prontos." -ForegroundColor Green

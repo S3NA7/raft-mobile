@@ -104,7 +104,7 @@ namespace Jogo.UI
         {
             bool sombra = superficie == Superficie.Madeira || superficie == Superficie.Latao || superficie == Superficie.Perigo;
             Image imagem = Placa(nome, pai, ancora, posicao, Vector2.one * tamanho, superficie, true, sombra);
-            var botao = imagem.gameObject.AddComponent<Button>();
+            var botao = imagem.gameObject.AddComponent<BotaoUI>();
             botao.targetGraphic = imagem;
             botao.colors = EstiloUI.CoresBotao();
             if (acao != null) botao.onClick.AddListener(acao);
@@ -117,7 +117,7 @@ namespace Jogo.UI
             string rotulo, UnityAction acao, Superficie superficie, float tamanhoFonte, bool sombra = true)
         {
             Image imagem = Placa(nome, pai, ancora, posicao, tamanho, superficie, true, sombra);
-            var botao = imagem.gameObject.AddComponent<Button>();
+            var botao = imagem.gameObject.AddComponent<BotaoUI>();
             botao.targetGraphic = imagem;
             botao.colors = EstiloUI.CoresBotao();
             if (acao != null) botao.onClick.AddListener(acao);

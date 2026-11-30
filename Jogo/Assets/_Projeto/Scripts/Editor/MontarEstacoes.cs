@@ -79,8 +79,46 @@ namespace Jogo.Ferramentas
             Salvar("cama", raiz => Peca("colchonete", raiz, Vector3.zero, 0f, 1.05f), // Frente 2-B3: ~1,8 m (era 1,45 m, pequena para o jogador)
                 new Vector3(0f, 0.22f, 0f), new Vector3(1.0f, 0.5f, 1.4f));
 
+            MontarBaus();
             AssetDatabase.SaveAssets();
-            Debug.Log("[MontarEstacoes] 6 estações montadas em " + Pasta);
+            Debug.Log("[MontarEstacoes] 8 estações montadas em " + Pasta);
+        }
+
+        /// <summary>Baús da V1-03 (KayKit Dungeon, paleta original). Separado para não remontar as estações aprovadas.</summary>
+        [MenuItem("Jogo/Montar baús", priority = 47)]
+        public static void MontarBaus()
+        {
+            GarantirPasta(Pasta);
+            Salvar(Jogo.Core.BausDaJangada.Pequeno, raiz => PecaKayKit("chest", raiz, 0.85f),
+                new Vector3(0f, 0.32f, 0f), new Vector3(0.9f, 0.64f, 0.7f));
+            Salvar(Jogo.Core.BausDaJangada.Grande, raiz => PecaKayKit("trunk_large_A", raiz, 1.25f),
+                new Vector3(0f, 0.4f, 0f), new Vector3(1.25f, 0.8f, 0.8f));
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>Modelo do Dungeon apoiado no piso, centrado na célula, com o maior lado da base em <paramref name="lado"/> m.</summary>
+        private static void PecaKayKit(string modelo, Transform raiz, float lado)
+        {
+            ImportarPacotesKayKit.GarantirImportados();
+            GameObject fbx = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, modelo);
+            var material = AssetDatabase.LoadAssetAtPath<Material>(ImportarPacotesKayKit.CaminhoMatItens);
+            GameObject objeto = Object.Instantiate(fbx, raiz, false);
+            objeto.name = modelo;
+            ImportarPacotesKayKit.AplicarMaterial(objeto, material);
+            foreach (Collider c in objeto.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            Bounds limites = Limites(objeto);
+            objeto.transform.localScale *= lado / Mathf.Max(0.01f, Mathf.Max(limites.size.x, limites.size.z));
+            limites = Limites(objeto);
+            objeto.transform.position -= new Vector3(limites.center.x, limites.min.y, limites.center.z);
+            Debug.Log($"[MontarEstacoes] {modelo}: {limites.size.x:0.00} × {limites.size.y:0.00} × {limites.size.z:0.00} m");
+        }
+
+        private static Bounds Limites(GameObject objeto)
+        {
+            Renderer[] desenhos = objeto.GetComponentsInChildren<Renderer>(true);
+            Bounds b = desenhos[0].bounds;
+            foreach (Renderer d in desenhos) b.Encapsulate(d.bounds);
+            return b;
         }
 
         /// <summary>Cria a pasta e as que faltarem acima dela (ex.: Resources/Modelos/Estacoes).</summary>

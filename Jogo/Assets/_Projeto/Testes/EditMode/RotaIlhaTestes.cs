@@ -1,6 +1,7 @@
 using System;
 using Jogo.Core;
 using Jogo.Mundo;
+using Jogo.Qualidade;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -166,18 +167,17 @@ namespace Jogo.Testes
         {
             ZonaIlha[] zonas = Uma(0f, 60f, 30f);
             Vector2 soma = Vector2.zero, lado = Vector2.up;
-            for (int vez = 0; vez < 2; vez++)
+            void Contas()
             {
-                long antes = GC.GetAllocatedBytesForCurrentThread();
                 for (int i = 0; i < 100; i++)
                 {
                     soma += RotaIlha.Desviar(new Vector2(i, 0f), Vector2.up, new Vector2(0f, 200f), zonas, 1, RaioCasco);
                     soma += RotaIlha.Prender(new Vector2(i, 50f), zonas, 1, RaioCasco);
                     RotaIlha.LadoDoMar(soma, zonas, 1, ref lado);
                 }
-                long bytes = GC.GetAllocatedBytesForCurrentThread() - antes;
-                if (vez == 1) Assert.AreEqual(0, bytes);
             }
+            ContadorLixo.Alocacoes(Contas); // aquece
+            Assert.AreEqual(0, ContadorLixo.Alocacoes(Contas));
             Assert.IsFalse(float.IsNaN(soma.x));
         }
 

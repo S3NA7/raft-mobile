@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Jogo.Core;
 using Jogo.Itens;
+using Jogo.Qualidade;
 using NUnit.Framework;
 
 namespace Jogo.Testes
@@ -301,17 +302,34 @@ namespace Jogo.Testes
         }
 
         [Test]
+        public void Ordenar_NaoCriaLixoDepoisDaPrimeiraVez()
+        {
+            RecipienteItens bau = Bau(24);
+            for (int i = 0; i < 12; i++) bau.Adicionar("item" + (11 - i), 10);
+            System.Comparison<EspacoItem> crescente = (a, b) => string.CompareOrdinal(a.id, b.id);
+            System.Comparison<EspacoItem> decrescente = (a, b) => string.CompareOrdinal(b.id, a.id);
+            bau.Ordenar(crescente); // aquece
+            bau.Ordenar(decrescente);
+            int alocacoes = ContadorLixo.Alocacoes(() =>
+            {
+                bau.Ordenar(crescente);
+                bau.Ordenar(decrescente);
+            });
+            Assert.AreEqual("item9", bau.Espaco(0).id, "ordenou de verdade");
+            Assert.AreEqual(0, alocacoes);
+        }
+
+        [Test]
         public void Transferir100Pilhas_NaoCriaLixo()
         {
             RecipienteItens a = Bau(100), b = Bau(100);
             for (int i = 0; i < 100; i++) a.Adicionar("item" + i, 30);
             TransferenciaItens.PegarTudo(a, b); // aquece
             TransferenciaItens.PegarTudo(b, a);
-            long antes = System.GC.GetAllocatedBytesForCurrentThread();
-            int foram = TransferenciaItens.PegarTudo(a, b);
-            long bytes = System.GC.GetAllocatedBytesForCurrentThread() - antes;
+            int foram = 0;
+            int alocacoes = ContadorLixo.Alocacoes(() => foram = TransferenciaItens.PegarTudo(a, b));
             Assert.AreEqual(3000, foram);
-            Assert.AreEqual(0, bytes, "transferir 100 pilhas não pode criar lixo");
+            Assert.AreEqual(0, alocacoes, "transferir 100 pilhas não pode criar lixo");
         }
 
         [Test]

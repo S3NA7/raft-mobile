@@ -94,7 +94,7 @@ namespace Jogo.UI
                 if (existente.id != id || existente.tempo <= 0.5f) continue;
                 existente.quantidade += quantidade;
                 existente.tempo = 3f;
-                existente.texto.text = Textos.F("hud.coleta", existente.quantidade, BancoItens.Nome(id));
+                existente.texto.text = TextoColeta(id, existente.quantidade);
                 return;
             }
 
@@ -103,11 +103,29 @@ namespace Jogo.UI
             entrada.quantidade = quantidade;
             entrada.tempo = 3f;
             entrada.icone.sprite = EstiloUI.Icone(id);
-            entrada.texto.text = Textos.F("hud.coleta", quantidade, BancoItens.Nome(id));
+            entrada.texto.text = TextoColeta(id, quantidade);
             entrada.rect.anchoredPosition = new Vector2(0f, 12f);
             entrada.grupo.alpha = 1f;
             entrada.objeto.SetActive(true);
             coletasAtivas.Insert(0, entrada);
+        }
+
+        // "+1 Corda" é montado uma vez por item e quantidade; depois é reaproveitado (0 de lixo).
+        private readonly Dictionary<(string id, int quantidade), string> textosColeta =
+            new Dictionary<(string id, int quantidade), string>(64);
+        private int versaoTextosColeta = -1;
+
+        private string TextoColeta(string id, int quantidade)
+        {
+            if (versaoTextosColeta != Textos.Versao || textosColeta.Count >= 256)
+            {
+                versaoTextosColeta = Textos.Versao;
+                textosColeta.Clear();
+            }
+            if (textosColeta.TryGetValue((id, quantidade), out string pronto)) return pronto;
+            string novo = Textos.F("hud.coleta", quantidade, BancoItens.Nome(id));
+            textosColeta.Add((id, quantidade), novo);
+            return novo;
         }
 
         private EntradaColeta ObterEntradaColeta()

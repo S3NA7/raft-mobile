@@ -80,7 +80,7 @@ namespace Jogo.UI
         {
             Image fundo = Placa("Espaco " + indice, barraFerramentas, Meio, Vector2.zero,
                 Vector2.one * TamanhoSlotBarra, Superficie.Slot, true);
-            var botao = fundo.gameObject.AddComponent<Button>();
+            var botao = fundo.gameObject.AddComponent<BotaoUI>();
             botao.targetGraphic = fundo;
             botao.colors = EstiloUI.CoresBotao();
             int indiceLocal = indice;

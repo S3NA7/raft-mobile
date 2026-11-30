@@ -136,6 +136,7 @@ namespace Jogo.UI
         {
             DesligarNivel();
             DesinscreverBau();
+            AssinarBau(null);
             if (partidaLigada != null)
             {
                 partidaLigada.Mensagem -= MostrarAviso;

@@ -107,6 +107,7 @@ namespace Jogo.UI
                 case "mao": chave = "ic_usar"; break;
                 case "vara": chave = "ic_pescar"; break;
                 case "alerta": chave = "ic_tubarao"; break;
+                case "alforje": chave = "ic_mochila"; break;
                 default: chave = "ic_" + nome; break;
             }
             Sprite resultado = Tema != null ? Tema.Icone(chave) : null;

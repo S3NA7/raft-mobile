@@ -25,6 +25,8 @@ namespace Jogo.Jogador
         }
 
         private void OnEnable() => RegistroJogadores.Registrar(this);
-        private void OnDisable() => RegistroJogadores.Remover(this);
+        // Só sai do registro ao ser destruído. Desligar o controle (carregamento, provas) deixa o jogador sem se mover,
+        // mas ele continua existindo, como quando os scripts usavam o JogadorControle direto. Veja Ativo.
+        private void OnDestroy() => RegistroJogadores.Remover(this);
     }
 }

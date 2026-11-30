@@ -62,6 +62,27 @@ namespace Jogo.Ferramentas
                 Id = id; Pacote = pacote; Modelo = modelo; Vista = vista; Giro2D = giro2D;
                 Engrossar = engrossar; RaioLinha = raioLinha; RegiaoFina = regiaoFina;
             }
+
+            /// <summary>Ícone de algo que não é asset de item (peças e itens criados por código): fica só no TemaUI.</summary>
+            public bool SoTema { get; private set; }
+            /// <summary>Modelo fora dos pacotes (as peças da construção); null = usa Pacote e Modelo.</summary>
+            public string Caminho { get; private set; }
+            public string Origem => Caminho ?? Pacote + "/" + Modelo;
+
+            public Icone NoTema() { SoTema = true; return this; }
+
+            /// <summary>Peça da construção, vista de 3/4. Os veios da madeira são finos demais e não viram linha.</summary>
+            public static Icone DaConstrucao(string tipo) =>
+                new Icone(tipo, PacoteKayKit.Dungeon, tipo, new Vector3(-18f, 148f, 0f), 0f, 6f, 8f, 16f)
+                {
+                    SoTema = true,
+                    Caminho = "Assets/_Projeto/Resources/Modelos/Construcao/" + tipo + ".prefab",
+                };
+
+            public GameObject Carregar() => Caminho == null
+                ? ImportarPacotesKayKit.CarregarFbx(Pacote, Modelo)
+                : AssetDatabase.LoadAssetAtPath<GameObject>(Caminho)
+                  ?? throw new FileNotFoundException($"{Marca} Falta {Caminho}: rode MontarConstrucao3D.Montar.");
         }
 
         /// <summary>
@@ -84,6 +105,14 @@ namespace Jogo.Ferramentas
             new Icone("pedaco_mapa_a", PacoteKayKit.RPGTools, "map", new Vector3(-60f, 0f, 0f), 0f, regiaoFina: 5f),
             new Icone("pedaco_mapa_b", PacoteKayKit.RPGTools, "map_rolled", new Vector3(0f, 90f, 0f), 45f),
             new Icone("pedaco_mapa_c", PacoteKayKit.RPGTools, "map_empty", new Vector3(-50f, 0f, 0f), -30f, regiaoFina: 5f),
+            // Fase 1: baús, tinta e peças da construção. A "parede" baixa antiga virou meia_parede.
+            new Icone("bau_pequeno", PacoteKayKit.Dungeon, "chest", new Vector3(-18f, 150f, 0f), 0f).NoTema(),
+            new Icone("bau_grande", PacoteKayKit.Dungeon, "trunk_large_A", new Vector3(-18f, 150f, 0f), 0f).NoTema(),
+            new Icone("tinta", PacoteKayKit.RPGTools, "bucket_metal", new Vector3(-20f, 0f, 0f), 0f).NoTema(),
+            Icone.DaConstrucao("pilar"), Icone.DaConstrucao("piso"), Icone.DaConstrucao("parede"),
+            Icone.DaConstrucao("meia_parede"), Icone.DaConstrucao("janela"), Icone.DaConstrucao("porta"),
+            Icone.DaConstrucao("cerca"), Icone.DaConstrucao("escada"), Icone.DaConstrucao("escada_mao"),
+            Icone.DaConstrucao("telhado"), Icone.DaConstrucao("telhado_inclinado"),
         };
 
         public static string CaminhoIcone(string id) => PastaIcones + "/ic_" + id + ".png";
@@ -152,7 +181,7 @@ namespace Jogo.Ferramentas
                     string caminho = CaminhoIcone(icone.Id);
                     File.WriteAllBytes(ImportarPacotesKayKit.Absoluto(caminho), png);
                     gerados.Add(icone.Id);
-                    Debug.Log($"{Marca} {caminho} ← {icone.Pacote}/{icone.Modelo}");
+                    Debug.Log($"{Marca} {caminho} ← {icone.Origem} (cobertura {ultimaCobertura:P0}, recortado {ultimoRecorte:P0})");
                 }
                 camera.targetTexture = null;
             }
@@ -183,7 +212,7 @@ namespace Jogo.Ferramentas
         private static byte[] RenderizarUm(Icone icone, Camera camera, RenderTexture alvo, Texture2D leitura, Shader semLuz,
             Dictionary<Texture, Material> porTextura, List<Object> criados)
         {
-            GameObject fbx = ImportarPacotesKayKit.CarregarFbx(icone.Pacote, icone.Modelo);
+            GameObject fbx = icone.Carregar();
             GameObject instancia = Object.Instantiate(fbx);
             try
             {
@@ -193,7 +222,7 @@ namespace Jogo.Ferramentas
                 var desenhos = new List<Renderer>();
                 foreach (Renderer desenho in instancia.GetComponentsInChildren<Renderer>(true))
                     if (desenho is MeshRenderer || desenho is SkinnedMeshRenderer) desenhos.Add(desenho);
-                if (desenhos.Count == 0) throw new InvalidOperationException($"{Marca} Modelo sem malha: {icone.Pacote}/{icone.Modelo}");
+                if (desenhos.Count == 0) throw new InvalidOperationException($"{Marca} Modelo sem malha: {icone.Origem}");
 
                 var materiaisCor = new Material[desenhos.Count][];
                 var materiaisParte = new Material[desenhos.Count][];
@@ -243,12 +272,27 @@ namespace Jogo.Ferramentas
                 }
                 byte[] alfa = Glifo(cores, parteDoPixel, cobertura, LadoRender, icone.RaioLinha, icone.Engrossar,
                     LimiarCor, icone.RegiaoFina, AreaMinimaIlha, LadoSaida);
+                MedirGlifo(alfa, cobertura);
                 return CodificarPng(alfa, LadoSaida);
             }
             finally
             {
                 Object.DestroyImmediate(instancia);
             }
+        }
+
+        // Medidas do último ícone: quanto da imagem ele cobre e quanto da silhueta virou linha recortada. Cobertura
+        // muito baixa quer dizer ícone vazio; recorte muito alto, rabisco (os veios da madeira viraram linha).
+        private static float ultimaCobertura, ultimoRecorte;
+
+        private static void MedirGlifo(byte[] alfa, bool[] cobertura)
+        {
+            float cheio = 0f, silhueta = 0f;
+            foreach (byte a in alfa) cheio += a / 255f;
+            foreach (bool c in cobertura) if (c) silhueta++;
+            ultimaCobertura = cheio / alfa.Length;
+            float fracaoSilhueta = silhueta / cobertura.Length;
+            ultimoRecorte = fracaoSilhueta > 0f ? Mathf.Clamp01(1f - ultimaCobertura / fracaoSilhueta) : 1f;
         }
 
         private static void PosicionarCamera(Camera camera, Bounds limites, Vector2 centro, float meia)
@@ -530,7 +574,7 @@ namespace Jogo.Ferramentas
                     ?? throw new InvalidOperationException($"{Marca} O PNG não virou Sprite: {caminho}");
                 lista.RemoveAll(s => s == null || s.name == sprite.name);
                 lista.Add(sprite);
-                if (id == "tocha") continue; // a tocha é de outra frente
+                if (id == "tocha" || Array.Find(Icones, i => i.Id == id).SoTema) continue; // sem asset de item para ligar
                 var item = AssetDatabase.LoadAssetAtPath<ItemDefinicao>(PastaItens + "/" + id + ".asset");
                 if (item == null) { Debug.LogWarning($"{Marca} Item {id} não existe; ícone só no tema."); continue; }
                 item.icone = sprite;

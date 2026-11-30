@@ -164,9 +164,12 @@ namespace Jogo.Testes
             }
             foreach (RenderizarIcones.Icone icone in RenderizarIcones.Icones)
             {
-                Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<ItemDefinicao>(PastaItens + icone.Id + ".asset"), "item inexistente: " + icone.Id);
-                Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<GameObject>(ImportarPacotesKayKit.CaminhoFbx(icone.Pacote, icone.Modelo)),
-                    $"FBX ausente: {icone.Pacote}/{icone.Modelo}");
+                if (!icone.SoTema)
+                    Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<ItemDefinicao>(PastaItens + icone.Id + ".asset"), "item inexistente: " + icone.Id);
+                else
+                    Assert.IsTrue(BancoItens.Item(icone.Id) != null || Jogo.Construcao.BancoPecas.De(icone.Id) != null,
+                        "não é item nem peça: " + icone.Id);
+                Assert.IsNotNull(icone.Carregar(), "modelo ausente: " + icone.Origem);
             }
         }
 
@@ -219,7 +222,8 @@ namespace Jogo.Testes
                 Assert.IsNotNull(sprite, "falta " + caminho + "." + Rodar);
                 Assert.AreEqual("ic_" + icone.Id, sprite.name);
                 Assert.Contains(sprite, tema.icones, icone.Id + ": o TemaUI é onde a HUD procura o ícone");
-                Assert.AreEqual(sprite, AssetDatabase.LoadAssetAtPath<ItemDefinicao>(PastaItens + icone.Id + ".asset").icone, icone.Id);
+                if (!icone.SoTema)
+                    Assert.AreEqual(sprite, AssetDatabase.LoadAssetAtPath<ItemDefinicao>(PastaItens + icone.Id + ".asset").icone, icone.Id);
                 foreach (Sprite outro in tema.icones)
                     if (outro != null && outro != sprite) Assert.AreNotEqual(sprite.name, outro.name, "nome repetido no tema: " + sprite.name);
 

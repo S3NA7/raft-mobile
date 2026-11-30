@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Jogo.Core;
+using Jogo.Qualidade;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -617,9 +618,7 @@ namespace Jogo.Testes
             CasaCheia();
             Assert.That(mapa.Dados.pecas.Count, Is.EqualTo(1728));
             for (int i = 0; i < 1000; i++) ConsultarCasa(i);
-            long antes = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 1000; i++) ConsultarCasa(i);
-            long lixo = GC.GetAllocatedBytesForCurrentThread() - antes;
+            int lixo = ContadorLixo.Alocacoes(() => { for (int i = 0; i < 1000; i++) ConsultarCasa(i); });
             Assert.That(lixo, Is.Zero, "Validar, Mirar, PisoEm, Bloqueia e TetoEm não devem alocar.");
             Vector3 origem = new Vector3(6.75f, 3.6f, 6.75f);
             long inicio = Stopwatch.GetTimestamp();
@@ -635,9 +634,10 @@ namespace Jogo.Testes
             Torre(out PecaConstruida pilar);
             var saida = new List<int>();
             for (int i = 0; i < 20; i++) LogicaConstrucao3D.QuemCai(mapa, pilar.id, saida);
-            long antes = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 100; i++) LogicaConstrucao3D.QuemCai(mapa, pilar.id, saida);
-            long lixo = GC.GetAllocatedBytesForCurrentThread() - antes;
+            int lixo = ContadorLixo.Alocacoes(() =>
+            {
+                for (int i = 0; i < 100; i++) LogicaConstrucao3D.QuemCai(mapa, pilar.id, saida);
+            });
             Assert.That(lixo, Is.Zero);
         }
     }

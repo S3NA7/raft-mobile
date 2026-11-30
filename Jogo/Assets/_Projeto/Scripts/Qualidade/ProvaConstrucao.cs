@@ -142,16 +142,15 @@ namespace Jogo.Qualidade
             yield return Colocar(Centro(0, 0, 3), 0f);
             if (construtor != null)
             {
+                var quadroConstrutor = (System.Action)System.Delegate.CreateDelegate(typeof(System.Action), construtor, "Update");
                 foreach (string opcao in new[] { TiposPeca.Parede, TiposPeca.Escada, "fundacao", BausDaJangada.Pequeno })
                 {
                     construtor.Ativar(true);
                     construtor.Escolher(opcao);
                     yield return new WaitForSeconds(0.7f); // cria o fantasma e os textos na primeira vez
-                    long antes = System.GC.GetAllocatedBytesForCurrentThread();
                     // Só o que o construtor faz por quadro; o resto da cena é medido pelo medir-lixo.ps1.
-                    for (int i = 0; i < 60; i++) construtor.SendMessage("Update", SendMessageOptions.DontRequireReceiver);
-                    long bytes = System.GC.GetAllocatedBytesForCurrentThread() - antes;
-                    Conferir(bytes < 60 * 5, $"fantasma de {opcao}: {bytes / 60f:0.0} B por quadro");
+                    int alocacoes = ContadorLixo.Alocacoes(() => { for (int i = 0; i < 60; i++) quadroConstrutor(); });
+                    Conferir(alocacoes == 0, $"fantasma de {opcao}: {alocacoes} alocações de lixo em 60 quadros");
                 }
                 construtor.Escolher(TiposPeca.Parede);
                 yield return null;

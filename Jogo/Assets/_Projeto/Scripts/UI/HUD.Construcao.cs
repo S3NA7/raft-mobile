@@ -208,7 +208,7 @@ namespace Jogo.UI
         {
             Image cartao = Placa("Cartao " + id, pai, CimaEsquerda, posicao, new Vector2(128f, 106f),
                 Superficie.Cartao, true);
-            var botao = cartao.gameObject.AddComponent<Button>();
+            var botao = cartao.gameObject.AddComponent<BotaoUI>();
             botao.targetGraphic = cartao;
             botao.colors = EstiloUI.CoresBotao();
             string idLocal = id;
@@ -267,7 +267,7 @@ namespace Jogo.UI
                 float posX = inicioX + i * (largura + espaco);
                 Image fundo = Placa("Cor " + i, area, Meio, new Vector2(posX, 0f),
                     new Vector2(largura, 94f), Superficie.Slot, true);
-                var botao = fundo.gameObject.AddComponent<Button>();
+                var botao = fundo.gameObject.AddComponent<BotaoUI>();
                 botao.targetGraphic = fundo;
                 botao.colors = EstiloUI.CoresBotao();
                 botao.onClick.AddListener(() =>

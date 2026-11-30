@@ -1,6 +1,7 @@
 using System;
 using Jogo.Core;
 using Jogo.Jogador;
+using Jogo.Qualidade;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -154,15 +155,44 @@ namespace Jogo.Testes
             finally { UnityEngine.Object.DestroyImmediate(config); }
         }
 
+        /// <summary>
+        /// Desligar o controle (carregamento, provas) não apaga o jogador: com ele fora do registro, o canhão não deixava
+        /// ninguém operar e a prova de combate falhou (30/11/2026). Ele só deixa de ser alvo.
+        /// </summary>
+        [Test]
+        public void DesligarOControle_NaoTiraOJogadorDoRegistro()
+        {
+            var objeto = new GameObject("Jogador (teste)");
+            try
+            {
+                var controle = objeto.AddComponent<JogadorControle>();
+                Chamar(controle, "OnEnable"); // no modo de teste, o Unity não chama estes métodos sozinho
+                controle.enabled = false;
+                Assert.IsNull(typeof(JogadorControle).GetMethod("OnDisable", Metodos), "desligar não pode mexer no registro");
+                Assert.AreSame(controle, RegistroJogadores.Local);
+                Assert.IsFalse(RegistroJogadores.Local.Ativo);
+                Assert.IsFalse(RegistroJogadores.MaisPerto(Vector3.zero, out _), "desligado, não é alvo dos inimigos");
+                Chamar(controle, "OnDestroy");
+                Assert.AreEqual(0, RegistroJogadores.Contar);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(objeto); }
+        }
+
+        private const System.Reflection.BindingFlags Metodos =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+
+        private static void Chamar(JogadorControle controle, string metodo) =>
+            typeof(JogadorControle).GetMethod(metodo, Metodos).Invoke(controle, null);
+
         [Test]
         public void MaisPertoNaoAlocaComQuatroJogadores()
         {
             for (int i = 0; i < 4; i++) Registrar(i, i + 1);
             for (int i = 0; i < 100; i++) RegistroJogadores.MaisPerto(Vector3.zero, out _);
-            long antes = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 10000; i++) RegistroJogadores.MaisPerto(Vector3.zero, out _);
-            long bytes = GC.GetAllocatedBytesForCurrentThread() - antes;
-            Assert.AreEqual(0L, bytes);
+            Assert.AreEqual(0, ContadorLixo.Alocacoes(() =>
+            {
+                for (int i = 0; i < 10000; i++) RegistroJogadores.MaisPerto(Vector3.zero, out _);
+            }));
         }
     }
 }

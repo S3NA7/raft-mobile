@@ -23,6 +23,17 @@ namespace Jogo.Ferramentas
         static MedidorLixoAutomatico()
         {
             ExecutorNoPlay.AntesDeFinalizar += AoTerminar;
+            EditorApplication.playModeStateChanged += AoMudarModo;
+            MedidorLixo.VaiMedir += AnalisadorProfiler.Limpar;
+        }
+
+        /// <summary>
+        /// O Profiler só liga com o jogo já no Play. Ligado antes, ele ficava ativo durante a recarga dos scripts, e o
+        /// Unity 6000.3.29f1 chegou a cair ali, em scripting_invoke_profiler_begin, antes de o jogo começar (30/11/2026).
+        /// </summary>
+        private static void AoMudarModo(PlayModeStateChange estado)
+        {
+            if (estado == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool(ChaveAtivo, false)) AnalisadorProfiler.Ligar();
         }
 
         [MenuItem("Jogo/Medir lixo de memória por quadro", priority = 24)]
@@ -38,7 +49,6 @@ namespace Jogo.Ferramentas
         {
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();
             SessionState.SetBool(ChaveAtivo, true);
-            AnalisadorProfiler.Ligar();
             ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(MedidorLixo), sairNoFim, 300f);
         }
 
@@ -50,6 +60,7 @@ namespace Jogo.Ferramentas
             if (!deuCerto) return;
 
             string atribuicao = AnalisadorProfiler.Relatorio(LimitePico);
+            if (AnalisadorProfiler.ComPilhas) atribuicao += AnalisadorProfiler.RelatorioPilhas();
             File.AppendAllText(MedidorLixo.CaminhoRelatorio, atribuicao);
             foreach (string linha in atribuicao.Split('\n'))
             {

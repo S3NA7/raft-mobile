@@ -9,7 +9,8 @@ namespace Jogo.UI
 {
     /// <summary>
     /// Tela dividida do baú (V1-03): mochila à esquerda, baú à direita (12 ou 24 espaços).
-    /// Toque simples transfere a pilha; assina EspacoMudou dos dois lados ao abrir e cancela ao fechar (0 B em transferências).
+    /// Toque simples transfere a pilha. A mochila chega pelo aviso que a HUD já recebe do inventário; do baú, a tela
+    /// continua assinando o último aberto, então abrir, fechar e transferir não criam lixo.
     /// Bloqueia os controles (Entrada.Bloqueado) sem pausar o jogo.
     /// </summary>
     public partial class HUD
@@ -33,6 +34,8 @@ namespace Jogo.UI
         private readonly SlotGradeUI[] slotsBau = new SlotGradeUI[MaximoEspacosBau];
         private RecipienteItens mochilaInscritaBau;
         private RecipienteItens bauInscrito;
+        private RecipienteItens bauAssinado; // o último aberto, mesmo com a tela fechada (bauInscrito = null ignora os avisos)
+        private System.Action<int> avisoEspacoBau;
         private string ultimoTipoBau;
         private int versaoTextosBau = -1;
         private int ultimaCapacidadeMochilaBau = -1;
@@ -152,8 +155,7 @@ namespace Jogo.UI
 
             mochilaInscritaBau = partida.Inventario.Espacos;
             bauInscrito = bau;
-            mochilaInscritaBau.EspacoMudou += AoMudarEspacoMochilaNoBau;
-            bauInscrito.EspacoMudou += AoMudarEspacoNoBau;
+            AssinarBau(bau);
 
             if (ultimoTipoBau != tipo || versaoTextosBau != Textos.Versao)
             {
@@ -181,9 +183,7 @@ namespace Jogo.UI
                 SincronizarGradeMochilaNoBau();
                 return;
             }
-            if (mochilaInscritaBau != null) mochilaInscritaBau.EspacoMudou -= AoMudarEspacoMochilaNoBau;
             mochilaInscritaBau = novaMochila;
-            if (mochilaInscritaBau != null) mochilaInscritaBau.EspacoMudou += AoMudarEspacoMochilaNoBau;
             SincronizarGradeMochilaNoBau();
         }
 
@@ -223,16 +223,18 @@ namespace Jogo.UI
 
         private void DesinscreverBau()
         {
-            if (mochilaInscritaBau != null)
-            {
-                mochilaInscritaBau.EspacoMudou -= AoMudarEspacoMochilaNoBau;
-                mochilaInscritaBau = null;
-            }
-            if (bauInscrito != null)
-            {
-                bauInscrito.EspacoMudou -= AoMudarEspacoNoBau;
-                bauInscrito = null;
-            }
+            mochilaInscritaBau = null;
+            bauInscrito = null;
+        }
+
+        /// <summary>Assina só quando muda de baú: assinar e cancelar a cada abertura criava ~860 B por vez.</summary>
+        private void AssinarBau(RecipienteItens bau)
+        {
+            if (ReferenceEquals(bauAssinado, bau)) return;
+            if (avisoEspacoBau == null) avisoEspacoBau = AoMudarEspacoNoBau;
+            if (bauAssinado != null) bauAssinado.EspacoMudou -= avisoEspacoBau;
+            bauAssinado = bau;
+            if (bauAssinado != null) bauAssinado.EspacoMudou += avisoEspacoBau;
         }
 
         private void SincronizarGradeMochilaNoBau()

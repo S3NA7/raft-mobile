@@ -78,6 +78,7 @@ namespace Jogo.UI
         private readonly PilulaIngredienteUI[] pilulasIngredientesFabricar = new PilulaIngredienteUI[MaximoPilulasIngredientes];
         private Button botaoFabricarDetalhe;
         private Image fundoBotaoFabricarDetalhe;
+        private RotuloAlternavelUI rotuloBotaoFabricar;
         private GameObject placaFaltaProjetoFabricar;
 
         private CategoriaFabricacao categoriaFabricarAtual = CategoriaFabricacao.Ferramentas;
@@ -184,6 +185,7 @@ namespace Jogo.UI
                 new Vector2(580f, 92f), Textos.T("hud.fabricar_botao"), AoClicarFabricarSelecionada,
                 Superficie.Latao, 28f, false);
             fundoBotaoFabricarDetalhe = (Image)botaoFabricarDetalhe.targetGraphic;
+            rotuloBotaoFabricar = new RotuloAlternavelUI(botaoFabricarDetalhe.GetComponentInChildren<TextMeshProUGUI>(true));
 
             // Placa "hud.falta_projeto" no lugar do botão quando o projeto ainda não foi aprendido.
             Image falta = Placa("Falta projeto", conteudo, CimaMeio, new Vector2(0f, -454f),
@@ -296,7 +298,7 @@ namespace Jogo.UI
 
             Image fundo = Placa("Receita " + receita.resultado, conteudoReceitasFabricar, CimaEsquerda,
                 Vector2.zero, new Vector2(LarguraCartaoReceita, AlturaCartaoReceita), Superficie.Cartao, true);
-            var botao = fundo.gameObject.AddComponent<Button>();
+            var botao = fundo.gameObject.AddComponent<BotaoUI>();
             botao.targetGraphic = fundo;
             botao.colors = EstiloUI.CoresBotao();
             ReceitaDefinicao receitaLocal = receita;
@@ -581,7 +583,8 @@ namespace Jogo.UI
                 if (!bloqueada)
                 {
                     botaoFabricarDetalhe.interactable = pode;
-                    PintarBotaoTexto(fundoBotaoFabricarDetalhe, pode ? Superficie.Latao : Superficie.Madeira);
+                    EstiloUI.Aplicar(fundoBotaoFabricarDetalhe, pode ? Superficie.Latao : Superficie.Madeira);
+                    rotuloBotaoFabricar.Mostrar(escuro: pode);
                 }
             }
 

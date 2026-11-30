@@ -94,7 +94,7 @@ namespace Jogo.UI
             public Button botao;
             public Image fundo;
             public Image icone;
-            public TextMeshProUGUI rotulo;
+            public RotuloAlternavelUI rotulo;
             public bool ativo;
             public bool inicializado;
         }
@@ -367,7 +367,7 @@ namespace Jogo.UI
             float fonteMinima, UnityAction aoClicar)
         {
             Image fundo = Placa(nome, pai, ancora, posicao, tamanho, Superficie.Madeira, true, false);
-            var botao = fundo.gameObject.AddComponent<Button>();
+            var botao = fundo.gameObject.AddComponent<BotaoUI>();
             botao.targetGraphic = fundo;
             botao.colors = EstiloUI.CoresBotao();
             if (aoClicar != null) botao.onClick.AddListener(aoClicar);
@@ -393,7 +393,7 @@ namespace Jogo.UI
                 botao = botao,
                 fundo = fundo,
                 icone = icone,
-                rotulo = rotulo,
+                rotulo = new RotuloAlternavelUI(rotulo),
             };
         }
 
@@ -406,11 +406,7 @@ namespace Jogo.UI
             EstiloUI.Aplicar(aba.fundo, sup);
             Color corConteudo = CorConteudo(sup);
             if (aba.icone != null) aba.icone.color = corConteudo;
-            if (aba.rotulo != null)
-            {
-                EstiloUI.Tipografia(aba.rotulo, true, sup != Superficie.Latao);
-                aba.rotulo.color = corConteudo;
-            }
+            aba.rotulo.Mostrar(escuro: ativo); // latão = texto escuro sem contorno
         }
 
         private void AoClicarAbaPainelMochila(AbaPainelMochila aba)
@@ -442,7 +438,7 @@ namespace Jogo.UI
             int numeroBarra, UnityAction aoClicar)
         {
             Image fundo = Placa(nome, pai, CimaEsquerda, posicao, tamanho, Superficie.Cartao, true);
-            var botao = fundo.gameObject.AddComponent<Button>();
+            var botao = fundo.gameObject.AddComponent<BotaoUI>();
             botao.targetGraphic = fundo;
             botao.colors = EstiloUI.CoresBotao();
             if (aoClicar != null) botao.onClick.AddListener(aoClicar);
@@ -606,6 +602,7 @@ namespace Jogo.UI
         {
             if (indice >= 0 && indice < Inventario.EspacosBarra)
                 AtualizarSlotBarra(indice);
+            AoMudarEspacoMochilaNoBau(indice); // só faz algo com a tela do baú aberta
             if (MochilaAberta && abaMochilaAtual == AbaPainelMochila.Mochila)
             {
                 AtualizarEspacoMochila(indice);
