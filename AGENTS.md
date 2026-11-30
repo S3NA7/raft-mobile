@@ -17,6 +17,7 @@ Escreva tudo em **português**: o dono do projeto (Arthur) não entende inglês 
 ## Rodada atual: EVOLUÇÃO (decisão do Arthur, 30/11/2026)
 
 - **Plano:** **Plano-evolucao.md** (fases 1 a 6). O Arthur liberou o portão do A8 e mandou executar o plano até o fim ("seu foco agora é o seguinte, terminar o plano.md (...) use vc, o agy e codex e comece"). Funcionalidade nova **deste plano** está liberada.
+- **FIX-01 a FIX-04 primeiro:** `Pedido-fix-01-a-04.md` (Arthur, 30/11/2026) passa na frente das outras tarefas. O Arthur autorizou continuar sem ele, inclusive depois que o limite de uso voltar.
 - **Revisão visual só no fim:** o Arthur leva os prints e os relatórios para a outra Claude. Cada fase com arte nova deixa os prints antes e depois prontos, sem parar para esperar a análise.
 - **O que continua parando o trabalho:** decisões só do Arthur (seção 9 do plano), instalar programas, contas e pagamentos, e o portão de desempenho no S24 FE no fim de cada fase (pior caso ≤ 11,0 ms de GPU).
 - **Como trabalhar:** várias janelas (Claude Code, Antigravity e Codex), cada uma com lista fechada de arquivos e um contrato comum. O Claude revisa o código das janelas na integração: no A8 elas exageraram na luz, na escala, na absorção da água e até apagaram cenário.

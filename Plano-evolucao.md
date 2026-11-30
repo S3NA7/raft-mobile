@@ -14,6 +14,11 @@
 
 Cada tarefa ganha `[x]` quando o critério de pronto for provado, com o número no NOTAS.md.
 
+- **Antes de seguir (`Pedido-fix-01-a-04.md`, 30/11/2026)**
+  - [ ] FIX-01 modelos CC0
+  - [ ] FIX-02 navio atravessando a ilha
+  - [ ] FIX-03 tocha
+  - [ ] FIX-04 mochila e fabricação
 - **Fase 1**
   - [ ] V1-01 registro de jogadores
   - [ ] V1-02 construção 3D
