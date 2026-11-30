@@ -3,12 +3,13 @@
 # Como usar (na pasta C:\RAFT-MOBILE):
 #   powershell -ExecutionPolicy Bypass -File ferramentas\testar.ps1
 #   ... -Filtro Inventario      só os testes cujo nome contém "Inventario"
+#   ... -ComGraficos            liga a placa de vídeo (testes que rodam shader, ex.: -Filtro AguaSubmersa)
 #
 # Os testes ficam em Jogo\Assets\_Projeto\Testes\EditMode (assembly Jogo.Testes).
 # Precisa: editor do Unity FECHADO e Unity Hub ABERTO (licença).
 # Código de saída: 0 = todos passaram · 1 = algum falhou (ou não compilou) · 3 = não deu para saber.
 
-param([string]$Filtro)
+param([string]$Filtro, [switch]$ComGraficos)
 
 . (Join-Path $PSScriptRoot '_comum.ps1')
 
@@ -21,7 +22,7 @@ try {
     $argumentos = @('-buildTarget', 'Android', '-runTests', '-testPlatform', 'EditMode', '-testResults', "`"$resultado`"")
     if ($Filtro) { $argumentos += @('-testFilter', $Filtro) }
     Write-Host 'Abrindo o Unity 6.3 sem janela para rodar os testes...'
-    $r = Invoke-UnityBatch -NomeLog 'testar.log' -Argumentos $argumentos
+    $r = Invoke-UnityBatch -NomeLog 'testar.log' -Argumentos $argumentos -ComGraficos:$ComGraficos
     Write-Host "O Unity terminou em $($r.Segundos) s (código $($r.Codigo))."
 
     $msgs = Read-MensagensCompilacao -CaminhoLog $r.Log

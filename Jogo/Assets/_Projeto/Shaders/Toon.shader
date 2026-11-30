@@ -37,7 +37,7 @@ Shader "Jogo/Toon"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Packing.hlsl"
-        #include "OndasComum.hlsl"
+        #include "AguaSubmersaComum.hlsl"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -102,6 +102,7 @@ Shader "Jogo/Toon"
         half4 _AguaRasa;          // CicloDia: cor rasa da água (linear).
         half4 _AguaFunda;         // CicloDia: cor funda da água (linear).
         float _CameraProfundidadeAgua; // EmbaixoDagua: > 0 câmera abaixo da onda, < 0 acima.
+        float4 _AguaPlanoContato; // A8: mesmo plano óptico do menisco.
 
         struct EntradaObjeto
         {
@@ -300,6 +301,10 @@ Shader "Jogo/Toon"
                     half distNormQuad = saturate((half)(distQuad * (invRaio * invRaio)));
                     half atenuacao = 1.0h - distNormQuad;
                     atenuacao *= atenuacao;
+                    // A8-01: a atenuação é por raio e quase não cai de perto, então a mão a ~20 cm da chama
+                    // recebia a luz inteira e estourava. Só a menos de ~0,9 m a luz diminui (até 25%);
+                    // a partir daí a tocha ilumina a Caverna como antes.
+                    atenuacao *= lerp(0.25h, 1.0h, saturate((half)distQuad * 1.2h));
                     half3 dirTocha = (half3)(paraTocha * rsqrt(max(distQuad, 0.0001)));
                     half incTocha = saturate(dot(normal, dirTocha));
                     half difusaTocha = LuzEmFaixas(incTocha) * atenuacao;
@@ -320,6 +325,8 @@ Shader "Jogo/Toon"
                 {
                     float alturaAgua = AlturaOndaEm(entrada.posicaoMundo.xz);
                     float profundidade = alturaAgua - entrada.posicaoMundo.y;
+                    float profundidadeVisivel = ProfundidadeVisivelAgua(entrada.posicaoMundo,
+                        _WorldSpaceCameraPos, _AguaPlanoContato, _CameraProfundidadeAgua);
 
                     // Faixa molhada: faces verticais/inclinadas (cascos, paredes, rochas) molham até ~44 cm;
                     // pisos planos horizontais (convés da jangada) só molham quando a onda encosta de fato (~10 cm).
@@ -334,7 +341,7 @@ Shader "Jogo/Toon"
                         cor += luz.color * brilhoUmido;
                     }
 
-                    if (profundidade > 0.0)
+                    if (profundidadeVisivel > 0.0)
                     {
                         // Cáusticas mantidas, agora medidas a partir da superfície real da onda.
                         UNITY_BRANCH
@@ -358,9 +365,9 @@ Shader "Jogo/Toon"
                         float caminhoOlhoAcima = min(profundidade / max(abs((float)paraCamera.y), 0.24), min(distCam, 14.0));
                         float caminhoOlho = lerp(caminhoOlhoAcima, distCam, (float)tCamSub);
 
-                        float caminhoAbsorcao = profundidade * 0.85 + caminhoOlho * lerp(0.55, 0.30, (float)tCamSub);
-                        half3 transmitancia = (half3)exp(-caminhoAbsorcao * float3(0.46, 0.13, 0.075));
-                        half pesoSubmerso = (half)smoothstep(0.0, 0.08, profundidade);
+                        float caminhoAbsorcao = CaminhoAbsorcaoAgua(profundidade, caminhoOlho, (float)tCamSub, distCam);
+                        half3 transmitancia = TransmitanciaAgua(caminhoAbsorcao);
+                        half pesoSubmerso = (half)smoothstep(0.0, 0.035, profundidadeVisivel);
                         cor = lerp(cor, cor * transmitancia, pesoSubmerso);
 
                         half3 corNevoaAgua = CorDispersaoSubmersa(_AguaFunda.rgb, _AguaRasa.rgb);

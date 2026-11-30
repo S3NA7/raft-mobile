@@ -23,7 +23,7 @@ Shader "Jogo/LinhaDagua"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
-            #include "OndasComum.hlsl"
+            #include "AguaSubmersaComum.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half _ForcaMenisco;
                 float _LarguraPixels;
@@ -52,8 +52,7 @@ Shader "Jogo/LinhaDagua"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
                 float3 pos = TransformObjectToWorld(IN.positionOS.xyz);
                 float3 raio = pos - _WorldSpaceCameraPos;
-                OUT.contatoWS = _WorldSpaceCameraPos + raio *
-                    (_AguaPlanoContato.w / max(dot(raio, _AguaPlanoContato.xyz), 0.0001));
+                OUT.contatoWS = ContatoLenteAgua(pos, _WorldSpaceCameraPos, _AguaPlanoContato);
                 OUT.positionCS = TransformWorldToHClip(pos);
                 return OUT;
             }

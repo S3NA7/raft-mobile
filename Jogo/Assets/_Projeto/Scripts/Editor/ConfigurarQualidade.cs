@@ -87,7 +87,7 @@ namespace Jogo.Ferramentas
         {
             var config = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
             SerializedProperty lista = config.FindProperty("m_AlwaysIncludedShaders");
-            foreach (string nome in new[] { "Jogo/FundoSubmerso", "Jogo/LinhaDagua", "Jogo/GotasLente" })
+            foreach (string nome in new[] { "Jogo/FundoSubmerso", "Jogo/LinhaDagua", "Jogo/GotasLente", "Jogo/FeixesSubmersos", "Jogo/PoeiraSubmersa" })
             {
                 Shader shader = Shader.Find(nome);
                 if (shader == null) throw new System.InvalidOperationException("Shader não encontrado: " + nome);

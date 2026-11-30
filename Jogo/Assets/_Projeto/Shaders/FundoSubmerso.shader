@@ -30,7 +30,7 @@ Shader "Jogo/FundoSubmerso"
             #pragma fragment frag
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "OndasComum.hlsl"
+            #include "AguaSubmersaComum.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half _Forca;
@@ -41,6 +41,7 @@ Shader "Jogo/FundoSubmerso"
             half4 _AguaFunda;
             half4 _HorizonteCor;
             float _Submerso;
+            float _AmbienteSubmersoDetalhado;
             float _CameraProfundidadeAgua;
             float4 _AguaPlanoContato;
 
@@ -68,8 +69,7 @@ Shader "Jogo/FundoSubmerso"
                 OUT.positionWS = posWS;
                 OUT.positionCS = TransformWorldToHClip(posWS);
                 float3 raio = posWS - _WorldSpaceCameraPos.xyz;
-                OUT.posPlanoProximoWS = _WorldSpaceCameraPos.xyz + raio *
-                    (_AguaPlanoContato.w / max(dot(raio, _AguaPlanoContato.xyz), 0.0001));
+                OUT.posPlanoProximoWS = ContatoLenteAgua(posWS, _WorldSpaceCameraPos, _AguaPlanoContato);
                 return OUT;
             }
 
@@ -91,6 +91,8 @@ Shader "Jogo/FundoSubmerso"
                 UNITY_BRANCH
                 if (_Submerso > 0.5)
                 {
+                    if (_AmbienteSubmersoDetalhado > 0.5)
+                        return half4(GradienteFundoAgua(dir.y, _CameraProfundidadeAgua, corSubmersa, corPetroleo), 1.0h);
                     half escuroProf = saturate((half)(max(_CameraProfundidadeAgua, 0.0) * 0.04));
                     half3 corHorizSub = lerp(corSubmersa * lerp(1.0h, 0.55h, escuroProf), unity_FogColor.rgb, 0.75h);
                     half3 corFundoSub = lerp(corHorizSub, corSubmersa * lerp(0.42h, 0.25h, escuroProf), sqrt(paraBaixo));
@@ -121,6 +123,8 @@ Shader "Jogo/FundoSubmerso"
                 corAbismo = lerp(corAbismo, _HorizonteCor.rgb, pertoHorizonte);
 
                 half3 corSub = corSubmersa * lerp(0.95h, 0.36h, sqrt(paraBaixo));
+                if (_AmbienteSubmersoDetalhado > 0.5)
+                    corSub = GradienteFundoAgua(dir.y, _CameraProfundidadeAgua, corSubmersa, corPetroleo);
                 half3 corFinal = lerp(corAbismo, corSub, pesoAbaixoLinha);
                 return half4(corFinal, 1.0h);
             }

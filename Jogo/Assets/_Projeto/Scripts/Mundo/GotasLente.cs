@@ -4,14 +4,15 @@ using UnityEngine.Rendering;
 namespace Jogo.Mundo
 {
     /// <summary>
-    /// A3: oito gotas em uma única malha pequena, por aproximadamente um segundo ao emergir.
+    /// A8: oito gotas em uma única malha pequena, por até 3 segundos após um mergulho confirmado.
     /// Baixo: desligado. Médio: quatro gotas. Alto: oito + distorção no passe já existente do mar.
     /// Recursos criados uma vez; nenhuma textura, cópia de tela ou alocação durante a animação.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class GotasLente : MonoBehaviour
     {
-        [SerializeField, Min(0.1f)] private float duracao = 1f;
+        [SerializeField] private ConfiguracaoAmbienteSubmerso configuracao;
+        private bool configuracaoCriada;
         private static readonly int IdForca = Shader.PropertyToID("_GotasLenteForca");
         private static readonly int IdTempo = Shader.PropertyToID("_GotasLenteTempo");
         private static readonly int IdQuantidade = Shader.PropertyToID("_GotasLenteQuantidade");
@@ -19,13 +20,18 @@ namespace Jogo.Mundo
         private Material material;
         private MeshRenderer desenho;
         private Transform suporte;
-        private bool molhou;
-        private float restante;
+        private EstadoGotasLente estado;
 
         public float Forca { get; private set; }
 
         private void Awake()
         {
+            if (configuracao == null)
+            {
+                configuracao = ScriptableObject.CreateInstance<ConfiguracaoAmbienteSubmerso>();
+                configuracao.hideFlags = HideFlags.DontSave;
+                configuracaoCriada = true;
+            }
             Shader shader = Shader.Find("Jogo/GotasLente");
             if (shader == null)
             {
@@ -49,27 +55,19 @@ namespace Jogo.Mundo
         }
 
         /// <summary>Chamado uma vez por quadro pelo EmbaixoDagua; profundidade positiva = dentro da água.</summary>
-        public void Atualizar(float profundidade, float deltaTempo, int perfil)
+        public void Atualizar(float profundidade, float deltaTempo, int perfil,
+            bool lenteInteiraSubmersa = false, bool podeMergulhar = false)
         {
             if (!isActiveAndEnabled || perfil <= 0)
             {
                 Limpar();
                 return;
             }
-            restante = Mathf.Max(0f, restante - Mathf.Max(0f, deltaTempo));
-            // Histerese: não dispara várias vezes ao oscilar milímetros na superfície.
-            if (profundidade >= 0.035f)
-            {
-                molhou = true;
-                restante = 0f;
-            }
-            else if (molhou && profundidade <= -0.015f)
-            {
-                molhou = false;
-                restante = Mathf.Max(0.1f, duracao);
-            }
-            float fracao = restante / Mathf.Max(0.1f, duracao);
-            Forca = fracao * fracao;
+            if (configuracao == null) return;
+            Forca = estado.Atualizar(profundidade, lenteInteiraSubmersa, podeMergulhar,
+                deltaTempo, configuracao.duracaoGotas, configuracao.profundidadeConfirmarMergulho,
+                configuracao.tempoConfirmarMergulho);
+            float fracao = Mathf.Sqrt(Forca);
             Shader.SetGlobalFloat(IdForca, Forca);
             Shader.SetGlobalFloat(IdTempo, 1f - fracao);
             Shader.SetGlobalFloat(IdQuantidade, perfil >= 2 ? 8f : 4f);
@@ -95,8 +93,7 @@ namespace Jogo.Mundo
 
         public void Limpar()
         {
-            molhou = false;
-            restante = 0f;
+            estado.Limpar();
             Forca = 0f;
             if (desenho != null) desenho.enabled = false;
             Shader.SetGlobalFloat(IdForca, 0f);
@@ -112,12 +109,14 @@ namespace Jogo.Mundo
                 if (suporte != null) Destroy(suporte.gameObject);
                 if (material != null) Destroy(material);
                 if (malha != null) Destroy(malha);
+                if (configuracaoCriada && configuracao != null) Destroy(configuracao);
             }
             else
             {
                 if (suporte != null) DestroyImmediate(suporte.gameObject);
                 if (material != null) DestroyImmediate(material);
                 if (malha != null) DestroyImmediate(malha);
+                if (configuracaoCriada && configuracao != null) DestroyImmediate(configuracao);
             }
         }
 

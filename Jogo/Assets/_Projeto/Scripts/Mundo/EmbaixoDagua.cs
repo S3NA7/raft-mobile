@@ -57,6 +57,9 @@ namespace Jogo.Mundo
         private MeshRenderer rendererLinha;
         private bool efeitosProntos;
         private GotasLente gotas;
+        private AmbienteSubmerso ambiente;
+        private Jogo.Jogador.JogadorControle jogador;
+        private Camera cameraGotas;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void LimparEstaticos()
@@ -69,8 +72,16 @@ namespace Jogo.Mundo
         {
             RenderPipelineManager.beginCameraRendering += AntesDeRenderizarCamera;
             GarantirEfeitos();
-            if (gotas == null) gotas = GetComponent<GotasLente>();
-            if (gotas == null) gotas = gameObject.AddComponent<GotasLente>();
+            if (!TryGetComponent(out gotas)) gotas = gameObject.AddComponent<GotasLente>();
+            if (!TryGetComponent(out ambiente)) ambiente = gameObject.AddComponent<AmbienteSubmerso>();
+            ambiente.enabled = true;
+            // Cenas antigas já trazem estes efeitos: substituí-los, sem desenhar duas versões.
+            if (raios != null) raios.SetActive(false);
+            if (particulas != null)
+            {
+                particulas.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                particulas.gameObject.SetActive(false);
+            }
             AtualizarFlagRefracao(Camera.main);
         }
 
@@ -82,6 +93,9 @@ namespace Jogo.Mundo
             if (rendererFundo != null) rendererFundo.enabled = false;
             if (rendererLinha != null) rendererLinha.enabled = false;
             if (gotas != null) gotas.Limpar();
+            if (ambiente != null) ambiente.enabled = false;
+            cameraGotas = null;
+            jogador = null;
             Submerso = false;
             Profundidade = 0f;
             Shader.SetGlobalFloat(IdSubmerso, 0f);
@@ -116,23 +130,17 @@ namespace Jogo.Mundo
             Shader.SetGlobalFloat(IdSubmerso, submerso ? 1f : 0f);
             Shader.SetGlobalFloat(IdCameraProfundidadeAgua, profundidade);
             AtualizarFlagRefracao(camera);
-            if (gotas != null) gotas.Atualizar(profundidade, Time.deltaTime, QualitySettings.GetQualityLevel());
-
-            if (raios != null)
+            if (cameraGotas != camera)
             {
-                if (raios.activeSelf != submerso) raios.SetActive(submerso);
-                // Os raios descem da superfície logo acima da câmera.
-                if (submerso && camera != null)
-                {
-                    Vector3 c = camera.transform.position;
-                    c.y += profundidade;
-                    raios.transform.position = c;
-                }
+                cameraGotas = camera;
+                jogador = camera != null ? camera.GetComponentInParent<Jogo.Jogador.JogadorControle>() : null;
+                if (gotas != null) gotas.Limpar();
             }
-
-            if (particulas == null) return;
-            if (submerso && !particulas.isPlaying) particulas.Play();
-            else if (!submerso && particulas.isPlaying) particulas.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            // Onda no convés e câmeras de fotografia sem jogador não confirmam mergulho.
+            bool podeMergulhar = jogador != null && jogador.enabled && jogador.Nadando && !jogador.NaJangada;
+            if (gotas != null) gotas.Atualizar(profundidade, Time.deltaTime,
+                QualitySettings.GetQualityLevel(), submerso, podeMergulhar);
+            if (ambiente != null) ambiente.Atualizar(camera, submerso, QualitySettings.GetQualityLevel());
         }
 
         /// <summary>
@@ -145,6 +153,7 @@ namespace Jogo.Mundo
 
             bool ehPrincipal = cam != null && cam.cameraType == CameraType.Game && cam == Camera.main;
             if (gotas != null) gotas.PrepararCamera(cam, ehPrincipal);
+            if (ambiente != null) ambiente.PrepararCamera(cam, ehPrincipal);
             if (!ehPrincipal)
             {
                 if (rendererFundo != null) rendererFundo.enabled = false;
@@ -162,6 +171,9 @@ namespace Jogo.Mundo
 
             float profundidadeAtual = ondas != null ? ondas.AlturaEm(posCam) - posCam.y : -10f;
             Shader.SetGlobalFloat(IdCameraProfundidadeAgua, profundidadeAtual);
+            bool submersoAgora = LenteSubmersa(cam, ondas, profundidadeAtual);
+            Shader.SetGlobalFloat(IdSubmerso, submersoAgora ? 1f : 0f);
+            if (ambiente != null) ambiente.Atualizar(cam, submersoAgora, QualitySettings.GetQualityLevel());
             AtualizarFlagRefracao(cam);
 
             float distProximo = Mathf.Max(cam.nearClipPlane + FolgaPlanoProximo, 0.02f);
@@ -221,7 +233,8 @@ namespace Jogo.Mundo
         private static void AtualizarFlagRefracao(Camera camera)
         {
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-            bool usarRefracao = urp != null && urp.supportsCameraOpaqueTexture && camera != null;
+            bool usarRefracao = QualitySettings.GetQualityLevel() >= 2
+                && urp != null && urp.supportsCameraOpaqueTexture && camera != null;
             if (camera != null && camera.TryGetComponent(out UniversalAdditionalCameraData dados))
                 usarRefracao &= dados.requiresColorTexture;
             Shader.SetGlobalFloat(IdAguaUsarRefracao, usarRefracao ? 1f : 0f);
