@@ -9,11 +9,20 @@ Escreva tudo em **português**: o dono do projeto (Arthur) não entende inglês 
 - Projeto Unity: `C:\RAFT-MOBILE\Jogo` (é onde ficam `Assets`, `Packages` e `ProjectSettings`)
 - Plano detalhado de design, marcos e testes: **Plano-do-jogo.md**. Este AGENTS.md resume as decisões e define as regras de trabalho. Em caso de conflito sobre design, vale o Plano-do-jogo.md (exceto o conteúdo da expansão, que segue o GDD.md). Sobre regras de trabalho, vale este arquivo.
 - **GDD.md** (raiz): design e arquitetura da **expansão**. Vale para o conteúdo da expansão e, **onde houver conflito, substitui as seções 8 a 11 do Plano-do-jogo.md** (catálogo de conteúdo, progressão, história e camadas C3 em diante). **Nenhum código da expansão** antes de o Arthur aprovar o GDD e responder as decisões da seção 27 dele; depois disso, o trabalho começa pela **fase E1** (seção 25 do GDD). (registrado em 22/11/2026, a pedido do Arthur.)
-- **Rodada atual (28/11/2026): MELHORIAS** — **Plano-melhorias.md** (tarefas M0 a M6, 7 portões). Os ajustes da seção 0 dele valem por cima do resto. **Nada novo entra até o Arthur aprovar o Portão 6.** Ver a seção abaixo.
+- **Rodada atual (30/11/2026): EVOLUÇÃO** — **Plano-evolucao.md** (fases 1 a 6). Ver a seção abaixo.
+- **Rodada anterior (28/11/2026): MELHORIAS** — **Plano-melhorias.md**. A trava "nada novo até o Portão 6" não vale para o que está no Plano-evolucao.md. Continuam com o Arthur: M2-02, M2-03, M3-03 e M6-02; a M5-02 fica para a otimização final.
 - Fase anterior de polimento: **Plano-polimento.md** (tarefas P0 a P9).
 - Diário do que já foi feito: **NOTAS.md**. Ferramentas do terminal: **ferramentas/COMO-USAR.md**. Créditos e licenças: **CREDITOS.md**.
 
-## Rodada atual: MELHORIAS (decisão do Arthur, 28/11/2026)
+## Rodada atual: EVOLUÇÃO (decisão do Arthur, 30/11/2026)
+
+- **Plano:** **Plano-evolucao.md** (fases 1 a 6). O Arthur liberou o portão do A8 e mandou executar o plano até o fim ("seu foco agora é o seguinte, terminar o plano.md (...) use vc, o agy e codex e comece"). Funcionalidade nova **deste plano** está liberada.
+- **Revisão visual só no fim:** o Arthur leva os prints e os relatórios para a outra Claude. Cada fase com arte nova deixa os prints antes e depois prontos, sem parar para esperar a análise.
+- **O que continua parando o trabalho:** decisões só do Arthur (seção 9 do plano), instalar programas, contas e pagamentos, e o portão de desempenho no S24 FE no fim de cada fase (pior caso ≤ 11,0 ms de GPU).
+- **Como trabalhar:** várias janelas (Claude Code, Antigravity e Codex), cada uma com lista fechada de arquivos e um contrato comum. O Claude revisa o código das janelas na integração: no A8 elas exageraram na luz, na escala, na absorção da água e até apagaram cenário.
+- **Falha intermitente de prova se investiga:** não vale rodar de novo até passar (lição do convés do navio, 29/11/2026).
+
+## Rodada anterior: MELHORIAS (decisão do Arthur, 28/11/2026)
 
 - **Plano:** **Plano-melhorias.md** (plano técnico do Gemini, M0 a M6, com 23 tarefas e 7 portões). A **seção 0** dele (ajustes do Claude do PC) vale por cima do resto.
 - **Escopo:** melhorar o que já existe. **Nenhuma funcionalidade nova até o Arthur aprovar o Portão 6** (os sons essenciais do M2-04 entram, porque os ganchos já existem).

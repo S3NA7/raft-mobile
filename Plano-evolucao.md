@@ -4,8 +4,40 @@
 
 - **Origem:** o Bloco B do `Pedido-pos-portao-1.md` (B1 a B12), as respostas do Gemini e as decisões que estão no fim daquele pedido.
 - **Este documento não tem código.** Os nomes de classes e arquivos dizem *onde* cada coisa entra, para ninguém criar um sistema paralelo.
-- **A fase 1 começa quando o Arthur liberar o portão dos ajustes A8** (decisão de 29/11/2026).
+- **Portão do A8 liberado em 30/11/2026:** o Arthur mandou executar este plano até o fim, com o Claude Code, o Antigravity e o Codex. **A revisão visual com a outra Claude acontece no fim**, a partir dos prints e dos relatórios de cada fase. O que ele já anotou está em `Capturas/para-analise/OBSERVACOES-DO-ARTHUR.md`.
+- **O que continua parando o trabalho:** decisões só do Arthur (seção 9), instalar programas, contas e pagamentos, e o portão de desempenho no celular no fim de cada fase.
 - **Marcação:** cada tarefa ganha `[x]` quando o critério de pronto for provado com a ferramenta indicada, com o número medido no NOTAS.md (mesma regra do Plano-melhorias.md).
+
+---
+
+## Andamento
+
+Cada tarefa ganha `[x]` quando o critério de pronto for provado, com o número no NOTAS.md.
+
+- **Fase 1**
+  - [ ] V1-01 registro de jogadores
+  - [ ] V1-02 construção 3D
+  - [ ] V1-03 mochila e baús
+  - [ ] V1-04 save v4
+  - [ ] V1-05 configurações
+  - [ ] portão de desempenho da fase 1
+- **Fase 2**
+  - [ ] V2-01 campanha em 5 atos
+  - [ ] V2-02 navegação
+  - [ ] V2-03 tubarões
+  - [ ] V2-04 esqueletos e chefe
+  - [ ] portão de desempenho da fase 2
+- **Fase 3**
+  - [ ] V3-01 música
+  - [ ] V3-02 história
+  - [ ] V3-03 mar vivo
+  - [ ] V3-04 dificuldade
+  - [ ] V3-05 água e nado, parte 2
+  - [ ] portão de desempenho da fase 3
+- **Fases 4 a 6**
+  - [ ] fase 4: acabamento comercial
+  - [ ] fase 5: cooperativo com rede
+  - [ ] fase 6: publicação
 
 ---
 
@@ -622,7 +654,6 @@ A lista completa, modelo por modelo, está em `Arte/Fontes/Pacotes/USO-DOS-MODEL
 
 | Decisão | Até quando |
 |---|---|
-| **Liberar o portão dos ajustes A8** (é o que abre a fase 1) | agora |
 | Tom da história (sugestão: aventura com mistério — piratas-esqueleto + o segredo do Farol) | antes da V3-02 |
 | Música: pacote pago × curadoria CC0/CC BY | antes da V3-01 |
 | Nome do jogo | antes da fase 4 |
