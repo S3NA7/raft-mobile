@@ -108,7 +108,7 @@ Ordem do Gemini, aceita pelo Claude do PC:
 | **5** | **Cooperativo com rede** | NGO + Transport + Relay/Lobby, por cima de um singleplayer estável | A fase 1 já deixou tudo pronto; a rede é a última peça |
 | **6** | **Publicação** | B12 parte 2: Google Play | — |
 
-> **Decidido pelo Arthur (P5):** as configurações da B11 vêm para o fim da fase 1 (V1-05). Dificuldade e controle Bluetooth continuam na fase 3 (V3-04).
+> **Decidido pelo Arthur (P5):** as configurações da B11 vêm para o fim da fase 1 (V1-05). A dificuldade continua na fase 3 (V3-04). O controle Bluetooth saiu do plano em 30/11/2026.
 
 ---
 
@@ -410,17 +410,16 @@ Ordem do Gemini, aceita pelo Claude do PC:
   - Claude Code: diretor e provas.
 - **Modelos reservados que entram:** Medieval Hexagon `waterlily_*`, `waterplant_*` (recifes rasos); Halloween Bits e Medieval Hexagon `barrel`, `crate_*` (balsas abandonadas).
 
-#### V3-04 — Dificuldade e controle Bluetooth (B11) · M
+#### V3-04 — Dificuldade (B11) · M
 As configurações de conforto já estão na V1-05.
 - **Dificuldades** por multiplicadores do `Balanceamento`:
   - **Tranquilo:** fome e sede 50% mais lentas, metade do dano, sem perda de itens;
   - **Normal:** curva padrão;
   - **Difícil:** dano +35%, calor e fome mais duros, encontros mais frequentes, perda parcial da mochila ao desmaiar.
   - Pode trocar entre Tranquilo e Normal no meio do save (decisão).
-- **Controle Bluetooth** pelo Input System (decisão: sim), usando a sensibilidade e o inverter Y da V1-05.
 - **Configurações que ficaram aqui:** vibração, qualidade Auto/Baixo/Médio/Alto, trava de 30 ou 60 fps e volume da Música (junto com a V3-01).
 - **Arquivos:** estende `Balanceamento`, `EntradaJogador`, `GerenciadorQualidade` (perfil manual) e o `Configuracoes` da V1-05; novo `LogicaDificuldade.cs`.
-- **Pronto quando:** cada dificuldade muda os números previstos, a troca no meio do save funciona, e dá para jogar 10 min só no controle, inclusive os menus.
+- **Pronto quando:** cada dificuldade muda os números previstos, a troca no meio do save funciona, e o save guarda a dificuldade escolhida.
 - **Prova:** `DificuldadeTestes`, `ConfiguracoesTestes` estendido; simulador da campanha nas 3 dificuldades.
 - **Impacto:** nenhum (a trava de 30 fps ainda economiza bateria).
 - **Quem faz:**
@@ -570,7 +569,7 @@ Base medida em 29/11/2026, depois do Bloco A: **GPU até 10,3 ms**, **memória a
 | V3-01 | `MusicaTestes`, `AudioTestes` | trocas de estado no Play | ouvir no celular |
 | V3-02 | `HistoriaTestes` | `provar-final` | — |
 | V3-03 | `MarVivoTestes` | `medir-lixo` + **prints antes e depois do mar vivo** | `-EstresseMarVivo` (novo) |
-| V3-04 | `DificuldadeTestes`, `ConfiguracoesTestes` | simulador da campanha nas 3 dificuldades | 10 min com controle Bluetooth |
+| V3-04 | `DificuldadeTestes`, `ConfiguracoesTestes` | simulador da campanha nas 3 dificuldades | 5 min em cada dificuldade |
 | V3-05 | contas puras da água e da braçada | **prints antes e depois + lado a lado com a referência**, nos 3 perfis | custo de cada recurso, ligado e desligado |
 | V4 | `TextosTestes` (3 línguas, glifos) | **prints antes e depois da tela inicial** + `fotografar` em en/es | celular intermediário |
 | V5 | regras do host (Core) | 2 instâncias no PC | 2 celulares, 20 min |
@@ -612,11 +611,11 @@ A lista completa, modelo por modelo, está em `Arte/Fontes/Pacotes/USO-DOS-MODEL
 | Rádio | estática + legenda, sem vozes gravadas |
 | Esqueletos sobem escada | sim |
 | O chefe invade a jangada | sim |
-| Controle Bluetooth | sim |
+| Controle Bluetooth | **fora** (Arthur, 30/11/2026: "desnecessário"); a recomendação anterior era sim |
 | Trocar dificuldade no meio do save | sim, entre Tranquilo e Normal |
 | Cooperativo | sala por código entre amigos |
 | **Este plano e a ordem das fases** | aprovados em 29/11/2026, com os ajustes P1 a P5 |
-| **Configurações da B11** | adiantadas para o fim da fase 1 (V1-05); dificuldade e Bluetooth ficam na V3-04 |
+| **Configurações da B11** | adiantadas para o fim da fase 1 (V1-05); a dificuldade fica na V3-04 |
 | **Portão de desempenho por fase** | pior caso ≤ 11,0 ms de GPU no S24 FE |
 
 ### Esperando o Arthur
