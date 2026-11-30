@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4fec14328278b104c938a4c8d97aea73, type: 3}
+  m_Name: comum
+  m_EditorClassIdentifier: Jogo::Jogo.Inimigos.EspecieTubarao
+  id: comum
+  vida: 280
+  velocidade: 3.2
+  investida: 4.5
+  danoJangada: 12
+  intervaloAtaques: {x: 90, y: 130}
+  intervaloMordidas: 2.5
+  golpesParaEspantar: 3
+  invulnerabilidade: 0.35
+  tempoSemApanhar: 5
+  tempoRenascer: 150
+  atoMinimo: 1
+  multiplicadorCurva: 1
+  saque:
+  - id: carne_tubarao
+    quantidade: 2
+  prefab: {fileID: 523525551469352842, guid: f3f4ce1919a2c9448ad7807c36887b98, type: 3}

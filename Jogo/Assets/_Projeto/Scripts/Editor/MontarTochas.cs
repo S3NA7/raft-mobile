@@ -565,11 +565,12 @@ namespace Jogo.Ferramentas
 
                 float yPonta = Mathf.Max(0.42f, alturaFinal * 0.90f);
 
-                // A8: o mesmo contrato de encaixe dos demais itens, com 65% da escala anterior.
+                // O mesmo contrato de encaixe dos demais itens. O A8 usava 65%; em 30/11/2026 o Arthur achou pequena
+                // duas vezes e ela voltou a 100%. Quem protege os botões e a mira é o limite da tela (EncaixarNaMao).
                 var pega = new GameObject(Jogo.Jogador.FerramentasJogador.NomePega).transform;
                 pega.SetParent(raiz.transform, false);
                 pega.localPosition = new Vector3(0f, alturaFinal * .23f, 0f);
-                pega.localScale = Vector3.one * .65f;
+                pega.localScale = Vector3.one;
 
                 var chama = new GameObject("ChamaTocha");
                 chama.transform.SetParent(raiz.transform, false);

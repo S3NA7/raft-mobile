@@ -96,6 +96,9 @@ namespace Jogo.Construcao
         private LugarPeca lugar;
         private Vector2Int celula;
         private int andar, lado, giro;
+        private int giroDecoracao; // passos de 15°
+        private float decoracaoX, decoracaoZ;
+        private DecoracaoLivre decoracaoAlvo;
         private PecaConstruida pecaAlvo;
         private DadosEstacao estacaoAlvo;
 
@@ -108,11 +111,12 @@ namespace Jogo.Construcao
         public string TextoMotivo { get; private set; }
 
         private bool EhPeca => BancoPecas.De(Opcao) != null;
-        private bool EhEstacao => Opcao != Fundacao && !EhPeca;
+        private bool EhDecoracao => BancoDecoracoes.De(Opcao) != null;
+        private bool EhEstacao => Opcao != Fundacao && !EhPeca && !EhDecoracao;
 
-        /// <summary>O botão "Girar 90°" só aparece para o que tem direção escolhida pelo jogador.</summary>
+        /// <summary>O botão de girar (90° nas peças, 15° na decoração) só aparece quando a direção é do jogador.</summary>
         public bool PodeGirar => Modo == ModoConstrutor.Construir &&
-            (Opcao == TiposPeca.Escada || Opcao == TiposPeca.EscadaMao || Opcao == TiposPeca.TelhadoInclinado);
+            (Opcao == TiposPeca.Escada || Opcao == TiposPeca.EscadaMao || Opcao == TiposPeca.TelhadoInclinado || EhDecoracao);
 
         private void Awake()
         {
@@ -155,7 +159,11 @@ namespace Jogo.Construcao
 
         public void DefinirModo(ModoConstrutor modo) => Modo = modo;
         public void DefinirCor(int cor) => CorPintura = Mathf.Clamp(cor, 0, PaletaPintura.Quantidade - 1);
-        public void Girar() => giro = (giro + 1) % 4;
+        public void Girar()
+        {
+            if (EhDecoracao) giroDecoracao = (giroDecoracao + 1) % Mathf.RoundToInt(360f / LogicaDecoracao.PassoGiro);
+            else giro = (giro + 1) % 4;
+        }
 
         // ---------- Custo ----------
 
@@ -167,6 +175,8 @@ namespace Jogo.Construcao
             if (string.IsNullOrEmpty(id)) return System.Array.Empty<Ingrediente>();
             PecaDefinicao peca = BancoPecas.De(id);
             if (peca != null) return peca.custo;
+            DecoracaoDefinicao decoracao = BancoDecoracoes.De(id);
+            if (decoracao != null) return decoracao.custo;
             if (custos.TryGetValue(id, out Ingrediente[] custo)) return custo;
             Balanceamento b = Balanceamento.Atual;
             custo = id == Fundacao
@@ -212,6 +222,7 @@ namespace Jogo.Construcao
             TextoMotivo = null;
             pecaAlvo = null;
             estacaoAlvo = null;
+            decoracaoAlvo = null;
             if (Partida.Instancia == null || JogadorLocal == null || jangada == null) return;
             Transform cabeca = JogadorLocal.Cabeca;
             Vector3 origem = jangada.transform.InverseTransformPoint(cabeca.position);
@@ -220,6 +231,7 @@ namespace Jogo.Construcao
             if (Modo != ModoConstrutor.Construir) MirarExistente(origem, direcao);
             else if (Opcao == Fundacao) MirarFundacao(origem, direcao);
             else if (EhPeca) MirarPecaNova(origem, direcao);
+            else if (EhDecoracao) MirarDecoracaoNova(origem, direcao);
             else MirarEstacaoNova(origem, direcao);
         }
 
@@ -242,7 +254,15 @@ namespace Jogo.Construcao
         private void MirarPecaNova(Vector3 origem, Vector3 direcao)
         {
             if (!LogicaConstrucao3D.Mirar(jangada.Mapa, Opcao, giro, origem, direcao, alcance, out lugar, out MotivoConstrucao motivo)) return;
+            if (motivo == MotivoConstrucao.Pode && LogicaDecoracao.ConflitaComPeca(jangada.Mapa, BancoDecoracoes.Medidas, lugar))
+                motivo = MotivoConstrucao.Ocupado;
             Avaliar(motivo, CustoDe(Opcao));
+        }
+
+        private void MirarDecoracaoNova(Vector3 origem, Vector3 direcao)
+        {
+            if (!LogicaDecoracao.Mirar(jangada.Mapa, origem, direcao, alcance, out decoracaoX, out andar, out decoracaoZ)) return;
+            Avaliar(LogicaDecoracao.Validar(jangada.Mapa, BancoDecoracoes.Medidas, Opcao, decoracaoX, andar, decoracaoZ), CustoDe(Opcao));
         }
 
         private void MirarEstacaoNova(Vector3 origem, Vector3 direcao)
@@ -262,6 +282,8 @@ namespace Jogo.Construcao
             }
             if (!achou) return;
             MotivoConstrucao motivo = LogicaConstrucao3D.ValidarEstacao(jangada.Mapa, celula.x, andar, celula.y);
+            if (motivo == MotivoConstrucao.Pode &&
+                LogicaDecoracao.OcupaCelula(jangada.Mapa, BancoDecoracoes.Medidas, celula.x, andar, celula.y)) motivo = MotivoConstrucao.Ocupado;
             if (motivo == MotivoConstrucao.Pode && NaBorda(Opcao) && (andar > 0 || lado < 0)) motivo = MotivoConstrucao.SemEspaco;
             if (motivo == MotivoConstrucao.Pode && PrecisaDeCeu(Opcao) && TemCobertura()) motivo = MotivoConstrucao.SemEspaco;
             Avaliar(motivo, CustoDe(Opcao));
@@ -282,7 +304,19 @@ namespace Jogo.Construcao
                     else estacaoAlvo = null;
                 }
             }
-            if (pecaAlvo == null && estacaoAlvo == null) return;
+            // A decoração fica na frente do piso e da parede que o raio acerta; contra uma estação, vale a mais perto.
+            if (Modo == ModoConstrutor.Remover && LogicaDecoracao.MirarExistente(jangada.Mapa, BancoDecoracoes.Medidas, origem, direcao,
+                    alcance, out int idDecoracao, out float distanciaDecoracao) &&
+                (estacaoAlvo == null || distanciaDecoracao < distanciaEstacao))
+            {
+                decoracaoAlvo = jangada.Decoracao(idDecoracao);
+                if (decoracaoAlvo != null)
+                {
+                    pecaAlvo = null;
+                    estacaoAlvo = null;
+                }
+            }
+            if (pecaAlvo == null && estacaoAlvo == null && decoracaoAlvo == null) return;
             temAlvo = true;
             if (Modo == ModoConstrutor.Remover)
             {
@@ -406,7 +440,19 @@ namespace Jogo.Construcao
             string tipo;
             Vector3 local;
             Quaternion rotacao;
-            if (Modo != ModoConstrutor.Construir && estacaoAlvo != null)
+            if (Modo != ModoConstrutor.Construir && decoracaoAlvo != null)
+            {
+                tipo = decoracaoAlvo.tipo;
+                local = jangada.PosicaoDaDecoracao(decoracaoAlvo.x, decoracaoAlvo.andar, decoracaoAlvo.z);
+                rotacao = Quaternion.Euler(0f, decoracaoAlvo.giro, 0f);
+            }
+            else if (Modo == ModoConstrutor.Construir && EhDecoracao)
+            {
+                tipo = Opcao;
+                local = jangada.PosicaoDaDecoracao(decoracaoX, andar, decoracaoZ);
+                rotacao = Quaternion.Euler(0f, LogicaDecoracao.Giro(giroDecoracao), 0f);
+            }
+            else if (Modo != ModoConstrutor.Construir && estacaoAlvo != null)
             {
                 tipo = estacaoAlvo.tipo;
                 local = jangada.PosicaoLocal(new Vector2Int(estacaoAlvo.x, estacaoAlvo.z), estacaoAlvo.andar);
@@ -450,6 +496,7 @@ namespace Jogo.Construcao
             if (fantasmas.TryGetValue(tipo, out GameObject pronto)) return pronto;
             GameObject copia = null;
             if (TiposPecaConhecido(tipo)) copia = FabricaConstrucao.CriarModelo(tipo, null);
+            else if (BancoDecoracoes.De(tipo) != null) copia = FabricaDecoracao.CriarModelo(tipo, null);
             else
             {
                 var modelo = Resources.Load<GameObject>(tipo == Fundacao ? "Modelos/Jangada/Fundacao_A" : "Modelos/Estacoes/" + tipo);
@@ -515,6 +562,8 @@ namespace Jogo.Construcao
             bool feito;
             if (Opcao == Fundacao) feito = jangada.AdicionarFundacao(celula);
             else if (EhPeca) feito = jangada.AdicionarPeca(lugar) != null;
+            else if (EhDecoracao)
+                feito = jangada.AdicionarDecoracao(Opcao, decoracaoX, andar, decoracaoZ, LogicaDecoracao.Giro(giroDecoracao)) != null;
             else
             {
                 feito = jangada.AdicionarEstacao(celula, Opcao, NaBorda(Opcao) ? lado * 90f : 0f, andar);
@@ -526,6 +575,7 @@ namespace Jogo.Construcao
 
         private bool Remover(Partida partida)
         {
+            if (decoracaoAlvo != null) return jangada.RemoverDecoracao(decoracaoAlvo.id);
             if (estacaoAlvo == null) return pecaAlvo != null && jangada.RemoverPeca(pecaAlvo.id) > 0;
             if (BausDaJangada.EhBau(estacaoAlvo.tipo) && BauTemItens(estacaoAlvo))
             {

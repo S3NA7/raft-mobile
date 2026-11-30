@@ -27,9 +27,27 @@ namespace Jogo.Core
         }
         private void AoMorrerJogador(Dano dano)
         {
+            // V1-01: no cooperativo, quem cai espera um amigo vivo. Com 1 jogador, a regra responde false e nada muda.
+            aguardandoAjuda = LogicaReviver.DeveFicarCaido(RegistroJogadores.Local, RegistroJogadores.Todos);
+            if (!aguardandoAjuda) CairSemAjuda();
+        }
+
+        private void CairSemAjuda()
+        {
             // E7 (GDD 13): com kit de reviver na mochila, levanta na hora com parte da vida, sem desmaiar.
             if (TentarSegundaChance()) return;
             Desmaiar();
+        }
+
+        private bool aguardandoAjuda;
+
+        /// <summary>Caído no cooperativo: se o último amigo vivo sair ou cair, vale a regra de sempre (kit ou desmaio).</summary>
+        private void AtualizarEsperaDeAjuda()
+        {
+            if (!aguardandoAjuda) return;
+            if (Caido && LogicaReviver.DeveFicarCaido(RegistroJogadores.Local, RegistroJogadores.Todos)) return;
+            aguardandoAjuda = false;
+            if (Caido) CairSemAjuda();
         }
 
         /// <summary>Id do kit de reviver (GDD 13). Pilha máxima 3; vem dos drops dos aviões.</summary>

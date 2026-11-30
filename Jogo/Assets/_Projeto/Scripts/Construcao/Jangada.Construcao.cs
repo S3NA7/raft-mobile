@@ -32,6 +32,7 @@ namespace Jogo.Construcao
             portas.Clear();
             foreach (PecaConstruida peca in dados.pecas) MostrarPeca(peca);
             combinador3D.RefazerAgora();
+            ReconstruirDecoracoes();
         }
 
         private void MostrarPeca(PecaConstruida peca)
@@ -45,7 +46,8 @@ namespace Jogo.Construcao
         /// <summary>Coloca a peça se a regra deixar. Não cobra material (quem chama cobra antes).</summary>
         public PecaConstruida AdicionarPeca(in LugarPeca lugar)
         {
-            if (LogicaConstrucao3D.Validar(Mapa, lugar) != MotivoConstrucao.Pode) return null;
+            if (LogicaConstrucao3D.Validar(Mapa, lugar) != MotivoConstrucao.Pode ||
+                LogicaDecoracao.ConflitaComPeca(Mapa, BancoDecoracoes.Medidas, lugar)) return null;
             PecaConstruida peca = Mapa.Adicionar(lugar);
             MostrarPeca(peca);
             Partida.Instancia?.Eventos.AvisarConstruiu(peca.tipo);
@@ -90,7 +92,11 @@ namespace Jogo.Construcao
                 if (peca.tipo == TiposPeca.Piso) RemoverEstacao(new Vector2Int(peca.x, peca.z), peca.andar);
                 Partida.Instancia?.Eventos.AvisarPecaDestruida(peca.tipo);
             }
-            if (total > 0) Mudou?.Invoke();
+            if (total > 0)
+            {
+                DerrubarDecoracoes();
+                Mudou?.Invoke();
+            }
             return total;
         }
 
@@ -151,7 +157,8 @@ namespace Jogo.Construcao
         // ---------- Estações nos andares ----------
 
         public bool PodeColocarEstacao(Vector2Int celula, int andar = 0) =>
-            LogicaConstrucao3D.ValidarEstacao(Mapa, celula.x, andar, celula.y) == MotivoConstrucao.Pode;
+            LogicaConstrucao3D.ValidarEstacao(Mapa, celula.x, andar, celula.y) == MotivoConstrucao.Pode &&
+            !LogicaDecoracao.OcupaCelula(Mapa, BancoDecoracoes.Medidas, celula.x, andar, celula.y);
 
         /// <summary>
         /// Tira a estação e a devolve para o jogador, com o que ela guardava (o conteúdo do baú e o da rede) e o que

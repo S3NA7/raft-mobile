@@ -79,6 +79,14 @@ namespace Jogo.Ferramentas
                     Caminho = "Assets/_Projeto/Resources/Modelos/Construcao/" + tipo + ".prefab",
                 };
 
+            /// <summary>Decoração livre (V1-02), vista de 3/4. O prefab vem do MontarDecoracoes.</summary>
+            public static Icone DaDecoracao(string id) =>
+                new Icone(id, PacoteKayKit.Dungeon, id, new Vector3(-18f, 148f, 0f), 0f)
+                {
+                    SoTema = true,
+                    Caminho = "Assets/_Projeto/Resources/Modelos/Decoracoes/" + id + ".prefab",
+                };
+
             public GameObject Carregar() => Caminho == null
                 ? ImportarPacotesKayKit.CarregarFbx(Pacote, Modelo)
                 : AssetDatabase.LoadAssetAtPath<GameObject>(Caminho)
@@ -113,6 +121,10 @@ namespace Jogo.Ferramentas
             Icone.DaConstrucao("meia_parede"), Icone.DaConstrucao("janela"), Icone.DaConstrucao("porta"),
             Icone.DaConstrucao("cerca"), Icone.DaConstrucao("escada"), Icone.DaConstrucao("escada_mao"),
             Icone.DaConstrucao("telhado"), Icone.DaConstrucao("telhado_inclinado"),
+            Icone.DaDecoracao("deco_barril"), Icone.DaDecoracao("deco_caixote"), Icone.DaDecoracao("deco_caixotes"),
+            Icone.DaDecoracao("deco_mesa"), Icone.DaDecoracao("deco_mesa_grande"), Icone.DaDecoracao("deco_cadeira"),
+            Icone.DaDecoracao("deco_banco"), Icone.DaDecoracao("deco_estante"), Icone.DaDecoracao("deco_velas"),
+            Icone.DaDecoracao("deco_garrafas"), Icone.DaDecoracao("deco_lanterna"), Icone.DaDecoracao("deco_banco_longo"),
         };
 
         public static string CaminhoIcone(string id) => PastaIcones + "/ic_" + id + ".png";

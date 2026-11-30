@@ -18,7 +18,7 @@ Cada tarefa ganha `[x]` quando o critério de pronto for provado, com o número 
   - [ ] FIX-01 modelos CC0
   - [x] FIX-02 navio atravessando a ilha
   - [x] FIX-03 tocha
-  - [ ] FIX-04 mochila e fabricação
+  - [x] FIX-04 mochila e fabricação
 - **Fase 1**
   - [ ] V1-01 registro de jogadores
   - [ ] V1-02 construção 3D

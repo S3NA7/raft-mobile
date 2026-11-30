@@ -167,8 +167,8 @@ namespace Jogo.Testes
                 if (!icone.SoTema)
                     Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<ItemDefinicao>(PastaItens + icone.Id + ".asset"), "item inexistente: " + icone.Id);
                 else
-                    Assert.IsTrue(BancoItens.Item(icone.Id) != null || Jogo.Construcao.BancoPecas.De(icone.Id) != null,
-                        "não é item nem peça: " + icone.Id);
+                    Assert.IsTrue(BancoItens.Item(icone.Id) != null || Jogo.Construcao.BancoPecas.De(icone.Id) != null ||
+                        Jogo.Construcao.BancoDecoracoes.De(icone.Id) != null, "não é item, peça nem decoração: " + icone.Id);
                 Assert.IsNotNull(icone.Carregar(), "modelo ausente: " + icone.Origem);
             }
         }

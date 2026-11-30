@@ -37,6 +37,33 @@ namespace Jogo.Testes
                 if (sistema.name == "EventSystem") Object.DestroyImmediate(sistema.gameObject);
         }
 
+        // ---------- 0. Fechar o painel grava no aparelho ----------
+
+        /// <summary>Sem gravar ao sair, fechar o jogo à força logo depois perderia a escolha (V1-05).</summary>
+        [TestCase("FecharTodosOsPaineis")]
+        [TestCase("VoltarDeConfiguracoesParaMenu")]
+        public void FecharConfiguracoes_GravaNoAparelho(string comoFecha)
+        {
+            const BindingFlags Todos = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            FieldInfo pendente = typeof(Jogo.Core.Configuracoes).GetField("pendente", Todos);
+            Assert.IsNotNull(pendente);
+            bool antes = Jogo.Core.Configuracoes.InverterY;
+            try
+            {
+                hud.AbrirConfiguracoes();
+                Jogo.Core.Configuracoes.InverterY = !antes;
+                Assert.IsTrue((bool)pendente.GetValue(null), "a mudança precisa estar esperando para ser gravada");
+                typeof(HUD).GetMethod(comoFecha, Todos).Invoke(hud, null);
+                Assert.IsFalse(hud.ConfiguracoesAbertas);
+                Assert.IsFalse((bool)pendente.GetValue(null), "fechar o painel tem que gravar");
+            }
+            finally
+            {
+                Jogo.Core.Configuracoes.InverterY = antes;
+                Jogo.Core.Configuracoes.Gravar();
+            }
+        }
+
         // ---------- 1. Conversão posição ↔ valor do ControleDeslizanteUI ----------
 
         [Test]

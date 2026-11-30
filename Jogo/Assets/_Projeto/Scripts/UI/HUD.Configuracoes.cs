@@ -102,7 +102,14 @@ namespace Jogo.UI
 
         partial void FecharConfiguracoes()
         {
+            GravarAoFechar();
             if (painelConfiguracoes != null) painelConfiguracoes.Mostrar(false);
+        }
+
+        /// <summary>Grava no aparelho ao sair do painel: fechar o jogo à força logo depois não perde a escolha.</summary>
+        private void GravarAoFechar()
+        {
+            if (ConfiguracoesAbertas) Configuracoes.Gravar();
         }
 
         partial void ConfiguracoesPausam(ref bool pausa)
@@ -128,6 +135,7 @@ namespace Jogo.UI
 
         private void VoltarDeConfiguracoesParaMenu()
         {
+            GravarAoFechar();
             if (painelConfiguracoes != null) painelConfiguracoes.Mostrar(false);
             if (painelMenu != null) painelMenu.Mostrar(true);
             AtualizarBloqueio();

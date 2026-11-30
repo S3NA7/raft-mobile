@@ -105,7 +105,7 @@ namespace Jogo.Testes
             Assert.IsNotNull(prefab, "Rode MontarTochas.Montar.");
             Transform pega = prefab.transform.Find(FerramentasJogador.NomePega);
             Assert.IsNotNull(pega, "Rode MontarTochas.Montar: Pega ausente.");
-            Assert.That(pega.localScale.x, Is.InRange(.60f, .70f));
+            Assert.That(pega.localScale.x, Is.InRange(.95f, 1.05f), "pedido do Arthur em 30/11/2026: tocha maior");
             Assert.Greater(pega.localPosition.y, 0f);
             Transform chama = prefab.transform.Find("ChamaTocha");
             Assert.IsNotNull(chama);
@@ -133,8 +133,9 @@ namespace Jogo.Testes
                 copia.transform.localScale = Vector3.one * .55f;
                 copia.transform.localRotation = Quaternion.Euler(-15f, 30f, -10f);
                 FerramentasJogador.EncaixarNaMao(copia);
-                Assert.That(copia.transform.localScale.x / .55f, Is.InRange(.60f, .70f),
-                    "o limite da tela não deve diminuir a tocha além dos 60–70% pedidos");
+                float tamanhoNaMao = copia.transform.localScale.x / .55f;
+                TestContext.WriteLine($"tocha na mão: {tamanhoNaMao:P0} do tamanho original (era 65%)");
+                Assert.That(tamanhoNaMao, Is.InRange(.90f, 1.05f), "o limite da tela diminuiu demais a tocha");
                 Transform pegaCopia = copia.transform.Find(FerramentasJogador.NomePega);
                 Assert.Less(Vector3.Distance(pegaCopia.position, mao.transform.position), 1e-5f);
                 foreach (Vector3 giro in new[] { Vector3.zero, new Vector3(25f, -40f, 30f), new Vector3(-15f, 90f, -20f) })

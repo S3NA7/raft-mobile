@@ -204,6 +204,7 @@ namespace Jogo.Core
         {
             if (PausaJogo.Pausado) return;
             Estado.tempoDeJogo += Time.deltaTime;
+            AtualizarEsperaDeAjuda();
             relogioSalvar += Time.deltaTime;
             if (relogioSalvar >= intervaloSalvar || (salvarEm >= 0f && Time.time >= salvarEm)) Salvar();
         }

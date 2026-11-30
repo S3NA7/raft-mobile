@@ -14,12 +14,12 @@ namespace Jogo.Jogador
             public Transform ombro, cotovelo, punho;
             public SkinnedMeshRenderer desenho;
             public Quaternion giroOmbro, giroCotovelo, giroPunho;
-            public Vector3 eixoOmbro, eixoCotovelo, punhoModelo;
+            public Vector3 eixoOmbro, eixoCotovelo, punhoModelo, direcaoMao;
             public float comprimentoBraco, comprimentoAntebraco;
             public readonly Transform[] dedos = new Transform[10];
             public readonly Quaternion[] girosDedos = new Quaternion[10];
             public readonly Vector3[] eixosDedos = new Vector3[10];
-            public readonly Vector3[] eixosOposicao = new Vector3[2];
+            public readonly Quaternion[] polegarFechado = new Quaternion[2];
         }
 
         private Braco direito, esquerdo;
@@ -27,6 +27,14 @@ namespace Jogo.Jogador
         private Transform encaixe;
         private bool preparado;
         private float fechamento = 1f;
+        // Polegar segurando, no espaço do modelo (mão direita; a esquerda é espelhada em X). O cabo passa pela origem,
+        // ao longo de X, e o polegar dá a volta nele ao lado do indicador. Antes, ele girava com o sinal do modelo do
+        // Blender, mas a importação do FBX inverte o X: em vez de fechar, o polegar abria e apontava para cima.
+        private static readonly Vector3 JuntaPolegarFechado = new Vector3(.044f, -.007f, -.045f);
+        private static readonly Vector3 PontaPolegarFechado = new Vector3(.050f, -.026f, -.012f);
+        private static readonly Vector3 PontaPolegarAberto = new Vector3(.075f, .015f, .005f);
+        /// <summary>Quanto o punho pode dobrar no nado, em graus.</summary>
+        private const float DobraNado = 28f;
         private static readonly Quaternion GiroPega = Quaternion.LookRotation(Vector3.left, Vector3.back);
         // Mesma orientação dos modelos existentes em FabricaVisual; a pega permanece em (0,0,0).
         private static readonly Quaternion GiroFerramenta = Quaternion.Euler(-15f, 30f, -10f);
@@ -77,9 +85,28 @@ namespace Jogo.Jogador
                 b.dedos[i] = dedo;
                 b.girosDedos[i] = dedo.localRotation;
                 b.eixosDedos[i] = dedo.InverseTransformDirection(transform.right);
-                if (i >= 8) b.eixosOposicao[i - 8] = dedo.InverseTransformDirection(transform.up);
+                if (i < 8 && (i & 1) == 0) b.direcaoMao += transform.InverseTransformPoint(dedo.position) * .25f;
             }
+            b.direcaoMao -= b.punhoModelo;
+            PrepararPolegar(b);
             return b;
+        }
+
+        /// <summary>Giros dos dois ossos do polegar que levam a junta e a ponta até o cabo.</summary>
+        private void PrepararPolegar(Braco b)
+        {
+            Transform primeiro = b.dedos[8], ponta = b.dedos[9];
+            Quaternion paraModelo = Quaternion.Inverse(transform.rotation);
+            Vector3 raiz = transform.InverseTransformPoint(primeiro.position);
+            Vector3 junta = transform.InverseTransformPoint(ponta.position);
+            var espelho = new Vector3(raiz.x < 0f ? -1f : 1f, 1f, 1f);
+            Quaternion giro = Quaternion.FromToRotation(junta - raiz, Vector3.Scale(JuntaPolegarFechado, espelho) - raiz);
+            Quaternion fechado = giro * (paraModelo * primeiro.rotation);
+            Vector3 juntaNova = raiz + giro * (junta - raiz);
+            Quaternion giroPonta = Quaternion.FromToRotation(Vector3.Scale(PontaPolegarAberto, espelho) - junta,
+                Vector3.Scale(PontaPolegarFechado, espelho) - juntaNova);
+            b.polegarFechado[0] = Quaternion.Inverse(paraModelo * primeiro.parent.rotation) * fechado;
+            b.polegarFechado[1] = Quaternion.Inverse(fechado) * (giroPonta * (paraModelo * ponta.rotation));
         }
 
         private static Transform Procurar(Transform[] ossos, string nome)
@@ -136,15 +163,51 @@ namespace Jogo.Jogador
             Quaternion giroNado = cameraJogador.rotation * Quaternion.Euler(
                 8f + puxadaAtual * 40f, lado * (-8f - puxadaAtual * 15f), lado * (-8f + puxadaAtual * 18f));
             AplicarPose(b, lado, Vector3.Lerp(origem, cameraJogador.TransformPoint(palma), peso),
-                Quaternion.Slerp(giroOrigem, giroNado, peso), Mathf.Lerp(fechamento, .08f + puxadaAtual * .16f, peso));
+                Quaternion.Slerp(giroOrigem, giroNado, peso), Mathf.Lerp(fechamento, .08f + puxadaAtual * .16f, peso),
+                Mathf.Lerp(180f, DobraNado, peso));
         }
 
-        private void AplicarPose(Braco b, float lado, Vector3 palma, Quaternion orientacao, float pega)
+        /// <summary>
+        /// Segurando um item, quem manda na mão é o cabo (sem limite de dobra). No nado, a mão acompanha o antebraço:
+        /// ele muda quando a mão gira, por isso a conta é repetida algumas vezes com a palma no mesmo lugar.
+        /// </summary>
+        private void AplicarPose(Braco b, float lado, Vector3 palma, Quaternion orientacao, float pega, float dobraMaxima = 180f)
         {
-            Vector3 posOmbro = Vector3.zero;
+            if (dobraMaxima < 179f)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    Vector3 punho = palma + orientacao * b.punhoModelo;
+                    ResolverBraco(b, lado, punho, out _, out Vector3 cotovelo);
+                    Vector3 antebraco = (punho - cotovelo).normalized;
+                    Vector3 mao = (orientacao * b.direcaoMao).normalized;
+                    if (Vector3.Angle(antebraco, mao) <= dobraMaxima) break;
+                    Vector3 limite = Vector3.RotateTowards(antebraco, mao, dobraMaxima * Mathf.Deg2Rad, 0f);
+                    orientacao = Quaternion.FromToRotation(mao, limite) * orientacao;
+                }
+            }
+            Vector3 posPunho = palma + orientacao * b.punhoModelo;
+            ResolverBraco(b, lado, posPunho, out Vector3 posOmbro, out Vector3 posCotovelo);
+            b.ombro.SetPositionAndRotation(posOmbro, transform.rotation * b.giroOmbro);
+            b.ombro.rotation = Quaternion.FromToRotation(b.ombro.TransformDirection(b.eixoOmbro), posCotovelo - posOmbro) * b.ombro.rotation;
+            b.cotovelo.rotation = transform.rotation * b.giroCotovelo;
+            b.cotovelo.rotation = Quaternion.FromToRotation(b.cotovelo.TransformDirection(b.eixoCotovelo), posPunho - b.cotovelo.position) * b.cotovelo.rotation;
+            b.punho.rotation = orientacao * b.giroPunho;
+            for (int i = 0; i < 8; i++)
+            {
+                float angulo = (i & 1) == 0 ? 68f : 82f;
+                b.dedos[i].localRotation = b.girosDedos[i] * Quaternion.AngleAxis(angulo * pega, b.eixosDedos[i]);
+            }
+            for (int i = 8; i < 10; i++)
+                b.dedos[i].localRotation = Quaternion.Slerp(b.girosDedos[i], b.polegarFechado[i - 8], pega);
+        }
+
+        /// <summary>Ombro e cotovelo para a mão chegar ao punho pedido.</summary>
+        private void ResolverBraco(Braco b, float lado, Vector3 posPunho, out Vector3 posOmbro, out Vector3 posCotovelo)
+        {
+            posOmbro = Vector3.zero;
             posOmbro.Set(lado * .25f, -.28f, -.08f);
             posOmbro = cameraJogador.TransformPoint(posOmbro);
-            Vector3 posPunho = palma + orientacao * b.punhoModelo;
             Vector3 direcao = posPunho - posOmbro;
             float distancia = Mathf.Max(.001f, direcao.magnitude);
             direcao /= distancia;
@@ -161,19 +224,7 @@ namespace Jogo.Jogador
             float altura = Mathf.Sqrt(Mathf.Max(0f, b.comprimentoBraco * b.comprimentoBraco - aoLongo * aoLongo));
             Vector3 polo = cameraJogador.right * lado * .7f - cameraJogador.up;
             polo = Vector3.ProjectOnPlane(polo, direcao).normalized;
-            Vector3 posCotovelo = posOmbro + direcao * aoLongo + polo * altura;
-            b.ombro.SetPositionAndRotation(posOmbro, transform.rotation * b.giroOmbro);
-            b.ombro.rotation = Quaternion.FromToRotation(b.ombro.TransformDirection(b.eixoOmbro), posCotovelo - posOmbro) * b.ombro.rotation;
-            b.cotovelo.rotation = transform.rotation * b.giroCotovelo;
-            b.cotovelo.rotation = Quaternion.FromToRotation(b.cotovelo.TransformDirection(b.eixoCotovelo), posPunho - b.cotovelo.position) * b.cotovelo.rotation;
-            b.punho.rotation = orientacao * b.giroPunho;
-            for (int i = 0; i < 10; i++)
-            {
-                float angulo = i < 8 ? ((i & 1) == 0 ? 68f : 82f) : ((i & 1) == 0 ? 28f : 46f);
-                b.dedos[i].localRotation = b.girosDedos[i] * Quaternion.AngleAxis(angulo * pega, b.eixosDedos[i]);
-                if (i >= 8)
-                    b.dedos[i].localRotation *= Quaternion.AngleAxis(lado * 40f * pega, b.eixosOposicao[i - 8]);
-            }
+            posCotovelo = posOmbro + direcao * aoLongo + polo * altura;
         }
 
         private static float Suave(float t)

@@ -84,7 +84,7 @@ namespace Jogo.Testes
             Assert.Greater(encontradas, 0, "A busca não encontrou nenhuma chamada de localização.");
         }
 
-        private static readonly string[] PrefixosConferidos = { "peca.", "construcao.motivo.", "cor.", "hud.", "descricao." };
+        private static readonly string[] PrefixosConferidos = { "peca.", "construcao.motivo.", "cor.", "hud.", "descricao.", "decoracao." };
 
         [Test]
         public void ChavesMontadasExistemTodas()
@@ -103,6 +103,7 @@ namespace Jogo.Testes
             esperadas.Add("hud." + BausDaJangada.Grande);
             foreach (ItemDefinicao item in Resources.LoadAll<ItemDefinicao>("Itens")) esperadas.Add("descricao." + item.id);
             foreach (ItemDefinicao item in BancoItens.CriarItensPadrao()) esperadas.Add("descricao." + item.id);
+            foreach (Jogo.Construcao.DecoracaoDefinicao d in Jogo.Construcao.BancoDecoracoes.Todas) esperadas.Add("decoracao." + d.id);
             foreach (string chave in esperadas) Assert.IsTrue(chaves.Contains(chave), "falta '" + chave + "' na tabela");
         }
 

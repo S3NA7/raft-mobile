@@ -446,6 +446,7 @@ namespace Jogo.Construcao
             // O que ficou sem apoio cai junto, em cascata, e o material volta para o jogador.
             int cairam = DerrubarPecas(caindo);
             if (cairam > 0) Partida.Instancia?.Avisar(Textos.F("aviso.construcao_caiu", cairam));
+            DerrubarDecoracoes();
 
             AtualizarFlutuadores();
             AtualizarLimites();

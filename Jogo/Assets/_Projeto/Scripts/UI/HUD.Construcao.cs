@@ -37,7 +37,7 @@ namespace Jogo.UI
         private const float LarguraAreaConstrucao = 664f;
         private const float AlturaAreaConstrucao = 114f;
 
-        private readonly List<CartaoConstrucaoUI> cartoesConstrucaoLista = new List<CartaoConstrucaoUI>(24);
+        private readonly List<CartaoConstrucaoUI> cartoesConstrucaoLista = new List<CartaoConstrucaoUI>(40);
         private readonly Image[] abasModoConstrucao = new Image[3];
         private CustoConstrucaoSlot[] custosConstrucao;
         private Image[] botoesCorConstrucao;
@@ -45,12 +45,15 @@ namespace Jogo.UI
         private GameObject blocoRemover;
         private GameObject blocoPintar;
         private Button botaoGirarConstrucao;
+        private TextMeshProUGUI rotuloGirarConstrucao;
         private TextMeshProUGUI rotuloConfirmarConstrucao;
         private TextMeshProUGUI textoMotivoConstrucao;
 
         private string textoAcaoConstruir;
         private string textoAcaoRemover;
         private string textoAcaoPintar;
+        private string textoGirar90;
+        private string textoGirar15;
 
         private ConstrutorJogador.ModoConstrutor ultimoModoPainelConstrucao;
         private bool modoPainelInicializado;
@@ -60,6 +63,8 @@ namespace Jogo.UI
         private bool motivoConstrucaoInicializado;
         private bool ultimoPodeGirar;
         private bool podeGirarInicializado;
+        private bool ultimoGirar15;
+        private bool girarTextoInicializado;
         private bool construcaoSuja = true;
 
         private void CriarPainelConstrucao()
@@ -67,12 +72,14 @@ namespace Jogo.UI
             textoAcaoConstruir = Textos.T("hud.construir");
             textoAcaoRemover = Textos.T("construcao.remover");
             textoAcaoPintar = Textos.T("construcao.pintar");
+            textoGirar90 = Textos.T("construcao.girar");
+            textoGirar15 = Textos.T("construcao.girar_15");
 
             // Mantém 900x240 acima da barra de ferramentas e entre o joystick e os botões de ação (16:9 a 20:9).
             painelConstrucao = CriarPainelBase("Construcao", BaixoMeio, new Vector2(0f, 290f),
                 new Vector2(900f, 240f), out RectTransform t);
 
-            // Faixa superior esquerda: 3 modos + botão contextual "Girar 90°".
+            // Faixa superior esquerda: 3 modos + botão contextual "Girar 90°" / "Girar 15°".
             abasModoConstrucao[0] = CriarAbaModoConstrucao(t, "Aba construir", -356f, textoAcaoConstruir,
                 ConstrutorJogador.ModoConstrutor.Construir);
             abasModoConstrucao[1] = CriarAbaModoConstrucao(t, "Aba remover", -190f, textoAcaoRemover,
@@ -81,10 +88,11 @@ namespace Jogo.UI
                 ConstrutorJogador.ModoConstrutor.Pintar);
 
             botaoGirarConstrucao = BotaoTexto("Girar", t, Meio, new Vector2(146f, 87f), new Vector2(164f, 50f),
-                Textos.T("construcao.girar"), () =>
+                textoGirar90, () =>
                 {
                     if (construtor != null) construtor.Girar();
                 }, Superficie.Madeira, 19f, false);
+            rotuloGirarConstrucao = botaoGirarConstrucao.GetComponentInChildren<TextMeshProUGUI>(true);
             botaoGirarConstrucao.gameObject.SetActive(false);
 
             // Área central esquerda (664x114): um bloco por modo.
@@ -191,6 +199,18 @@ namespace Jogo.UI
                     OpcaoConstrucao op = opcoes[i];
                     if (string.IsNullOrEmpty(op.id) || op.id == "parede") continue;
                     AdicionarCartaoConstrucao(faixa, vistos, op.id, op.nome, ref x);
+                }
+            }
+
+            // 4) Decorações livres (BancoDecoracoes.Todas).
+            IReadOnlyList<DecoracaoDefinicao> decoracoes = BancoDecoracoes.Todas;
+            if (decoracoes != null)
+            {
+                for (int i = 0; i < decoracoes.Count; i++)
+                {
+                    DecoracaoDefinicao deco = decoracoes[i];
+                    if (deco == null || string.IsNullOrEmpty(deco.id)) continue;
+                    AdicionarCartaoConstrucao(faixa, vistos, deco.id, deco.Nome, ref x);
                 }
             }
 
@@ -321,13 +341,27 @@ namespace Jogo.UI
                 if (mostrarMotivo) textoMotivoConstrucao.text = motivo;
             }
 
-            // Botão contextual "Girar 90°" só aparece no modo Construir quando a peça atual gira.
+            // Botão contextual "Girar 90°" (ou "Girar 15°" para decorações) só aparece no modo Construir quando a opção gira.
             bool mostrarGirar = modo == ConstrutorJogador.ModoConstrutor.Construir && construtor.PodeGirar;
-            if (!podeGirarInicializado || mostrarGirar != ultimoPodeGirar)
+            bool mudouMostrarGirar = !podeGirarInicializado || mostrarGirar != ultimoPodeGirar;
+            if (mudouMostrarGirar)
             {
                 podeGirarInicializado = true;
                 ultimoPodeGirar = mostrarGirar;
                 botaoGirarConstrucao.gameObject.SetActive(mostrarGirar);
+            }
+            if (mostrarGirar && rotuloGirarConstrucao != null &&
+                (!girarTextoInicializado || mudouMostrarGirar || !ReferenceEquals(opcao, ultimaOpcaoConstrucao)))
+            {
+                bool usarGirar15 = BancoDecoracoes.De(opcao) != null;
+                if (!girarTextoInicializado || usarGirar15 != ultimoGirar15)
+                {
+                    girarTextoInicializado = true;
+                    ultimoGirar15 = usarGirar15;
+                    string alvo = usarGirar15 ? textoGirar15 : textoGirar90;
+                    if (!ReferenceEquals(rotuloGirarConstrucao.text, alvo))
+                        rotuloGirarConstrucao.text = alvo;
+                }
             }
 
             bool mudouModo = !modoPainelInicializado || modo != ultimoModoPainelConstrucao;
