@@ -49,7 +49,7 @@ namespace Jogo.Construcao
             if (BancoDecoracoes.De(tipo) == null) return null;
             x = LogicaDecoracao.Encaixar(x);
             z = LogicaDecoracao.Encaixar(z);
-            if (LogicaDecoracao.Validar(Mapa, BancoDecoracoes.Medidas, tipo, x, andar, z) != MotivoConstrucao.Pode) return null;
+            if (LogicaDecoracao.Validar(Mapa, BancoDecoracoes.Medidas, tipo, x, andar, z, giro) != MotivoConstrucao.Pode) return null;
             var nova = new DecoracaoLivre { id = dados.NovoId(), tipo = tipo, x = x, andar = andar, z = z, giro = giro };
             dados.decoracoes.Add(nova);
             MostrarDecoracao(nova);

@@ -168,8 +168,13 @@ namespace Jogo.Testes
                     Renderer[] desenhos = objeto.GetComponentsInChildren<Renderer>(true);
                     Bounds limites = desenhos[0].bounds;
                     for (int r = 1; r < desenhos.Length; r++) limites.Encapsulate(desenhos[r].bounds);
-                    float raio = 0.5f * Mathf.Sqrt(limites.size.x * limites.size.x + limites.size.z * limites.size.z);
-                    Assert.That(todas[i].raio, Is.EqualTo(raio).Within(0.02f), "Raio diferente do modelo: " + todas[i].id);
+                    if (todas[i].Retangulo)
+                    {
+                        Assert.That(todas[i].meiaLargura, Is.EqualTo(limites.size.x * 0.5f).Within(0.01f), "Largura diferente do modelo: " + todas[i].id);
+                        Assert.That(todas[i].meioFundo, Is.EqualTo(limites.size.z * 0.5f).Within(0.01f), "Fundo diferente do modelo: " + todas[i].id);
+                    }
+                    else
+                        Assert.That(todas[i].raio, Is.EqualTo(Mathf.Max(limites.size.x, limites.size.z) * 0.5f).Within(0.01f), "Raio diferente do modelo: " + todas[i].id);
                     Assert.That(todas[i].altura, Is.EqualTo(limites.size.y).Within(0.02f), "Altura diferente do modelo: " + todas[i].id);
                 }
                 finally { Object.DestroyImmediate(objeto); }

@@ -262,7 +262,8 @@ namespace Jogo.Construcao
         private void MirarDecoracaoNova(Vector3 origem, Vector3 direcao)
         {
             if (!LogicaDecoracao.Mirar(jangada.Mapa, origem, direcao, alcance, out decoracaoX, out andar, out decoracaoZ)) return;
-            Avaliar(LogicaDecoracao.Validar(jangada.Mapa, BancoDecoracoes.Medidas, Opcao, decoracaoX, andar, decoracaoZ), CustoDe(Opcao));
+            Avaliar(LogicaDecoracao.Validar(jangada.Mapa, BancoDecoracoes.Medidas, Opcao, decoracaoX, andar, decoracaoZ,
+                LogicaDecoracao.Giro(giroDecoracao)), CustoDe(Opcao));
         }
 
         private void MirarEstacaoNova(Vector3 origem, Vector3 direcao)

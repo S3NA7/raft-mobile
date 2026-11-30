@@ -4,14 +4,32 @@ using UnityEngine;
 
 namespace Jogo.Core
 {
+    /// <summary>Espaço no piso: um círculo (barril, banquinho) ou um retângulo que gira junto (estante, mesa).</summary>
     public readonly struct MedidaDecoracao
     {
-        public readonly float raio, altura;
+        /// <summary>Círculo: o raio. Retângulo: metade da diagonal, o maior alcance em qualquer giro.</summary>
+        public readonly float raio;
+        public readonly float altura;
+        /// <summary>Metade da largura (X) e do fundo (Z) antes do giro; 0 nos círculos.</summary>
+        public readonly float meiaLargura, meioFundo;
 
+        public bool Retangulo => meiaLargura > 0f && meioFundo > 0f;
+
+        /// <summary>Círculo.</summary>
         public MedidaDecoracao(float raio, float altura)
         {
             this.raio = raio;
             this.altura = altura;
+            meiaLargura = meioFundo = 0f;
+        }
+
+        /// <summary>Retângulo.</summary>
+        public MedidaDecoracao(float meiaLargura, float meioFundo, float altura)
+        {
+            this.meiaLargura = meiaLargura;
+            this.meioFundo = meioFundo;
+            this.altura = altura;
+            raio = Mathf.Sqrt(meiaLargura * meiaLargura + meioFundo * meioFundo);
         }
     }
 
@@ -53,9 +71,12 @@ namespace Jogo.Core
         }
 
         public static MotivoConstrucao Validar(MapaConstrucao mapa, Func<string, MedidaDecoracao> medidas,
-            string tipo, float x, int andar, float z)
+            string tipo, float x, int andar, float z) => Validar(mapa, medidas, tipo, x, andar, z, 0f);
+
+        public static MotivoConstrucao Validar(MapaConstrucao mapa, Func<string, MedidaDecoracao> medidas,
+            string tipo, float x, int andar, float z, float giro)
         {
-            if (mapa == null || mapa.Dados == null || string.IsNullOrEmpty(tipo) ||
+            if (mapa == null || mapa.Dados == null || string.IsNullOrEmpty(tipo) || !Valido(giro) ||
                 andar < 0 || andar >= MedidasJangada.MaximoAndares || !Valido(x) || !Valido(z))
                 return MotivoConstrucao.ForaDoLimite;
 
@@ -66,13 +87,13 @@ namespace Jogo.Core
             List<DecoracaoLivre> lista = mapa.Dados.decoracoes;
             if (ContarDecoracoes(lista) >= Maximo) return MotivoConstrucao.ForaDoLimite;
 
-            float raio = medida.raio;
-            if (!TemPisoEmTodasCelulas(mapa, x, andar, z, raio)) return MotivoConstrucao.SemPiso;
+            var forma = new Forma(x, z, giro, medida, Folga);
+            if (!TemPisoEmTodasCelulas(mapa, forma, andar)) return MotivoConstrucao.SemPiso;
 
-            if (TocaCelulaOcupada(mapa, x, andar, z, raio) || SobrepoeDecoracao(lista, medidas, x, andar, z, raio))
+            if (TocaCelulaOcupada(mapa, forma, andar) || SobrepoeDecoracao(lista, medidas, forma, andar))
                 return MotivoConstrucao.Ocupado;
 
-            if (AtravessaObstaculo(mapa, x, andar, z, raio)) return MotivoConstrucao.SemEspaco;
+            if (AtravessaObstaculo(mapa, forma, andar)) return MotivoConstrucao.SemEspaco;
 
             float baseY = andar * Andar;
             if (LogicaConstrucao3D.TetoEm(mapa, new Vector3(x, baseY, z), out float teto) &&
@@ -149,7 +170,8 @@ namespace Jogo.Core
                     !Valido(d.x) || !Valido(d.z)) continue;
                 MedidaDecoracao m = MedidaSegura(medidas, d.tipo);
                 float baseY = d.andar * Andar;
-                if (!AcertaCilindro(origem, dir, melhor, d.x, d.z, m.raio, baseY, baseY + m.altura, out float t))
+                if (!(m.Retangulo ? AcertaCaixa(origem, dir, melhor, new Forma(d.x, d.z, d.giro, m, 0f), baseY, baseY + m.altura, out float t)
+                    : AcertaCilindro(origem, dir, melhor, d.x, d.z, m.raio, baseY, baseY + m.altura, out t)))
                     continue;
                 if (achou && t >= melhor) continue;
                 melhor = t;
@@ -173,7 +195,7 @@ namespace Jogo.Core
                 DecoracaoLivre d = lista[i];
                 if (d == null || d.andar != andar || !Valido(d.x) || !Valido(d.z)) continue;
                 MedidaDecoracao m = MedidaSegura(medidas, d.tipo);
-                if (CirculoTocaCelula(d.x, d.z, m.raio, x, z)) return true;
+                if (TocaCelula(FormaDe(d, m), x, z)) return true;
             }
             return false;
         }
@@ -195,8 +217,8 @@ namespace Jogo.Core
                     DecoracaoLivre d = lista[i];
                     if (d == null || d.andar != lugar.andar || !Valido(d.x) || !Valido(d.z)) continue;
                     MedidaDecoracao m = MedidaSegura(medidas, d.tipo);
-                    if (CirculoAtravessaBorda(d.x, d.z, m.raio, lugar.x, lugar.z, lugar.lado) ||
-                        porta && CirculoAtravessaPassagemPorta(d.x, d.z, m.raio, lugar.x, lugar.z, lugar.lado))
+                    if (AtravessaBorda(FormaDe(d, m), lugar.x, lugar.z, lugar.lado) ||
+                        porta && AtravessaPassagemPorta(FormaDe(d, m), lugar.x, lugar.z, lugar.lado))
                         return true;
                 }
                 return false;
@@ -211,7 +233,7 @@ namespace Jogo.Core
                     DecoracaoLivre d = lista[i];
                     if (d == null || d.andar != lugar.andar || !Valido(d.x) || !Valido(d.z)) continue;
                     MedidaDecoracao m = MedidaSegura(medidas, d.tipo);
-                    if (CirculoAtravessaPilar(d.x, d.z, m.raio, px, pz)) return true;
+                    if (TocaCirculo(FormaDe(d, m), px, pz, RaioPilar)) return true;
                 }
                 return false;
             }
@@ -226,8 +248,8 @@ namespace Jogo.Core
                     if (d == null || !Valido(d.x) || !Valido(d.z)) continue;
                     if (d.andar != lugar.andar && d.andar != lugar.andar + 1) continue;
                     MedidaDecoracao m = MedidaSegura(medidas, d.tipo);
-                    if (CirculoTocaCelula(d.x, d.z, m.raio, lugar.x, lugar.z)) return true;
-                    if (d.andar == lugar.andar + 1 && CirculoTocaCelula(d.x, d.z, m.raio, destinoX, destinoZ))
+                    if (TocaCelula(FormaDe(d, m), lugar.x, lugar.z)) return true;
+                    if (d.andar == lugar.andar + 1 && TocaCelula(FormaDe(d, m), destinoX, destinoZ))
                         return true;
                 }
                 return false;
@@ -243,7 +265,7 @@ namespace Jogo.Core
                     if (d == null || d.andar < 0 || d.andar >= lugar.andar || !Valido(d.x) || !Valido(d.z))
                         continue;
                     MedidaDecoracao m = MedidaSegura(medidas, d.tipo);
-                    if (!CirculoTocaCelula(d.x, d.z, m.raio, lugar.x, lugar.z)) continue;
+                    if (!TocaCelula(FormaDe(d, m), lugar.x, lugar.z)) continue;
                     float tetoNovo = lugar.andar * Andar - EspessuraTeto;
                     if (inclinado)
                     {
@@ -274,7 +296,7 @@ namespace Jogo.Core
                     continue;
                 }
                 MedidaDecoracao m = MedidaSegura(medidas, d.tipo);
-                if (!TemPisoEmTodasCelulas(mapa, d.x, d.andar, d.z, m.raio)) saida.Add(d.id);
+                if (!TemPisoEmTodasCelulas(mapa, FormaDe(d, m), d.andar)) saida.Add(d.id);
             }
         }
 
@@ -286,9 +308,9 @@ namespace Jogo.Core
             if (medidas == null || string.IsNullOrEmpty(tipo))
                 return new MedidaDecoracao(RaioPadrao, AlturaPadrao);
             MedidaDecoracao m = medidas(tipo);
-            float r = Valido(m.raio) && m.raio > 0f ? m.raio : RaioPadrao;
             float h = Valido(m.altura) && m.altura > 0f ? m.altura : AlturaPadrao;
-            return new MedidaDecoracao(r, h);
+            if (m.Retangulo && Valido(m.raio)) return new MedidaDecoracao(m.meiaLargura, m.meioFundo, h);
+            return new MedidaDecoracao(Valido(m.raio) && m.raio > 0f ? m.raio : RaioPadrao, h);
         }
 
         private static int ContarDecoracoes(List<DecoracaoLivre> lista)
@@ -341,8 +363,90 @@ namespace Jogo.Core
             return dx * dx + dz * dz < efetivo * efetivo;
         }
 
-        private static bool TemPisoEmTodasCelulas(MapaConstrucao mapa, float x, int andar, float z, float raio)
+        /// <summary>A base no piso, já girada. Nos retângulos, a folga é tirada aqui, uma vez só.</summary>
+        private readonly struct Forma
         {
+            public readonly float x, z, raio, meiaX, meiaZ, cos, sen;
+            public readonly bool retangulo;
+
+            public Forma(float x, float z, float giro, in MedidaDecoracao medida, float folga)
+            {
+                this.x = x;
+                this.z = z;
+                raio = medida.raio;
+                retangulo = medida.Retangulo;
+                meiaX = retangulo ? Mathf.Max(Epsilon, medida.meiaLargura - folga) : 0f;
+                meiaZ = retangulo ? Mathf.Max(Epsilon, medida.meioFundo - folga) : 0f;
+                float radianos = retangulo && Valido(giro) ? giro * Mathf.Deg2Rad : 0f;
+                cos = Mathf.Cos(radianos);
+                sen = Mathf.Sin(radianos);
+            }
+        }
+
+        private static Forma FormaDe(DecoracaoLivre d, in MedidaDecoracao medida) => new Forma(d.x, d.z, d.giro, medida, Folga);
+
+        // Girado como no Unity (em volta de Y): a largura aponta para (cos, -sen) e o fundo para (sen, cos), em (x, z).
+        // Dois retângulos não se tocam se algum dos eixos deles separa os dois (eixos separadores).
+        private static bool TocaRetangulo(in Forma f, float minX, float maxX, float minZ, float maxZ)
+        {
+            if (!f.retangulo) return CirculoAtravessaRetangulo(f.x, f.z, f.raio, minX, maxX, minZ, maxZ);
+            float cx = (minX + maxX) * 0.5f - f.x, cz = (minZ + maxZ) * 0.5f - f.z;
+            float hx = (maxX - minX) * 0.5f, hz = (maxZ - minZ) * 0.5f;
+            float c = Mathf.Abs(f.cos), s = Mathf.Abs(f.sen);
+            return Mathf.Abs(cx) < hx + f.meiaX * c + f.meiaZ * s &&
+                   Mathf.Abs(cz) < hz + f.meiaX * s + f.meiaZ * c &&
+                   Mathf.Abs(cx * f.cos - cz * f.sen) < f.meiaX + hx * c + hz * s &&
+                   Mathf.Abs(cx * f.sen + cz * f.cos) < f.meiaZ + hx * s + hz * c;
+        }
+
+        private static bool TocaCelula(in Forma f, int gx, int gz) => f.retangulo
+            ? TocaRetangulo(f, gx * Celula, (gx + 1) * Celula, gz * Celula, (gz + 1) * Celula)
+            : CirculoTocaCelula(f.x, f.z, f.raio, gx, gz);
+
+        private static bool TocaCirculo(in Forma f, float cx, float cz, float raio)
+        {
+            float dx = cx - f.x, dz = cz - f.z;
+            if (!f.retangulo)
+            {
+                float limite = f.raio + raio - Folga;
+                return limite <= 0f ? dx * dx + dz * dz < Epsilon * Epsilon : dx * dx + dz * dz < limite * limite;
+            }
+            if (raio <= 0f) return false;
+            float lx = Mathf.Max(0f, Mathf.Abs(dx * f.cos - dz * f.sen) - f.meiaX);
+            float lz = Mathf.Max(0f, Mathf.Abs(dx * f.sen + dz * f.cos) - f.meiaZ);
+            return lx * lx + lz * lz < raio * raio;
+        }
+
+        /// <summary><paramref name="a"/> vem com a folga e <paramref name="b"/> sem ela: encostar pode.</summary>
+        private static bool TocaForma(in Forma a, in Forma b)
+        {
+            if (!b.retangulo) return TocaCirculo(a, b.x, b.z, b.raio);
+            if (!a.retangulo) return TocaCirculo(b, a.x, a.z, a.raio - Folga);
+            float dx = b.x - a.x, dz = b.z - a.z;
+            return !Separa(a, b, dx, dz, a.cos, -a.sen) && !Separa(a, b, dx, dz, a.sen, a.cos) &&
+                   !Separa(a, b, dx, dz, b.cos, -b.sen) && !Separa(a, b, dx, dz, b.sen, b.cos);
+        }
+
+        private static bool Separa(in Forma a, in Forma b, float dx, float dz, float ex, float ez) =>
+            Mathf.Abs(dx * ex + dz * ez) >= Projecao(a, ex, ez) + Projecao(b, ex, ez);
+
+        private static float Projecao(in Forma f, float ex, float ez) =>
+            f.meiaX * Mathf.Abs(ex * f.cos - ez * f.sen) + f.meiaZ * Mathf.Abs(ex * f.sen + ez * f.cos);
+
+        private static bool AcertaCaixa(Vector3 origem, Vector3 dir, float limite, in Forma f, float yMin, float yMax, out float distancia)
+        {
+            float dx = origem.x - f.x, dz = origem.z - f.z;
+            float entrada = 0f, saida = limite;
+            bool acertou = Recortar(origem.y, dir.y, yMin, yMax, ref entrada, ref saida) &&
+                Recortar(dx * f.cos - dz * f.sen, dir.x * f.cos - dir.z * f.sen, -f.meiaX, f.meiaX, ref entrada, ref saida) &&
+                Recortar(dx * f.sen + dz * f.cos, dir.x * f.sen + dir.z * f.cos, -f.meiaZ, f.meiaZ, ref entrada, ref saida);
+            distancia = acertou ? entrada : 0f;
+            return acertou;
+        }
+
+        private static bool TemPisoEmTodasCelulas(MapaConstrucao mapa, in Forma f, int andar)
+        {
+            float x = f.x, z = f.z, raio = f.raio;
             if (!mapa.TemLimites || !CoordenadaSegura(x, z, raio)) return false;
             int minX = Mathf.FloorToInt((x - raio) / Celula);
             int maxX = Mathf.FloorToInt((x + raio) / Celula);
@@ -350,13 +454,14 @@ namespace Jogo.Core
             int maxZ = Mathf.FloorToInt((z + raio) / Celula);
             for (int gx = minX; gx <= maxX; gx++)
                 for (int gz = minZ; gz <= maxZ; gz++)
-                    if (CirculoTocaCelula(x, z, raio, gx, gz) && !mapa.TemPiso(gx, andar, gz))
+                    if (TocaCelula(f, gx, gz) && !mapa.TemPiso(gx, andar, gz))
                         return false;
             return true;
         }
 
-        private static bool TocaCelulaOcupada(MapaConstrucao mapa, float x, int andar, float z, float raio)
+        private static bool TocaCelulaOcupada(MapaConstrucao mapa, in Forma f, int andar)
         {
+            float x = f.x, z = f.z, raio = f.raio;
             int minX = Mathf.FloorToInt((x - raio) / Celula);
             int maxX = Mathf.FloorToInt((x + raio) / Celula);
             int minZ = Mathf.FloorToInt((z - raio) / Celula);
@@ -364,7 +469,7 @@ namespace Jogo.Core
             for (int gx = minX; gx <= maxX; gx++)
                 for (int gz = minZ; gz <= maxZ; gz++)
                 {
-                    if (!CirculoTocaCelula(x, z, raio, gx, gz)) continue;
+                    if (!TocaCelula(f, gx, gz)) continue;
                     if (mapa.TemEstacao(gx, andar, gz) || mapa.Escada(gx, andar, gz) != null ||
                         EscadaChegaEm(mapa, gx, andar, gz))
                         return true;
@@ -388,7 +493,7 @@ namespace Jogo.Core
         }
 
         private static bool SobrepoeDecoracao(List<DecoracaoLivre> lista, Func<string, MedidaDecoracao> medidas,
-            float x, int andar, float z, float raio)
+            in Forma f, int andar)
         {
             if (lista == null) return false;
             for (int i = 0; i < lista.Count; i++)
@@ -396,16 +501,14 @@ namespace Jogo.Core
                 DecoracaoLivre d = lista[i];
                 if (d == null || d.andar != andar || !Valido(d.x) || !Valido(d.z)) continue;
                 MedidaDecoracao m = MedidaSegura(medidas, d.tipo);
-                float limite = raio + m.raio - Folga;
-                float dx = x - d.x, dz = z - d.z;
-                float distSq = dx * dx + dz * dz;
-                if (limite <= 0f ? distSq < Epsilon * Epsilon : distSq < limite * limite) return true;
+                if (TocaForma(f, new Forma(d.x, d.z, d.giro, m, 0f))) return true;
             }
             return false;
         }
 
-        private static bool AtravessaObstaculo(MapaConstrucao mapa, float x, int andar, float z, float raio)
+        private static bool AtravessaObstaculo(MapaConstrucao mapa, in Forma f, int andar)
         {
+            float x = f.x, z = f.z, raio = f.raio;
             float margem = raio + PassagemPorta;
             int minX = Mathf.FloorToInt((x - margem) / Celula) - 1;
             int maxX = Mathf.FloorToInt((x + margem) / Celula);
@@ -418,15 +521,15 @@ namespace Jogo.Core
                     {
                         PecaConstruida borda = mapa.Borda(gx, andar, gz, lado);
                         if (borda == null) continue;
-                        if (CirculoAtravessaBorda(x, z, raio, gx, gz, lado)) return true;
-                        if (borda.tipo == TiposPeca.Porta && CirculoAtravessaPassagemPorta(x, z, raio, gx, gz, lado))
+                        if (AtravessaBorda(f, gx, gz, lado)) return true;
+                        if (borda.tipo == TiposPeca.Porta && AtravessaPassagemPorta(f, gx, gz, lado))
                             return true;
                     }
                     for (int lado = 0; lado < 3; lado++)
                     {
                         if (mapa.Pilar(gx, andar, gz, lado) == null) continue;
                         PosicaoPilar(gx, gz, lado, out float px, out float pz);
-                        if (CirculoAtravessaPilar(x, z, raio, px, pz)) return true;
+                        if (TocaCirculo(f, px, pz, RaioPilar)) return true;
                     }
                 }
             return false;
@@ -442,44 +545,36 @@ namespace Jogo.Core
             return efetivo > 0f && dx * dx + dz * dz < efetivo * efetivo;
         }
 
-        private static bool CirculoAtravessaBorda(float x, float z, float raio, int gx, int gz, int lado)
+        private static bool AtravessaBorda(in Forma f, int gx, int gz, int lado)
         {
             if (lado == 0)
             {
                 float zBorda = (gz + 1f) * Celula;
-                return CirculoAtravessaRetangulo(x, z, raio,
+                return TocaRetangulo(f,
                     gx * Celula, (gx + 1f) * Celula,
                     zBorda - MeiaEspessuraParede, zBorda + MeiaEspessuraParede);
             }
             float xBorda = (gx + 1f) * Celula;
-            return CirculoAtravessaRetangulo(x, z, raio,
+            return TocaRetangulo(f,
                 xBorda - MeiaEspessuraParede, xBorda + MeiaEspessuraParede,
                 gz * Celula, (gz + 1f) * Celula);
         }
 
-        private static bool CirculoAtravessaPassagemPorta(float x, float z, float raio, int gx, int gz, int lado)
+        private static bool AtravessaPassagemPorta(in Forma f, int gx, int gz, int lado)
         {
             if (lado == 0)
             {
                 float cx = (gx + 0.5f) * Celula;
                 float zPorta = (gz + 1f) * Celula;
-                return CirculoAtravessaRetangulo(x, z, raio,
+                return TocaRetangulo(f,
                     cx - MeiaLarguraVaoPorta, cx + MeiaLarguraVaoPorta,
                     zPorta - PassagemPorta, zPorta + PassagemPorta);
             }
             float xPorta = (gx + 1f) * Celula;
             float cz = (gz + 0.5f) * Celula;
-            return CirculoAtravessaRetangulo(x, z, raio,
+            return TocaRetangulo(f,
                 xPorta - PassagemPorta, xPorta + PassagemPorta,
                 cz - MeiaLarguraVaoPorta, cz + MeiaLarguraVaoPorta);
-        }
-
-        private static bool CirculoAtravessaPilar(float x, float z, float raio, float px, float pz)
-        {
-            float limite = raio + RaioPilar - Folga;
-            if (limite <= 0f) return false;
-            float dx = x - px, dz = z - pz;
-            return dx * dx + dz * dz < limite * limite;
         }
 
         private static int ClampeAndar(float y)

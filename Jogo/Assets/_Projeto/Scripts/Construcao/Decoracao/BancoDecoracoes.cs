@@ -26,33 +26,34 @@ namespace Jogo.Construcao
 
         static BancoDecoracoes()
         {
-            // Raio (metade da diagonal da base) e altura MEDIDOS nos prefabs (log do MontarDecoracoes, 30/11/2026).
+            // Medidas reais dos prefabs (log do MontarDecoracoes, 30/11/2026), em metros. Redonda: raio e altura.
+            // Retangular: metade da largura, metade do fundo e altura; o retângulo gira com o móvel.
             // O teste MedidasDoCatalogoSaoAsDosPrefabs confere: mudou o tamanho do modelo, atualize aqui.
             todas = new[]
             {
-                new DecoracaoDefinicao("deco_barril", 0.39f, 0.56f,
+                DecoracaoDefinicao.Redonda("deco_barril", 0.275f, 0.56f,
                     new Ingrediente("tabua", 2), new Ingrediente("corda", 1)),
-                new DecoracaoDefinicao("deco_caixote", 0.35f, 0.50f,
+                DecoracaoDefinicao.Retangular("deco_caixote", 0.250f, 0.250f, 0.50f,
                     new Ingrediente("tabua", 2), new Ingrediente("corda", 1)),
-                new DecoracaoDefinicao("deco_caixotes", 0.65f, 0.90f,
+                DecoracaoDefinicao.Retangular("deco_caixotes", 0.440f, 0.475f, 0.90f,
                     new Ingrediente("tabua", 5), new Ingrediente("corda", 2)),
-                new DecoracaoDefinicao("deco_mesa", 0.49f, 0.70f,
+                DecoracaoDefinicao.Retangular("deco_mesa", 0.350f, 0.350f, 0.70f,
                     new Ingrediente("tabua", 4), new Ingrediente("corda", 1)),
-                new DecoracaoDefinicao("deco_mesa_grande", 0.92f, 0.65f,
+                DecoracaoDefinicao.Retangular("deco_mesa_grande", 0.650f, 0.650f, 0.65f,
                     new Ingrediente("tabua", 6), new Ingrediente("corda", 2)),
-                new DecoracaoDefinicao("deco_cadeira", 0.35f, 0.82f,
+                DecoracaoDefinicao.Retangular("deco_cadeira", 0.250f, 0.250f, 0.82f,
                     new Ingrediente("tabua", 2), new Ingrediente("corda", 1)),
-                new DecoracaoDefinicao("deco_banco", 0.34f, 0.32f,
+                DecoracaoDefinicao.Redonda("deco_banco", 0.240f, 0.32f,
                     new Ingrediente("tabua", 2)),
-                new DecoracaoDefinicao("deco_estante", 0.52f, 0.98f,
+                DecoracaoDefinicao.Retangular("deco_estante", 0.500f, 0.125f, 0.98f,
                     new Ingrediente("tabua", 5), new Ingrediente("corda", 2)),
-                new DecoracaoDefinicao("deco_velas", 0.14f, 0.38f,
+                DecoracaoDefinicao.Redonda("deco_velas", 0.110f, 0.38f,
                     new Ingrediente("folha", 2), new Ingrediente("corda", 1), new Ingrediente("pedra", 1)),
-                new DecoracaoDefinicao("deco_garrafas", 0.10f, 0.22f,
+                DecoracaoDefinicao.Redonda("deco_garrafas", 0.070f, 0.22f,
                     new Ingrediente("plastico", 2)),
-                new DecoracaoDefinicao("deco_lanterna", 0.20f, 0.40f,
+                DecoracaoDefinicao.Retangular("deco_lanterna", 0.140f, 0.140f, 0.40f,
                     new Ingrediente("pedra", 2), new Ingrediente("plastico", 1), new Ingrediente("corda", 1)),
-                new DecoracaoDefinicao("deco_banco_longo", 0.64f, 0.30f,
+                DecoracaoDefinicao.Retangular("deco_banco_longo", 0.600f, 0.225f, 0.30f,
                     new Ingrediente("tabua", 4), new Ingrediente("corda", 2)),
             };
 
@@ -74,7 +75,7 @@ namespace Jogo.Construcao
         {
             if (string.IsNullOrEmpty(id)) return MedidaPadrao;
             return porId.TryGetValue(id, out DecoracaoDefinicao definicao)
-                ? new MedidaDecoracao(definicao.raio, definicao.altura)
+                ? definicao.Medida
                 : MedidaPadrao;
         }
     }
