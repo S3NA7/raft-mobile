@@ -28,7 +28,7 @@ namespace Jogo.Core
 
         [SerializeField] private Jangada jangada;
         [SerializeField] private FlutuacaoJangada flutuacao;
-        [SerializeField] private JogadorControle jogador;
+        [SerializeField] private MonoBehaviour jogador;
         [SerializeField] private Ilha ilha;
         [SerializeField] private Tubarao tubarao;
         [SerializeField] private Ondas ondas;
@@ -52,7 +52,6 @@ namespace Jogo.Core
         public Inventario Inventario { get; } = new Inventario();
         public Jangada Jangada => jangada;
         public FlutuacaoJangada Flutuacao => flutuacao;
-        public JogadorControle Jogador => jogador;
         public Tubarao Tubarao => tubarao;
 
         /// <summary>Avisos curtos para a HUD mostrar no topo da tela.</summary>
@@ -144,7 +143,7 @@ namespace Jogo.Core
 
             // Espera um quadro: a jangada cria as peças e se ajusta à onda. Só então
             // o jogador é colocado em cima dela (senão ele atravessa o piso e cai na água).
-            jogador.enabled = false;
+            Jogador.Habilitado = false;
             yield return null;
             Physics.SyncTransforms();
 
@@ -168,8 +167,8 @@ namespace Jogo.Core
             Vector3 posicao = Estado.jogadorNaJangada || estavaNoNavio
                 ? jangada.transform.TransformPoint(localJangada) + jangada.transform.up * 0.15f
                 : Estado.posicaoJogadorMundo + Vector3.up * 0.2f;
-            jogador.Teleportar(posicao, Estado.olharJogador);
-            jogador.enabled = true;
+            Jogador.Teleportar(posicao, Estado.olharJogador);
+            Jogador.Habilitado = true;
             yield return null; // o navio salvo (se houver) leva o jogador de volta ao convés neste meio-tempo
             yield return null;
             carregamentoConcluido = true;
@@ -387,8 +386,8 @@ namespace Jogo.Core
             DadosEstacao cama = Estado.temCama ? jangada.Dados.Estacao(Estado.camaX, Estado.camaAndar, Estado.camaZ) : null;
             if (cama != null && cama.tipo == "cama") { lugar = new Vector2Int(cama.x, cama.z); andar = cama.andar; }
 
-            jogador.Teleportar(jangada.transform.TransformPoint(jangada.PosicaoLocal(lugar, andar)) + jangada.transform.up * 0.15f, jogador.Yaw);
-            jogador.EncherOxigenio();
+            Jogador.Teleportar(jangada.transform.TransformPoint(jangada.PosicaoLocal(lugar, andar)) + jangada.transform.up * 0.15f, Jogador.Yaw);
+            Jogador.EncherOxigenio();
             Avisar(Textos.T("aviso.desmaiou"));
             Eventos.AvisarDesmaiou();
         }
@@ -432,14 +431,14 @@ namespace Jogo.Core
             Estado.rumoJangada = jangada.transform.eulerAngles.y;
             Estado.ancorada = flutuacao.Ancorada;
             Estado.tempoOndas = ondas.Tempo;
-            Estado.jogadorNaJangada = jogador.NaJangada;
+            Estado.jogadorNaJangada = Jogador.NaJangada;
             // Identidade da plataforma (E9): no navio, a posição local é a do convés.
-            Estado.plataformaJogador = jogador.NaPlataforma ? jogador.Plataforma.IdPlataforma : "mundo";
-            Estado.posicaoJogadorLocal = jogador.NaPlataforma && !jogador.NaJangada
-                ? jogador.PosicaoLocalNaPlataforma
-                : jangada.transform.InverseTransformPoint(jogador.transform.position);
-            Estado.posicaoJogadorMundo = jogador.transform.position;
-            Estado.olharJogador = jogador.Yaw;
+            Estado.plataformaJogador = Jogador.NaPlataforma ? Jogador.Plataforma.IdPlataforma : "mundo";
+            Estado.posicaoJogadorLocal = Jogador.NaPlataforma && !Jogador.NaJangada
+                ? Jogador.PosicaoLocalNaPlataforma
+                : jangada.transform.InverseTransformPoint(Jogador.Transform.position);
+            Estado.posicaoJogadorMundo = Jogador.Transform.position;
+            Estado.olharJogador = Jogador.Yaw;
             // O fôlego vive no JogadorControle, não no save v3: ao reabrir a cena ele começa cheio.
             // Voltar do segundo plano no mesmo processo mantém o fôlego parcial, com o tempo pausado.
 

@@ -234,7 +234,7 @@ namespace Jogo.Mundo
         {
             posicao = default;
             idBioma = null;
-            if (ativa == null || ativa.visitada) return false;
+            if (ativa == null || (ativa.visitada && !revisitando)) return false;
             posicao = OrigemFlutuante.Origem.ParaUnity(ativa.x, ativa.z, 0f);
             idBioma = ativa.bioma;
             return true;
@@ -263,14 +263,18 @@ namespace Jogo.Mundo
                 OrigemFlutuante.Origem.ParaAbsoluta(partida.Jogador.transform.position, out double px, out double pz);
                 double distJogador = LogicaIlhas.Distancia(px, pz, ativa.x, ativa.z);
                 jogadorNela = distJogador <= biomaAtivo.raioPraia + 10f;
-                if (!ativa.visitada && distJogador <= biomaAtivo.raioPraia)
+                if (distJogador <= biomaAtivo.raioPraia)
                 {
-                    ativa.visitada = true;
-                    IlhaDescoberta?.Invoke(ativa.bioma);
+                    revisitando = false; // chegou: daqui em diante ela fica onde está
+                    if (!ativa.visitada)
+                    {
+                        ativa.visitada = true;
+                        IlhaDescoberta?.Invoke(ativa.bioma);
+                    }
                 }
             }
 
-            switch (LogicaIlhas.Decidir(distancia, raizCarregada != null, jogadorNela, ativa.visitada,
+            switch (LogicaIlhas.Decidir(distancia, raizCarregada != null, jogadorNela, ativa.visitada && !revisitando,
                          distanciaCarregar, distanciaDescarregar, distanciaReposicionar))
             {
                 case AcaoIlha.Carregar: StartCoroutine(Carregar(ativa, biomaAtivo)); break;
@@ -318,9 +322,52 @@ namespace Jogo.Mundo
                     if (d <= melhor && BuscarBioma(ilhas[i].bioma) != null) { melhor = d; escolhida = ilhas[i]; }
                 }
             }
-            if (escolhida == null || escolhida == ativa) return;
+            bool revisita = false;
+            if (escolhida == null)
+            {
+                escolhida = EscolherRevisita(partida, ilhas);
+                revisita = escolhida != null;
+            }
+            if (escolhida == null || (escolhida == ativa && !revisita)) return;
             ativa = escolhida;
             biomaAtivo = BuscarBioma(escolhida.bioma);
+            revisitando = revisita;
+        }
+
+        // FIX-03: a ilha ativa já foi visitada e está sendo trazida de novo para a frente da jangada.
+        private bool revisitando;
+        private bool[] visitadasTemp = System.Array.Empty<bool>(), pendentesTemp = System.Array.Empty<bool>();
+
+        /// <summary>A ilha já visitada que volta, ou null se a jangada ainda está perto da última.</summary>
+        private DadosIlhaTematica EscolherRevisita(Partida partida, List<DadosIlhaTematica> ilhas)
+        {
+            int ultima = -1;
+            if (ativa != null)
+            {
+                OrigemFlutuante.Origem.ParaAbsoluta(partida.Jangada.transform.position, out double jx, out double jz);
+                if (LogicaIlhas.Distancia(jx, jz, ativa.x, ativa.z) <= distanciaReposicionar) return null;
+            }
+            if (visitadasTemp.Length < biomas.Count)
+            {
+                visitadasTemp = new bool[biomas.Count];
+                pendentesTemp = new bool[biomas.Count];
+            }
+            for (int i = 0; i < biomas.Count; i++)
+            {
+                DadosIlhaTematica dados = Buscar(ilhas, biomas[i].id);
+                visitadasTemp[i] = dados != null && dados.visitada;
+                pendentesTemp[i] = visitadasTemp[i] && TemPuzzlePendente(dados, biomas[i]);
+                if (ativa != null && dados == ativa) ultima = i;
+            }
+            int escolhida = LogicaIlhas.ProximaARevisitar(visitadasTemp, pendentesTemp, biomas.Count, ultima);
+            return escolhida >= 0 ? Buscar(ilhas, biomas[escolhida].id) : null;
+        }
+
+        private static bool TemPuzzlePendente(DadosIlhaTematica dados, BiomaDefinicao bioma)
+        {
+            for (int i = 0; i < bioma.puzzles.Length; i++)
+                if (!dados.puzzlesResolvidos.Contains(bioma.puzzles[i])) return true;
+            return false;
         }
 
         private void PorAFrente(Partida partida, DadosIlhaTematica dados)

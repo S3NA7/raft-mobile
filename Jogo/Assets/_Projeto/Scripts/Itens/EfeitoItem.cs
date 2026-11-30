@@ -11,6 +11,8 @@ namespace Jogo.Itens
         void Reviver(float fracaoVida);
         void AprenderReceita(string id);
         void Equipar(string id);
+        bool PodeAmpliarMochila(int espacos);
+        void AmpliarMochila(int espacos);
     }
     public abstract class EfeitoItem : ScriptableObject
     {

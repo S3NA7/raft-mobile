@@ -637,10 +637,33 @@ namespace Jogo.Ferramentas
             finally { Object.DestroyImmediate(raiz); }
         }
 
-        private static void CriarPrefabAltarNucleoCC0(Material matKayKit)
+        private static void CriarPrefabAltarNucleoCC0(Material matKayKit, Material matCorVertice)
         {
-            GameObject fbxPiso = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, "floor_tile_large");
-            GameObject fbxColuna = ImportarPacotesKayKit.CarregarFbx(PacoteKayKit.Dungeon, "column");
+            // Medida antes (ConstruirMalhaAltarNucleo): 1,56 x 0,96 x 1,56 m;
+            // Medida nova (KayKit Dungeon floor_tile_large + column, desde M1-01): 2,30 x 1,05 x 2,30 m (topo exato em y = 1,05 m para o NucleoFarol).
+            string caminhoPiso = ImportarPacotesKayKit.CaminhoFbx(PacoteKayKit.Dungeon, "floor_tile_large");
+            string caminhoColuna = ImportarPacotesKayKit.CaminhoFbx(PacoteKayKit.Dungeon, "column");
+            GameObject fbxPiso = AssetDatabase.LoadAssetAtPath<GameObject>(caminhoPiso);
+            GameObject fbxColuna = AssetDatabase.LoadAssetAtPath<GameObject>(caminhoColuna);
+            if (fbxPiso == null || fbxColuna == null)
+            {
+                Debug.LogError($"{Marca} FIX-01: modelo KayKit Dungeon ausente para AltarNucleoVulcao ({caminhoPiso} / {caminhoColuna}); mantendo malha antiga como reserva.");
+                Mesh malhaReserva = SalvarMalhaAsset(PastaModelosFbx + "/AltarNucleoVulcao.asset", ConstruirMalhaAltarNucleo());
+                var raizReserva = new GameObject("AltarNucleoVulcao");
+                try
+                {
+                    raizReserva.AddComponent<MeshFilter>().sharedMesh = malhaReserva;
+                    var r = raizReserva.AddComponent<MeshRenderer>();
+                    r.sharedMaterial = matCorVertice;
+                    r.shadowCastingMode = ShadowCastingMode.On;
+                    r.receiveShadows = true;
+                    AdicionarCaixaColisor(raizReserva, new Vector3(0f, 0.52f, 0f), new Vector3(1.40f, 1.04f, 1.40f));
+                    LimparFlagsStatic(raizReserva);
+                    SalvarPrefabVulcao(raizReserva, "AltarNucleoVulcao");
+                }
+                finally { Object.DestroyImmediate(raizReserva); }
+                return;
+            }
 
             var raiz = new GameObject("AltarNucleoVulcao");
             try
@@ -1167,6 +1190,7 @@ namespace Jogo.Ferramentas
                 MeshFilter[] filtros = fbx.GetComponentsInChildren<MeshFilter>(true);
                 var verts = new List<Vector3>(256);
                 var norms = new List<Vector3>(256);
+                var uvs = new List<Vector2>(256);
                 var tris = new List<int>(512);
 
                 Matrix4x4 invRaiz = fbx.transform.worldToLocalMatrix;
@@ -1178,15 +1202,18 @@ namespace Jogo.Ferramentas
                     Matrix4x4 matNorm = mat.inverse.transpose;
                     Vector3[] mv = m.vertices;
                     Vector3[] mn = m.normals;
+                    Vector2[] muv = m.uv;
                     int[] mt = m.triangles;
                     int baseIdx = verts.Count;
                     bool temN = mn != null && mn.Length == mv.Length;
+                    bool temUv = muv != null && muv.Length == mv.Length;
 
                     for (int i = 0; i < mv.Length; i++)
                     {
                         verts.Add(mat.MultiplyPoint3x4(mv[i]));
                         Vector3 n = temN ? matNorm.MultiplyVector(mn[i]) : Vector3.up;
                         norms.Add(n.sqrMagnitude > 1e-8f ? n.normalized : Vector3.up);
+                        uvs.Add(temUv ? muv[i] : Vector2.zero);
                     }
                     for (int i = 0; i < mt.Length; i++)
                         tris.Add(baseIdx + mt[i]);
@@ -1238,6 +1265,7 @@ namespace Jogo.Ferramentas
                 var malha = new Mesh { name = nomeDestino };
                 malha.SetVertices(verts);
                 malha.SetNormals(norms);
+                malha.SetUVs(0, uvs);
                 malha.SetColors(cores);
                 malha.SetTriangles(tris, 0);
                 malha.RecalculateBounds();
@@ -1270,6 +1298,7 @@ namespace Jogo.Ferramentas
                 MeshFilter[] filtros = fbx.GetComponentsInChildren<MeshFilter>(true);
                 var verts = new List<Vector3>(256);
                 var norms = new List<Vector3>(256);
+                var uvs = new List<Vector2>(256);
                 var tris = new List<int>(512);
 
                 Matrix4x4 invRaiz = fbx.transform.worldToLocalMatrix;
@@ -1281,15 +1310,18 @@ namespace Jogo.Ferramentas
                     Matrix4x4 matNorm = mat.inverse.transpose;
                     Vector3[] mv = m.vertices;
                     Vector3[] mn = m.normals;
+                    Vector2[] muv = m.uv;
                     int[] mt = m.triangles;
                     int baseIdx = verts.Count;
                     bool temN = mn != null && mn.Length == mv.Length;
+                    bool temUv = muv != null && muv.Length == mv.Length;
 
                     for (int i = 0; i < mv.Length; i++)
                     {
                         verts.Add(mat.MultiplyPoint3x4(mv[i]));
                         Vector3 n = temN ? matNorm.MultiplyVector(mn[i]) : Vector3.up;
                         norms.Add(n.sqrMagnitude > 1e-8f ? n.normalized : Vector3.up);
+                        uvs.Add(temUv ? muv[i] : Vector2.zero);
                     }
                     for (int i = 0; i < mt.Length; i++)
                         tris.Add(baseIdx + mt[i]);
@@ -1346,6 +1378,7 @@ namespace Jogo.Ferramentas
                 var malha = new Mesh { name = nomeDestino };
                 malha.SetVertices(verts);
                 malha.SetNormals(norms);
+                malha.SetUVs(0, uvs);
                 malha.SetColors(cores);
                 malha.SetTriangles(tris, 0);
                 malha.RecalculateBounds();
@@ -1424,15 +1457,32 @@ namespace Jogo.Ferramentas
                 Object.DestroyImmediate(c);
             foreach (MeshRenderer r in corpo.GetComponentsInChildren<MeshRenderer>(true))
             {
-                var f = r.GetComponent<MeshFilter>();
+                r.TryGetComponent(out MeshFilter f);
                 int slots = f != null && f.sharedMesh != null && f.sharedMesh.subMeshCount > 0
                     ? f.sharedMesh.subMeshCount : Math.Max(1, r.sharedMaterials.Length);
+                Material[] originais = r.sharedMaterials;
                 var mats = new Material[slots];
-                for (int m = 0; m < slots; m++) mats[m] = mat;
+                for (int m = 0; m < slots; m++)
+                {
+                    Material atual = originais != null && m < originais.Length ? originais[m] : null;
+                    mats[m] = EhExcecaoUvKayKit(atual) ? atual : mat;
+                }
                 r.sharedMaterials = mats;
                 r.shadowCastingMode = sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
                 r.receiveShadows = true;
             }
+        }
+
+        private static bool EhExcecaoUvKayKit(Material matAtual)
+        {
+            if (matAtual == null || matAtual.shader == null || matAtual.shader.name != "Jogo/Toon")
+                return false;
+            Texture tex = matAtual.HasProperty("_BaseMap") ? matAtual.GetTexture("_BaseMap") : null;
+            if (tex == null) return false;
+            string caminhoTex = AssetDatabase.GetAssetPath(tex);
+            return !string.IsNullOrEmpty(caminhoTex)
+                && !string.Equals(caminhoTex, ImportarPacotesKayKit.CaminhoAtlas, StringComparison.Ordinal)
+                && caminhoTex.StartsWith(ImportarPacotesKayKit.PastaModelos + "/", StringComparison.Ordinal);
         }
 
         private static Mesh SalvarMalhaAssetMultiSubmesh(string caminho, Mesh origem)
@@ -1590,21 +1640,50 @@ namespace Jogo.Ferramentas
             SalvarPrefabDeMalha("BrilhoEsferaVulcao", malhaBrilho, matBrilho, sombra: false, recebeSombra: false);
             SalvarPrefabDeMalha("BrasaVulcao", malhaBrilho, matBrilho, sombra: false, recebeSombra: false);
 
-            // Réplicas low-poly das 3 relíquias encaixadas nos Selos A, B e C (autossuficientes nesta cena).
-            SalvarPrefabDeMalha("ArtefatoEncaixado_Savana",
-                SalvarMalhaAsset(PastaModelosFbx + "/ArtefatoEncaixado_Savana.asset", ConstruirMalhaReliquiaSavana()),
-                matRuna, sombra: false, recebeSombra: false);
+            // FIX-01: relíquias encaixadas nos Selos A, B e C trocadas por modelos CC0 (KayKit RPGTools / ResourceBits / Dungeon),
+            // assadas em cor de vértice com o mesmo material emissivo EmissivoRunaVulcao (matRuna, 0 materiais novos) e fallback seguro.
+            // Savana — antes: 0,37 x 0,37 x 0,25 m (maior lado 0,37 m); nova: RPGTools/compass_base com maior lado 0,37 m (0%).
+            CriarPrefabReliquiaCC0("ArtefatoEncaixado_Savana",
+                PacoteKayKit.RPGTools, "compass_base", tamanhoAlvo: 0.37f,
+                CorLinear(0xD8, 0x92, 0x1E), CorLinear(0xFF, 0xC4, 0x3A), CorLinear(0xFF, 0xF0, 0x9C),
+                semente: 1201, matRuna, ConstruirMalhaReliquiaSavana);
 
-            SalvarPrefabDeMalha("ArtefatoEncaixado_Caverna",
-                SalvarMalhaAsset(PastaModelosFbx + "/ArtefatoEncaixado_Caverna.asset", ConstruirMalhaReliquiaCaverna()),
-                matRuna, sombra: false, recebeSombra: false);
+            // Caverna — antes: 0,34 x 0,37 x 0,22 m (maior lado 0,37 m); nova: ResourceBits/Gold_Nugget_Large com maior lado 0,37 m (0%).
+            CriarPrefabReliquiaCC0("ArtefatoEncaixado_Caverna",
+                PacoteKayKit.ResourceBits, "Gold_Nugget_Large", tamanhoAlvo: 0.37f,
+                CorLinear(0x78, 0x52, 0xD8), CorLinear(0x4C, 0xE0, 0xFF), CorLinear(0xB8, 0x7A, 0xFF),
+                semente: 1213, matRuna, ConstruirMalhaReliquiaCaverna);
 
-            SalvarPrefabDeMalha("ArtefatoEncaixado_Pirata",
-                SalvarMalhaAsset(PastaModelosFbx + "/ArtefatoEncaixado_Pirata.asset", ConstruirMalhaReliquiaPirata()),
-                matRuna, sombra: false, recebeSombra: false);
+            // Pirata — antes: 0,30 x 0,25 x 0,22 m (maior lado 0,30 m); nova: Dungeon/chest_gold com maior lado 0,30 m (0%).
+            CriarPrefabReliquiaCC0("ArtefatoEncaixado_Pirata",
+                PacoteKayKit.Dungeon, "chest_gold", tamanhoAlvo: 0.30f,
+                CorLinear(0xC8, 0x6A, 0x14), CorLinear(0xFF, 0x96, 0x2A), CorLinear(0xFF, 0xD6, 0x56),
+                semente: 1223, matRuna, ConstruirMalhaReliquiaPirata);
 
-            // M1-01: Altar do Núcleo do Farol montado com peças KayKit Dungeon (topo em y = 1,05 m).
-            CriarPrefabAltarNucleoCC0(matKayKit);
+            // M1-01 + FIX-01: Altar do Núcleo do Farol montado com peças KayKit Dungeon (topo em y = 1,05 m) e fallback seguro.
+            CriarPrefabAltarNucleoCC0(matKayKit, matCorVertice);
+        }
+
+        private static void CriarPrefabReliquiaCC0(string nomePrefab, PacoteKayKit pacote, string nomeFbx,
+            float tamanhoAlvo, Color corSombra, Color corBase, Color corLuz, int semente,
+            Material matRuna, Func<Mesh> criarReserva)
+        {
+            string caminhoFbx = ImportarPacotesKayKit.CaminhoFbx(pacote, nomeFbx);
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(caminhoFbx);
+            if (fbx == null)
+            {
+                Debug.LogError($"{Marca} FIX-01: modelo {pacote}/{nomeFbx} ausente em {caminhoFbx}; mantendo malha antiga de {nomePrefab} como reserva.");
+                SalvarPrefabDeMalha(nomePrefab,
+                    SalvarMalhaAsset(PastaModelosFbx + "/" + nomePrefab + ".asset", criarReserva()),
+                    matRuna, sombra: false, recebeSombra: false);
+                return;
+            }
+
+            Mesh malha = SalvarMalhaAssetMultiSubmesh(
+                PastaModelosAssados + "/" + nomePrefab + ".asset",
+                CriarMalhaAssadaComCores(caminhoFbx, nomePrefab, tamanhoAlvo,
+                    corSombra, corBase, corLuz, semente, calorBase: false));
+            SalvarPrefabDeMalha(nomePrefab, malha, matRuna, sombra: false, recebeSombra: false);
         }
 
         /// <summary>
@@ -3394,6 +3473,7 @@ namespace Jogo.Ferramentas
             mat.SetFloat("_PulsoAmplitude", pulsoAmp);
             mat.SetFloat("_BordaForca", borda);
             mat.SetFloat("_PesoCorVertice", pesoVertice);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -3418,6 +3498,7 @@ namespace Jogo.Ferramentas
             mat.SetFloat("_PulsoVelocidade", pulsoVel);
             mat.SetFloat("_PulsoAmplitude", pulsoAmp);
             mat.SetFloat("_BordaForca", borda);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }

@@ -24,5 +24,12 @@ namespace Jogo.Core
         public void AprenderReceita(string id)
         { if (!string.IsNullOrEmpty(id) && !ConheceReceita(id)) Estado.receitasConhecidas.Add(id); }
         public void Equipar(string id) => FerramentasItens?.Selecionar(id);
+        public bool PodeAmpliarMochila(int espacos) => Estado.espacosExtras + espacos <= Inventario.MaximoExtras;
+        public void AmpliarMochila(int espacos)
+        {
+            Estado.espacosExtras += espacos;
+            Inventario.Ampliar(Estado.espacosExtras);
+            Avisar(Textos.F("aviso.mochila_maior", Inventario.EspacosMochila + Estado.espacosExtras));
+        }
     }
 }

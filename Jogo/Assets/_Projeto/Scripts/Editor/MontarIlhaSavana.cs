@@ -1197,7 +1197,8 @@ namespace Jogo.Ferramentas
                 CategoriaItem.Material, pilha: 20, equipavel: false, ordemBarra: 0, acao: AcaoPrincipal.Nenhuma,
                 prefab: pCartucho, icone: icSinalizador);
 
-            // Receita da tocha (usa os recursos exclusivos da Savana; desbloqueada pelo blueprint_tocha)
+            // FIX-03: a tocha é livre e usa só o que vem do mar. Antes, ela dependia do puzzle dos totens e de
+            // recursos que só existem aqui; quem saía da Savana sem resolver o puzzle ficava sem tocha na Caverna.
             string caminhoReceita = PastaReceitas + "/receita_tocha.asset";
             var receita = AssetDatabase.LoadAssetAtPath<ReceitaDefinicao>(caminhoReceita);
             if (receita == null)
@@ -1208,11 +1209,12 @@ namespace Jogo.Ferramentas
             receita.resultado = "tocha";
             receita.quantidade = 1;
             receita.ordem = 12;
-            receita.precisaBlueprint = true; // só depois do puzzle dos três totens
+            receita.precisaBlueprint = false;
             receita.ingredientes = new[]
             {
-                new Ingrediente("madeira_seca", 2),
-                new Ingrediente("fibra", 2),
+                new Ingrediente("tabua", 2),
+                new Ingrediente("corda", 1),
+                new Ingrediente("folha", 2),
             };
             EditorUtility.SetDirty(receita);
         }

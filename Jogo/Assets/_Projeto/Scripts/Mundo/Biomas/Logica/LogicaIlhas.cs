@@ -27,6 +27,23 @@ namespace Jogo.Core
         }
 
         /// <summary>
+        /// Qual ilha já visitada volta à frente da jangada quando não há nenhuma nova (FIX-03). Sair de uma ilha sem
+        /// resolver o puzzle não pode tirar para sempre o que só ela tem (projetos, núcleo do farol, recursos).
+        /// Percorre em roda, a partir da seguinte à <paramref name="ultima"/> (-1 = do começo): primeiro as que têm
+        /// puzzle pendente e, se não houver, qualquer visitada. Devolve -1 se nenhuma foi visitada.
+        /// </summary>
+        public static int ProximaARevisitar(bool[] visitadas, bool[] pendentes, int total, int ultima)
+        {
+            for (int volta = 0; volta < 2; volta++)
+                for (int i = 1; i <= total; i++)
+                {
+                    int indice = ((ultima + i) % total + total) % total;
+                    if (visitadas[indice] && (volta == 1 || pendentes[indice])) return indice;
+                }
+            return -1;
+        }
+
+        /// <summary>
         /// Decide a ação: carrega perto (com folga de histerese para não piscar carrega/descarrega),
         /// descarrega longe se o jogador não está nela, reposiciona à frente se ficou muito para trás
         /// e ninguém visitou ainda (o progresso dos puzzles não depende da posição).

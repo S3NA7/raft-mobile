@@ -286,6 +286,21 @@ namespace Jogo.Testes
         }
 
         [Test]
+        public void MoverDiretoParaOBau_AvisaATelaDeReceitas()
+        {
+            Inventario inventario = Novo();
+            inventario.TentarAdicionar("tabua", 10);
+            RecipienteItens bau = Bau();
+            int avisos = 0;
+            inventario.Mudou += () => avisos++;
+            TransferenciaItens.MoverPilha(inventario.Espacos, 8, bau);
+            Assert.Greater(avisos, 0, "a quantidade de tábuas mudou");
+            avisos = 0;
+            inventario.TentarAdicionar("tabua", 70);
+            Assert.AreEqual(1, avisos, "uma operação da mochila avisa uma vez só");
+        }
+
+        [Test]
         public void Transferir100Pilhas_NaoCriaLixo()
         {
             RecipienteItens a = Bau(100), b = Bau(100);
@@ -335,8 +350,12 @@ namespace Jogo.Testes
                          "pedaco_mapa_b", "pedaco_mapa_c", "pedra_lua", "pedra_onda", "pedra_sol",
                      })
                 Assert.IsTrue(RegrasItens.DoBanco(id).chave, id + " é de puzzle ou da campanha: não pode travar por falta de espaço");
-            foreach (string id in new[] { "lanca", "vara", "pa", "espada_sucata", "arco", "besta" })
+            foreach (string id in new[] { "lanca", "vara", "espada_sucata", "arco", "besta" })
+            {
                 Assert.Greater(RegrasItens.DoBanco(id).usos, 0, id + " gasta com o uso");
+                Assert.IsNotNull(BancoItens.ReceitaDe(id), id + " quebra, então precisa poder ser feita de novo");
+            }
+            Assert.AreEqual(0, RegrasItens.DoBanco("pa").usos, "só existe uma, e o baú enterrado da Savana precisa dela");
         }
     }
 }

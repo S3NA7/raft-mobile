@@ -78,7 +78,7 @@ namespace Jogo.Qualidade
                     }
             }
 
-            JogadorControle jogador = partida != null ? partida.Jogador : null;
+            JogadorControle jogador = partida != null ? (JogadorControle)partida.Jogador : null;
             if (jogador != null)
             {
                 jogador.Teleportar(ponto, 0f);

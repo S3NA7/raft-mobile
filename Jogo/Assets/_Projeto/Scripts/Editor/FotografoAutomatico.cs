@@ -56,6 +56,21 @@ namespace Jogo.Ferramentas
             ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(ProvaNavio), true, 360f);
         }
 
+        /// <summary>FIX-02: com uma ilha no caminho, o navio contorna e nunca encosta o casco na costa (ProvaNavioIlha).</summary>
+        public static void ProvarNavioIlha()
+        {
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();
+            ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(ProvaNavioIlha), true, 600f);
+        }
+
+        /// <summary>V1-02: prova da construção 3D, com a casa 12×12×3 (ProvaConstrucao).</summary>
+        public static void ProvarConstrucao()
+        {
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MontarCenaEstresse.CaminhoCena) == null) MontarCenaEstresse.Montar();
+            ShadersSincronosAteOFim();
+            ExecutorNoPlay.Iniciar(MontarCenaEstresse.CaminhoCena, typeof(ProvaConstrucao), true, 420f);
+        }
+
         /// <summary>E12: prova o final (farol, passagem especial, sinais, resgate, modo livre) — ProvaFinal.</summary>
         public static void ProvarFinal()
         {

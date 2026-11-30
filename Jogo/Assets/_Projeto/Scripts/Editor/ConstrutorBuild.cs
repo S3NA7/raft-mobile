@@ -73,8 +73,11 @@ namespace Jogo.Ferramentas
                     throw new ArgumentException("-estresseNavio exige o tier 1 ou 2.");
                 if (tierNavio > 0 && (prototipo || posIlha >= 0))
                     throw new ArgumentException("Use -estresseNavio separado de -prototipoE1c e -estresseIlha.");
-                codigo = Construir(desenvolvimento, api, estresse || prototipo || ilha != null || tierNavio > 0,
-                    prototipo, ilha, tierNavio) != null ? 0 : 1;
+                bool casa = argumentos.Contains("-estresseCasa");
+                if (casa && (prototipo || posIlha >= 0))
+                    throw new ArgumentException("Use -estresseCasa sozinho ou com -estresseNavio.");
+                codigo = Construir(desenvolvimento, api, estresse || prototipo || ilha != null || tierNavio > 0 || casa,
+                    prototipo, ilha, tierNavio, casa) != null ? 0 : 1;
             }
             catch (Exception erro)
             {
@@ -87,7 +90,7 @@ namespace Jogo.Ferramentas
         private const string CenaIlhaTeste = "Assets/_Projeto/Cenas/IlhaTeste.unity";
 
         /// <summary>Gera o APK. Devolve o caminho do APK pronto, ou null se falhou.</summary>
-        private static string Construir(bool desenvolvimento, string apiComparacao, bool estresse, bool prototipo = false, string estresseIlha = null, int estresseNavio = 0)
+        private static string Construir(bool desenvolvimento, string apiComparacao, bool estresse, bool prototipo = false, string estresseIlha = null, int estresseNavio = 0, bool estresseCasa = false)
         {
             // No terminal, o "-buildTarget Android" já abre o Unity no Android. Trocar aqui não daria
             // tempo de recompilar os scripts antes do build.
@@ -164,6 +167,7 @@ namespace Jogo.Ferramentas
 
             string nome = prototipo ? "jogo-prototipo" : cenaIlhaEstresse != null ? "jogo-estresse-" + estresseIlha : estresse ? "jogo-estresse" : (apiComparacao != null ? "jogo-comparacao" : "jogo-teste");
             if (estresseNavio > 0) nome = "jogo-estresse-navio-t" + estresseNavio;
+            if (estresseCasa) nome = estresseNavio > 0 ? nome + "-casa" : "jogo-estresse-casa";
             if (apiComparacao != null) nome += "-" + apiComparacao;
             string final = Path.Combine(PastaBuilds, nome + ".apk");
             // Gera num arquivo temporário; o APK oficial só é trocado se o build der certo.
@@ -182,6 +186,7 @@ namespace Jogo.Ferramentas
                 listaSimbolos.Add("ESTRESSE_NAVIO");
                 listaSimbolos.Add("ESTRESSE_NAVIO_T" + estresseNavio);
             }
+            if (estresseCasa) listaSimbolos.Add("ESTRESSE_CASA");
             string[] simbolos = listaSimbolos.ToArray();
 
             var configuracao = new BuildPlayerOptions

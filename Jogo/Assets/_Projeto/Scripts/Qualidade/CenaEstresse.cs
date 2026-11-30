@@ -61,7 +61,15 @@ namespace Jogo.Qualidade
             }
 
             AumentarJangada(jangada);
+#if ESTRESSE_CASA
+            // APK -EstresseCasa (V1-02): a maior casa que o jogador pode construir, com as peças de verdade.
+            CasaDeProva.Resultado casa = CasaDeProva.Montar(jangada);
+            jangada.Combinador3D.RefazerAgora();
+            Debug.Log($"[Estresse] Casa: {casa.pecas} peças, {casa.recusadas} recusadas, {jangada.Combinador3D.Chamadas} chamadas, " +
+                      $"{jangada.Combinador3D.Triangulos} triângulos.");
+#else
             for (int andar = 1; andar <= andares; andar++) CriarAndar(jangada, andar);
+#endif
             // As 6 estações na borda direita (custo de desenho real e para aparecerem nos prints).
             string[] estacoes = { "purificador", "grelha", "horta", "cama", "vela", "rede" };
             // Frente 2-B3: na borda direita, da metade de trás até o meio. Na fileira da frente elas ficavam

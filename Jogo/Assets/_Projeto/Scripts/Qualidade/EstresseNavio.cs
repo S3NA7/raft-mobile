@@ -39,7 +39,7 @@ namespace Jogo.Qualidade
                 partida = Partida.Instancia;
                 diretor = DiretorEncontros.Instancia;
                 if (partida != null && partida.Estado != null && partida.Jangada != null &&
-                    partida.Jogador != null && partida.Jogador.enabled && diretor != null &&
+                    partida.Jogador != null && ((JogadorControle)partida.Jogador).enabled && diretor != null &&
                     SistemaProgressao.Instancia != null) break;
                 espera -= Time.deltaTime;
                 yield return null;
@@ -110,7 +110,7 @@ namespace Jogo.Qualidade
             if (navio == null || !navio.isActiveAndEnabled) return;
             Vector3 direcao = navio.transform.position - partida.Jogador.transform.position;
             float rumo = Mathf.Atan2(direcao.x, direcao.z) * Mathf.Rad2Deg;
-            Entrada.Olhar = new Vector2(Mathf.DeltaAngle(partida.Jogador.Yaw, rumo), partida.Jogador.Pitch);
+            Entrada.Olhar = new Vector2(Mathf.DeltaAngle(partida.Jogador.Yaw, rumo), ((JogadorControle)partida.Jogador).Pitch);
         }
 
         private void VoltarParaJangada()

@@ -213,7 +213,7 @@ namespace Jogo.Ferramentas
             Material matAguaPoca = ObterMaterialAguaPoca(shaderToon);
 
             // 2. Prefabs auxiliares (ChamaBraseiro por partículas, sem losango) + prefabs base + prefabs CC0/KayKit A1/A7
-            CriarPrefabsAuxiliares(matTerreno, matCristal, matAguaPoca);
+            CriarPrefabsAuxiliares(matTerreno, matKayKit, matCristal, matAguaPoca);
             int prefabsFeitos = MontarPrefabsCaverna(matTerreno, matKayKit, matRocha, matCristal, matCogumelo);
             int prefabsCC0 = CriarPrefabsCC0Caverna(matKayKit, matRocha, matTerreno);
 
@@ -1256,16 +1256,33 @@ namespace Jogo.Ferramentas
 
             foreach (MeshRenderer desenho in corpo.GetComponentsInChildren<MeshRenderer>(true))
             {
-                var filtro = desenho.GetComponent<MeshFilter>();
+                desenho.TryGetComponent(out MeshFilter filtro);
                 int slots = filtro != null && filtro.sharedMesh != null && filtro.sharedMesh.subMeshCount > 0
                     ? filtro.sharedMesh.subMeshCount
                     : Math.Max(1, desenho.sharedMaterials.Length);
+                Material[] originais = desenho.sharedMaterials;
                 var mats = new Material[slots];
-                for (int m = 0; m < slots; m++) mats[m] = matKayKit;
+                for (int m = 0; m < slots; m++)
+                {
+                    Material atual = originais != null && m < originais.Length ? originais[m] : null;
+                    mats[m] = EhExcecaoUvKayKit(atual) ? atual : matKayKit;
+                }
                 desenho.sharedMaterials = mats;
                 desenho.shadowCastingMode = sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
                 desenho.receiveShadows = true;
             }
+        }
+
+        private static bool EhExcecaoUvKayKit(Material matAtual)
+        {
+            if (matAtual == null || matAtual.shader == null || matAtual.shader.name != "Jogo/Toon")
+                return false;
+            Texture tex = matAtual.HasProperty("_BaseMap") ? matAtual.GetTexture("_BaseMap") : null;
+            if (tex == null) return false;
+            string caminhoTex = AssetDatabase.GetAssetPath(tex);
+            return !string.IsNullOrEmpty(caminhoTex)
+                && !string.Equals(caminhoTex, ImportarPacotesKayKit.CaminhoAtlas, StringComparison.Ordinal)
+                && caminhoTex.StartsWith(ImportarPacotesKayKit.PastaModelos + "/", StringComparison.Ordinal);
         }
 
         private static void ConfigurarImportadorFbx(string caminhoFbx)
@@ -1361,7 +1378,7 @@ namespace Jogo.Ferramentas
         /// abóbada fechada da caverna, chama de partículas dos braseiros (sem losango), água da poça e da fenda,
         /// 4 símbolos coloridos emissivos + traço romano, e modelos dos itens novos (carvão, pólvora, oxigênio, nadadeiras).
         /// </summary>
-        private static void CriarPrefabsAuxiliares(Material matTerreno, Material matCristal, Material matAguaPoca)
+        private static void CriarPrefabsAuxiliares(Material matTerreno, Material matKayKit, Material matCristal, Material matAguaPoca)
         {
             Mesh malhaAbobada = GerarTerrenoCaverna.GerarMorroCaverna(CaminhoMalhaAbobada);
             SalvarPrefabDeMalha("AbobadaCaverna", malhaAbobada, matTerreno,
@@ -1395,14 +1412,36 @@ namespace Jogo.Ferramentas
                     semente: 919, inverterEmY: false, centralizarXYZ: false));
             SalvarPrefabDeMalha("Carvao", malhaCarvao, matTerreno, sombra: true, recebeSombra: true);
 
-            Mesh malhaPolvora = SalvarMalhaAsset(CaminhoMalhaPolvora, ConstruirMalhaPolvora());
-            SalvarPrefabDeMalha("Polvora", malhaPolvora, matTerreno, sombra: true, recebeSombra: true);
+            // FIX-01: Pólvora trocada por barrilete KayKit Dungeon (keg) com KayKit_Caverna.mat (paleta original + GPU Instancing).
+            // Medida antes (ConstruirMalhaPolvora): 0,28 x 0,31 x 0,26 m (maior lado 0,31 m).
+            // Medida nova (keg normalizado): maior lado 0,31 m (0% de diferença), pivô na base centrada em XZ.
+            CriarPrefabPolvoraCC0(matKayKit, matTerreno);
 
+            // FIX-01: mantidas as malhas próprias de TanqueOxigenio e Nadadeiras (nenhum pacote CC0 do projeto possui
+            // tanque de mergulho nem nadadeiras; galão de combustível não representa tanque de oxigênio).
             Mesh malhaOxigenio = SalvarMalhaAsset(CaminhoMalhaOxigenio, ConstruirMalhaTanqueOxigenio());
             SalvarPrefabDeMalha("TanqueOxigenio", malhaOxigenio, matTerreno, sombra: true, recebeSombra: true);
 
             Mesh malhaNadadeiras = SalvarMalhaAsset(CaminhoMalhaNadadeiras, ConstruirMalhaNadadeiras());
             SalvarPrefabDeMalha("Nadadeiras", malhaNadadeiras, matTerreno, sombra: true, recebeSombra: true);
+        }
+
+        private static void CriarPrefabPolvoraCC0(Material matKayKit, Material matTerreno)
+        {
+            string caminhoFbx = ImportarPacotesKayKit.CaminhoFbx(PacoteKayKit.Dungeon, "keg");
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(caminhoFbx);
+            if (fbx == null)
+            {
+                Debug.LogError($"{Marca} FIX-01: modelo Dungeon/keg ausente em {caminhoFbx}; mantendo malha antiga de Polvora como reserva.");
+                Mesh malhaPolvora = SalvarMalhaAsset(CaminhoMalhaPolvora, ConstruirMalhaPolvora());
+                SalvarPrefabDeMalha("Polvora", malhaPolvora, matTerreno, sombra: true, recebeSombra: true);
+                return;
+            }
+
+            // Medida antes: 0,28 x 0,31 x 0,26 m (maior lado = 0,31 m) -> nova: maior lado = 0,31 m, pivô na base centrada em XZ.
+            const float maiorLadoAlvo = 0.31f;
+            SalvarPrefabDeFbxKayKitNormalizado(fbx, "Polvora", maiorLadoAlvo, matKayKit,
+                TipoColisorPrefab.Nenhum, sombra: true, capsulaTronco: false);
         }
 
         /// <summary>
@@ -3224,6 +3263,7 @@ namespace Jogo.Ferramentas
             mat.SetFloat("_PulsoVelocidade", pulsoVel);
             mat.SetFloat("_PulsoAmplitude", pulsoAmp);
             mat.SetFloat("_BordaForca", borda);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }

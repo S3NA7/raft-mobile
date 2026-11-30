@@ -45,7 +45,7 @@ namespace Jogo.Qualidade
             float espera = 10f;
             while (diretor == null && espera > 0f) { espera -= Time.deltaTime; yield return null; diretor = DiretorEncontros.Instancia; }
             if (partida == null || partida.Jogador == null || diretor == null) { Terminar(false, "faltou Partida, Jogador ou DiretorEncontros"); yield break; }
-            JogadorControle jogador = partida.Jogador;
+            JogadorControle jogador = (JogadorControle)partida.Jogador;
             partida.Invencivel = true;
 
             var progressao = Jogo.Progressao.SistemaProgressao.Instancia;

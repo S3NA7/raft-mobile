@@ -139,6 +139,7 @@ namespace Jogo.Combate
                 if (acertou) mao?.Recuar(TipoArma.CorpoACorpo);
                 SensacaoCamera.TremerGolpe(acertou);
                 if (!acertou) SistemaAudio.Tocar(d.audioErro, origem);
+                else Partida.Instancia.GastarUso(d.itemId); // golpe no ar não gasta
             }
             else if (ferramentas.Acao == AcaoPrincipal.Distancia)
             {
@@ -169,6 +170,7 @@ namespace Jogo.Combate
             SistemaAudio.Tocar(d.audioDisparo, origem);
             mao?.Recuar(d.tipo);
             SensacaoCamera.TremerDisparo(d.tipo);
+            Partida.Instancia.GastarUso(d.itemId); // o canhão é uma estação e não gasta
         }
         public bool AplicarImpacto(AlvoCombate alvo, ArmaDefinicao d, Vector3 ponto, Vector3 direcao)
         {

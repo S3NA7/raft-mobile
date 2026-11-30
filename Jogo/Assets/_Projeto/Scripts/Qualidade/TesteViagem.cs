@@ -111,7 +111,7 @@ namespace Jogo.Qualidade
             if (ajustes.limiteOrigemFlutuante <= 0f || ajustes.limiteOrigemFlutuante > 1000f ||
                 ajustes.velocidadeTesteViagem <= 0f || ondas.AmplitudeTotal <= 0f || !partida.Jogador.NaJangada)
             { Concluir(false, "exige limite até 1000 m, velocidade positiva, ondas e jogador na jangada"); yield break; }
-            controlador = partida.Jogador.GetComponent<CharacterController>();
+            controlador = ((Jogo.Jogador.JogadorControle)partida.Jogador).GetComponent<CharacterController>();
             if (controlador == null) { Concluir(false, "falta CharacterController"); yield break; }
             derivaAnterior = partida.Flutuacao.Deriva;
             ancoradaAntes = partida.Flutuacao.Ancorada;

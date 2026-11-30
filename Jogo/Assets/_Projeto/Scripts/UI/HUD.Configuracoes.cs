@@ -57,6 +57,10 @@ namespace Jogo.UI
 
         partial void CriarPainelConfiguracoes()
         {
+            // Tamanho, opacidade e modo canhoto dos controles (os botões já foram criados pela HUD).
+            if (!raiz.TryGetComponent(out AjusteControles ajuste)) ajuste = raiz.gameObject.AddComponent<AjusteControles>();
+            ajuste.Ligar();
+
             textoLigadoConfig = Textos.T("config.ligado");
             textoDesligadoConfig = Textos.T("config.desligado");
 

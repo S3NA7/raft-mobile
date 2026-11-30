@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Reflection;
+using Jogo.Core;
 using Jogo.Itens;
 using Jogo.Jogador;
 using Jogo.Mundo;
@@ -70,11 +71,124 @@ namespace Jogo.Testes
             foreach (var f in todas) Assert.LessOrEqual(f.meiaLargura, limite, f.nome + " largo demais: invade o bloco da esquerda em 16:9");
         }
 
-        [TestCase(19.5f / 9f)]
-        [TestCase(20f / 9f)]
-        [TestCase(16f / 9f)]
-        public void TodosOsEquipaveis_MaoFechadaEItemNaoCobremControles(float proporcao)
+        private static IEnumerable<TestCaseData> CasosDeControle()
         {
+            foreach (float proporcao in new[] { 19.5f / 9f, 20f / 9f, 16f / 9f })
+            {
+                yield return new TestCaseData(proporcao, 1f, false, 73f);
+                // V1-05: cada extremo das configurações, sozinho e junto.
+                foreach (float tamanho in new[] { Configuracoes.BotoesMinimo, Configuracoes.BotoesMaximo })
+                foreach (bool canhoto in new[] { false, true })
+                foreach (float fov in new[] { Configuracoes.CampoVisaoMinimo, Configuracoes.CampoVisaoMaximo })
+                    yield return new TestCaseData(proporcao, tamanho, canhoto, fov);
+            }
+        }
+
+        private bool mudouConfiguracao;
+        private float tamanhoAntes, fovAntes;
+        private bool canhotoAntes;
+
+        private void Configurar(float tamanho, bool canhoto, float fov)
+        {
+            if (!mudouConfiguracao)
+            {
+                mudouConfiguracao = true;
+                tamanhoAntes = Configuracoes.TamanhoBotoes;
+                canhotoAntes = Configuracoes.Canhoto;
+                fovAntes = Configuracoes.CampoVisao;
+            }
+            Configuracoes.TamanhoBotoes = tamanho;
+            Configuracoes.Canhoto = canhoto;
+            Configuracoes.CampoVisao = fov;
+            objeto.GetComponentInChildren<AjusteControles>(true).Aplicar();
+        }
+
+        [TearDown]
+        public void DevolverConfiguracao()
+        {
+            if (!mudouConfiguracao) return;
+            mudouConfiguracao = false;
+            Configuracoes.TamanhoBotoes = tamanhoAntes;
+            Configuracoes.Canhoto = canhotoAntes;
+            Configuracoes.CampoVisao = fovAntes;
+        }
+
+        [Test]
+        public void TamanhoUmEDestro_SaoOLayoutAprovado()
+        {
+            Assert.AreEqual(new Vector2(-150f, 180f), LayoutControles.Posicao("Principal", 1f, out float escala, out bool direita));
+            Assert.AreEqual(1f, escala);
+            Assert.IsTrue(direita);
+            Assert.AreEqual(new Vector2(-340f, 125f), LayoutControles.Posicao("Usar", 1f, out _, out _));
+            Assert.AreEqual(new Vector2(-325f, 305f), LayoutControles.Posicao("Pular", 1f, out _, out _));
+            Assert.AreEqual(new Vector2(210f, 205f), LayoutControles.Posicao("Joystick", 1f, out _, out direita));
+            Assert.IsFalse(direita);
+            Assert.AreEqual(new Vector2(-150f, 65f), LayoutControles.Posicao("Trilho da carga", 1f, out _, out _));
+            Assert.AreEqual(new Vector2(-340f, 48f), LayoutControles.Posicao("Disponivel", 1f, out _, out _));
+            Assert.AreEqual(new Vector2(-82f, 248f), LayoutControles.Posicao("Municao Principal", 1f, out _, out _));
+            Assert.AreEqual(new Vector2(-352f, 218f), LayoutControles.Posicao("Prompt Usar", 1f, out _, out _));
+        }
+
+        [TestCaseSource(nameof(CasosDeControle))]
+        public void Controles_NuncaSeSobrepoem(float proporcao, float tamanho, bool canhoto, float fov)
+        {
+            RectTransform tela = PrepararTela(proporcao);
+            Configurar(tamanho, canhoto, fov);
+            Canvas.ForceUpdateCanvases();
+            tela.ForceUpdateRectTransforms();
+            var areas = new List<(string nome, Rect area, bool redondo)>();
+            foreach (BotaoToque botao in objeto.GetComponentsInChildren<BotaoToque>(true))
+                areas.Add((botao.name, RetanguloReal((RectTransform)botao.transform, tela), true));
+            areas.Add(("Joystick", RetanguloReal((RectTransform)ControlesToque.Joystick.transform, tela), true));
+            areas.Add(("Barra de itens", RetanguloReal((RectTransform)tela.Find("Area segura/Barra de itens"), tela), false));
+            foreach (var (nome, area, _) in areas)
+            {
+                Assert.IsTrue(area.xMin >= 0f && area.xMax <= 1f && area.yMin >= 0f && area.yMax <= 1f, $"{nome} fora da tela: {area}");
+                bool direita = area.center.x > .5f;
+                if (nome == "Principal" || nome == "Usar" || nome == "Pular") Assert.AreEqual(!canhoto, direita, nome + " do lado errado");
+                if (nome == "Joystick") Assert.AreEqual(canhoto, direita, "joystick do lado errado");
+            }
+            for (int i = 0; i < areas.Count; i++)
+                for (int j = i + 1; j < areas.Count; j++)
+                    Assert.IsFalse(Encostam(areas[i].area, areas[i].redondo, areas[j].area, areas[j].redondo, proporcao),
+                        $"{areas[i].nome} {areas[i].area} encosta em {areas[j].nome} {areas[j].area}");
+            // A área de olhar não pode ficar embaixo do joystick.
+            Rect olhar = RetanguloReal((RectTransform)ControlesToque.Olhar.transform, tela);
+            Rect joystick = RetanguloReal((RectTransform)ControlesToque.Joystick.transform, tela);
+            Assert.IsFalse(olhar.Contains(joystick.center), "a área de olhar cobre o joystick");
+        }
+
+        /// <summary>Botões e joystick são círculos; a barra é um retângulo. Compara as formas que recebem o toque.</summary>
+        private static bool Encostam(Rect a, bool aRedondo, Rect b, bool bRedondo, float proporcao)
+        {
+            if (aRedondo && bRedondo)
+            {
+                Vector2 d = Vector2.Scale(a.center - b.center, new Vector2(proporcao, 1f)); // em alturas de tela
+                return d.magnitude < (a.height + b.height) * .5f;
+            }
+            return a.Overlaps(b);
+        }
+
+        private RectTransform PrepararTela(float proporcao)
+        {
+            var canvas = objeto.transform.Find("Interface").GetComponent<Canvas>();
+            canvas.GetComponent<CanvasScaler>().enabled = false;
+            canvas.renderMode = RenderMode.WorldSpace;
+            var tela = (RectTransform)canvas.transform;
+            tela.sizeDelta = new Vector2(1080f * proporcao, 1080f);
+            tela.localScale = Vector3.one;
+            var segura = (RectTransform)tela.Find("Area segura");
+            segura.GetComponent<AreaSegura>().enabled = false;
+            segura.anchorMin = Vector2.zero;
+            segura.anchorMax = Vector2.one;
+            segura.offsetMin = segura.offsetMax = Vector2.zero;
+            return tela;
+        }
+
+        [TestCaseSource(nameof(CasosDeControle))]
+        public void TodosOsEquipaveis_MaoFechadaEItemNaoCobremControles(float proporcao, float tamanho, bool canhoto, float fov)
+        {
+            Configurar(tamanho, canhoto, fov);
             // A HUD é a de produção, criada pelo Awake do SetUp. Canvas em espaço local permite
             // testar as três resoluções sem depender da janela/Game View do computador de testes.
             var canvas = objeto.transform.Find("Interface").GetComponent<Canvas>();
@@ -127,7 +241,7 @@ namespace Jogo.Testes
                 }
 
                 Camera camera = cameraObjeto.AddComponent<Camera>();
-                camera.fieldOfView = 73f; // SensacaoCamera: FOV padrão jogável (MontarCena começa em 70).
+                camera.fieldOfView = fov; // SensacaoCamera aplica este valor (Configuracoes.CampoVisao)
                 camera.aspect = proporcao;
                 camera.nearClipPlane = .05f;
                 var mao = new GameObject("Mao").transform;
@@ -154,7 +268,8 @@ namespace Jogo.Testes
                         enquadramento.Aplicar();
                         Rect ocupacao = MedirMaoFechada(bracos, camera);
                         // A8-02: quem fica na faixa centro-direita do terço de baixo é a MÃO.
-                        Assert.That(ocupacao.center.x, Is.InRange(.55f, .70f), id + ": mão fora de 55–70% da largura");
+                        float centroX = canhoto ? 1f - ocupacao.center.x : ocupacao.center.x; // espelhada no canhoto
+                        Assert.That(centroX, Is.InRange(.55f, .70f), id + ": mão fora de 55–70% da largura");
                         Assert.LessOrEqual(ocupacao.center.y, 1f / 3f, id + ": mão acima do terço de baixo");
                         int malhas = 0;
                         foreach (MeshFilter filtro in item.GetComponentsInChildren<MeshFilter>(true))

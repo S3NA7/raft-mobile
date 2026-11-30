@@ -129,7 +129,7 @@ namespace Jogo.UI
             }
 
             Partida partida = Partida.Instancia;
-            Transform referencia = jogador != null ? (jogador.Cabeca != null ? jogador.Cabeca : jogador.transform) : null;
+            Transform referencia = JogadorLocal != null ? (JogadorLocal.Cabeca != null ? JogadorLocal.Cabeca : JogadorLocal.Transform) : null;
             if (partida == null || partida.Estado == null || referencia == null)
             {
                 if (faixaBussola.gameObject.activeSelf) faixaBussola.gameObject.SetActive(false);

@@ -20,6 +20,8 @@ namespace Jogo.Jogador
         void EntrarNaPlataforma(IPlataforma nova, Vector3 local);
         void EncherOxigenio();
         Transform Transform { get; }
-        bool Habilitado { get; }
+        // Compatibilidade com consumidores de Partida.Jogador fora desta migração.
+        Transform transform { get; }
+        bool Habilitado { get; set; }
     }
 }

@@ -31,7 +31,7 @@ namespace Jogo.Jogador
             if (ferramentas == null)
             {
                 Partida partida = Partida.Instancia;
-                if (partida == null || partida.Jogador == null || !partida.Jogador.TryGetComponent(out ferramentas)) return false;
+                if (partida == null || partida.Jogador == null || !partida.Jogador.Transform.TryGetComponent(out ferramentas)) return false;
             }
             Jogo.Combate.Arma arma = ferramentas.Combate;
             return arma != null && (arma.Canhao != null || arma.Carga > 0f);

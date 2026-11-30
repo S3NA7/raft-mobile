@@ -10,12 +10,6 @@ namespace Jogo.Testes
     public class ArquiteturaTestes
     {
         private static readonly string[] PastasPermitidas = { "Jogador/", "Editor/", "Qualidade/" };
-        // O integrador remove as exceções ao migrar seus arquivos.
-        private static readonly string[] PendentesDoClaude =
-        {
-            "Core/Partida*.cs", "UI/HUD.cs", "UI/ControlesToque.cs", "Construcao/ConstrutorJogador.cs"
-        };
-
         [Test]
         public void ScriptsDoJogoDependemDoContratoDeJogador()
         {
@@ -40,11 +34,6 @@ namespace Jogo.Testes
         {
             for (int i = 0; i < PastasPermitidas.Length; i++)
                 if (caminho.StartsWith(PastasPermitidas[i], StringComparison.Ordinal)) return true;
-            for (int i = 0; i < PendentesDoClaude.Length; i++)
-            {
-                string padrao = "^" + Regex.Escape(PendentesDoClaude[i]).Replace("\\*", "[^/]*") + "$";
-                if (Regex.IsMatch(caminho, padrao)) return true;
-            }
             return false;
         }
 

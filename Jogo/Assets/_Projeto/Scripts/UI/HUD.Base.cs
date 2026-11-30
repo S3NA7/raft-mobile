@@ -172,7 +172,9 @@ namespace Jogo.UI
         {
             if (painelConstrucao != null) painelConstrucao.Concluir();
             if (painelMochila != null) painelMochila.Concluir();
+            if (painelBau != null) painelBau.Concluir();
             if (painelMenu != null) painelMenu.Concluir();
+            ConcluirTransicaoConfiguracoes();
             if (painelDiario != null) painelDiario.Concluir();
             if (painelFinal != null) painelFinal.Concluir();
             AtualizarBloqueio();

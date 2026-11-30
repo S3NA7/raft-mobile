@@ -21,7 +21,22 @@ namespace Jogo.UI
     /// <summary>HUD náutica: montagem fixa, conteúdo dinâmico e as mesmas ações do jogo.</summary>
     public partial class HUD : MonoBehaviour
     {
-        [SerializeField] private JogadorControle jogador;
+        [SerializeField] private MonoBehaviour jogador;
+        private MonoBehaviour jogadorVinculado;
+        private IJogadorLocal jogadorLocal;
+        private IJogadorLocal JogadorLocal
+        {
+            get
+            {
+                if (jogador == null) return null; // inclui objetos destruídos do Unity
+                if (!ReferenceEquals(jogadorVinculado, jogador))
+                {
+                    jogadorVinculado = jogador;
+                    jogadorLocal = jogador as IJogadorLocal;
+                }
+                return jogadorLocal;
+            }
+        }
         [SerializeField] private InteracaoJogador interacao;
         [SerializeField] private GanchoJogador gancho;
         [SerializeField] private PescaJogador pesca;
@@ -334,10 +349,10 @@ namespace Jogo.UI
 
         private string DirecaoRelativa(Vector3 ponto)
         {
-            if (jogador == null) return direcaoFrente;
-            Vector3 frente = jogador.Cabeca.forward;
+            if (JogadorLocal == null) return direcaoFrente;
+            Vector3 frente = JogadorLocal.Cabeca.forward;
             frente.y = 0f;
-            Vector3 direcao = ponto - jogador.Cabeca.position;
+            Vector3 direcao = ponto - JogadorLocal.Cabeca.position;
             direcao.y = 0f;
             float angulo = Vector3.SignedAngle(frente, direcao, Vector3.up);
             if (Mathf.Abs(angulo) < 45f) return direcaoFrente;

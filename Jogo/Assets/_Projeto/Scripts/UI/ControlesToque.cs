@@ -177,7 +177,7 @@ namespace Jogo.UI
 
         // Estado de affordance (M3-03) — alocado uma vez na montagem do botão.
         private PapelBotao papel;
-        private JogadorControle jogadorCache;
+        private IJogadorLocal jogadorCache;
         private FerramentasJogador ferramentasCache;
         private GanchoJogador ganchoCache;
         private PescaJogador pescaCache;
@@ -280,15 +280,15 @@ namespace Jogo.UI
         private void SincronizarJogador()
         {
             Partida partida = Partida.Instancia;
-            JogadorControle atual = partida != null ? partida.Jogador : null;
+            IJogadorLocal atual = partida != null ? partida.Jogador : null;
             if (ReferenceEquals(atual, jogadorCache)) return;
             jogadorCache = atual;
             if (atual != null)
             {
-                ferramentasCache = atual.GetComponent<FerramentasJogador>();
-                ganchoCache = atual.GetComponent<GanchoJogador>();
-                pescaCache = atual.GetComponent<PescaJogador>();
-                interacaoCache = atual.GetComponent<InteracaoJogador>();
+                ferramentasCache = atual.Transform.GetComponent<FerramentasJogador>();
+                ganchoCache = atual.Transform.GetComponent<GanchoJogador>();
+                pescaCache = atual.Transform.GetComponent<PescaJogador>();
+                interacaoCache = atual.Transform.GetComponent<InteracaoJogador>();
             }
             else
             {

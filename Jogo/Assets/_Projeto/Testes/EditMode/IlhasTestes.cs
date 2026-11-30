@@ -40,5 +40,34 @@ namespace Jogo.Testes
             Assert.AreEqual(AcaoIlha.Reposicionar, LogicaIlhas.Decidir(700, false, false, false, Carregar, Descarregar, Reposicionar));
             Assert.AreEqual(AcaoIlha.Nada, LogicaIlhas.Decidir(700, false, false, true, Carregar, Descarregar, Reposicionar));
         }
+
+        // FIX-03: ilhas já visitadas voltam, primeiro as que têm puzzle pendente.
+        [Test]
+        public void Revisitar_PendentePrimeiro_EmRoda()
+        {
+            var visitadas = new[] { true, true, true, false };
+            var pendentes = new[] { true, false, true, false };
+            Assert.AreEqual(0, LogicaIlhas.ProximaARevisitar(visitadas, pendentes, 4, -1));
+            Assert.AreEqual(2, LogicaIlhas.ProximaARevisitar(visitadas, pendentes, 4, 0), "a de puzzle resolvido espera");
+            Assert.AreEqual(0, LogicaIlhas.ProximaARevisitar(visitadas, pendentes, 4, 2));
+        }
+
+        [Test]
+        public void Revisitar_SemPendente_PassaPorTodasAsVisitadas()
+        {
+            var visitadas = new[] { true, false, true };
+            var pendentes = new bool[3];
+            Assert.AreEqual(2, LogicaIlhas.ProximaARevisitar(visitadas, pendentes, 3, 0));
+            Assert.AreEqual(0, LogicaIlhas.ProximaARevisitar(visitadas, pendentes, 3, 2));
+        }
+
+        [Test]
+        public void Revisitar_UmaSoVoltaSempre_ENenhumaDevolveMenosUm()
+        {
+            Assert.AreEqual(0, LogicaIlhas.ProximaARevisitar(new[] { true }, new[] { false }, 1, 0));
+            Assert.AreEqual(1, LogicaIlhas.ProximaARevisitar(new[] { false, true }, new[] { false, true }, 2, 1));
+            Assert.AreEqual(-1, LogicaIlhas.ProximaARevisitar(new bool[4], new bool[4], 4, -1));
+            Assert.AreEqual(-1, LogicaIlhas.ProximaARevisitar(new bool[0], new bool[0], 0, -1));
+        }
     }
 }

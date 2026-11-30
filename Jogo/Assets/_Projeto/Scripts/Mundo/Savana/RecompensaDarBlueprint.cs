@@ -43,6 +43,14 @@ namespace Jogo.Mundo.Savana
 
             if (string.IsNullOrEmpty(idReceita)) return;
 
+            // FIX-03: a receita já é livre (a tocha). Não há o que aprender, então o prêmio é o item pronto.
+            ReceitaDefinicao receita = BancoItens.ReceitaDe(idReceita);
+            if (receita != null && !receita.precisaBlueprint)
+            {
+                partida.Dar(idReceita, 1);
+                return;
+            }
+
             bool jaConhecia = partida.ConheceReceita(idReceita);
             if (!jaConhecia && !string.IsNullOrEmpty(idItemBlueprint))
             {

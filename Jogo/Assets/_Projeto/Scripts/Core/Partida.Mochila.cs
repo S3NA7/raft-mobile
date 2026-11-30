@@ -39,6 +39,67 @@ namespace Jogo.Core
             return id == IdBarril ? Inventario.Espacos.EspacosLivres > 0 : cabe >= quantidade;
         }
 
+        // ---------- Soltar ----------
+
+        /// <summary>
+        /// Dá para soltar o que está neste espaço? O gancho não sai da mochila. O que gasta com o uso também não é
+        /// solto, porque voltaria novo ao ser pego (guarde num baú).
+        /// </summary>
+        public bool PodeSoltar(int indiceEspaco)
+        {
+            if (indiceEspaco < 0 || indiceEspaco >= Inventario.Espacos.Capacidade) return false;
+            EspacoItem espaco = Inventario.Espacos.Espaco(indiceEspaco);
+            if (espaco.Vazio || BancoItens.Item(espaco.id) == null) return false;
+            RegraItem regra = Inventario.Espacos.Regra(espaco.id);
+            return !regra.fixo && regra.usos == 0;
+        }
+
+        /// <summary>Solta a pilha inteira: no chão da ilha, aos pés do jogador; na jangada ou no mar, na água.</summary>
+        public void SoltarItem(int indiceEspaco)
+        {
+            if (!PodeSoltar(indiceEspaco)) return;
+            EspacoItem solto = Inventario.Espacos.RemoverDoEspaco(indiceEspaco, int.MaxValue);
+            ItemDefinicao item = BancoItens.Item(solto.id);
+            bool noChao = PontoParaSoltar(out Vector3 ponto);
+            Jogo.Mundo.ItemFlutuante criado = Jogo.Mundo.ItemFlutuante.Criar(item, ponto, solto.quantidade);
+            if (criado != null && noChao) criado.Boiando = false;
+            Inventario.GuardarSobras();
+        }
+
+        private bool PontoParaSoltar(out Vector3 ponto)
+        {
+            var local = RegistroJogadores.Local as Jogo.Jogador.IJogadorLocal;
+            Vector3 posicao = PosicaoJogador;
+            float rumo = local != null ? local.Yaw : 0f;
+            Vector3 frente = Quaternion.Euler(0f, rumo, 0f) * Vector3.forward;
+            if (local != null && !local.NaPlataforma && !local.Nadando &&
+                Physics.Raycast(posicao + frente * 0.9f + Vector3.up, Vector3.down, out RaycastHit chao, 3f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                ponto = chao.point + Vector3.up * 0.05f;
+                return true;
+            }
+            // Na jangada ou no navio: vai andando para a frente até sair do piso, para cair na água.
+            ponto = posicao + frente * 1.5f;
+            for (int i = 0; i < 24 && EmCimaDePiso(ponto); i++) ponto += frente * 0.75f;
+            ponto += frente * 0.6f;
+            ponto.y = ondas != null ? ondas.AlturaEm(ponto) : 0f;
+            return false;
+        }
+
+        private static bool EmCimaDePiso(Vector3 ponto)
+        {
+            var ativas = Jogo.Mundo.RegistroPlataformas.Ativas;
+            for (int i = 0; i < ativas.Count; i++)
+            {
+                Jogo.Mundo.IPlataforma plataforma = ativas[i];
+                if (plataforma == null || plataforma.Referencia == null) continue;
+                Vector3 local = plataforma.Referencia.InverseTransformPoint(ponto);
+                local.y = 50f; // qualquer piso conta, mesmo de outro andar
+                if (plataforma.PisoEm(local, out _)) return true;
+            }
+            return false;
+        }
+
         // ---------- Baú aberto ----------
 
         /// <summary>O baú aberto agora, ou null.</summary>

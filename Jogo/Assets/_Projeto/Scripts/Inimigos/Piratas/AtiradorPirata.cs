@@ -194,10 +194,9 @@ namespace Jogo.Inimigos.Piratas
             if (temAtirar) animador.SetTrigger(ParamAtirar);
             PoolPiratas.EmitirFumaca(boca);
             SistemaAudio.Tocar("pirata_tiro", boca);
-            Partida partida = Partida.Instancia;
-            if (acertou && partida != null)
+            if (acertou && jogador != null)
             {
-                partida.DanoNoJogador(new Dano(config.dano, TipoDano.Perfuracao, Faccao.Piratas, "atirador"));
+                AplicarDanoNoAlvo(jogador, new Dano(config.dano, TipoDano.Perfuracao, Faccao.Piratas, "atirador"));
             }
             else if (jogador != null && Ondas.Instancia != null)
             {
@@ -206,6 +205,28 @@ namespace Jogo.Inimigos.Piratas
                 perto.y = Ondas.Instancia.AlturaEm(perto);
                 Respingos.Em(perto, 0.35f);
             }
+        }
+
+        private static void AplicarDanoNoAlvo(Transform jogador, in Dano dano)
+        {
+            if (jogador == null) return;
+            Partida partida = Partida.Instancia;
+            var local = partida != null ? partida.Jogador : null;
+            if (local != null && (jogador == local.Transform || jogador.IsChildOf(local.Transform)))
+            {
+                // Mantém invencibilidade, segunda chance e eventos do jogador deste aparelho.
+                partida.DanoNoJogador(dano);
+                return;
+            }
+
+            IJogadorAlvo alvo = jogador.GetComponentInParent<IJogadorAlvo>();
+            if (alvo != null && alvo.Local)
+            {
+                if (partida != null) partida.DanoNoJogador(dano);
+                return;
+            }
+            IDanificavel receptor = alvo as IDanificavel ?? jogador.GetComponentInParent<IDanificavel>();
+            receptor?.ReceberDano(dano);
         }
 
         private void AtualizarVisual(float dt, float distanciaJogador, Transform jogador)

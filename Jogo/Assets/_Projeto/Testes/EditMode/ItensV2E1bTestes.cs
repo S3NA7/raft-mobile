@@ -20,6 +20,9 @@ namespace Jogo.Testes
             public void Reviver(float fracao) { revivido = fracao; Caido = false; }
             public void AprenderReceita(string id) => receitas.Add(id);
             public void Equipar(string id) => equipada = id;
+            public int extras;
+            public bool PodeAmpliarMochila(int espacos) => extras + espacos <= Inventario.MaximoExtras;
+            public void AmpliarMochila(int espacos) => extras += espacos;
         }
         private ItemDefinicao item;
         private Inventario inventario;

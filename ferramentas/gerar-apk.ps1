@@ -25,7 +25,8 @@ param(
     [switch]$Estresse,
     [switch]$Prototipo,
     [string]$EstresseIlha = '',
-    [ValidateSet(1, 2)][int]$EstresseNavio
+    [ValidateSet(1, 2)][int]$EstresseNavio,
+    [switch]$EstresseCasa   # V1-02: casa 12x12x3 na cena de estresse; com -EstresseNavio, o navio também vem
 )
 
 . (Join-Path $PSScriptRoot '_comum.ps1')
@@ -45,6 +46,7 @@ try {
     # Mesmo nome que o ConstrutorBuild.cs usa.
     $nomeApk = if ($Prototipo) { 'jogo-prototipo' } elseif ($EstresseIlha) { "jogo-estresse-$EstresseIlha" } elseif ($Estresse) { 'jogo-estresse' } elseif ($Comparacao) { 'jogo-comparacao' } else { 'jogo-teste' }
     if ($EstresseNavio) { $nomeApk = "jogo-estresse-navio-t$EstresseNavio" }
+    if ($EstresseCasa) { $nomeApk = if ($EstresseNavio) { "$nomeApk-casa" } else { 'jogo-estresse-casa' } }
     if ($Comparacao) { $nomeApk += "-$Comparacao" }
     $apk = Join-Path $Raiz "Builds\$nomeApk.apk"
 
@@ -55,6 +57,7 @@ try {
     if ($Prototipo) { $argumentos += '-prototipoE1c' }
     if ($EstresseIlha) { $argumentos += @('-cenaEstresse', '-estresseIlha', $EstresseIlha) }
     if ($EstresseNavio) { $argumentos += @('-cenaEstresse', '-estresseNavio', "$EstresseNavio") }
+    if ($EstresseCasa) { $argumentos += @('-cenaEstresse', '-estresseCasa') }
     Write-Host 'Abrindo o Unity 6.3 sem janela para gerar o APK (o primeiro pode levar de 10 a 20 minutos)...'
     $r = Invoke-UnityBatch -NomeLog 'gerar-apk.log' -Argumentos $argumentos -ComGraficos
     Write-Host ("O Unity terminou em {0} min {1} s (código {2})." -f [int][Math]::Floor($r.Segundos / 60), ($r.Segundos % 60), $r.Codigo)

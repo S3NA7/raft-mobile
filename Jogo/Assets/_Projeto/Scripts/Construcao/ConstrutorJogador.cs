@@ -63,7 +63,22 @@ namespace Jogo.Construcao
             new OpcaoConstrucao(IdFarol, Textos.T("construcao.farol")), // E12: Farol de Resgate (o final)
         };
 
-        [SerializeField] private JogadorControle jogador;
+        [SerializeField] private MonoBehaviour jogador;
+        private MonoBehaviour jogadorVinculado;
+        private IJogadorLocal jogadorLocal;
+        private IJogadorLocal JogadorLocal
+        {
+            get
+            {
+                if (jogador == null) return null; // inclui objetos destruídos do Unity
+                if (!ReferenceEquals(jogadorVinculado, jogador))
+                {
+                    jogadorVinculado = jogador;
+                    jogadorLocal = jogador as IJogadorLocal;
+                }
+                return jogadorLocal;
+            }
+        }
         [SerializeField] private Jangada jangada;
         [Tooltip("Distância máxima para construir, em metros.")]
         [SerializeField] private float alcance = 7f;
@@ -197,8 +212,8 @@ namespace Jogo.Construcao
             TextoMotivo = null;
             pecaAlvo = null;
             estacaoAlvo = null;
-            if (Partida.Instancia == null || jogador == null || jangada == null) return;
-            Transform cabeca = jogador.Cabeca;
+            if (Partida.Instancia == null || JogadorLocal == null || jangada == null) return;
+            Transform cabeca = JogadorLocal.Cabeca;
             Vector3 origem = jangada.transform.InverseTransformPoint(cabeca.position);
             Vector3 direcao = jangada.transform.InverseTransformDirection(cabeca.forward);
 

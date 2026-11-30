@@ -22,6 +22,13 @@ namespace Jogo.UI
             // Precisa continuar habilitado para receber os eventos de toque.
         }
 
+        /// <summary>Tamanho do botão em repouso (V1-05). A mola do toque continua por cima dele.</summary>
+        public void DefinirEscalaBase(Vector3 escalaBase)
+        {
+            escalaOriginal = escalaBase;
+            transform.localScale = escalaBase * escala;
+        }
+
         public void OnPointerDown(PointerEventData dados)
         {
             if (dedo != int.MinValue || (botao != null && !botao.IsInteractable())) return;

@@ -51,6 +51,14 @@ namespace Jogo.Itens
             }
         }
 
+        /// <summary>A receita que produz este item, ou null.</summary>
+        public static ReceitaDefinicao ReceitaDe(string resultado)
+        {
+            Garantir();
+            for (int i = 0; i < receitas.Count; i++) if (receitas[i].resultado == resultado) return receitas[i];
+            return null;
+        }
+
         private static void Garantir()
         {
             if (itens != null) return;
@@ -135,6 +143,12 @@ namespace Jogo.Itens
                 NovoItem("horta", Textos.T("item.horta"), new Color(0.45f, 0.65f, 0.3f), FormaItem.Estacao),
                 NovoItem("vela", Textos.T("item.vela"), new Color(0.95f, 0.92f, 0.85f), FormaItem.Estacao),
                 NovoItem("cama", Textos.T("item.cama"), new Color(0.75f, 0.55f, 0.35f), FormaItem.Estacao),
+
+                // Fase 1 (V1-02 e V1-03)
+                NovoItem(BausDaJangada.Pequeno, Textos.T("item.bau_pequeno"), new Color(0.66f, 0.46f, 0.27f), FormaItem.Estacao),
+                NovoItem(BausDaJangada.Grande, Textos.T("item.bau_grande"), new Color(0.58f, 0.40f, 0.24f), FormaItem.Estacao),
+                NovoItem("tinta", Textos.T("item.tinta"), new Color(0.35f, 0.55f, 0.80f), FormaItem.Copo),
+                NovoAlforje(),
             };
         }
 
@@ -153,7 +167,24 @@ namespace Jogo.Itens
                 NovaReceita("vela", 1, 9, new Ingrediente("tabua", 6), new Ingrediente("corda", 4), new Ingrediente("folha", 4)),
                 NovaReceita("ancora", 1, 11, new Ingrediente("tabua", Balanceamento.Atual.ancoraTabuas), new Ingrediente("corda", Balanceamento.Atual.ancoraCordas), new Ingrediente("plastico", Balanceamento.Atual.ancoraPlasticos)),
                 NovaReceita("cama", 1, 10, new Ingrediente("tabua", 5), new Ingrediente("folha", 6), new Ingrediente("corda", 2)),
+                NovaReceita(BausDaJangada.Pequeno, 1, 13, new Ingrediente("tabua", 6), new Ingrediente("corda", 2)),
+                NovaReceita(BausDaJangada.Grande, 1, 14, new Ingrediente("tabua", 14), new Ingrediente("corda", 4), new Ingrediente("pedra", 4)),
+                NovaReceita("tinta", 4, 15, new Ingrediente("folha", 3), new Ingrediente("pedra", 1)),
+                // Usa os recursos que só a Savana tem: 5 madeiras secas e 5 fibras dão os 2 alforjes possíveis.
+                NovaReceita("alforje", 1, 16, new Ingrediente("madeira_seca", 2), new Ingrediente("fibra", 2), new Ingrediente("corda", 4)),
             };
+        }
+
+        private static ItemDefinicao NovoAlforje()
+        {
+            ItemDefinicao alforje = NovoItem("alforje", Textos.T("item.alforje"), new Color(0.60f, 0.42f, 0.26f), FormaItem.Corda);
+            var efeito = ScriptableObject.CreateInstance<EfeitoAmpliarMochila>();
+            efeito.name = "Efeito alforje";
+            alforje.categoria = CategoriaItem.Equipamento;
+            alforje.pilhaMaxima = 2;
+            alforje.efeitos = new EfeitoItem[] { efeito };
+            alforje.versaoDados = 2; // já no formato novo: a migração não mexe
+            return alforje;
         }
 
         private static ItemDefinicao NovoItem(string id, string nome, Color cor, FormaItem forma,

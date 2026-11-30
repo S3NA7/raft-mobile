@@ -234,7 +234,7 @@ namespace Jogo.Ferramentas
             // 2. Prefabs base (Ruínas do Forte, Mapas, Caveira, Barris e Palmeiras em KayKit/CC0) + prefabs CC0 extras + auxiliares
             int prefabsFbx = MontarPrefabsPirata(matCorVertice, matKayKit, matKenneyPirate, out int placeholders);
             int prefabsCC0 = CriarPrefabsCC0Pirata(matKayKit, matRocha, matKenneyPirate);
-            CriarPrefabsAuxiliares(matCorVertice, matMarca, matBrilho);
+            CriarPrefabsAuxiliares(matCorVertice, matKayKit, matMarca, matBrilho);
 
             // 3. Itens (v2), Blueprints e Receitas (roupa térmica + besta com precisaBlueprint = true)
             CriarItensEReceitasPirata();
@@ -973,15 +973,32 @@ namespace Jogo.Ferramentas
                 Object.DestroyImmediate(c);
             foreach (MeshRenderer r in corpo.GetComponentsInChildren<MeshRenderer>(true))
             {
-                var f = r.GetComponent<MeshFilter>();
+                r.TryGetComponent(out MeshFilter f);
                 int slots = f != null && f.sharedMesh != null && f.sharedMesh.subMeshCount > 0
                     ? f.sharedMesh.subMeshCount : Math.Max(1, r.sharedMaterials.Length);
+                Material[] originais = r.sharedMaterials;
                 var mats = new Material[slots];
-                for (int m = 0; m < slots; m++) mats[m] = mat;
+                for (int m = 0; m < slots; m++)
+                {
+                    Material atual = originais != null && m < originais.Length ? originais[m] : null;
+                    mats[m] = EhExcecaoUvKayKit(atual) ? atual : mat;
+                }
                 r.sharedMaterials = mats;
                 r.shadowCastingMode = sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
                 r.receiveShadows = true;
             }
+        }
+
+        private static bool EhExcecaoUvKayKit(Material matAtual)
+        {
+            if (matAtual == null || matAtual.shader == null || matAtual.shader.name != "Jogo/Toon")
+                return false;
+            Texture tex = matAtual.HasProperty("_BaseMap") ? matAtual.GetTexture("_BaseMap") : null;
+            if (tex == null) return false;
+            string caminhoTex = AssetDatabase.GetAssetPath(tex);
+            return !string.IsNullOrEmpty(caminhoTex)
+                && !string.Equals(caminhoTex, ImportarPacotesKayKit.CaminhoAtlas, StringComparison.Ordinal)
+                && caminhoTex.StartsWith(ImportarPacotesKayKit.PastaModelos + "/", StringComparison.Ordinal);
         }
 
         private static void CriarPrefabMalhaAssada(string caminhoFbx, string nomePrefab, float tamanhoAlvo,
@@ -1242,7 +1259,7 @@ namespace Jogo.Ferramentas
         /// Cria pequenos assets low-poly salvos em disco (zero primitivas em runtime) para os itens exclusivos
         /// da E10 e os marcadores das alavancas nas ruínas.
         /// </summary>
-        private static void CriarPrefabsAuxiliares(Material matCorVertice, Material matMarca, Material matBrilho)
+        private static void CriarPrefabsAuxiliares(Material matCorVertice, Material matKayKit, Material matMarca, Material matBrilho)
         {
             // M1-01: recursos da Ilha Pirata trocados por peças CC0 (KayKit Resource Bits) assadas em CorDeVertice.mat.
             SalvarPrefabDeMalha("TecidoPirata",
@@ -1266,10 +1283,12 @@ namespace Jogo.Ferramentas
                         CorLinear(0xA4, 0x72, 0x12), CorLinear(0xEE, 0xB8, 0x24), CorLinear(0xFF, 0xEA, 0x6E), 947)),
                 matCorVertice, sombra: true, recebeSombra: true);
 
-            SalvarPrefabDeMalha("DiarioCapitao",
-                SalvarMalhaAsset(PastaModelosFbx + "/DiarioCapitao.asset", ConstruirMalhaDiarioCapitao()),
-                matCorVertice, sombra: true, recebeSombra: true);
+            // FIX-01: Diário do Capitão trocado por KayKit RPG Tools (journal_closed), deitado sobre a capa como o original.
+            // Medida antes (ConstruirMalhaDiarioCapitao): 0,335 x 0,070 x 0,420 m (maior lado 0,42 m).
+            // Medida nova (journal_closed normalizado): maior lado 0,42 m (0% de diferença), pivô na base centrada em XZ.
+            CriarPrefabDiarioCapitaoCC0(matKayKit, matCorVertice);
 
+            // FIX-01: mantida a malha própria de RoupaTermica (nenhum pacote CC0 do projeto possui modelo real de roupa térmica).
             SalvarPrefabDeMalha("RoupaTermica",
                 SalvarMalhaAsset(PastaModelosFbx + "/RoupaTermica.asset", ConstruirMalhaRoupaTermica()),
                 matCorVertice, sombra: true, recebeSombra: true);
@@ -1281,6 +1300,45 @@ namespace Jogo.Ferramentas
             SalvarPrefabDeMalha("BrilhoEsferaPirata",
                 SalvarMalhaAsset(PastaModelosFbx + "/BrilhoEsferaPirata.asset", ConstruirMalhaOctaedro("BrilhoEsferaPirata", 0.5f)),
                 matBrilho, sombra: false, recebeSombra: false);
+        }
+
+        private static void CriarPrefabDiarioCapitaoCC0(Material matKayKit, Material matCorVertice)
+        {
+            string caminhoFbx = ImportarPacotesKayKit.CaminhoFbx(PacoteKayKit.RPGTools, "journal_closed");
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(caminhoFbx);
+            if (fbx == null)
+            {
+                Debug.LogError($"{Marca} FIX-01: modelo RPGTools/journal_closed ausente em {caminhoFbx}; mantendo malha antiga de DiarioCapitao como reserva.");
+                SalvarPrefabDeMalha("DiarioCapitao",
+                    SalvarMalhaAsset(PastaModelosFbx + "/DiarioCapitao.asset", ConstruirMalhaDiarioCapitao()),
+                    matCorVertice, sombra: true, recebeSombra: true);
+                return;
+            }
+
+            // Medida antes: 0,335 x 0,070 x 0,420 m (maior lado = 0,42 m) -> nova: maior lado = 0,42 m, deitado sobre a capa (rot Z = 90°).
+            const float maiorLadoAlvo = 0.42f;
+            var raiz = new GameObject("DiarioCapitao");
+            try
+            {
+                GameObject corpo = Object.Instantiate(fbx, raiz.transform, false);
+                corpo.name = "Malha_KayKit";
+                corpo.transform.localPosition = Vector3.zero;
+                corpo.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                corpo.transform.localScale = Vector3.one;
+                AplicarMaterialCC0EmFilhos(corpo, matKayKit, sombra: true);
+
+                Bounds b = LimitesLocais(raiz);
+                float maior = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+                if (maior > 1e-4f)
+                    corpo.transform.localScale = Vector3.one * (maiorLadoAlvo / maior);
+
+                Bounds b2 = LimitesLocais(raiz);
+                corpo.transform.localPosition = new Vector3(-b2.center.x, -b2.min.y, -b2.center.z);
+
+                LimparFlagsStatic(raiz);
+                SalvarPrefabPirata(raiz, "DiarioCapitao");
+            }
+            finally { Object.DestroyImmediate(raiz); }
         }
 
         private static void SalvarPrefabDeMalha(string nome, Mesh malha, Material mat, bool sombra, bool recebeSombra)
@@ -3349,6 +3407,7 @@ namespace Jogo.Ferramentas
             mat.SetFloat("_PulsoVelocidade", pulsoVel);
             mat.SetFloat("_PulsoAmplitude", pulsoAmp);
             mat.SetFloat("_BordaForca", borda);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }

@@ -17,7 +17,12 @@ namespace Jogo.Jogador
         public bool Local => true;
         public bool Ativo => this != null && enabled;
         public Transform Transform => this != null ? transform : null;
-        public bool Habilitado => this != null && enabled;
+        Transform IJogadorLocal.transform => Transform;
+        public bool Habilitado
+        {
+            get => this != null && enabled;
+            set { if (this != null) enabled = value; }
+        }
 
         private void OnEnable() => RegistroJogadores.Registrar(this);
         private void OnDisable() => RegistroJogadores.Remover(this);

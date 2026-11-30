@@ -100,7 +100,7 @@ namespace Jogo.Inimigos.Piratas
             // Dano no jogador se ficou dentro do raio de explosão.
             if (partida != null && partida.Jogador != null)
             {
-                Vector3 posJogador = partida.Jogador.transform.position;
+                Vector3 posJogador = partida.Jogador.Transform.position;
                 Vector3 delta = posJogador - ponto;
                 delta.y *= 0.5f; // tolerância vertical leve (altura do corpo)
                 if (delta.sqrMagnitude <= raioDano * raioDano)
@@ -111,6 +111,26 @@ namespace Jogo.Inimigos.Piratas
                         Textos.T("pirata.aviso_atingido"));
                     SensacaoCamera.TremerGolpe(true);
                 }
+            }
+
+            // A explosão também alcança os outros jogadores; nunca redireciona o dano deles ao local.
+            // Percorre de trás para frente: o atingido pode sair do registro ao receber dano.
+            var jogadores = RegistroJogadores.Todos;
+            for (int i = jogadores.Count - 1; i >= 0; i--)
+            {
+                if (i >= jogadores.Count) continue;
+                IJogadorAlvo alvo = jogadores[i];
+                if (alvo == null || (alvo is Object objeto && objeto == null) ||
+                    alvo.Local || !alvo.Ativo) continue;
+                Vector3 delta = alvo.Posicao - ponto;
+                delta.y *= 0.5f;
+                if (delta.sqrMagnitude > raioDano * raioDano) continue;
+                IDanificavel receptor = alvo as IDanificavel;
+                if (receptor == null && alvo is Component componente)
+                    receptor = componente.GetComponentInParent<IDanificavel>();
+                if (receptor == null) continue;
+                Vector3 dir = delta.sqrMagnitude > 1e-4f ? delta.normalized : Vector3.up;
+                receptor.ReceberDano(new Dano(danoJogador, TipoDano.Explosao, Faccao.Piratas, "navio_pirata", ponto, dir));
             }
         }
 

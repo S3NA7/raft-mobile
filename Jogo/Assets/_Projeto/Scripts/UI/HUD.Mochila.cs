@@ -11,13 +11,20 @@ using Superficie = Jogo.UI.EstiloUI.Superficie;
 namespace Jogo.UI
 {
     /// <summary>
-    /// Painel da mochila e fabricação (V1-03):
-    /// à esquerda, 28 espaços (barra de 8 separada + 20 da mochila + até 8 extras) em grade fixa de 5 colunas,
-    /// linha "Itens-chave", aviso de sobras, ações do espaço selecionado e botão Ordenar;
-    /// à direita, receitas usando mochila + baús próximos (QuantidadeComBaus).
+    /// Painel unificado da mochila e da fabricação (FIX-04 / V1-03):
+    /// - Duas abas grandes no topo (MOCHILA e FABRICAR) no estilo madeira e latão da P6, lembrando a última aba aberta;
+    /// - Aba MOCHILA: grade 5×4 dos 20 espaços da mochila (extras até 28 com rolagem vertical), fileira separada e
+    ///   identificada dos 8 espaços da barra, faixa compacta de itens-chave com rolagem lateral, aviso de sobras,
+    ///   botão Ordenar e rodapé fixo do item selecionado com ícone, nome, descrição de 1 linha e botões diretos
+    ///   (USAR/COMER/BEBER, EQUIPAR, CONSTRUIR e SOLTAR);
+    /// - Aba FABRICAR: ver <c>HUD.Fabricar.cs</c>.
+    /// Zero alocação por quadro; todos os espaços e cartões são criados uma única vez.
     /// </summary>
     public partial class HUD
     {
+        private enum AbaPainelMochila { Mochila = 0, Fabricar = 1 }
+
+        // Constantes preservadas para compatibilidade direta com HUD.Bau.cs (não alterar valores).
         private const int MaximoEspacosMochila =
             Inventario.EspacosBarra + Inventario.EspacosMochila + Inventario.MaximoExtras;
         private const int ColunasMochila = 5;
@@ -27,7 +34,41 @@ namespace Jogo.UI
         private const float PassoYGrade = 94f;
         private const float MargemEsquerdaGrade = 26f;
         private const float InicioYMochila = -218f;
-        private const float AlturaRolagemMochila = 454f;
+
+        // Dimensões do novo painel unificado (1540×752 em 0,-11: respeita status no topo e barra embaixo em 1920/2340/2520).
+        private const float LarguraPainelMochila = 1540f;
+        private const float AlturaPainelMochila = 752f;
+        private const float LarguraPaginaMochila = 1488f;
+        private const float AlturaPaginaMochila = 622f;
+
+        // Grade da aba MOCHILA (5×4 = 20 espaços visíveis sem rolar; extras até 28 entram com rolagem vertical).
+        private const float LarguraViewportMochila = 936f;
+        private const float AlturaViewportMochila = 374f;
+        private const float LarguraSlotMochila = 172f;
+        private const float AlturaSlotMochila = 88f;
+        private const float PassoXMochila = 184f;
+        private const float PassoYMochila = 94f;
+        private const float MargemEsquerdaSlotMochila = 14f;
+        private const float MargemTopoSlotMochila = 2f;
+
+        // Fileira dos 8 espaços da barra dentro da aba MOCHILA.
+        private const float LarguraSlotBarraMochila = 106f;
+        private const float AlturaSlotBarraMochila = 88f;
+        private const float PassoXBarraMochila = 116f;
+        private const float MargemEsquerdaBarraMochila = 23f;
+
+        // Faixa lateral de itens-chave com rolagem horizontal.
+        private const float LarguraViewportChaves = 468f;
+        private const float AlturaViewportChaves = 140f;
+        private const float LarguraCartaoChave = 128f;
+        private const float AlturaCartaoChave = 120f;
+        private const float PassoXCartaoChave = 138f;
+
+        // Rodapé fixo do item selecionado (botões 172×88 posicionados da direita para a esquerda).
+        private const float LarguraBotaoRodapeMochila = 172f;
+        private const float AlturaBotaoRodapeMochila = 88f;
+        private const float PassoXBotaoRodapeMochila = 182f;
+        private const float InicioXBotaoRodapeMochila = 646f;
 
         /// <summary>Célula reaproveitada de um espaço (usada na mochila e na tela do baú, sem alocação).</summary>
         private sealed class SlotGradeUI
@@ -48,6 +89,16 @@ namespace Jogo.UI
             public bool inicializado;
         }
 
+        private sealed class BotaoAbaUI
+        {
+            public Button botao;
+            public Image fundo;
+            public Image icone;
+            public TextMeshProUGUI rotulo;
+            public bool ativo;
+            public bool inicializado;
+        }
+
         private sealed class CartaoChaveUI
         {
             public GameObject objeto;
@@ -55,27 +106,6 @@ namespace Jogo.UI
             public Image icone;
             public TextMeshProUGUI nome;
             public string ultimoId;
-        }
-
-        private sealed class CustoIngredienteUI
-        {
-            public string id;
-            public int precisa;
-            public Image icone;
-            public TextMeshProUGUI texto;
-            public int ultimoTem = int.MinValue;
-        }
-
-        private sealed class LinhaMochila
-        {
-            public ReceitaDefinicao receita;
-            public Image fundo;
-            public CustoIngredienteUI[] custos;
-            public Button botao;
-            public Image fundoBotao;
-            public bool podeMostrado;
-            public bool pintado;
-            public bool selecionada;
         }
 
         /// <summary>Ordem padrão do botão Ordenar: categoria do item e depois nome.</summary>
@@ -106,130 +136,306 @@ namespace Jogo.UI
             return item != null ? (int)item.categoria : int.MaxValue;
         }
 
-        private RectTransform gradeItens, listaReceitas;
+        private readonly BotaoAbaUI[] abasPainelMochila = new BotaoAbaUI[2];
+        private GameObject paginaMochila;
+        private GameObject paginaFabricar;
+        private AbaPainelMochila abaMochilaAtual = AbaPainelMochila.Mochila;
+
+        private RectTransform gradeItens;
+        private RectTransform conteudoItensChave;
         private readonly SlotGradeUI[] slotsMochila = new SlotGradeUI[MaximoEspacosMochila];
         private readonly List<CartaoChaveUI> cartoesChave = new List<CartaoChaveUI>(10);
-        private readonly List<LinhaMochila> linhasReceita = new List<LinhaMochila>();
-        private RectTransform blocoItensChave;
         private GameObject textoSemItensChave;
         private GameObject faixaSobrasMochila;
         private TextMeshProUGUI textoSobrasMochila;
+
+        private Image iconeSelecionadoMochila;
         private TextMeshProUGUI nomeSelecionadoMochila;
+        private TextMeshProUGUI descricaoSelecionadoMochila;
         private Button botaoComerBeberMochila;
         private TextMeshProUGUI textoComerBeberMochila;
         private Button botaoEquiparMochila;
         private Button botaoConstruirMochila;
+        private Button botaoSoltarMochila;
+
         private int espacoSelecionadoMochila = -1;
+        private string ultimoIdRodapeMochila;
+        private bool rodapeMochilaInicializado;
         private int capacidadeMochilaMostrada = -1;
         private int totalSobrasMostrado = -1;
         private int chavesMostradas = -1;
-        private ReceitaDefinicao receitaSelecionadaMochila;
         private bool mochilaSuja;
         private bool espacosMochilaSujos = true;
         private int receitasConhecidasMostradas = -1;
 
-        // Aprender um blueprint não mexe no inventário: confere a contagem e marca a mochila para refazer.
-        // (Chamado a cada quadro pelo AtualizarCalor; o HUD.Dano já usa o LateUpdate.)
+        private readonly Dictionary<string, string> cacheDescricoes = new Dictionary<string, string>(48);
+        private int versaoDescricoes = -1;
+
+        // Aprender um blueprint não mexe no inventário: confere a contagem e marca a mochila/fabricação para atualizar.
+        // (Chamado a cada quadro pelo AtualizarCalor; 0 alocação.)
         private void VerificarReceitasAprendidas()
         {
             Partida partida = Partida.Instancia;
             if (partida != null && partida.Estado != null && partida.Estado.receitasConhecidas.Count != receitasConhecidasMostradas)
+            {
                 mochilaSuja = true;
+                precisaReordenarFabricar = true;
+            }
+        }
+
+        /// <summary>Abre o painel diretamente na aba MOCHILA (para o fotógrafo e provas automáticas).</summary>
+        public void FotoAbrirMochila()
+        {
+            SelecionarAbaPainelMochila(AbaPainelMochila.Mochila, forcarReordenacao: false);
+            if (!MochilaAberta) AlternarMochila();
+            else AtualizarMochila();
+        }
+
+        /// <summary>Abre o painel diretamente na aba FABRICAR (para o fotógrafo e provas automáticas).</summary>
+        public void FotoAbrirFabricar()
+        {
+            SelecionarAbaPainelMochila(AbaPainelMochila.Fabricar, forcarReordenacao: true);
+            if (!MochilaAberta) AlternarMochila();
+            else AtualizarMochila();
         }
 
         private void CriarPainelMochila()
         {
-            painelMochila = CriarPainelBase("Mochila", Meio, new Vector2(0f, -12f), new Vector2(1520f, 744f), out RectTransform t);
-            // Altura limitada: começa abaixo do status (em 16:9 o painel encosta nele) e termina acima da barra.
+            painelMochila = CriarPainelBase("Mochila", Meio, new Vector2(0f, -11f),
+                new Vector2(LarguraPainelMochila, AlturaPainelMochila), out RectTransform t);
 
-            Icone("Icone", t, CimaMeio, new Vector2(-115f, -44f), 46f, "mochila", TemaUI.Latao);
-            Texto("Titulo", t, CimaMeio, new Vector2(20f, -44f), new Vector2(300f, 54f), Textos.T("hud.mochila"), 38f, TemaUI.TextoClaro);
-            BotaoFechar(t, AlternarMochila);
+            // Cabeçalho: duas abas grandes (380×88) + botão Fechar (88×88).
+            abasPainelMochila[(int)AbaPainelMochila.Mochila] = CriarBotaoAbaComIcone(
+                "Aba mochila", t, CimaMeio, new Vector2(-210f, -58f), new Vector2(380f, 88f),
+                "mochila", Textos.T("hud.aba_mochila"), 40f, 28f, 20f,
+                () => AoClicarAbaPainelMochila(AbaPainelMochila.Mochila));
 
-            // Lado esquerdo: grade fixa de espaços + itens-chave + aviso de sobras + barra de ações.
-            Image esquerda = Placa("Itens", t, Meio, new Vector2(-368f, -36f), new Vector2(716f, 620f), Superficie.Pergaminho);
-            Texto("Cabecalho", esquerda.transform, CimaEsquerda, new Vector2(166f, -28f), new Vector2(280f, 38f),
-                Textos.T("hud.itens"), 26f, TemaUI.TextoEscuro, true, TextAlignmentOptions.MidlineLeft, false);
-            BotaoTexto("Ordenar", esquerda.transform, CimaDireita, new Vector2(-92f, -28f), new Vector2(152f, 40f),
-                Textos.T("hud.ordenar"), AoClicarOrdenarMochila, Superficie.Madeira, 20f, false);
+            abasPainelMochila[(int)AbaPainelMochila.Fabricar] = CriarBotaoAbaComIcone(
+                "Aba fabricar", t, CimaMeio, new Vector2(210f, -58f), new Vector2(380f, 88f),
+                "martelo", Textos.T("hud.aba_fabricar"), 40f, 28f, 20f,
+                () => AoClicarAbaPainelMochila(AbaPainelMochila.Fabricar));
 
-            CriarRolagem(esquerda.transform, new Vector2(0f, 29f), new Vector2(692f, AlturaRolagemMochila), true, out gradeItens);
+            BotaoIcone("Fechar", t, CimaDireita, new Vector2(-58f, -58f), 88f, "fechar", AlternarMochila, Superficie.Madeira);
 
-            // 8 espaços da barra (2 linhas de 5 colunas), criados uma única vez.
-            for (int i = 0; i < Inventario.EspacosBarra; i++)
-            {
-                int col = i % ColunasMochila;
-                int lin = i / ColunasMochila;
-                Vector2 pos = new Vector2(MargemEsquerdaGrade + LarguraSlotGrade * 0.5f + col * PassoXGrade,
-                    -10f - AlturaSlotGrade * 0.5f - lin * PassoYGrade);
-                int indiceLocal = i;
-                slotsMochila[i] = CriarSlotGrade("Espaco " + i, gradeItens, pos,
-                    new Vector2(LarguraSlotGrade, AlturaSlotGrade), i + 1, () => AoClicarEspacoMochila(indiceLocal));
-            }
+            // Página 1: MOCHILA (1488×622, abaixo do cabeçalho).
+            RectTransform raizMochila = Novo("Pagina mochila", t, CimaMeio, new Vector2(0f, -425f),
+                new Vector2(LarguraPaginaMochila, AlturaPaginaMochila));
+            paginaMochila = raizMochila.gameObject;
+            CriarConteudoAbaMochila(raizMochila);
 
-            // Separador visual entre a barra de 8 e os espaços da mochila.
-            Image separador = Placa("Separador barra mochila", gradeItens, CimaEsquerda,
-                new Vector2(346f, -206f), new Vector2(640f, 3f), Superficie.Preenchimento);
-            separador.color = Transparencia(TemaUI.LataoBorda, 0.55f);
+            // Página 2: FABRICAR (1488×622, ver HUD.Fabricar.cs).
+            RectTransform raizFabricar = Novo("Pagina fabricar", t, CimaMeio, new Vector2(0f, -425f),
+                new Vector2(LarguraPaginaMochila, AlturaPaginaMochila));
+            paginaFabricar = raizFabricar.gameObject;
+            CriarAbaFabricar(raizFabricar);
 
-            // 20 espaços padrão + até 8 extras (28 ao todo após a barra), criados uma única vez.
+            AplicarAbaPainelMochila();
+        }
+
+        private void CriarConteudoAbaMochila(RectTransform pagina)
+        {
+            // Placa esquerda (964×508): grade 5×4 da mochila + fileira dos 8 espaços da barra.
+            Image esquerda = Placa("Grade mochila", pagina, CimaEsquerda, new Vector2(482f, -254f),
+                new Vector2(964f, 508f), Superficie.Pergaminho);
+
+            CriarRolagem(esquerda.transform, new Vector2(0f, 57f),
+                new Vector2(LarguraViewportMochila, AlturaViewportMochila), true, out gradeItens);
+
+            // 20 espaços padrão da mochila (5×4) + até 8 extras (índices 8..35), criados uma única vez.
             for (int i = Inventario.EspacosBarra; i < MaximoEspacosMochila; i++)
             {
                 int k = i - Inventario.EspacosBarra;
                 int col = k % ColunasMochila;
                 int lin = k / ColunasMochila;
-                Vector2 pos = new Vector2(MargemEsquerdaGrade + LarguraSlotGrade * 0.5f + col * PassoXGrade,
-                    InicioYMochila - AlturaSlotGrade * 0.5f - lin * PassoYGrade);
+                Vector2 pos = new Vector2(
+                    MargemEsquerdaSlotMochila + LarguraSlotMochila * 0.5f + col * PassoXMochila,
+                    -MargemTopoSlotMochila - AlturaSlotMochila * 0.5f - lin * PassoYMochila);
                 int indiceLocal = i;
                 slotsMochila[i] = CriarSlotGrade("Espaco " + i, gradeItens, pos,
-                    new Vector2(LarguraSlotGrade, AlturaSlotGrade), 0, () => AoClicarEspacoMochila(indiceLocal));
+                    new Vector2(LarguraSlotMochila, AlturaSlotMochila), 0, () => AoClicarEspacoMochila(indiceLocal));
                 if (i >= Inventario.EspacosBarra + Inventario.EspacosMochila)
                     slotsMochila[i].objeto.SetActive(false);
             }
+            gradeItens.sizeDelta = new Vector2(LarguraViewportMochila, AlturaViewportMochila);
 
-            // Bloco "Itens-chave" abaixo da grade (reposicionado quando a capacidade da mochila muda).
-            blocoItensChave = Novo("Itens chave", gradeItens, CimaEsquerda, new Vector2(0f, -606f), new Vector2(692f, 96f));
-            blocoItensChave.pivot = new Vector2(0f, 1f);
-            Texto("Rotulo chaves", blocoItensChave, CimaEsquerda, new Vector2(166f, -18f), new Vector2(280f, 30f),
-                Textos.T("hud.itens_chave"), 20f, TemaUI.TextoEscuro, true, TextAlignmentOptions.MidlineLeft, false);
-            textoSemItensChave = Texto("Sem chaves", blocoItensChave, CimaEsquerda, new Vector2(346f, -18f), new Vector2(180f, 30f),
-                "—", 20f, Transparencia(TemaUI.TextoEscuro, 0.5f), false, TextAlignmentOptions.MidlineLeft, false).gameObject;
+            // Separador + identificação da barra.
+            Image separador = Placa("Separador barra mochila", esquerda.transform, CimaEsquerda,
+                new Vector2(482f, -390f), new Vector2(920f, 2f), Superficie.Preenchimento);
+            separador.color = Transparencia(TemaUI.LataoBorda, 0.55f);
+
+            Texto("Rotulo barra", esquerda.transform, CimaEsquerda, new Vector2(160f, -402f), new Vector2(280f, 20f),
+                Textos.T("hud.barra"), 16f, TemaUI.TextoEscuro, true, TextAlignmentOptions.MidlineLeft, false);
+
+            // Fileira separada dos 8 espaços da barra (índices 0..7, 106×88, numerados 1..8).
+            for (int i = 0; i < Inventario.EspacosBarra; i++)
+            {
+                Vector2 pos = new Vector2(
+                    MargemEsquerdaBarraMochila + LarguraSlotBarraMochila * 0.5f + i * PassoXBarraMochila,
+                    -458f);
+                int indiceLocal = i;
+                slotsMochila[i] = CriarSlotGrade("Espaco " + i, esquerda.transform, pos,
+                    new Vector2(LarguraSlotBarraMochila, AlturaSlotBarraMochila), i + 1,
+                    () => AoClicarEspacoMochila(indiceLocal));
+            }
+
+            // Placa direita (510×508): botão Ordenar (88 px), faixa compacta de itens-chave com rolagem lateral e sobras.
+            Image direita = Placa("Lateral mochila", pagina, CimaEsquerda, new Vector2(1233f, -254f),
+                new Vector2(510f, 508f), Superficie.Pergaminho);
+
+            BotaoTexto("Ordenar", direita.transform, CimaMeio, new Vector2(0f, -60f), new Vector2(468f, 88f),
+                Textos.T("hud.ordenar"), AoClicarOrdenarMochila, Superficie.Madeira, 24f, false);
+
+            Image sepDireita = Placa("Separador lateral", direita.transform, CimaMeio,
+                new Vector2(0f, -118f), new Vector2(468f, 2f), Superficie.Preenchimento);
+            sepDireita.color = Transparencia(TemaUI.LataoBorda, 0.45f);
+
+            Texto("Rotulo chaves", direita.transform, CimaEsquerda, new Vector2(171f, -142f), new Vector2(300f, 30f),
+                Textos.T("hud.itens_chave"), 21f, TemaUI.TextoEscuro, true, TextAlignmentOptions.MidlineLeft, false);
+
+            CriarRolagem(direita.transform, new Vector2(0f, 18f),
+                new Vector2(LarguraViewportChaves, AlturaViewportChaves), false, out conteudoItensChave);
+
+            textoSemItensChave = Texto("Sem chaves", direita.transform, CimaMeio, new Vector2(0f, -236f),
+                new Vector2(420f, 34f), "\u2014", 24f, Transparencia(TemaUI.TextoEscuro, 0.5f),
+                false, TextAlignmentOptions.Center, false).gameObject;
+
             for (int i = 0; i < 10; i++) CriarCartaoChave(i);
 
-            // Aviso de sobras (esperando espaço) — visível apenas quando Inventario.Sobras não está vazio.
-            Image faixaSobras = Placa("Sobras aviso", esquerda.transform, Meio, new Vector2(0f, -216f),
-                new Vector2(672f, 32f), Superficie.Latao);
-            textoSobrasMochila = Texto("Texto sobras", faixaSobras.transform, Meio, Vector2.zero, new Vector2(648f, 28f),
-                "", 18f, TemaUI.TextoEscuro, true, TextAlignmentOptions.Center, false);
+            // Aviso de sobras (visível apenas quando Inventario.Sobras não está vazio).
+            Image faixaSobras = Placa("Sobras aviso", direita.transform, CimaMeio, new Vector2(0f, -372f),
+                new Vector2(468f, 72f), Superficie.Latao);
+            textoSobrasMochila = Texto("Texto sobras", faixaSobras.transform, Meio, Vector2.zero, new Vector2(440f, 56f),
+                "", 20f, TemaUI.TextoEscuro, true, TextAlignmentOptions.Center, false);
+            textoSobrasMochila.enableAutoSizing = true;
+            textoSobrasMochila.fontSizeMin = 14f;
+            textoSobrasMochila.fontSizeMax = 20f;
             faixaSobrasMochila = faixaSobras.gameObject;
             faixaSobrasMochila.SetActive(false);
 
-            // Rodapé de ações do espaço selecionado (mostra só as ações possíveis).
-            Image rodape = Placa("Acoes mochila", esquerda.transform, Meio, new Vector2(0f, -272f),
-                new Vector2(672f, 64f), Superficie.Cartao);
+            // Rodapé FIXO do item selecionado (1488×104): ícone, nome, descrição de 1 linha e botões diretos (≥ 88 px).
+            Image rodape = Placa("Acoes mochila", pagina, CimaEsquerda, new Vector2(744f, -570f),
+                new Vector2(LarguraPaginaMochila, 104f), Superficie.Cartao);
+
+            iconeSelecionadoMochila = Imagem("Icone selecionado", rodape.transform, new Vector2(0f, 0.5f),
+                new Vector2(54f, 0f), Vector2.one * 64f, null, TemaUI.TextoEscuro);
+            iconeSelecionadoMochila.preserveAspect = true;
+            iconeSelecionadoMochila.gameObject.SetActive(false);
+
             nomeSelecionadoMochila = Texto("Item selecionado", rodape.transform, new Vector2(0f, 0.5f),
-                new Vector2(178f, 0f), new Vector2(320f, 44f), "", 21f, TemaUI.TextoEscuro, true,
+                new Vector2(408f, 20f), new Vector2(612f, 36f), "", 24f, TemaUI.TextoEscuro, true,
                 TextAlignmentOptions.MidlineLeft, false);
+            nomeSelecionadoMochila.enableAutoSizing = true;
+            nomeSelecionadoMochila.fontSizeMin = 16f;
+            nomeSelecionadoMochila.fontSizeMax = 24f;
             nomeSelecionadoMochila.overflowMode = TextOverflowModes.Ellipsis;
 
-            botaoComerBeberMochila = BotaoTexto("Acao consumir", rodape.transform, Meio, new Vector2(244f, 0f),
-                new Vector2(150f, 46f), Textos.T("hud.comer"), AoClicarConsumirMochila, Superficie.Latao, 19f, false);
+            descricaoSelecionadoMochila = Texto("Descricao selecionado", rodape.transform, new Vector2(0f, 0.5f),
+                new Vector2(408f, -19f), new Vector2(612f, 30f), "", 18f, Transparencia(TemaUI.TextoEscuro, 0.80f),
+                false, TextAlignmentOptions.MidlineLeft, false);
+            descricaoSelecionadoMochila.enableAutoSizing = true;
+            descricaoSelecionadoMochila.fontSizeMin = 13f;
+            descricaoSelecionadoMochila.fontSizeMax = 18f;
+            descricaoSelecionadoMochila.textWrappingMode = TextWrappingModes.NoWrap;
+            descricaoSelecionadoMochila.overflowMode = TextOverflowModes.Ellipsis;
+
+            Vector2 tamBotaoRodape = new Vector2(LarguraBotaoRodapeMochila, AlturaBotaoRodapeMochila);
+
+            botaoComerBeberMochila = BotaoTexto("Acao consumir", rodape.transform, Meio,
+                new Vector2(InicioXBotaoRodapeMochila, 0f), tamBotaoRodape,
+                Textos.T("hud.usar"), AoClicarConsumirMochila, Superficie.Latao, 22f, false);
             textoComerBeberMochila = botaoComerBeberMochila.GetComponentInChildren<TextMeshProUGUI>(true);
             botaoComerBeberMochila.gameObject.SetActive(false);
 
-            botaoEquiparMochila = BotaoTexto("Acao equipar", rodape.transform, Meio, new Vector2(244f, 0f),
-                new Vector2(150f, 46f), Textos.T("hud.equipar"), AoClicarEquiparMochila, Superficie.Latao, 19f, false);
+            botaoEquiparMochila = BotaoTexto("Acao equipar", rodape.transform, Meio,
+                new Vector2(InicioXBotaoRodapeMochila, 0f), tamBotaoRodape,
+                Textos.T("hud.equipar"), AoClicarEquiparMochila, Superficie.Latao, 22f, false);
             botaoEquiparMochila.gameObject.SetActive(false);
 
-            botaoConstruirMochila = BotaoTexto("Acao construir", rodape.transform, Meio, new Vector2(244f, 0f),
-                new Vector2(150f, 46f), Textos.T("hud.construir_item"), AoClicarConstruirMochila, Superficie.Latao, 19f, false);
+            botaoConstruirMochila = BotaoTexto("Acao construir", rodape.transform, Meio,
+                new Vector2(InicioXBotaoRodapeMochila, 0f), tamBotaoRodape,
+                Textos.T("hud.construir_item"), AoClicarConstruirMochila, Superficie.Latao, 22f, false);
             botaoConstruirMochila.gameObject.SetActive(false);
 
-            // Lado direito: receitas (mesmo layout, usando QuantidadeComBaus).
-            Image direita = Placa("Fabricar", t, Meio, new Vector2(368f, -36f), new Vector2(716f, 620f), Superficie.Pergaminho);
-            Texto("Cabecalho", direita.transform, CimaMeio, new Vector2(0f, -30f), new Vector2(600f, 40f),
-                Textos.T("hud.fabricar"), 26f, TemaUI.TextoEscuro, true, TextAlignmentOptions.Center, false);
-            CriarRolagem(direita.transform, new Vector2(0f, -26f), new Vector2(692f, 546f), true, out listaReceitas);
+            botaoSoltarMochila = BotaoTexto("Acao soltar", rodape.transform, Meio,
+                new Vector2(InicioXBotaoRodapeMochila, 0f), tamBotaoRodape,
+                Textos.T("hud.soltar"), AoClicarSoltarMochila, Superficie.Madeira, 22f, false);
+            botaoSoltarMochila.gameObject.SetActive(false);
+        }
+
+        private BotaoAbaUI CriarBotaoAbaComIcone(string nome, Transform pai, Vector2 ancora, Vector2 posicao,
+            Vector2 tamanho, string iconeId, string textoRotulo, float tamanhoIcone, float tamanhoFonte,
+            float fonteMinima, UnityAction aoClicar)
+        {
+            Image fundo = Placa(nome, pai, ancora, posicao, tamanho, Superficie.Madeira, true, false);
+            var botao = fundo.gameObject.AddComponent<Button>();
+            botao.targetGraphic = fundo;
+            botao.colors = EstiloUI.CoresBotao();
+            if (aoClicar != null) botao.onClick.AddListener(aoClicar);
+            fundo.gameObject.AddComponent<RespostaBotaoUI>();
+
+            float margemEsq = 20f;
+            float centroIconeX = margemEsq + tamanhoIcone * 0.5f;
+            Image icone = Icone("Icone", fundo.transform, new Vector2(0f, 0.5f),
+                new Vector2(centroIconeX, 0f), tamanhoIcone, iconeId, TemaUI.TextoClaro);
+
+            float inicioTexto = margemEsq + tamanhoIcone + 12f;
+            float larguraTexto = Mathf.Max(40f, tamanho.x - inicioTexto - 14f);
+            TextMeshProUGUI rotulo = Texto("Rotulo", fundo.transform, new Vector2(0f, 0.5f),
+                new Vector2(inicioTexto + larguraTexto * 0.5f, 0f), new Vector2(larguraTexto, tamanho.y - 16f),
+                textoRotulo, tamanhoFonte, TemaUI.TextoClaro, true, TextAlignmentOptions.MidlineLeft, true);
+            rotulo.enableAutoSizing = true;
+            rotulo.fontSizeMin = fonteMinima;
+            rotulo.fontSizeMax = tamanhoFonte;
+            rotulo.overflowMode = TextOverflowModes.Ellipsis;
+
+            return new BotaoAbaUI
+            {
+                botao = botao,
+                fundo = fundo,
+                icone = icone,
+                rotulo = rotulo,
+            };
+        }
+
+        private static void PintarBotaoAba(BotaoAbaUI aba, bool ativo)
+        {
+            if (aba == null || (aba.inicializado && aba.ativo == ativo)) return;
+            aba.inicializado = true;
+            aba.ativo = ativo;
+            Superficie sup = ativo ? Superficie.Latao : Superficie.Madeira;
+            EstiloUI.Aplicar(aba.fundo, sup);
+            Color corConteudo = CorConteudo(sup);
+            if (aba.icone != null) aba.icone.color = corConteudo;
+            if (aba.rotulo != null)
+            {
+                EstiloUI.Tipografia(aba.rotulo, true, sup != Superficie.Latao);
+                aba.rotulo.color = corConteudo;
+            }
+        }
+
+        private void AoClicarAbaPainelMochila(AbaPainelMochila aba)
+        {
+            if (abaMochilaAtual == aba) return;
+            SelecionarAbaPainelMochila(aba, forcarReordenacao: aba == AbaPainelMochila.Fabricar);
+            AtualizarMochila();
+        }
+
+        private void SelecionarAbaPainelMochila(AbaPainelMochila aba, bool forcarReordenacao)
+        {
+            abaMochilaAtual = aba;
+            if (forcarReordenacao) precisaReordenarFabricar = true;
+            AplicarAbaPainelMochila();
+        }
+
+        private void AplicarAbaPainelMochila()
+        {
+            bool emMochila = abaMochilaAtual == AbaPainelMochila.Mochila;
+            PintarBotaoAba(abasPainelMochila[(int)AbaPainelMochila.Mochila], emMochila);
+            PintarBotaoAba(abasPainelMochila[(int)AbaPainelMochila.Fabricar], !emMochila);
+            if (paginaMochila != null && paginaMochila.activeSelf != emMochila)
+                paginaMochila.SetActive(emMochila);
+            if (paginaFabricar != null && paginaFabricar.activeSelf == emMochila)
+                paginaFabricar.SetActive(!emMochila);
         }
 
         private SlotGradeUI CriarSlotGrade(string nome, Transform pai, Vector2 posicao, Vector2 tamanho,
@@ -250,14 +456,16 @@ namespace Jogo.UI
                 num.SetText("{0}", numeroBarra);
             }
 
-            Image icone = Imagem("Icone", fundo.transform, Meio, new Vector2(0f, 5f),
-                Vector2.one * 46f, null, TemaUI.TextoEscuro);
+            float tamanhoIcone = Mathf.Clamp(Mathf.Min(tamanho.x, tamanho.y) * 0.58f, 44f, 56f);
+            Image icone = Imagem("Icone", fundo.transform, Meio, new Vector2(0f, 4f),
+                Vector2.one * tamanhoIcone, null, TemaUI.TextoEscuro);
             icone.preserveAspect = true;
             icone.gameObject.SetActive(false);
 
+            // Quantidade embaixo à direita com contorno #24160C (preset TemaUI.contornoBold).
             TextMeshProUGUI quantidade = Texto("Quantidade", fundo.transform, BaixoDireita,
-                new Vector2(-8f, 16f), new Vector2(66f, 22f), "", 19f, TemaUI.TextoEscuro,
-                true, TextAlignmentOptions.MidlineRight, false);
+                new Vector2(-8f, 17f), new Vector2(68f, 24f), "", 20f, TemaUI.TextoClaro,
+                true, TextAlignmentOptions.MidlineRight, true);
             quantidade.gameObject.SetActive(false);
 
             float larguraDur = tamanho.x - 24f;
@@ -346,18 +554,18 @@ namespace Jogo.UI
 
         private CartaoChaveUI CriarCartaoChave(int indice)
         {
-            int col = indice % ColunasMochila;
-            int lin = indice / ColunasMochila;
-            Vector2 pos = new Vector2(MargemEsquerdaGrade + LarguraSlotGrade * 0.5f + col * PassoXGrade,
-                -60f - lin * 50f);
-            Image fundo = Placa("Chave " + indice, blocoItensChave, CimaEsquerda, pos,
-                new Vector2(LarguraSlotGrade, 44f), Superficie.Cartao);
-            Image icone = Imagem("Icone", fundo.transform, new Vector2(0f, 0.5f),
-                new Vector2(20f, 0f), Vector2.one * 26f, null, TemaUI.TextoEscuro);
+            Vector2 pos = new Vector2(8f + LarguraCartaoChave * 0.5f + indice * PassoXCartaoChave, -AlturaViewportChaves * 0.5f);
+            Image fundo = Placa("Chave " + indice, conteudoItensChave, CimaEsquerda, pos,
+                new Vector2(LarguraCartaoChave, AlturaCartaoChave), Superficie.Cartao);
+            Image icone = Imagem("Icone", fundo.transform, Meio, new Vector2(0f, 18f),
+                Vector2.one * 48f, null, TemaUI.TextoEscuro);
             icone.preserveAspect = true;
-            TextMeshProUGUI nome = Texto("Nome", fundo.transform, new Vector2(0f, 0.5f),
-                new Vector2(76f, 0f), new Vector2(80f, 34f), "", 14f, TemaUI.TextoEscuro, true,
-                TextAlignmentOptions.MidlineLeft, false);
+            TextMeshProUGUI nome = Texto("Nome", fundo.transform, Meio, new Vector2(0f, -34f),
+                new Vector2(LarguraCartaoChave - 12f, 38f), "", 14f, TemaUI.TextoEscuro, true,
+                TextAlignmentOptions.Center, false);
+            nome.enableAutoSizing = true;
+            nome.fontSizeMin = 11f;
+            nome.fontSizeMax = 14f;
             nome.overflowMode = TextOverflowModes.Ellipsis;
             fundo.gameObject.SetActive(false);
 
@@ -372,9 +580,24 @@ namespace Jogo.UI
             return cartao;
         }
 
+        private string DescricaoItem(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return string.Empty;
+            if (versaoDescricoes != Textos.Versao)
+            {
+                cacheDescricoes.Clear();
+                versaoDescricoes = Textos.Versao;
+            }
+            if (cacheDescricoes.TryGetValue(id, out string pronta)) return pronta;
+            string texto = Textos.Tentar("descricao." + id, out string achada) ? achada : string.Empty;
+            cacheDescricoes[id] = texto;
+            return texto;
+        }
+
         private void AoMudarInventario()
         {
             // Fabricar tira vários ingredientes de uma vez: junta tudo numa atualização só no Update.
+            // Não marca precisaReordenarFabricar para a lista de receitas não pular debaixo do dedo.
             mochilaSuja = true;
             construcaoSuja = true;
         }
@@ -383,7 +606,7 @@ namespace Jogo.UI
         {
             if (indice >= 0 && indice < Inventario.EspacosBarra)
                 AtualizarSlotBarra(indice);
-            if (MochilaAberta)
+            if (MochilaAberta && abaMochilaAtual == AbaPainelMochila.Mochila)
             {
                 AtualizarEspacoMochila(indice);
                 if (indice == espacoSelecionadoMochila)
@@ -400,12 +623,15 @@ namespace Jogo.UI
             AtualizarTodosSlotsBarra();
             espacosMochilaSujos = true;
             mochilaSuja = true;
+            precisaReordenarFabricar = true;
             construcaoSuja = true;
             if (BauAberto) ReatrelarMochilaNoBau();
         }
 
         private void LimparSelecaoMochila()
         {
+            // Ao fechar ou antes de reabrir o painel, a aba Fabricar reordena na próxima abertura.
+            precisaReordenarFabricar = true;
             if (espacoSelecionadoMochila < 0) return;
             int anterior = espacoSelecionadoMochila;
             espacoSelecionadoMochila = -1;
@@ -416,8 +642,20 @@ namespace Jogo.UI
         private void AtualizarMochila()
         {
             mochilaSuja = false;
+            AplicarAbaPainelMochila();
+
+            if (abaMochilaAtual == AbaPainelMochila.Fabricar)
+            {
+                AtualizarFabricar();
+                return;
+            }
+
             Partida partida = Partida.Instancia;
-            if (partida == null) return;
+            if (partida == null)
+            {
+                AtualizarBarraAcoesMochila();
+                return;
+            }
             Inventario inventario = partida.Inventario;
             RecipienteItens espacos = inventario.Espacos;
 
@@ -434,38 +672,20 @@ namespace Jogo.UI
                         slotsMochila[i].objeto.SetActive(ativo);
                     if (ativo) AtualizarEspacoMochila(i);
                 }
+
+                int espacosAposBarra = Mathf.Max(0, capacidade - Inventario.EspacosBarra);
+                int linhasMochila = (espacosAposBarra + ColunasMochila - 1) / ColunasMochila;
+                float alturaConteudo = linhasMochila > 0
+                    ? MargemTopoSlotMochila * 2f + linhasMochila * AlturaSlotMochila + (linhasMochila - 1) * (PassoYMochila - AlturaSlotMochila)
+                    : AlturaViewportMochila;
+                gradeItens.sizeDelta = new Vector2(LarguraViewportMochila, Mathf.Max(AlturaViewportMochila, alturaConteudo));
             }
 
-            AtualizarItensChaveMochila(inventario.BolsaChave, capacidade, mudouCapacidade);
+            AtualizarItensChaveMochila(inventario.BolsaChave);
             AtualizarSobrasMochila(inventario.Sobras);
             AtualizarBarraAcoesMochila();
-
-            // Receitas: criadas uma vez; depois só ingredientes, seleção e botão mudam.
-            if (linhasReceita.Count == 0)
-            {
-                int indice = 0;
-                IReadOnlyList<ReceitaDefinicao> todasReceitas = BancoItens.Receitas;
-                for (int i = 0; i < todasReceitas.Count; i++)
-                {
-                    linhasReceita.Add(CriarLinhaReceita(todasReceitas[i], new Vector2(346f, -70f - indice * 136f)));
-                    indice++;
-                }
-                listaReceitas.sizeDelta = new Vector2(692f, Mathf.Max(622f, indice * 136f + 16f));
-            }
-            // E5: receitas de blueprint só aparecem depois de aprendidas; as visíveis se reorganizam.
-            int visiveis = 0;
-            for (int i = 0; i < linhasReceita.Count; i++)
-            {
-                LinhaMochila linha = linhasReceita[i];
-                bool visivel = !linha.receita.precisaBlueprint || partida.ConheceReceita(linha.receita.resultado);
-                if (linha.fundo.gameObject.activeSelf != visivel) linha.fundo.gameObject.SetActive(visivel);
-                if (!visivel) continue;
-                linha.fundo.rectTransform.anchoredPosition = new Vector2(346f, -70f - visiveis * 136f);
-                visiveis++;
-                AtualizarLinhaReceita(linha, inventario);
-            }
-            listaReceitas.sizeDelta = new Vector2(692f, Mathf.Max(622f, visiveis * 136f + 16f));
-            receitasConhecidasMostradas = partida.Estado.receitasConhecidas.Count;
+            if (partida.Estado != null)
+                receitasConhecidasMostradas = partida.Estado.receitasConhecidas.Count;
         }
 
         private void AtualizarEspacoMochila(int indice)
@@ -482,22 +702,17 @@ namespace Jogo.UI
             AplicarVisualSlotGrade(slotsMochila[indice], espaco, temDurabilidade, selecionado);
         }
 
-        private void AtualizarItensChaveMochila(IReadOnlyList<PilhaItem> bolsaChave, int capacidade, bool mudouCapacidade)
+        private void AtualizarItensChaveMochila(IReadOnlyList<PilhaItem> bolsaChave)
         {
             int qtd = bolsaChave != null ? bolsaChave.Count : 0;
-            int espacosAposBarra = Mathf.Max(0, capacidade - Inventario.EspacosBarra);
-            int linhasMochila = (espacosAposBarra + ColunasMochila - 1) / ColunasMochila;
-            float yBloco = InicioYMochila - linhasMochila * PassoYGrade - 10f;
-
-            if (mudouCapacidade || qtd != chavesMostradas)
+            if (qtd != chavesMostradas)
             {
-                blocoItensChave.anchoredPosition = new Vector2(0f, yBloco);
-                textoSemItensChave.SetActive(qtd == 0);
                 chavesMostradas = qtd;
-                int linhasChave = qtd > 0 ? (qtd + ColunasMochila - 1) / ColunasMochila : 0;
-                float alturaBloco = 38f + linhasChave * 50f;
-                blocoItensChave.sizeDelta = new Vector2(692f, alturaBloco);
-                gradeItens.sizeDelta = new Vector2(692f, Mathf.Max(AlturaRolagemMochila, -yBloco + alturaBloco + 16f));
+                textoSemItensChave.SetActive(qtd == 0);
+                float larguraConteudo = qtd > 0
+                    ? 16f + qtd * LarguraCartaoChave + (qtd - 1) * (PassoXCartaoChave - LarguraCartaoChave)
+                    : LarguraViewportChaves;
+                conteudoItensChave.sizeDelta = new Vector2(Mathf.Max(LarguraViewportChaves, larguraConteudo), AlturaViewportChaves);
             }
 
             while (cartoesChave.Count < qtd) CriarCartaoChave(cartoesChave.Count);
@@ -573,26 +788,51 @@ namespace Jogo.UI
             if (espaco.Vazio)
             {
                 espacoSelecionadoMochila = -1;
-                nomeSelecionadoMochila.text = "";
+                if (!rodapeMochilaInicializado || ultimoIdRodapeMochila != null)
+                {
+                    rodapeMochilaInicializado = true;
+                    ultimoIdRodapeMochila = null;
+                    iconeSelecionadoMochila.gameObject.SetActive(false);
+                    nomeSelecionadoMochila.text = string.Empty;
+                    descricaoSelecionadoMochila.text = string.Empty;
+                }
                 if (botaoComerBeberMochila.gameObject.activeSelf) botaoComerBeberMochila.gameObject.SetActive(false);
                 if (botaoEquiparMochila.gameObject.activeSelf) botaoEquiparMochila.gameObject.SetActive(false);
                 if (botaoConstruirMochila.gameObject.activeSelf) botaoConstruirMochila.gameObject.SetActive(false);
+                if (botaoSoltarMochila.gameObject.activeSelf) botaoSoltarMochila.gameObject.SetActive(false);
                 return;
             }
 
             ItemDefinicao item = BancoItens.Item(espaco.id);
-            nomeSelecionadoMochila.text = BancoItens.Nome(espaco.id);
+            if (!rodapeMochilaInicializado || ultimoIdRodapeMochila != espaco.id)
+            {
+                rodapeMochilaInicializado = true;
+                ultimoIdRodapeMochila = espaco.id;
+                iconeSelecionadoMochila.sprite = EstiloUI.Icone(espaco.id);
+                if (!iconeSelecionadoMochila.gameObject.activeSelf) iconeSelecionadoMochila.gameObject.SetActive(true);
+                nomeSelecionadoMochila.text = BancoItens.Nome(espaco.id);
+                descricaoSelecionadoMochila.text = DescricaoItem(espaco.id);
+            }
 
             bool consumivel = item != null && item.Consumivel;
             bool equipavel = item != null && (item.equipavel || item.categoria == CategoriaItem.Ferramenta);
             bool estacao = item != null && item.categoria == CategoriaItem.Estacao;
+            bool podeSoltar = partida != null && partida.PodeSoltar(espacoSelecionadoMochila);
 
-            float x = 244f;
+            float x = InicioXBotaoRodapeMochila;
+            PosicionarAcaoMochila(botaoSoltarMochila, podeSoltar, ref x);
             PosicionarAcaoMochila(botaoConstruirMochila, estacao, ref x);
             PosicionarAcaoMochila(botaoEquiparMochila, equipavel, ref x);
             PosicionarAcaoMochila(botaoComerBeberMochila, consumivel, ref x);
+
             if (consumivel)
-                textoComerBeberMochila.text = item.sede > item.fome ? Textos.T("hud.beber") : Textos.T("hud.comer");
+            {
+                string rotulo = item.sede > item.fome ? Textos.T("hud.beber")
+                    : item.fome > 0f ? Textos.T("hud.comer")
+                    : Textos.T("hud.usar");
+                if (!ReferenceEquals(textoComerBeberMochila.text, rotulo))
+                    textoComerBeberMochila.text = rotulo;
+            }
         }
 
         private static void PosicionarAcaoMochila(Button botao, bool visivel, ref float x)
@@ -600,7 +840,7 @@ namespace Jogo.UI
             if (botao.gameObject.activeSelf != visivel) botao.gameObject.SetActive(visivel);
             if (!visivel) return;
             ((RectTransform)botao.transform).anchoredPosition = new Vector2(x, 0f);
-            x -= 160f;
+            x -= PassoXBotaoRodapeMochila;
         }
 
         private void AoClicarConsumirMochila()
@@ -638,6 +878,17 @@ namespace Jogo.UI
             AbrirConstrucaoComItem(espaco.id);
         }
 
+        private void AoClicarSoltarMochila()
+        {
+            Partida partida = Partida.Instancia;
+            if (partida == null || espacoSelecionadoMochila < 0) return;
+            int indice = espacoSelecionadoMochila;
+            if (!partida.PodeSoltar(indice)) return;
+            partida.SoltarItem(indice);
+            AtualizarEspacoMochila(indice);
+            AtualizarBarraAcoesMochila();
+        }
+
         private void AoClicarOrdenarMochila()
         {
             Partida partida = Partida.Instancia;
@@ -645,92 +896,6 @@ namespace Jogo.UI
             LimparSelecaoMochila();
             partida.Inventario.Espacos.Ordenar(CompararEspacos, Inventario.EspacosBarra);
             partida.Inventario.GuardarSobras();
-        }
-
-        private LinhaMochila CriarLinhaReceita(ReceitaDefinicao receita, Vector2 posicao)
-        {
-            Image linha = Placa("Receita " + receita.resultado, listaReceitas, CimaEsquerda, posicao, new Vector2(672f, 126f),
-                Superficie.Cartao, true);
-            Transform t = linha.transform;
-
-            var botaoCartao = linha.gameObject.AddComponent<Button>();
-            botaoCartao.targetGraphic = linha;
-            botaoCartao.colors = EstiloUI.CoresBotao();
-            ReceitaDefinicao receitaLocal = receita;
-            botaoCartao.onClick.AddListener(() => SelecionarReceitaMochila(receitaLocal));
-            linha.gameObject.AddComponent<RespostaBotaoUI>();
-
-            Icone("Icone", t, new Vector2(0f, 0.5f), new Vector2(54f, 0f), 62f, receita.resultado, TemaUI.TextoEscuro);
-            Texto("Nome", t, new Vector2(0f, 0.5f), new Vector2(284f, 24f), new Vector2(368f, 40f),
-                BancoItens.Nome(receita.resultado), 27f, TemaUI.TextoEscuro, true, TextAlignmentOptions.MidlineLeft, false);
-
-            Ingrediente[] ingredientes = receita.ingredientes;
-            var custos = new CustoIngredienteUI[ingredientes.Length];
-            for (int i = 0; i < ingredientes.Length; i++)
-            {
-                Ingrediente ing = ingredientes[i];
-                float baseX = 114f + i * 124f;
-                Image icone = Icone("Mat " + ing.id, t, new Vector2(0f, 0.5f), new Vector2(baseX, -22f), 36f, ing.id, TemaUI.TextoEscuro);
-                TextMeshProUGUI texto = Texto("Qtd " + ing.id, t, new Vector2(0f, 0.5f), new Vector2(baseX + 60f, -22f),
-                    new Vector2(84f, 34f), "", 25f, TemaUI.TextoEscuro, true, TextAlignmentOptions.MidlineLeft, false);
-                custos[i] = new CustoIngredienteUI { id = ing.id, precisa = ing.quantidade, icone = icone, texto = texto };
-            }
-
-            Button botao = BotaoTexto("Fazer", t, new Vector2(1f, 0.5f), new Vector2(-88f, 0f), new Vector2(144f, 74f),
-                Textos.T("hud.fazer"), () =>
-                {
-                    SelecionarReceitaMochila(receitaLocal);
-                    if (Partida.Instancia != null) Partida.Instancia.Fabricar(receitaLocal);
-                }, Superficie.Madeira, 25f);
-
-            return new LinhaMochila
-            {
-                receita = receita,
-                fundo = linha,
-                custos = custos,
-                botao = botao,
-                fundoBotao = (Image)botao.targetGraphic,
-            };
-        }
-
-        private void SelecionarReceitaMochila(ReceitaDefinicao receita)
-        {
-            if (receitaSelecionadaMochila == receita) return;
-            receitaSelecionadaMochila = receita;
-            for (int i = 0; i < linhasReceita.Count; i++)
-            {
-                LinhaMochila linha = linhasReceita[i];
-                bool selecionada = linha.receita == receita;
-                if (linha.selecionada == selecionada) continue;
-                linha.selecionada = selecionada;
-                EstiloUI.Aplicar(linha.fundo, selecionada ? Superficie.CartaoSelecionado : Superficie.Cartao);
-            }
-        }
-
-        private static void AtualizarLinhaReceita(LinhaMochila linha, Inventario inventario)
-        {
-            CustoIngredienteUI[] custos = linha.custos;
-            for (int i = 0; i < custos.Length; i++)
-            {
-                CustoIngredienteUI custo = custos[i];
-                int tem = inventario.QuantidadeComBaus(custo.id);
-                if (tem == custo.ultimoTem) continue;
-                custo.ultimoTem = tem;
-                // M3-05: "precisa (tem)": o que precisa em destaque, o que tem pequeno; verde dá, vermelho falta.
-                custo.texto.SetText("<b>{0}</b> <size=72%>({1})</size>", custo.precisa, tem);
-                bool da = tem >= custo.precisa;
-                custo.texto.color = da ? TemaUI.Disponivel : TemaUI.Perigo;
-                custo.icone.color = da ? TemaUI.TextoEscuro : TemaUI.Perigo;
-            }
-
-            bool pode = inventario.TemIngredientes(linha.receita);
-            if (!linha.pintado || pode != linha.podeMostrado)
-            {
-                linha.pintado = true;
-                linha.podeMostrado = pode;
-                linha.botao.interactable = pode;
-                PintarBotaoTexto(linha.fundoBotao, pode ? Superficie.Latao : Superficie.Madeira);
-            }
         }
     }
 }

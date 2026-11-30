@@ -74,9 +74,14 @@ namespace Jogo.Itens
         /// <summary>Espaços comprados com expansões (0 a 8). Nunca diminui.</summary>
         public void Ampliar(int extras)
         {
-            Espacos.Ampliar(EspacosBarra + EspacosMochila + Math.Max(0, Math.Min(extras, MaximoExtras)));
-            GuardarSobras();
-            Mudou?.Invoke();
+            emOperacao++;
+            try
+            {
+                Espacos.Ampliar(EspacosBarra + EspacosMochila + Math.Max(0, Math.Min(extras, MaximoExtras)));
+                GuardarSobras();
+                Mudou?.Invoke();
+            }
+            finally { emOperacao--; }
         }
 
         /// <summary>Total que o jogador tem: espaços, bolsa-chave e sobras.</summary>
@@ -110,33 +115,43 @@ namespace Jogo.Itens
         /// </summary>
         public int TentarAdicionar(string id, int quantidade = 1, float durabilidade = 1f)
         {
-            if (string.IsNullOrEmpty(id) || quantidade <= 0) return 0;
-            if (regras(id).chave)
+            emOperacao++;
+            try
             {
-                Somar(bolsaChave, id, quantidade);
-                Mudou?.Invoke();
-                return 0;
+                if (string.IsNullOrEmpty(id) || quantidade <= 0) return 0;
+                if (regras(id).chave)
+                {
+                    Somar(bolsaChave, id, quantidade);
+                    Mudou?.Invoke();
+                    return 0;
+                }
+                int resto = Espacos.Adicionar(id, quantidade, durabilidade, PrimeiroEspaco(id));
+                if (resto < quantidade) Mudou?.Invoke();
+                return resto;
             }
-            int resto = Espacos.Adicionar(id, quantidade, durabilidade, PrimeiroEspaco(id));
-            if (resto < quantidade) Mudou?.Invoke();
-            return resto;
+            finally { emOperacao--; }
         }
 
         /// <summary>Tira a quantidade pedida: primeiro das sobras, depois dos espaços e da bolsa-chave. Tudo ou nada.</summary>
         public bool Remover(string id, int quantidade = 1)
         {
-            if (quantidade <= 0 || !Tem(id, quantidade)) return false;
-            quantidade -= Tirar(sobras, id, quantidade);
-            int dosEspacos = Math.Min(quantidade, Espacos.Quantidade(id));
-            if (dosEspacos > 0)
+            emOperacao++;
+            try
             {
-                Espacos.Remover(id, dosEspacos);
-                quantidade -= dosEspacos;
+                if (quantidade <= 0 || !Tem(id, quantidade)) return false;
+                quantidade -= Tirar(sobras, id, quantidade);
+                int dosEspacos = Math.Min(quantidade, Espacos.Quantidade(id));
+                if (dosEspacos > 0)
+                {
+                    Espacos.Remover(id, dosEspacos);
+                    quantidade -= dosEspacos;
+                }
+                if (quantidade > 0) Tirar(bolsaChave, id, quantidade);
+                GuardarSobras();
+                Mudou?.Invoke();
+                return true;
             }
-            if (quantidade > 0) Tirar(bolsaChave, id, quantidade);
-            GuardarSobras();
-            Mudou?.Invoke();
-            return true;
+            finally { emOperacao--; }
         }
 
         /// <summary>
@@ -145,33 +160,43 @@ namespace Jogo.Itens
         /// </summary>
         public bool GastarUso(string id, out float restante)
         {
-            restante = 1f;
-            int indice = Espacos.IndiceDe(id);
-            if (indice < 0) return false;
-            bool quebrou = Espacos.GastarUso(indice, out restante);
-            if (!quebrou) return false;
-            GuardarSobras();
-            Mudou?.Invoke();
-            return true;
+            emOperacao++;
+            try
+            {
+                restante = 1f;
+                int indice = Espacos.IndiceDe(id);
+                if (indice < 0) return false;
+                bool quebrou = Espacos.GastarUso(indice, out restante);
+                if (!quebrou) return false;
+                GuardarSobras();
+                Mudou?.Invoke();
+                return true;
+            }
+            finally { emOperacao--; }
         }
 
         /// <summary>Tenta pôr as sobras na mochila (a tela chama depois de mexer nos espaços ou num baú).</summary>
         public void GuardarSobras()
         {
-            if (guardandoSobras || sobras.Count == 0) return;
-            guardandoSobras = true;
-            bool mudou = false;
-            for (int i = sobras.Count - 1; i >= 0; i--)
+            emOperacao++;
+            try
             {
-                PilhaItem pilha = sobras[i];
-                int resto = Espacos.Adicionar(pilha.id, pilha.quantidade, 1f, PrimeiroEspaco(pilha.id));
-                if (resto == pilha.quantidade) continue;
-                mudou = true;
-                if (resto > 0) sobras[i] = new PilhaItem(pilha.id, resto);
-                else sobras.RemoveAt(i);
+                if (guardandoSobras || sobras.Count == 0) return;
+                guardandoSobras = true;
+                bool mudou = false;
+                for (int i = sobras.Count - 1; i >= 0; i--)
+                {
+                    PilhaItem pilha = sobras[i];
+                    int resto = Espacos.Adicionar(pilha.id, pilha.quantidade, 1f, PrimeiroEspaco(pilha.id));
+                    if (resto == pilha.quantidade) continue;
+                    mudou = true;
+                    if (resto > 0) sobras[i] = new PilhaItem(pilha.id, resto);
+                    else sobras.RemoveAt(i);
+                }
+                guardandoSobras = false;
+                if (mudou) Mudou?.Invoke();
             }
-            guardandoSobras = false;
-            if (mudou) Mudou?.Invoke();
+            finally { emOperacao--; }
         }
 
         /// <summary>Dá para fabricar com a mochila e os baús próximos?</summary>
@@ -260,20 +285,32 @@ namespace Jogo.Itens
             Espacos.EspacoMudou += AvisarEspaco;
         }
 
-        private void AvisarEspaco(int indice) => EspacoMudou?.Invoke(indice);
+        // Dentro de uma operação da própria mochila, o aviso geral sai uma vez só, no fim dela.
+        private int emOperacao;
+
+        private void AvisarEspaco(int indice)
+        {
+            EspacoMudou?.Invoke(indice);
+            if (emOperacao == 0) Mudou?.Invoke(); // moveu direto entre espaços ou para um baú
+        }
 
         /// <summary>Guarda e devolve quanto foi para as sobras.</summary>
         private int AdicionarSemAvisar(string id, int quantidade)
         {
-            if (string.IsNullOrEmpty(id) || quantidade <= 0) return 0;
-            if (regras(id).chave)
+            emOperacao++;
+            try
             {
-                Somar(bolsaChave, id, quantidade);
-                return 0;
+                if (string.IsNullOrEmpty(id) || quantidade <= 0) return 0;
+                if (regras(id).chave)
+                {
+                    Somar(bolsaChave, id, quantidade);
+                    return 0;
+                }
+                int resto = Espacos.Adicionar(id, quantidade, 1f, PrimeiroEspaco(id));
+                if (resto > 0) Somar(sobras, id, resto);
+                return resto;
             }
-            int resto = Espacos.Adicionar(id, quantidade, 1f, PrimeiroEspaco(id));
-            if (resto > 0) Somar(sobras, id, resto);
-            return resto;
+            finally { emOperacao--; }
         }
 
         /// <summary>Ferramentas e armas procuram lugar primeiro na barra; o resto, na mochila.</summary>
