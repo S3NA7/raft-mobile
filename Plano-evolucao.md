@@ -1,10 +1,10 @@
 # Plano de evolução — Bloco B
 
-**29/11/2026 · rascunho do Claude Code para o Arthur aprovar**
+**29/11/2026 · aprovado pelo Arthur com os ajustes P1 a P5 (`Pedido-ajustes-bloco-A.md`)**
 
 - **Origem:** o Bloco B do `Pedido-pos-portao-1.md` (B1 a B12), as respostas do Gemini e as decisões que estão no fim daquele pedido.
 - **Este documento não tem código.** Os nomes de classes e arquivos dizem *onde* cada coisa entra, para ninguém criar um sistema paralelo.
-- **Começa depois do Bloco A e do Portão 6 da rodada de melhorias**, salvo ordem do Arthur.
+- **A fase 1 começa quando o Arthur liberar o portão dos ajustes A8** (decisão de 29/11/2026).
 - **Marcação:** cada tarefa ganha `[x]` quando o critério de pronto for provado com a ferramenta indicada, com o número medido no NOTAS.md (mesma regra do Plano-melhorias.md).
 
 ---
@@ -13,6 +13,8 @@
 
 - **Desempenho:** 60 fps e GPU ≤ 11,5 ms no S24 FE, 0 travadas acima de 100 ms e sem aquecer em 20 min. As chamadas de desenho são **alerta, não limite** (decisão do Arthur, 29/11/2026).
 - **Tamanho do jogo:** pode chegar a GBs, porque só o que está na tela pesa no desempenho. Acima de ~200 MB na Google Play entra o Play Asset Delivery (fase 6; conferir os limites na época).
+- **Portão de desempenho no fim de cada fase (P1):** pior caso ≤ **11,0 ms** de GPU no S24 FE. Se passar, a fase só fecha depois de recuperar a folga (alavancas em ordem na seção 6).
+- **Prints na prova (P4):** toda fase com arte nova termina com prints antes e depois em `Capturas/para-analise`, para a revisão visual: V1-02, V2-02, V2-04, V3-03, V3-05 e fase 4.
 - **`Ondas.AlturaEm` e `OndasComum.hlsl` intocáveis.** Tudo que boia usa a fórmula, ninguém a altera.
 - **0 alocação no `Update`** (`medir-lixo.ps1`: 0 B/quadro no código do jogo).
 - **`OrigemFlutuante`:** tudo que guarda posição do mundo se ajusta no `Recentrou`.
@@ -43,7 +45,7 @@
 | **Áudio** | `SistemaAudio` (8 canais, prioridade, mudo), 31 eventos, 264 KB | Música |
 | **Configurações** | Sensibilidade fixa no `EntradaJogador` (campo do Inspector); mudo; qualidade automática (`GerenciadorQualidade`) + menu de depuração | Tela de configurações, dificuldade |
 | **Textos** | `Textos.T` + `Resources/Textos/pt-BR.json` | Inglês e espanhol |
-| **Desempenho (S24 FE, 29/11)** | 60 fps; GPU 8,6–10,7 ms; 134–196 chamadas de média; memória ≤ 96 MB; 20 min sem aquecer | Folga de ~1 ms de GPU no pior caso (Estresse 10,7 ms) |
+| **Desempenho (S24 FE, depois do Bloco A, 29/11)** | 60 fps em todas as cenas; GPU 8,6 a **10,3 ms** (Navio T2); memória ≤ **101 MB**; 133 a 274 chamadas de média, com **pico de 470 no Navio T2**; aquecimento 0 em 2 min por cena. Os 20 min sem aquecer foram medidos antes do Bloco A (M5-03) | Folga de **1,2 ms** até o teto de 11,5 ms e de **0,7 ms** até o portão de 11,0 ms |
 
 **Conclusão:** quase tudo do Bloco B **cresce de um arquivo que já existe**. Os únicos sistemas realmente novos são o registro de jogadores, a grade 3D de construção, o baú, os esqueletos, a música e a vida marinha.
 
@@ -99,14 +101,14 @@ Ordem do Gemini, aceita pelo Claude do PC:
 
 | # | Fase | O que entra | Por quê nesta ordem |
 |---|---|---|---|
-| **1** | **Base estrutural** | B1 (co-op ready) + B5 (construção 3D) + B6 (mochila e baús) + save v4 | Mexem no save e na jangada. Feito depois, tudo o que vier antes seria refeito |
+| **1** | **Base estrutural** | B1 (co-op ready) + B5 (construção 3D) + B6 (mochila e baús) + save v4 + **configurações (V1-05)** | Mexem no save e na jangada. Feito depois, tudo o que vier antes seria refeito |
 | **2** | **Espinha dorsal das 12–18 h** | B2 (5 atos) + B7 (navegação) + B3 (tubarões) + B4 (esqueletos e chefe) | É o que dá direção e ritmo; depende da mochila (portões por item) e da jangada 3D (esqueletos sobem escada) |
-| **3** | **Imersão e acessibilidade** | B10 (música) → B8 (história) → B9 (mar vivo) → B11 (dificuldade e configurações) | Enche as 12–18 h de sentido e deixa o jogo confortável no celular |
+| **3** | **Imersão e acessibilidade** | B10 (música) → B8 (história) → B9 (mar vivo) → B11 (dificuldade) → **água e nado, parte 2 (V3-05)** | Enche as 12–18 h de sentido e deixa o jogo confortável no celular |
 | **4** | **Acabamento comercial** | B12 parte 1: nome, tela inicial com a jangada ao vivo, inglês e espanhol, telemetria por ato, relatório de crashes, teste em celular intermediário | Só faz sentido com o jogo inteiro de pé |
 | **5** | **Cooperativo com rede** | NGO + Transport + Relay/Lobby, por cima de um singleplayer estável | A fase 1 já deixou tudo pronto; a rede é a última peça |
 | **6** | **Publicação** | B12 parte 2: Google Play | — |
 
-> **Sugestão do Claude:** a parte "configurações" da B11 (sensibilidade, inverter Y, desligar balanço da câmera, tamanho dos botões) é pequena e pesa na nota da loja. Dá para adiantá-la para o fim da fase 1, se o Arthur quiser. A dificuldade continua na fase 3.
+> **Decidido pelo Arthur (P5):** as configurações da B11 vêm para o fim da fase 1 (V1-05). Dificuldade e controle Bluetooth continuam na fase 3 (V3-04).
 
 ---
 
@@ -159,7 +161,8 @@ Ordem do Gemini, aceita pelo Claude do PC:
 - **Pronto quando:** uma casa de 3 andares numa jangada 12×12 roda a 60 fps no S24 FE.
 - **Prova:**
   - `Construcao3DTestes`: encaixes, suporte, cascata, devolução de 100%;
-  - `provar-construcao.ps1` (novo): monta por script a casa de 3 andares 12×12 no Play, mede chamadas e triângulos e fotografa;
+  - `provar-construcao.ps1` (novo): monta por script a casa de 3 andares 12×12 no Play e mede chamadas e triângulos;
+  - **prints antes e depois** da casa (de fora, de dentro, escada, telhado e fantasma de construção);
   - `medir-lixo` construindo: 0 B/quadro;
   - S24 FE com `gerar-apk -EstresseCasa` (novo).
 - **Impacto estimado:**
@@ -206,6 +209,26 @@ Ordem do Gemini, aceita pelo Claude do PC:
 - **Prova:** saves v3 reais guardados em `Jogo.Testes` (início, meio e fim de campanha) abrem iguais.
 - **Quem faz:** Claude Code (dono do `EstadoJogo`).
 
+#### V1-05 — Configurações (parte da B11, adiantada por decisão do Arthur) · M
+- **Entra:**
+  - sensibilidade separada para olhar e para mirar;
+  - inverter Y e campo de visão (65–85°);
+  - **desligar o balanço e a tremida da câmera** (contra enjoo);
+  - tamanho e opacidade dos botões, e modo canhoto;
+  - volumes Geral e Efeitos (o de Música aparece junto com a V3-01).
+- **Arquivos:**
+  - estende `EntradaJogador` (a sensibilidade vira configuração), `SensacaoCamera` (usa o `MultiplicadorBalanco` que já existe), `ControlesToque` e `HUD.Faixas` (tamanho, opacidade e canhoto), a conta de enquadramento da mão feita no A8-02 (campo de visão e canhoto) e `SistemaAudio`;
+  - novo `Core/Configuracoes/Configuracoes.cs`. As configurações são do aparelho, não do save.
+- **Pronto quando:** cada opção muda o jogo na hora, fica salva ao fechar e reabrir, e nenhuma combinação extrema põe o item na mão ou a HUD embaixo dos botões.
+- **Prova:**
+  - `ConfiguracoesTestes` (padrões, limites, salvar e carregar);
+  - `HudLayoutTestes` estendido: canhoto, botões no tamanho máximo, campo de visão de 65° e de 85°, 3 proporções de tela, 0 sobreposição com o item na mão;
+  - `fotografar` com as configurações extremas.
+- **Impacto:** nenhum.
+- **Quem faz:**
+  - Claude Code: lógica, HUD e testes;
+  - Antigravity: tela de configurações no estilo da P6.
+
 ### FASE 2 — Espinha dorsal das 12–18 h
 
 #### V2-01 — Campanha em 5 atos (B2) · M
@@ -216,9 +239,10 @@ Ordem do Gemini, aceita pelo Claude do PC:
 | 1 | Jangada | 1,5–2 h | — |
 | 2 | Savana | 2,5–3,5 h | nível 3 + **vela e bússola** |
 | 3 | Caverna + navio T1 | 3–4 h | nível 8 + **tocha** |
-| 4 | Pirata + navio T2 com chefe | 3–4,5 h | nível 13 + **oxigênio e nadadeiras** |
+| 4 | Pirata + navio T3 (esqueletos) com chefe | 3–4,5 h | nível 13 + **oxigênio e nadadeiras** |
 | 5 | Vulcão + resgate | 2–4 h | nível 18 + **roupa térmica e 3 águas** |
 
+- **Navio T3 no ato 4 (P3):** o GDD libera o tier 3 no nível 16, e o ato 4 vai do nível 13 ao 18. O marco garantido do chefe fica depois do nível 16; até lá aparecem os navios T2.
 - **Portão duplo por ilha:** nível mínimo + upgrades ou itens-chave (os pré-requisitos do GDD §5 viram regra).
 - **Uma mudança real de jogabilidade a cada 30–45 min:** ferramenta nova, automação do trabalho anterior (rede no lugar da coleta à mão, motor no lugar do vento) ou um perigo novo. A tabela de "o que muda quando" fica no próprio `CronogramaCampanha` e o simulador confere.
 - **Ilhotas e recifes recorrentes** entre as 4 ilhas grandes (paradas curtas; ver V3-03).
@@ -255,7 +279,7 @@ Ordem do Gemini, aceita pelo Claude do PC:
 - **Prova:**
   - `NavegacaoTestes` (rumo, marchas, combustível);
   - `provar-navegacao.ps1` (novo, Play): pilota até a ilha e confere a chegada e o recentro;
-  - prints de pilotagem.
+  - **prints antes e depois** da pilotagem (leme, motor, marchas e bússola).
 - **Impacto:** nenhum na GPU; motor = 1 som em loop.
 - **Quem faz:**
   - Claude Code: Core e integração;
@@ -316,6 +340,7 @@ Ordem do Gemini, aceita pelo Claude do PC:
   - `CaminhoPlataformaTestes` (caminho com peça bloqueando, 0 alocação);
   - `provar-esqueletos.ps1` (novo, Play): as 4 fases, chefe derrotado pelo bot, pool limpo no fim;
   - `medir-lixo -Combate`;
+  - **prints antes e depois** da invasão e do chefe (chegada, prancha, luta no convés, barra de chefe, saque);
   - S24 FE com `gerar-apk -EstresseNavio 3`.
 - **Impacto estimado (o maior risco do plano):**
   - ~30 mil triângulos animados (5 × ~5–6 mil);
@@ -378,33 +403,59 @@ Ordem do Gemini, aceita pelo Claude do PC:
 - **Desempenho:** peixes e aves numa malha instanciada com movimento no shader. Nada de Animator por bicho.
 - **Arquivos:** estende `DiretorEncontros`, `GeradorEntulho` (marés de destroços), `Tempestade`/`CicloDia` (neblina); novos `Mundo/MarVivo/DiretorMarVivo.cs` (fala pelo `DiretorEncontros`), `VidaMarinhaInstanciada.cs`, shader de cardume.
 - **Pronto quando:** em 30 min de mar aberto acontecem 5–7 coisas diferentes, sem nunca duas ao mesmo tempo, a 60 fps.
-- **Prova:** `MarVivoTestes` (ritmo e orçamento); S24 FE com `gerar-apk -EstresseMarVivo` (novo); `medir-lixo`.
+- **Prova:** `MarVivoTestes` (ritmo e orçamento); **prints antes e depois** (cardume, baleia, aves, balsa, neblina); S24 FE com `gerar-apk -EstresseMarVivo` (novo); `medir-lixo`.
 - **Impacto:** cardume + aves: 2–3 chamadas instanciadas, GPU +0,3 a 0,6 ms; baleia +1 chamada; memória +3–5 MB.
 - **Quem faz:**
   - Antigravity: shaders, modelos e efeitos;
   - Claude Code: diretor e provas.
 - **Modelos reservados que entram:** Medieval Hexagon `waterlily_*`, `waterplant_*` (recifes rasos); Halloween Bits e Medieval Hexagon `barrel`, `crate_*` (balsas abandonadas).
 
-#### V3-04 — Dificuldade e configurações (B11) · M
+#### V3-04 — Dificuldade e controle Bluetooth (B11) · M
+As configurações de conforto já estão na V1-05.
 - **Dificuldades** por multiplicadores do `Balanceamento`:
   - **Tranquilo:** fome e sede 50% mais lentas, metade do dano, sem perda de itens;
   - **Normal:** curva padrão;
   - **Difícil:** dano +35%, calor e fome mais duros, encontros mais frequentes, perda parcial da mochila ao desmaiar.
   - Pode trocar entre Tranquilo e Normal no meio do save (decisão).
-- **Configurações obrigatórias:**
-  - sensibilidade separada para olhar e para mirar, inverter Y, campo de visão de 65–85°;
-  - **desligar balanço e tremida da câmera** (contra enjoo);
-  - tamanho e opacidade dos botões, modo canhoto, vibração;
-  - volumes Geral, Efeitos e Música;
-  - qualidade Auto/Baixo/Médio/Alto e trava de 30 ou 60 fps.
-- **Controle Bluetooth** pelo Input System (decisão: sim).
-- **Arquivos:** estende `Balanceamento`, `EntradaJogador` (sensibilidade vira configuração), `SensacaoCamera` (multiplicador de balanço), `ControlesToque` e `HUD.Faixas` (tamanho, canhoto), `GerenciadorQualidade` (perfil manual), `SistemaAudio`; novos `Core/Configuracoes/Configuracoes.cs` e `LogicaDificuldade.cs`.
-- **Pronto quando:** cada opção muda o jogo na hora e fica salva; o modo canhoto passa no teste de sobreposição da HUD.
-- **Prova:** `DificuldadeTestes`, `ConfiguracoesTestes`, `HudLayoutTestes` estendido (canhoto, botões grandes, 3 proporções de tela); `fotografar` com as configurações extremas.
+- **Controle Bluetooth** pelo Input System (decisão: sim), usando a sensibilidade e o inverter Y da V1-05.
+- **Configurações que ficaram aqui:** vibração, qualidade Auto/Baixo/Médio/Alto, trava de 30 ou 60 fps e volume da Música (junto com a V3-01).
+- **Arquivos:** estende `Balanceamento`, `EntradaJogador`, `GerenciadorQualidade` (perfil manual) e o `Configuracoes` da V1-05; novo `LogicaDificuldade.cs`.
+- **Pronto quando:** cada dificuldade muda os números previstos, a troca no meio do save funciona, e dá para jogar 10 min só no controle, inclusive os menus.
+- **Prova:** `DificuldadeTestes`, `ConfiguracoesTestes` estendido; simulador da campanha nas 3 dificuldades.
 - **Impacto:** nenhum (a trava de 30 fps ainda economiza bateria).
 - **Quem faz:**
-  - Claude Code: lógica, HUD e testes;
-  - Antigravity: tela de configurações no estilo da P6.
+  - Claude Code: lógica, entrada e testes;
+  - Antigravity: opções novas na tela de configurações.
+
+#### V3-05 — Água e nado, parte 2 (P2, pedido antigo do Arthur) · G
+Referência: `Arte/Referencias/delta-force-agua` (clima e recursos; nada é copiado). Continua o A3 e o A8-07.
+- **Entra:**
+  - **transparência com profundidade:** textura opaca da câmera em meia resolução, só no Alto; perto dá para ver o que está embaixo, longe some em azul-esverdeado, e o vermelho some primeiro;
+  - **reflexos:** céu + sonda de reflexo da jangada e da ilha, esticados e mexidos pelas marolas;
+  - **respingos e espuma nas bordas** (jangada, ilhas e navios), com a faixa molhada e escura na altura da água;
+  - **braçadas melhores:** alternadas, com a câmera no ritmo, respeitando a opção de desligar o balanço (V1-05).
+- **O que cada perfil tem:**
+
+| Recurso | Baixo | Médio | Alto |
+|---|---|---|---|
+| Transparência com profundidade | cor por profundidade, sem textura opaca | cor por profundidade, sem textura opaca | textura opaca em meia resolução |
+| Reflexo do céu | cor simples | sim | sim |
+| Sonda de reflexo (jangada e ilha) | não | não | sim, atualizada aos poucos (1 face por quadro) |
+| Respingos e espuma nas bordas | faixa simples no shader | faixa + partículas pela metade | completo |
+| Feixes de luz e poeira debaixo d'água (A8-07) | não | sim | sim |
+| Braçadas | iguais nos três perfis | iguais | iguais |
+
+- **Arquivos:** estende `Oceano.shader`, `LinhaDagua.shader`, `FundoSubmerso.shader`, `EmbaixoDagua`, `Respingos`, `AnimacaoMao`/`BracosPrimeiraPessoa` e `ConfigurarQualidade` (URP_Alto); novo `Mundo/SondaReflexoJangada.cs`. A fórmula das ondas não muda.
+- **Pronto quando:** os prints lado a lado com os 6 quadros da referência são aprovados na revisão visual, e o portão de desempenho da fase passa.
+- **Prova:**
+  - **prints antes e depois e prints lado a lado com a referência**, na mesma altura e no mesmo ângulo, nos três perfis;
+  - testes das contas puras (absorção, espuma, fase da braçada);
+  - S24 FE: medição com e sem cada recurso, para saber o custo de cada um.
+- **Impacto estimado:** GPU +0,5 a 1,0 ms no Alto e ≈ 0 no Baixo; memória +4 a 6 MB (textura em meia resolução + sonda).
+- **Quem faz:**
+  - Antigravity: shaders e efeitos;
+  - Claude Code: integração, perfis e provas;
+  - Codex: conta das braçadas, se houver janela.
 
 ### FASE 4 — Acabamento comercial (B12, parte 1) · M
 - **Nome do jogo:** decisão do Arthur, sem "Raft" no nome nem no ícone.
@@ -413,7 +464,7 @@ Ordem do Gemini, aceita pelo Claude do PC:
 - **Telemetria local** do tempo por ato (reaproveita o log de marcos da V2-01) e **relatório de crashes** (Android Vitals; Crashlytics só se o Arthur quiser).
 - **Teste num celular intermediário** (4–6 GB de RAM) para definir o mínimo anunciado (perfil Baixo).
 - **Teste com pessoas que nunca jogaram** (C3-14, ainda aberto).
-- **Prova:** `TextosTestes` (toda chave nas 3 línguas, glifos no atlas); `fotografar` em inglês e espanhol; `desempenho.ps1` no celular intermediário.
+- **Prova:** `TextosTestes` (toda chave nas 3 línguas, glifos no atlas); **prints antes e depois** da tela inicial e `fotografar` em inglês e espanhol; `desempenho.ps1` no celular intermediário.
 - **Quem faz:** Claude Code (textos, telemetria); Antigravity (tela inicial).
 
 ### FASE 5 — Cooperativo com rede (B1, parte 2) · G
@@ -470,21 +521,36 @@ Mesma regra da rodada de melhorias: **cada arquivo tem um dono por vez**. Em fas
 
 ## 6. Impacto estimado no S24 FE
 
-Base de hoje: GPU 8,6–10,7 ms, 134–196 chamadas de média, memória ≤ 96 MB.
+Base medida em 29/11/2026, depois do Bloco A: **GPU até 10,3 ms**, **memória até 101 MB**, 133 a 274 chamadas de média, com **pico de 470 no Navio T2**. As chamadas são alerta, não limite.
 
 | Fase | GPU | CPU | Chamadas | Memória | APK | Risco |
 |---|---|---|---|---|---|---|
 | V1-01 Registro de jogadores | 0 | ≈ 0 | 0 | 0 | 0 | baixo |
 | V1-02 Construção 3D (casa de 3 andares 12×12) | +1,0 a 1,5 ms | +0,3 ms ao reconstruir um setor | +40 a 80 | +10 a 20 MB | +1 MB | **médio** |
-| V1-03 Mochila e baús | 0 | ≈ 0 | +2 por baú | ≈ 0 | ≈ 0 | baixo |
+| V1-03 Mochila e baús · V1-05 Configurações | 0 | ≈ 0 | +2 por baú | ≈ 0 | ≈ 0 | baixo |
 | V2-02 Navegação | 0 | ≈ 0 | +3 (leme, motor) | ≈ 0 | ≈ 0 | baixo |
 | V2-03 Tubarões (2) | +0,1 ms | +0,2 ms | +1 | +1 MB | ≈ 0 | baixo |
 | V2-04 Esqueletos + chefe | +0,5 a 0,8 ms | +0,5 a 1,0 ms | +5 a 10 | +6 a 10 MB | +3 MB | **alto** |
 | V3-01 Música | 0 | +0,2 a 0,3 ms | 0 | +1 a 2 MB | +8 a 15 MB | baixo |
 | V3-03 Mar vivo | +0,3 a 0,6 ms | +0,1 ms | +3 a 4 | +3 a 5 MB | +2 MB | médio |
+| V3-05 Água e nado, parte 2 (só no Alto) | +0,5 a 1,0 ms | ≈ 0 | +2 a 4 | +4 a 6 MB | +1 MB | médio |
 | V5 Cooperativo (4 jogadores) | +0,5 ms | +1 a 2 ms | +10 | +10 a 15 MB | +5 MB | **alto** |
 
-**Leitura:** a casa de 3 andares e os esqueletos aparecem juntos, porque a invasão é *na* jangada. Por isso a prova da V2-04 roda com a casa de 3 andares da V1-02 montada. Se a soma passar de 11,5 ms, as alavancas em ordem são: 3 esqueletos em vez de 4 → LOD da casa nos andares de cima → perfil Médio durante a invasão.
+**A soma passa do teto.** Sem contar a V3-05, as estimativas somam **+2,4 a +3,5 ms**. Sobre os 10,3 ms de hoje, isso dá **12,7 a 13,8 ms**, acima dos 11,5 ms. Com a V3-05 no Alto, a conta vai a **13,2 a 14,8 ms**. Nem tudo aparece na tela ao mesmo tempo, então essa soma é o pior caso no papel. Quem decide é a medição.
+
+### Portão de desempenho no fim de cada fase (P1)
+
+**Regra: o pior caso tem que ficar em ≤ 11,0 ms de GPU no S24 FE. Se passar, a fase só fecha depois de recuperar a folga.**
+
+- **O que se mede:** as 4 ilhas, o Navio T2 (e o T3, quando existir), a cena de estresse e a cena mais pesada criada na fase. São 2 min por cena no perfil Alto. O número vai para o NOTAS.md e para o `Capturas/linha-de-base.md`.
+- **Alavancas, nesta ordem:**
+  1. combinar por material os enfeites estáticos das ilhas;
+  2. LOD e distância de corte nos modelos do A7 (camada 8);
+  3. menos sobreposição de partículas e transparências;
+  4. por último, as alavancas da V2-04: 3 esqueletos em vez de 4 → LOD nos andares de cima da casa → perfil Médio durante a invasão.
+- **Folga por fase:** a fase que gastar mais do que a estimativa dela mostra de onde veio a diferença antes de fechar.
+
+**Leitura:** a casa de 3 andares e os esqueletos aparecem juntos, porque a invasão é *na* jangada. Por isso a prova da V2-04 roda com a casa de 3 andares da V1-02 montada. Se passar de 11,0 ms, valem as alavancas do portão, na ordem acima.
 
 ---
 
@@ -493,19 +559,23 @@ Base de hoje: GPU 8,6–10,7 ms, 134–196 chamadas de média, memória ≤ 96 M
 | Fase | Testes EditMode (`testar.ps1`) | Prova no Play | Celular (S24 FE) |
 |---|---|---|---|
 | V1-01 | `ArquiteturaTestes`, `RegistroJogadoresTestes` | `provar-combate`, `provar-navio`, `provar-final` | — |
-| V1-02 | `Construcao3DTestes` | `provar-construcao.ps1` (novo) | `-EstresseCasa` (novo) |
+| V1-02 | `Construcao3DTestes` | `provar-construcao.ps1` (novo) + **prints antes e depois da casa** | `-EstresseCasa` (novo) |
 | V1-03 | `InventarioV2Testes`, `MigracaoSaveV4Testes` | `medir-lixo` com baú aberto | — |
 | V1-04 | saves v3 reais abrindo no v4 | — | 1 save do Arthur migrado |
+| V1-05 | `ConfiguracoesTestes`, `HudLayoutTestes` | `fotografar` com configurações extremas | 5 min no modo canhoto |
 | V2-01 | `SimulacaoCampanhaTestes`, `EncontrosEspacamentoTestes` | log de marcos no APK de teste | sessão de 30–45 min do Arthur |
-| V2-02 | `NavegacaoTestes` | `provar-navegacao.ps1` (novo) | pilotar 5 min |
+| V2-02 | `NavegacaoTestes` | `provar-navegacao.ps1` (novo) + **prints antes e depois da pilotagem** | pilotar 5 min |
 | V2-03 | `TubaraoEspecieTestes` | `provar-combate.ps1` (faixas novas) | — |
-| V2-04 | `CaminhoPlataformaTestes` | `provar-esqueletos.ps1` (novo), `medir-lixo -Combate` | `-EstresseNavio 3` com a casa montada |
+| V2-04 | `CaminhoPlataformaTestes` | `provar-esqueletos.ps1` (novo), `medir-lixo -Combate` + **prints antes e depois da invasão e do chefe** | `-EstresseNavio 3` com a casa montada |
 | V3-01 | `MusicaTestes`, `AudioTestes` | trocas de estado no Play | ouvir no celular |
 | V3-02 | `HistoriaTestes` | `provar-final` | — |
-| V3-03 | `MarVivoTestes` | `medir-lixo` | `-EstresseMarVivo` (novo) |
-| V3-04 | `DificuldadeTestes`, `ConfiguracoesTestes`, `HudLayoutTestes` | `fotografar` com configurações extremas | 5 min no modo canhoto |
-| V4 | `TextosTestes` (3 línguas, glifos) | `fotografar` em en/es | celular intermediário |
+| V3-03 | `MarVivoTestes` | `medir-lixo` + **prints antes e depois do mar vivo** | `-EstresseMarVivo` (novo) |
+| V3-04 | `DificuldadeTestes`, `ConfiguracoesTestes` | simulador da campanha nas 3 dificuldades | 10 min com controle Bluetooth |
+| V3-05 | contas puras da água e da braçada | **prints antes e depois + lado a lado com a referência**, nos 3 perfis | custo de cada recurso, ligado e desligado |
+| V4 | `TextosTestes` (3 línguas, glifos) | **prints antes e depois da tela inicial** + `fotografar` em en/es | celular intermediário |
 | V5 | regras do host (Core) | 2 instâncias no PC | 2 celulares, 20 min |
+
+No fim de **cada fase** entra também o portão de desempenho da seção 6 (pior caso ≤ 11,0 ms no S24 FE).
 
 ---
 
@@ -544,13 +614,15 @@ A lista completa, modelo por modelo, está em `Arte/Fontes/Pacotes/USO-DOS-MODEL
 | Controle Bluetooth | sim |
 | Trocar dificuldade no meio do save | sim, entre Tranquilo e Normal |
 | Cooperativo | sala por código entre amigos |
+| **Este plano e a ordem das fases** | aprovados em 29/11/2026, com os ajustes P1 a P5 |
+| **Configurações da B11** | adiantadas para o fim da fase 1 (V1-05); dificuldade e Bluetooth ficam na V3-04 |
+| **Portão de desempenho por fase** | pior caso ≤ 11,0 ms de GPU no S24 FE |
 
 ### Esperando o Arthur
 
 | Decisão | Até quando |
 |---|---|
-| **Aprovar este plano e a ordem** | antes da fase 1 |
-| Adiantar as configurações da B11 para o fim da fase 1? | antes da fase 1 |
+| **Liberar o portão dos ajustes A8** (é o que abre a fase 1) | agora |
 | Tom da história (sugestão: aventura com mistério — piratas-esqueleto + o segredo do Farol) | antes da V3-02 |
 | Música: pacote pago × curadoria CC0/CC BY | antes da V3-01 |
 | Nome do jogo | antes da fase 4 |

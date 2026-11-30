@@ -357,6 +357,22 @@
   - **A7c** (Antigravity 1–5): modelos nas ilhas e nos navios.
   - **A7d** (Codex 3, depois da A7a): itens na mão e ícones da mochila.
 
+## 2C. Ajustes do Bloco A (A8, 29/11/2026, Pedido-ajustes-bloco-A.md, parte 1)
+
+- **Bloco A aprovado com estes ajustes.** O "antes" está em `Capturas/base-a8/`. Parar no portão; a fase 1 do Plano-evolucao.md só começa quando o Arthur liberar.
+- **Janelas em paralelo:** 2 do Codex e 3 do Antigravity, com lista fechada de arquivos e contrato comum (`ferramentas/externas/pedidos/a8-contrato.txt`). O Claude cuida do tingidor por ilha, do importador, dos fotógrafos, da vitrine, do aquecimento dos shaders, da integração e das provas.
+- **Prova:** prints antes e depois das vistas citadas no pedido, `HudLayoutTestes` verde, 60 fps e GPU ≤ 11,5 ms no S24 FE.
+
+- [ ] **A8-01 — Tocha presa à mão** (Codex 1 no jogo, Claude nas fotos). **Causa provada:** o fotógrafo prendia a tocha na câmera e desligava os braços. A "mão branca" da foto era uma pedra de salitre do cenário. No jogo, o prefab da tocha não tinha o ponto de encaixe ("Pega") dos outros itens.
+- [ ] **A8-02 — Item na mão fora dos botões** (Codex 1): posição e campo de visão próprios; `HudLayoutTestes` projeta o item na tela em 3 proporções e exige 0 sobreposição.
+- [ ] **A8-03 — Savana de dentro** (Antigravity 2): reenquadrar, tirar o que tampa a vista, muralha cinza só em puzzle, árvores secas cinza-bege.
+- [ ] **A8-04 — Arbustos no tom da ilha** (Antigravity 2 na Savana e na Pirata; Antigravity 3 na Caverna) com o `TingidorBioma` (Claude): cor de vértice numa cópia da malha, no mesmo material da ilha.
+- [ ] **A8-05 — Pedras da Caverna** (Antigravity 3 + importador do Claude). **Causa provada:** a textura das pedras já é escura (sRGB 0,41–0,54) e o material multiplicava por 0,55 em espaço linear, o que dá ~0,22 (quase preto).
+- [ ] **A8-06 — Casco dos navios** (Antigravity 1): tábuas pintadas, faixa na linha d'água, friso e portinholas com canhões.
+- [ ] **A8-07 — Água** (Codex 2; a câmera da vista 11 é do Claude): tom submerso no braço, gradiente, feixes, poeira e bolhas no Médio e no Alto; emenda da vista 11.
+- [ ] **A8-08 — Vitrine dos pacotes acima da água** (Claude).
+- [ ] **A8-09 — Pequenos:** A7d completa (Codex 1 + catálogo do Claude), enquadramento do aviso do canhão no T2 (Claude), gotas na lente (Codex 2; espera nas fotos, Claude), travada de 108 ms na Savana (aquecimento de shaders, Claude).
+
 ## 3. Portões do Arthur (aprovação e teste no celular)
 
 Para você não perder tempo testando coisas pela metade e manter o controle de qualidade sem revisão cruzada entre IAs, você só entra em 6 portões objetivos:
