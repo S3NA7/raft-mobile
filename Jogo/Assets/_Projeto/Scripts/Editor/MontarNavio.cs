@@ -117,7 +117,7 @@ namespace Jogo.Ferramentas
             MontarPrefabNavioTier2(matCascoT2, matKenney, matMadeiraConves, matKayKit, matDestaqueAbordagem, malhasKenney); // E11 + A4 + A7
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"{Marca} Navios piratas T1/T2 (cascos Kenney Pirate Kit + convés MadeiraJangada + A7 KayKit + tochas), definições, prefabs de pool e receita do canhão montados em {PastaPiratas}.");
+            Debug.Log($"{Marca} Navios piratas T1/T2 (A8-06: casco + convés em tábuas MadeiraJangada, faixa molhada, frisos dourado/vermelho, contorno popa, portinholas com canhões Kenney + A7 KayKit + tochas), definições, prefabs de pool e receita do canhão montados em {PastaPiratas}.");
         }
 
         // ---------- Assets de dados ----------
@@ -348,11 +348,17 @@ namespace Jogo.Ferramentas
                 var plataforma = raiz.AddComponent<PlataformaNavio>();
                 var navio = raiz.AddComponent<NavioPirata>();
 
-                // 1. Casco curvo Kenney Pirate Kit (ship-small sem mastros + portinholas reais) + convés em MadeiraJangada.
-                if (malhasKenney.CascoT1 != null)
+                // 1. Casco curvo em tábuas pintadas (MadeiraJangada.mat: madeira natural T1 + faixa molhada escura)
+                //    + detalhes/friso dourado/contorno popa/portinholas (NavioKenney.mat) + convés MadeiraJangada.
+                if (malhasKenney.CascoMadeiraT1 != null)
                 {
-                    InstanciarMalhaKenneyAsset(malhasKenney.CascoT1, raiz.transform, "Casco", matKenney,
+                    InstanciarMalhaKenneyAsset(malhasKenney.CascoMadeiraT1, raiz.transform, "CascoMadeira", matMadeiraConves,
                         Vector3.zero, Vector3.zero, Vector3.one, sombra: true);
+                    if (malhasKenney.CascoDetalhesT1 != null)
+                    {
+                        InstanciarMalhaKenneyAsset(malhasKenney.CascoDetalhesT1, raiz.transform, "CascoDetalhes", matKenney,
+                            Vector3.zero, Vector3.zero, Vector3.one, sombra: true);
+                    }
                 }
                 else
                 {
@@ -444,7 +450,7 @@ namespace Jogo.Ferramentas
                     velaInteira,
                     velaRasgada,
                 };
-                MontarDecoracaoTier1(raiz.transform, matKenney, matKayKit, excluirSubarvores);
+                MontarDecoracaoTier1(raiz.transform, matKenney, matKayKit, malhasKenney, excluirSubarvores);
 
                 // M5-01: combina casco e peças decorativas fixas por material (mantendo pontos fracos, canhões,
                 // prancha, escadas de abordagem, containers, velas, bandeiras de rendição e tochas separados).

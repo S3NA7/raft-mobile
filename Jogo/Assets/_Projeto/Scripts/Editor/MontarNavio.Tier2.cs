@@ -62,11 +62,17 @@ namespace Jogo.Ferramentas
                 var plataforma = raiz.AddComponent<PlataformaNavio>();
                 var navio = raiz.AddComponent<NavioPirata>();
 
-                // 1. Casco curvo Kenney Pirate Kit (ship-pirate-medium sem mastros + portinholas reais) + convés MadeiraJangada.
-                if (malhasKenney.CascoT2 != null)
+                // 1. Casco curvo em tábuas pintadas (MadeiraJangada.mat: madeira escura T2 + faixa molhada escura)
+                //    + detalhes/friso vermelho/contorno popa/portinholas (NavioKenney.mat) + convés MadeiraJangada.
+                if (malhasKenney.CascoMadeiraT2 != null)
                 {
-                    InstanciarMalhaKenneyAsset(malhasKenney.CascoT2, raiz.transform, "Casco", matKenney,
+                    InstanciarMalhaKenneyAsset(malhasKenney.CascoMadeiraT2, raiz.transform, "CascoMadeira", matMadeiraConves,
                         Vector3.zero, Vector3.zero, Vector3.one, sombra: true);
+                    if (malhasKenney.CascoDetalhesT2 != null)
+                    {
+                        InstanciarMalhaKenneyAsset(malhasKenney.CascoDetalhesT2, raiz.transform, "CascoDetalhes", matKenney,
+                            Vector3.zero, Vector3.zero, Vector3.one, sombra: true);
+                    }
                 }
                 else
                 {
@@ -161,7 +167,7 @@ namespace Jogo.Ferramentas
                     velaInteira,
                     velaRasgada,
                 };
-                MontarDecoracaoTier2(raiz.transform, matKenney, matKayKit, excluirSubarvores);
+                MontarDecoracaoTier2(raiz.transform, matKenney, matKayKit, malhasKenney, excluirSubarvores);
 
                 // M5-01: combina casco e peças decorativas fixas por material (mantendo pontos fracos, atiradores,
                 // canhões, prancha, escadas de abordagem, containers, velas, bandeiras de rendição e tochas separados).
