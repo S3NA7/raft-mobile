@@ -41,6 +41,18 @@ namespace Jogo.Testes
             Assert.Greater(soma, 0);
         }
 
+        [Test]
+        public void Repetir_LixoDeVerdadeApareceEmTodasAsMedidas()
+        {
+            int[] comLixo = ContadorLixo.Repetir(() => guardado = new object());
+            int soma = 0;
+            int[] semLixo = ContadorLixo.Repetir(() => { for (int i = 0; i < 1000; i++) soma += i; });
+            TestContext.WriteLine($"com lixo: {string.Join(", ", comLixo)}; sem lixo: {string.Join(", ", semLixo)}");
+            foreach (int vez in comLixo) Assert.GreaterOrEqual(vez, 1);
+            for (int i = 1; i < semLixo.Length; i++) Assert.AreEqual(0, semLixo[i]);
+            Assert.Greater(soma, 0);
+        }
+
         /// <summary>O contador que devolve sempre 0 no Unity não pode voltar ao projeto.</summary>
         [Test]
         public void NinguemUsaOContadorQueDevolveSempreZero()

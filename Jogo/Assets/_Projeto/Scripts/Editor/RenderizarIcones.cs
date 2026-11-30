@@ -113,6 +113,8 @@ namespace Jogo.Ferramentas
             new Icone("pedaco_mapa_a", PacoteKayKit.RPGTools, "map", new Vector3(-60f, 0f, 0f), 0f, regiaoFina: 5f),
             new Icone("pedaco_mapa_b", PacoteKayKit.RPGTools, "map_rolled", new Vector3(0f, 90f, 0f), 45f),
             new Icone("pedaco_mapa_c", PacoteKayKit.RPGTools, "map_empty", new Vector3(-50f, 0f, 0f), -30f, regiaoFina: 5f),
+            // A tocha não tinha ícone próprio (aparecia como grelha no botão e como tábua na barra).
+            new Icone("tocha", PacoteKayKit.RPGTools, "torch", new Vector3(0f, 0f, 0f), -38f),
             // Fase 1: baús, tinta e peças da construção. A "parede" baixa antiga virou meia_parede.
             new Icone("bau_pequeno", PacoteKayKit.Dungeon, "chest", new Vector3(-18f, 150f, 0f), 0f).NoTema(),
             new Icone("bau_grande", PacoteKayKit.Dungeon, "trunk_large_A", new Vector3(-18f, 150f, 0f), 0f).NoTema(),
@@ -586,7 +588,7 @@ namespace Jogo.Ferramentas
                     ?? throw new InvalidOperationException($"{Marca} O PNG não virou Sprite: {caminho}");
                 lista.RemoveAll(s => s == null || s.name == sprite.name);
                 lista.Add(sprite);
-                if (id == "tocha" || Array.Find(Icones, i => i.Id == id).SoTema) continue; // sem asset de item para ligar
+                if (Array.Find(Icones, i => i.Id == id).SoTema) continue; // sem asset de item para ligar
                 var item = AssetDatabase.LoadAssetAtPath<ItemDefinicao>(PastaItens + "/" + id + ".asset");
                 if (item == null) { Debug.LogWarning($"{Marca} Item {id} não existe; ícone só no tema."); continue; }
                 item.icone = sprite;

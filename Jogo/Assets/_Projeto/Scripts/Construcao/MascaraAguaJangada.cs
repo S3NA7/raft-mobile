@@ -52,6 +52,8 @@ namespace Jogo.Construcao
             if (mascara != null) Destroy(mascara);
         }
 
+        private byte[] ocupada;
+
         private void MarcarSuja() => suja = true;
 
         private void LateUpdate()
@@ -118,10 +120,11 @@ namespace Jogo.Construcao
                     wrapMode = TextureWrapMode.Clamp,
                 };
                 pixels = new Color32[largura * altura];
+                ocupada = new byte[largura * altura];
             }
 
             // R: ocupada ou não.
-            var ocupada = new byte[largura * altura];
+            System.Array.Clear(ocupada, 0, ocupada.Length); // reaproveitado: a jangada avisa a cada peça e a cada móvel
             for (int i = 0; i < celulas.Count; i++)
             {
                 int x = celulas[i].x - minimoX;

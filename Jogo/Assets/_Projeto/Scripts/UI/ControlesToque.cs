@@ -632,6 +632,8 @@ namespace Jogo.UI
             }
         }
 
+        private static readonly Dictionary<string, string> chavesIcone = new Dictionary<string, string>(16);
+
         private static Sprite IconeFerramentaPrincipal(string id)
         {
             if (string.IsNullOrEmpty(id)) return EstiloUI.Icone("gancho");
@@ -641,10 +643,6 @@ namespace Jogo.UI
             {
                 Sprite sinal = tema != null ? tema.Icone("ic_sinalizador") : null;
                 if (sinal != null) return sinal;
-            }
-            else if (id == "tocha")
-            {
-                return EstiloUI.Icone("grelha");
             }
             else if (id == "pa")
             {
@@ -659,7 +657,9 @@ namespace Jogo.UI
 
             if (tema != null)
             {
-                Sprite doTema = tema.Icone("ic_" + id);
+                // A chave "ic_<id>" é montada uma vez por item.
+                if (!chavesIcone.TryGetValue(id, out string chave)) chavesIcone[id] = chave = "ic_" + id;
+                Sprite doTema = tema.Icone(chave);
                 if (doTema != null) return doTema;
             }
 

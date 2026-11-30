@@ -249,10 +249,6 @@ namespace Jogo.UI
 
             AtualizarDestaquesBarra(selecionada, ConstrucaoAberta);
             EstiloUI.Aplicar(slotConstruir, ConstrucaoAberta ? Superficie.SlotSelecionado : Superficie.Slot);
-            iconePrincipal.sprite = EstiloUI.Icone(selecionada);
-            rotuloPrincipal.text = selecionada == "vara" ? Textos.T("hud.pescar")
-                : selecionada == "lanca" ? Textos.T("hud.atacar")
-                : Textos.T("hud.gancho");
         }
 
         private void AtualizarDestaquesBarra(string selecionada, bool modoConstrucao)

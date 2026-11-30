@@ -58,13 +58,14 @@ namespace Jogo.Testes
         {
             var estado = new EstadoGotasLente();
             estado.Atualizar(0f, false, false, 0f, 2.5f, 0.18f, 0.25f);
-            int alocacoes = ContadorLixo.Alocacoes(() =>
+            int[] medidas = ContadorLixo.Repetir(() =>
             {
                 for (int i = 0; i < 10000; i++)
                     estado.Atualizar((i % 120) < 60 ? 0.4f : -0.2f, true, true, 1f / 60, 2.5f, 0.18f, 0.25f);
             });
-            Assert.That(alocacoes, Is.Zero, "A lógica das gotas precisa produzir 0 B por quadro.");
-            TestContext.WriteLine("A8 gotas: 10000 atualizações, " + alocacoes + " alocações.");
+            TestContext.WriteLine("gotas, 10000 atualizações por medida, alocações: " + string.Join(", ", medidas));
+            for (int i = 1; i < medidas.Length; i++)
+                Assert.That(medidas[i], Is.Zero, "A lógica das gotas precisa produzir 0 B por quadro (medida " + (i + 1) + ").");
         }
 
         [Test]

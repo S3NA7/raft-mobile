@@ -85,7 +85,27 @@ namespace Jogo.Construcao
 
         // P3-06: o fantasma é a própria peça com o material Jogo/Fantasma. É criado uma vez por tipo e reaproveitado.
         private readonly Dictionary<string, GameObject> fantasmas = new Dictionary<string, GameObject>();
-        private readonly Dictionary<string, Renderer[]> desenhos = new Dictionary<string, Renderer[]>();
+        private readonly Dictionary<string, DesenhoFantasma[]> desenhos = new Dictionary<string, DesenhoFantasma[]>();
+
+        /// <summary>As duas listas de materiais ficam prontas: ler sharedMaterials a cada troca de cor criava lixo.</summary>
+        private sealed class DesenhoFantasma
+        {
+            public readonly Renderer desenho;
+            public readonly Material[] verde, vermelho;
+
+            public DesenhoFantasma(Renderer desenho, Material materialVerde, Material materialVermelho)
+            {
+                this.desenho = desenho;
+                verde = new Material[desenho.sharedMaterials.Length];
+                vermelho = new Material[verde.Length];
+                for (int i = 0; i < verde.Length; i++)
+                {
+                    verde[i] = materialVerde;
+                    vermelho[i] = materialVermelho;
+                }
+            }
+        }
+
         private Material fantasmaVerde, fantasmaVermelho;
         private GameObject fantasmaAtivo;
         private string tipoAtivo;
@@ -513,8 +533,13 @@ namespace Jogo.Construcao
             }
             foreach (Transform parte in copia.GetComponentsInChildren<Transform>(true)) parte.gameObject.SetActive(true); // broto e pano aparecem
             Renderer[] lista = copia.GetComponentsInChildren<Renderer>(true);
-            foreach (Renderer d in lista) d.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            desenhos[tipo] = lista;
+            var prontos = new DesenhoFantasma[lista.Length];
+            for (int i = 0; i < lista.Length; i++)
+            {
+                lista[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                prontos[i] = new DesenhoFantasma(lista[i], fantasmaVerde, fantasmaVermelho);
+            }
+            desenhos[tipo] = prontos;
             copia.SetActive(false);
             fantasmas[tipo] = copia;
             return copia;
@@ -525,15 +550,10 @@ namespace Jogo.Construcao
         private void PintarFantasma(bool valido)
         {
             int validade = valido ? 1 : 0;
-            if (validade == validadeMostrada || !desenhos.TryGetValue(tipoAtivo, out Renderer[] lista)) return;
+            if (validade == validadeMostrada || !desenhos.TryGetValue(tipoAtivo, out DesenhoFantasma[] lista)) return;
             validadeMostrada = validade;
-            Material m = valido ? fantasmaVerde : fantasmaVermelho;
-            foreach (Renderer d in lista)
-            {
-                Material[] mats = d.sharedMaterials; // só quando muda verde/vermelho, não todo quadro
-                for (int i = 0; i < mats.Length; i++) mats[i] = m;
-                d.sharedMaterials = mats;
-            }
+            for (int i = 0; i < lista.Length; i++)
+                lista[i].desenho.sharedMaterials = valido ? lista[i].verde : lista[i].vermelho;
         }
 
         // ---------- Confirmar ----------

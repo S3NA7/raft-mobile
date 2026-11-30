@@ -143,7 +143,7 @@ namespace Jogo.Qualidade
             if (construtor != null)
             {
                 var quadroConstrutor = (System.Action)System.Delegate.CreateDelegate(typeof(System.Action), construtor, "Update");
-                foreach (string opcao in new[] { TiposPeca.Parede, TiposPeca.Escada, "fundacao", BausDaJangada.Pequeno })
+                foreach (string opcao in new[] { TiposPeca.Parede, TiposPeca.Escada, "fundacao", BausDaJangada.Pequeno, "deco_estante" })
                 {
                     construtor.Ativar(true);
                     construtor.Escolher(opcao);
@@ -156,6 +156,8 @@ namespace Jogo.Qualidade
                 yield return null;
             }
             else Conferir(false, "não achei o ConstrutorJogador");
+
+            if (construtor != null) yield return ProvarDecoracao(partida, construtor);
 
             yield return Colocar(Centro(-4, 0, 3), 35f);
             yield return null;
@@ -173,22 +175,111 @@ namespace Jogo.Qualidade
             // ---------- Derrubar ----------
             Dictionary<string, int> antesDeDerrubar = ItensDaCasa(partida);
             int pecasAntes = jangada.Dados.pecas.Count;
+            int decoracoesAntes = jangada.Dados.decoracoes.Count;
             PecaConstruida pilar = jangada.Mapa.Pilar(0, 0, 2, 2); // no meio da casa: sem parede perto para ajudar a segurar
             if (pilar != null)
             {
                 int aviso = jangada.QuantasCaem(pilar.id);
                 int cairam = jangada.RemoverPeca(pilar.id);
                 Dictionary<string, int> depois = ItensDaCasa(partida);
-                bool igual = antesDeDerrubar.Count == depois.Count;
-                foreach (KeyValuePair<string, int> par in antesDeDerrubar)
-                    igual &= depois.TryGetValue(par.Key, out int q) && q == par.Value;
+                bool igual = Iguais(antesDeDerrubar, depois);
+                int decoracoesCairam = decoracoesAntes - jangada.Dados.decoracoes.Count;
                 Conferir(aviso >= 6 && cairam == aviso + 1 && jangada.Dados.pecas.Count == pecasAntes - cairam && igual,
                     $"tirar um pilar: avisou {aviso}, saíram {cairam}; material da casa + mochila {(igual ? "igual (100% de volta)" : "DIFERENTE")}");
+                yield return null;
+                Conferir(decoracoesNosPisosQueCaem > 0 && decoracoesCairam >= decoracoesNosPisosQueCaem && ObjetosDeDecoracao() == jangada.Dados.decoracoes.Count,
+                    $"sem o piso, {decoracoesCairam} decorações caíram junto (mínimo {decoracoesNosPisosQueCaem}); sobraram {jangada.Dados.decoracoes.Count} nos dados e {ObjetosDeDecoracao()} na cena");
             }
             else Conferir(false, "não achei o pilar do meio");
             yield return new WaitForSeconds(1f);
             Fotografar("7-depois-de-derrubar", new Vector3(-17f, 8f, -17f), new Vector3(-4f, 2f, -4f));
             Fim(tudo ? "construção 3D" : "ver o relatório");
+        }
+
+        /// <summary>O caminho do jogador (mirar, girar, confirmar e remover) e depois a casa cheia de decorações.</summary>
+        private IEnumerator ProvarDecoracao(Partida partida, ConstrutorJogador construtor)
+        {
+            const string estante = "deco_estante";
+            yield return Colocar(Centro(-5, 0, 4), 90f);
+            jogador.enabled = false; // a cabeça é mirada daqui
+            Quaternion olhar = jogador.Cabeca.localRotation;
+            jogador.Cabeca.localRotation = Quaternion.Euler(50f, 0f, 0f);
+            foreach (Ingrediente i in BancoDecoracoes.De(estante).custo) partida.Inventario.Adicionar(i.id, i.quantidade);
+            Dictionary<string, int> antes = ItensDaCasa(partida);
+            int tabuas = partida.Inventario.QuantidadeComBaus("tabua");
+
+            construtor.Ativar(true);
+            construtor.Escolher(estante);
+            for (int i = 0; i < 6; i++) construtor.Girar(); // 6 × 15°
+            yield return null;
+            yield return null;
+            bool valido = construtor.AlvoValido;
+            construtor.Confirmar();
+            List<DecoracaoLivre> lista = jangada.Dados.decoracoes;
+            bool certa = lista.Count == 1 && lista[0].tipo == estante && Mathf.Abs(lista[0].giro - 90f) < 0.01f && ObjetosDeDecoracao() == 1;
+            Conferir(valido && certa && partida.Inventario.QuantidadeComBaus("tabua") < tabuas && Iguais(antes, ItensDaCasa(partida)),
+                $"pôr uma estante girada 90° mirando no chão: {lista.Count} nos dados, {ObjetosDeDecoracao()} na cena, " +
+                $"motivo {construtor.TextoMotivo ?? "nenhum"}");
+
+            construtor.DefinirModo(ConstrutorJogador.ModoConstrutor.Remover);
+            yield return null;
+            yield return null;
+            construtor.Confirmar();
+            yield return null;
+            Conferir(lista.Count == 0 && ObjetosDeDecoracao() == 0 && partida.Inventario.QuantidadeComBaus("tabua") == tabuas &&
+                     Iguais(antes, ItensDaCasa(partida)), $"tirar a estante mirando nela: {lista.Count} nos dados, material igual ao de antes");
+            construtor.DefinirModo(ConstrutorJogador.ModoConstrutor.Construir);
+            construtor.Ativar(false);
+            jogador.Cabeca.localRotation = olhar;
+            jogador.enabled = true;
+
+            // Uma decoração em cada piso que vai cair na prova do pilar: sem elas, a queda não provaria nada.
+            PecaConstruida pilar = jangada.Mapa.Pilar(0, 0, 2, 2);
+            var vaoCair = new List<int>();
+            if (pilar != null) LogicaConstrucao3D.QuemCai(jangada.Mapa, pilar.id, vaoCair);
+            int pisosQueCaem = 0;
+            foreach (int id in vaoCair)
+            {
+                PecaConstruida piso = jangada.Dados.Peca(id);
+                if (piso == null || piso.tipo != TiposPeca.Piso) continue;
+                pisosQueCaem++;
+                Vector3 centro = Centro(piso.x, piso.andar, piso.z);
+                if (jangada.AdicionarDecoracao("deco_garrafas", centro.x, piso.andar, centro.z, 0f) != null) decoracoesNosPisosQueCaem++;
+            }
+            Conferir(pisosQueCaem > 0 && decoracoesNosPisosQueCaem == pisosQueCaem,
+                $"{decoracoesNosPisosQueCaem} decorações nos {pisosQueCaem} pisos que o pilar segura");
+
+            int postas = CasaDeProva.Decorar(jangada);
+            int colisores = 0, triangulos = 0;
+            foreach (Transform filho in jangada.transform)
+            {
+                if (filho.name != Jangada.NomeDecoracao) continue;
+                colisores += filho.GetComponentsInChildren<Collider>(true).Length;
+                foreach (MeshFilter malha in filho.GetComponentsInChildren<MeshFilter>(true))
+                    for (int s = 0; s < malha.sharedMesh.subMeshCount; s++) triangulos += (int)malha.sharedMesh.GetIndexCount(s) / 3;
+            }
+            Conferir(postas == LogicaDecoracao.Maximo && ObjetosDeDecoracao() == postas && colisores == 0,
+                $"casa decorada: {postas} decorações (máximo {LogicaDecoracao.Maximo}), {triangulos} triângulos, {colisores} colisores");
+            yield return null;
+            Fotografar("8-decoracao-por-dentro", Centro(-5, 0, 4) + Vector3.up * 1.6f, Centro(1, 0, 2) + Vector3.up * 0.5f);
+        }
+
+        private int decoracoesNosPisosQueCaem;
+
+        /// <summary>Espere um quadro depois de tirar algo: o Destroy do Unity só vale no fim dele.</summary>
+        private int ObjetosDeDecoracao()
+        {
+            int total = 0;
+            foreach (Transform filho in jangada.transform)
+                if (filho.name == Jangada.NomeDecoracao) total++;
+            return total;
+        }
+
+        private static bool Iguais(Dictionary<string, int> a, Dictionary<string, int> b)
+        {
+            bool igual = a.Count == b.Count;
+            foreach (KeyValuePair<string, int> par in a) igual &= b.TryGetValue(par.Key, out int q) && q == par.Value;
+            return igual;
         }
 
         /// <summary>Custo de todas as peças em pé + tudo o que está com o jogador: derrubar não pode mudar este total.</summary>
@@ -197,6 +288,8 @@ namespace Jogo.Qualidade
             var total = new Dictionary<string, int>();
             foreach (PecaConstruida peca in jangada.Dados.pecas)
                 foreach (Ingrediente i in BancoPecas.De(peca.tipo).custo) Somar(total, i.id, i.quantidade);
+            foreach (DecoracaoLivre decoracao in jangada.Dados.decoracoes)
+                foreach (Ingrediente i in BancoDecoracoes.De(decoracao.tipo).custo) Somar(total, i.id, i.quantidade);
             foreach (PilhaItem pilha in partida.Inventario.ParaSalvar()) Somar(total, pilha.id, pilha.quantidade);
             return total;
         }

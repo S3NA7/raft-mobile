@@ -61,6 +61,29 @@ namespace Jogo.Qualidade
             return r;
         }
 
+        /// <summary>
+        /// Enche os 3 andares com o máximo de decorações (80), de todos os tipos e em vários giros, pela regra do jogo.
+        /// Conta as que já existem e devolve o total.
+        /// </summary>
+        public static int Decorar(Jangada jangada)
+        {
+            int postas = jangada.Dados.decoracoes.Count, vez = 0;
+            for (int andar = 0; andar < MedidasJangada.MaximoAndares; andar++)
+            {
+                int limite = LogicaDecoracao.Maximo * (andar + 1) / MedidasJangada.MaximoAndares;
+                for (int x = Inicio; x <= Fim && postas < limite; x++)
+                    for (int z = Inicio; z <= Fim && postas < limite; z++)
+                    {
+                        string tipo = BancoDecoracoes.Todas[vez % BancoDecoracoes.Todas.Count].id;
+                        float giro = LogicaDecoracao.Giro(vez * 5);
+                        vez++;
+                        if (jangada.AdicionarDecoracao(tipo, (x + 0.5f) * MedidasJangada.Celula, andar,
+                                (z + 0.5f) * MedidasJangada.Celula, giro) != null) postas++;
+                    }
+            }
+            return postas;
+        }
+
         /// <summary>Espaço livre em cima das escadas.</summary>
         private static bool EhBuraco(int x, int andar, int z) =>
             (andar == 1 && x == EscadaTerreo.x && z == EscadaTerreo.z) ||

@@ -1,11 +1,7 @@
 using System;
-using System.Collections.Generic;
 using Jogo.Construcao;
 using Jogo.Core;
 using Jogo.Itens;
-using Jogo.UI;
-using UnityEngine;
-using UnityEngine.Profiling;
 using UnityEngine.UI;
 
 namespace Jogo.Qualidade
@@ -16,134 +12,65 @@ namespace Jogo.Qualidade
     /// A roda inteira: abrir, escolher um item, ordenar, trocar de aba, as 4 categorias (escolher a receita e fabricar
     /// duas vezes em cada), fechar, abrir o baú, guardar, pegar e ordenar.
     /// </summary>
-    public class UsoContinuoTelas : MonoBehaviour
+    public class UsoContinuoTelas : UsoContinuo
     {
-        private const float Intervalo = 0.25f;
+        private int fabricacoes, transferencias;
 
-        public int Toques { get; private set; }
-        public int Rodadas { get; private set; }
-        public int Fabricacoes { get; private set; }
-        public int Transferencias { get; private set; }
+        public override string Resumo => $"USANDO AS TELAS SEM PARAR: {Toques} toques em {Rodadas} rodadas completas, " +
+            $"{fabricacoes} fabricações, {transferencias} transferências no baú";
 
-        private struct Passo
-        {
-            public string nome;
-            public Action acao;
-        }
+        public override bool UsouDeVerdade => fabricacoes >= Rodadas * 8 && transferencias >= Rodadas * 3;
 
-        private readonly List<Passo> passos = new List<Passo>(40);
         private readonly Button[] mochilaNoBau = new Button[Inventario.EspacosBarra + Inventario.EspacosMochila];
         private readonly Button[] espacosBau = new Button[BausDaJangada.EspacosPequeno];
         private readonly Button[] espacosMochila = new Button[Inventario.EspacosBarra + Inventario.EspacosMochila];
-        private Dictionary<string, List<Button>> botoes;
-        private Partida partida;
-        private HUD hud;
         private DadosEstacao bau;
-        private float relogio;
-        private int atual;
-        private bool pronto;
 
-        /// <summary>Prepara tudo; devolve o que faltou (null = pronto).</summary>
-        public string Iniciar()
+        protected override string Montar()
         {
-            partida = Partida.Instancia;
-            hud = FindAnyObjectByType<HUD>();
-            Jangada jangada = FindAnyObjectByType<Jangada>();
-            if (partida == null || hud == null || jangada == null) return "faltou Partida, HUD ou Jangada";
-            partida.Invencivel = true;
-            if (partida.Flutuacao != null) partida.Flutuacao.Ancorada = true;
             bau = BauDeProva.Criar(partida, jangada);
             if (bau == null) return "não achei célula livre para o baú";
-
-            botoes = new Dictionary<string, List<Button>>();
-            foreach (Button b in hud.GetComponentsInChildren<Button>(true))
+            for (int i = Inventario.EspacosBarra; i < espacosMochila.Length; i++)
             {
-                if (!botoes.TryGetValue(b.name, out List<Button> lista)) botoes[b.name] = lista = new List<Button>();
-                lista.Add(b);
+                espacosMochila[i] = Botao("Espaco " + i);
+                mochilaNoBau[i] = Botao("Mochila espaco " + i);
             }
+            for (int i = 0; i < espacosBau.Length; i++) espacosBau[i] = Botao("Bau espaco " + i);
 
-            try
+            Juntar("Abrir a mochila", hud.AlternarMochila);
+            Juntar("Escolher um item", () => TocarOcupado(partida.Inventario.Espacos, espacosMochila));
+            Tocar("Ordenar", "Ordenar");
+            Tocar("Aba Fabricar", "Aba fabricar");
+            string[] filtros = { "Filtro ferramentas", "Filtro sobrevivencia", "Filtro jangada", "Filtro materiais" };
+            for (int c = 0; c < filtros.Length; c++)
             {
-                for (int i = Inventario.EspacosBarra; i < espacosMochila.Length; i++)
+                ReceitaDefinicao receita = ReceitaLivre((CategoriaFabricacao)c);
+                if (receita == null) return "nenhuma receita livre em " + filtros[c];
+                Juntar("Preparar ingredientes", () => Repor(receita)); // fora do toque: o jogo não faz isto
+                Tocar(filtros[c], filtros[c]);
+                Tocar("Escolher a receita", "Receita " + receita.resultado);
+                Button fabricar = Botao("Fabricar");
+                for (int vez = 0; vez < 2; vez++)
                 {
-                    espacosMochila[i] = Botao("Espaco " + i);
-                    mochilaNoBau[i] = Botao("Mochila espaco " + i);
-                }
-                for (int i = 0; i < espacosBau.Length; i++) espacosBau[i] = Botao("Bau espaco " + i);
-
-                Juntar("Abrir a mochila", hud.AlternarMochila);
-                Juntar("Escolher um item", () => TocarOcupado(partida.Inventario.Espacos, espacosMochila));
-                Tocar("Ordenar", "Ordenar");
-                Tocar("Aba Fabricar", "Aba fabricar");
-                string[] filtros = { "Filtro ferramentas", "Filtro sobrevivencia", "Filtro jangada", "Filtro materiais" };
-                for (int c = 0; c < filtros.Length; c++)
-                {
-                    ReceitaDefinicao receita = ReceitaLivre((CategoriaFabricacao)c);
-                    if (receita == null) return "nenhuma receita livre em " + filtros[c];
-                    Juntar("Preparar ingredientes", () => Repor(receita)); // fora do toque: o jogo não faz isto
-                    Tocar(filtros[c], filtros[c]);
-                    Tocar("Escolher a receita", "Receita " + receita.resultado);
-                    Button fabricar = Botao("Fabricar");
-                    for (int vez = 0; vez < 2; vez++)
+                    Juntar("Fabricar", () =>
                     {
-                        Juntar("Fabricar", () =>
-                        {
-                            int antes = partida.Inventario.Quantidade(receita.resultado);
-                            fabricar.onClick.Invoke();
-                            if (partida.Inventario.Quantidade(receita.resultado) > antes) Fabricacoes++;
-                        });
-                    }
+                        int antes = partida.Inventario.Quantidade(receita.resultado);
+                        fabricar.onClick.Invoke();
+                        if (partida.Inventario.Quantidade(receita.resultado) > antes) fabricacoes++;
+                    });
                 }
-                Tocar("Aba Mochila", "Aba mochila");
-                Juntar("Fechar a mochila", hud.AlternarMochila);
-                Juntar("Abrir o baú", () => partida.AbrirBau(bau));
-                Juntar("Guardar no baú", () => Transferir(partida.Inventario.Espacos, mochilaNoBau));
-                Tocar("Guardar iguais", "Guardar iguais");
-                Juntar("Pegar do baú", () => Transferir(partida.Baus.De(bau), espacosBau));
-                Tocar("Pegar tudo", "Pegar tudo");
-                Tocar("Ordenar baú", "Ordenar bau");
-                Juntar("Devolver ao baú", () => Transferir(partida.Inventario.Espacos, mochilaNoBau));
-                Juntar("Fechar o baú", partida.FecharBau);
             }
-            catch (InvalidOperationException erro)
-            {
-                return erro.Message;
-            }
-            pronto = true;
+            Tocar("Aba Mochila", "Aba mochila");
+            Juntar("Fechar a mochila", hud.AlternarMochila);
+            Juntar("Abrir o baú", () => partida.AbrirBau(bau));
+            Juntar("Guardar no baú", () => Transferir(partida.Inventario.Espacos, mochilaNoBau));
+            Tocar("Guardar iguais", "Guardar iguais");
+            Juntar("Pegar do baú", () => Transferir(partida.Baus.De(bau), espacosBau));
+            Tocar("Pegar tudo", "Pegar tudo");
+            Tocar("Ordenar baú", "Ordenar bau");
+            Juntar("Devolver ao baú", () => Transferir(partida.Inventario.Espacos, mochilaNoBau));
+            Juntar("Fechar o baú", partida.FecharBau);
             return null;
-        }
-
-        private void Update()
-        {
-            if (!pronto) return;
-            relogio += Time.unscaledDeltaTime;
-            if (relogio < Intervalo) return;
-            relogio = 0f;
-
-            Passo passo = passos[atual];
-            Profiler.BeginSample(passo.nome);
-            passo.acao();
-            Profiler.EndSample();
-            Toques++;
-            atual++;
-            if (atual < passos.Count) return;
-            atual = 0;
-            Rodadas++;
-        }
-
-        private void Juntar(string nome, Action acao) => passos.Add(new Passo { nome = "Toque: " + nome, acao = acao });
-
-        private void Tocar(string nome, string nomeBotao)
-        {
-            Button botao = Botao(nomeBotao);
-            Juntar(nome, () => botao.onClick.Invoke());
-        }
-
-        private Button Botao(string nome)
-        {
-            if (!botoes.TryGetValue(nome, out List<Button> lista)) throw new InvalidOperationException("não achei o botão " + nome);
-            if (lista.Count != 1) throw new InvalidOperationException($"{lista.Count} botões se chamam {nome}");
-            return lista[0];
         }
 
         /// <summary>Uma receita que não precisa de projeto e cujos ingredientes e resultado cabem na mochila.</summary>
@@ -192,7 +119,7 @@ namespace Jogo.Qualidade
             if (i < 0) return;
             int antes = origem.Espaco(i).quantidade;
             alvo[i].onClick.Invoke();
-            if (origem.Espaco(i).Vazio || origem.Espaco(i).quantidade < antes) Transferencias++;
+            if (origem.Espaco(i).Vazio || origem.Espaco(i).quantidade < antes) transferencias++;
         }
     }
 }

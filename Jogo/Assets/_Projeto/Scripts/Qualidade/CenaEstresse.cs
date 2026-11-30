@@ -65,7 +65,8 @@ namespace Jogo.Qualidade
             // APK -EstresseCasa (V1-02): a maior casa que o jogador pode construir, com as peças de verdade.
             CasaDeProva.Resultado casa = CasaDeProva.Montar(jangada);
             jangada.Combinador3D.RefazerAgora();
-            Debug.Log($"[Estresse] Casa: {casa.pecas} peças, {casa.recusadas} recusadas, {jangada.Combinador3D.Chamadas} chamadas, " +
+            int decoracoes = CasaDeProva.Decorar(jangada);
+            Debug.Log($"[Estresse] Casa: {decoracoes} decorações, {casa.pecas} peças, {casa.recusadas} recusadas, {jangada.Combinador3D.Chamadas} chamadas, " +
                       $"{jangada.Combinador3D.Triangulos} triângulos.");
 #else
             for (int andar = 1; andar <= andares; andar++) CriarAndar(jangada, andar);

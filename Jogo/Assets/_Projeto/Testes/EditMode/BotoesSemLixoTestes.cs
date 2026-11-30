@@ -120,6 +120,22 @@ namespace Jogo.Testes
             Assert.AreEqual(1f, rotulo.Escuro.canvasRenderer.GetAlpha());
         }
 
+        /// <summary>
+        /// Só o BotaoToque escreve o texto do botão principal. Com dois donos que discordavam (tocha, arco e besta), o
+        /// texto era refeito duas vezes por quadro, e as fotos mostravam "GANCHO" com a tocha na mão.
+        /// </summary>
+        [Test]
+        public void SoOBotaoEscreveOProprioTexto()
+        {
+            string pasta = Path.Combine(Application.dataPath, "_Projeto", "Scripts", "UI");
+            foreach (string arquivo in Directory.GetFiles(pasta, "HUD*.cs"))
+            {
+                string codigo = File.ReadAllText(arquivo);
+                Assert.IsFalse(codigo.Contains("rotuloPrincipal.text =") || codigo.Contains("iconePrincipal.sprite ="),
+                    "o texto e o ícone do botão principal são do ControlesToque: " + Path.GetFileName(arquivo));
+            }
+        }
+
         /// <summary>Um Button comum na tela voltaria a criar lixo ao fechar os painéis.</summary>
         [Test]
         public void ATelaSoCriaBotaoUI()

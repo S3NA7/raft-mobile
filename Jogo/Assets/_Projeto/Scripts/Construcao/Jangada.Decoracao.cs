@@ -14,6 +14,9 @@ namespace Jogo.Construcao
         private readonly Dictionary<int, GameObject> decoracoes = new Dictionary<int, GameObject>();
         private readonly List<int> semApoio = new List<int>(16);
 
+        /// <summary>Nome dos objetos de decoração na jangada (as provas contam por ele).</summary>
+        public const string NomeDecoracao = "Decoracao livre";
+
         private void ReconstruirDecoracoes()
         {
             foreach (GameObject objeto in decoracoes.Values) if (objeto != null) Destroy(objeto);
@@ -26,7 +29,7 @@ namespace Jogo.Construcao
             // Um tipo desconhecido (save de uma versão mais nova) fica guardado no save, só não aparece.
             if (decoracao == null || BancoDecoracoes.De(decoracao.tipo) == null) return;
             GameObject objeto = FabricaDecoracao.CriarModelo(decoracao.tipo, transform);
-            objeto.name = "Decoracao " + decoracao.id;
+            objeto.name = NomeDecoracao; // fixo: com o id, criava texto novo a cada móvel
             objeto.transform.SetLocalPositionAndRotation(PosicaoDaDecoracao(decoracao.x, decoracao.andar, decoracao.z),
                 Quaternion.Euler(0f, decoracao.giro, 0f));
             decoracoes[decoracao.id] = objeto;

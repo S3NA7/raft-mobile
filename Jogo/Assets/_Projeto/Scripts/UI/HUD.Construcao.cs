@@ -39,6 +39,7 @@ namespace Jogo.UI
 
         private readonly List<CartaoConstrucaoUI> cartoesConstrucaoLista = new List<CartaoConstrucaoUI>(40);
         private readonly Image[] abasModoConstrucao = new Image[3];
+        private readonly RotuloAlternavelUI[] rotulosModoConstrucao = new RotuloAlternavelUI[3];
         private CustoConstrucaoSlot[] custosConstrucao;
         private Image[] botoesCorConstrucao;
         private GameObject blocoConstruir;
@@ -398,8 +399,11 @@ namespace Jogo.UI
             int indice = (int)modo;
             for (int i = 0; i < abasModoConstrucao.Length; i++)
             {
-                if (abasModoConstrucao[i] != null)
-                    PintarBotaoTexto(abasModoConstrucao[i], i == indice ? Superficie.Latao : Superficie.Madeira);
+                if (abasModoConstrucao[i] == null) continue;
+                if (rotulosModoConstrucao[i] == null)
+                    rotulosModoConstrucao[i] = new RotuloAlternavelUI(abasModoConstrucao[i].GetComponentInChildren<TextMeshProUGUI>(true));
+                EstiloUI.Aplicar(abasModoConstrucao[i], i == indice ? Superficie.Latao : Superficie.Madeira);
+                rotulosModoConstrucao[i].Mostrar(escuro: i == indice);
             }
 
             if (blocoConstruir != null) blocoConstruir.SetActive(modo == ConstrutorJogador.ModoConstrutor.Construir);

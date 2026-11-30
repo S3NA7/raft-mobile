@@ -55,7 +55,7 @@ namespace Jogo.Qualidade
             gravador = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
             // M2-01: medir-lixo.ps1 -Combate mede com o jogador atacando sem parar (lança e arco no tubarão).
             DisparosContinuos combate = null;
-            UsoContinuoTelas telas = null;
+            UsoContinuo telas = null;
             if (Environment.GetEnvironmentVariable("JOGO_LIXO_COMBATE") == "1")
             {
                 yield return new WaitForSeconds(2f);
@@ -67,11 +67,13 @@ namespace Jogo.Qualidade
                     yield break;
                 }
             }
-            // FIX-04: medir-lixo.ps1 -Telas mede usando a Mochila, o Fabricar e o baú sem parar.
-            else if (Environment.GetEnvironmentVariable("JOGO_LIXO_TELAS") == "1")
+            // FIX-04 e V1-02: -Telas usa a Mochila, o Fabricar e o baú sem parar; -Construindo, o modo construção.
+            else if (Environment.GetEnvironmentVariable("JOGO_LIXO_TELAS") == "1" ||
+                     Environment.GetEnvironmentVariable("JOGO_LIXO_CONSTRUINDO") == "1")
             {
                 yield return new WaitForSeconds(2f);
-                telas = gameObject.AddComponent<UsoContinuoTelas>();
+                telas = Environment.GetEnvironmentVariable("JOGO_LIXO_TELAS") == "1"
+                    ? gameObject.AddComponent<UsoContinuoTelas>() : (UsoContinuo)gameObject.AddComponent<UsoContinuoConstrucao>();
                 string falta = telas.Iniciar();
                 if (falta != null)
                 {
@@ -135,13 +137,12 @@ namespace Jogo.Qualidade
             string cenario = combate != null ? $"cena de estresse COM COMBATE CONTÍNUO: {combate.Ataques} ataques, {combate.Acertos} acertos" : "cena de estresse";
             if (telas != null)
             {
-                cenario = $"cena de estresse USANDO AS TELAS SEM PARAR: {telas.Toques} toques em {telas.Rodadas} rodadas completas, " +
-                          $"{telas.Fabricacoes} fabricações, {telas.Transferencias} transferências no baú; medidos " +
+                cenario = $"cena de estresse, {telas.Resumo}; medidos " +
                           $"{valores.Count} quadros em {tempoMedido:0.0} s, rodadas {rodadaFinal - RodadasMedidas + 1} a {telas.Rodadas}";
                 // Sem isto, um botão que não faz nada passaria como "0 de lixo".
-                if (telas.Rodadas < rodadaFinal - 1 || telas.Fabricacoes < telas.Rodadas * 8 || telas.Transferencias < telas.Rodadas * 3)
+                if (telas.Rodadas < rodadaFinal - 1 || !telas.UsouDeVerdade)
                 {
-                    Terminar(false, "as telas não foram usadas de verdade: " + cenario);
+                    Terminar(false, "o jogo não foi usado de verdade: " + cenario);
                     yield break;
                 }
             }

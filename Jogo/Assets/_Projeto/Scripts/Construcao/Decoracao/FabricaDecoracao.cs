@@ -39,7 +39,6 @@ namespace Jogo.Construcao
             if (prefab != null)
             {
                 GameObject instancia = UnityEngine.Object.Instantiate(prefab, pai, false);
-                instancia.name = "Decoracao_" + id;
                 instancia.transform.localPosition = Vector3.zero;
                 instancia.transform.localRotation = Quaternion.identity;
                 return instancia;

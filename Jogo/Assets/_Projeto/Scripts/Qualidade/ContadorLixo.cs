@@ -12,6 +12,17 @@ namespace Jogo.Qualidade
     /// </summary>
     public static class ContadorLixo
     {
+        /// <summary>
+        /// Mede a mesma ação várias vezes seguidas. Na primeira, o Mono do editor pode alocar ao compilar o código (no
+        /// celular o código já vem compilado); lixo de verdade continua aparecendo em todas.
+        /// </summary>
+        public static int[] Repetir(Action acao, int vezes = 5)
+        {
+            var medidas = new int[vezes];
+            for (int i = 0; i < vezes; i++) medidas[i] = Alocacoes(acao);
+            return medidas;
+        }
+
         public static int Alocacoes(Action acao)
         {
             Recorder gravador = Recorder.Get("GC.Alloc");

@@ -11,7 +11,8 @@
 # medir-lixo.ps1 -Combate: mede com o jogador atacando sem parar (lança e arco no tubarão) — prova do M2-01.
 # medir-lixo.ps1 -Telas: mede usando a Mochila, o Fabricar e o baú sem parar — prova do FIX-04.
 # medir-lixo.ps1 -Pilhas (junto com os outros): mostra também a função que criou cada lixo.
-param([switch]$Combate, [switch]$Telas, [switch]$Pilhas)
+# medir-lixo.ps1 -Construindo: mede com o modo construção em uso (trocar, girar, colocar e tirar) — prova da V1-02.
+param([switch]$Combate, [switch]$Telas, [switch]$Construindo, [switch]$Pilhas)
 
 . (Join-Path $PSScriptRoot '_comum.ps1')
 
@@ -23,6 +24,7 @@ try {
     $argumentos = @('-buildTarget', 'Android', '-executeMethod', 'Jogo.Ferramentas.MedidorLixoAutomatico.MedirPeloTerminal')
     $env:JOGO_LIXO_COMBATE = if ($Combate) { '1' } else { '' }
     $env:JOGO_LIXO_TELAS = if ($Telas) { '1' } else { '' }
+    $env:JOGO_LIXO_CONSTRUINDO = if ($Construindo) { '1' } else { '' }
     $env:JOGO_LIXO_PILHAS = if ($Pilhas) { '1' } else { '' }
     $r = Invoke-UnityBatch -NomeLog 'medir-lixo.log' -Argumentos $argumentos -ComGraficos
     Write-Host "O Unity terminou em $($r.Segundos) s (código $($r.Codigo))."

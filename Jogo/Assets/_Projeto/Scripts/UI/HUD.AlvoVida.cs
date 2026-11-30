@@ -29,8 +29,6 @@ namespace Jogo.UI
         private double esconderAlvoEm;
         private bool morteAlvoRegistrada;
         private float fracaoAlvoExibida = -1f;
-        private string chaveCombateAnterior;
-        private string rotuloCombateAnterior;
 
         private void CriarAlvoVida()
         {
@@ -186,21 +184,8 @@ namespace Jogo.UI
                 }
             }
 
-            // Reutiliza o botão e a barra de carga existentes; nenhuma ação nova na tela.
-            string chave = arma != null && arma.Canhao != null ? "combate.atirar" : ferramentas == null ? "hud.gancho" :
-                ferramentas.Acao == AcaoPrincipal.Distancia ? "combate.mirar" :
-                ferramentas.Acao == AcaoPrincipal.Sinalizador ? "combate.sinalizar" :
-                ferramentas.Acao == AcaoPrincipal.CorpoACorpo ? "hud.atacar" :
-                ferramentas.Acao == AcaoPrincipal.Vara ? "hud.pescar" : "hud.gancho";
-
-            if (chaveCombateAnterior != chave)
-            {
-                chaveCombateAnterior = chave;
-                rotuloCombateAnterior = Textos.T(chave);
-            }
-            if (rotuloPrincipal != null && rotuloPrincipal.text != rotuloCombateAnterior)
-                rotuloPrincipal.text = rotuloCombateAnterior;
-
+            // O texto e o ícone do botão principal são só do BotaoToque (ControlesToque). A HUD também escrevia aqui: com
+            // a tocha, o arco e a besta, os dois discordavam e o texto era refeito duas vezes por quadro.
             if (arma != null && arma.Carga > 0f && carga != null)
             {
                 if (!carga.enabled) carga.enabled = true;
